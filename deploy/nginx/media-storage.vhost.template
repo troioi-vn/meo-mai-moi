@@ -27,7 +27,8 @@ server {
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
-    access_log off;
+    # Logged so a walk through media ids would show; rotated with the other vhosts.
+    access_log /var/log/nginx/__MEDIA_WEB_HOST___access.log;
     error_log /var/log/nginx/__MEDIA_WEB_HOST___error.log error;
 
     location / {

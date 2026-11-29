@@ -64,8 +64,11 @@ class DeleteMedicalRecordController extends Controller
             'expected_record_type' => [$isMcpWrite ? 'required' : 'sometimes', 'string', 'max:100'],
             'expected_record_date' => [$isMcpWrite ? 'required' : 'sometimes', 'date_format:Y-m-d'],
         ]);
+        // record_type is free text, so match it the way people type it:
+        // ignoring case and surrounding spaces.
         if (isset($validated['expected_record_type'])
-            && ! hash_equals((string) $record->record_type, $validated['expected_record_type'])) {
+            && mb_strtolower(trim((string) $record->record_type))
+                !== mb_strtolower(trim($validated['expected_record_type']))) {
             return $this->sendError(__('messages.offline.version_conflict'), 409);
         }
         if (isset($validated['expected_record_date'])

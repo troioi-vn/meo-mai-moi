@@ -57,15 +57,21 @@ class McpPhase5BWriteTest extends TestCase
 
         $medical = MedicalRecord::query()->create([
             'pet_id' => $pet->id,
-            'record_type' => 'checkup',
+            'record_type' => 'Test Result',
             'description' => 'Disposable record',
             'record_date' => '2026-07-19',
         ]);
         $medicalPayload = [
             'base_version' => $medical->updated_at?->toISOString(),
-            'expected_record_type' => 'checkup',
+            'expected_record_type' => ' test result',
             'expected_record_date' => '2026-07-19',
         ];
+        $this->withToken($token)
+            ->withHeader('Idempotency-Key', 'phase-five-medical-type-mismatch')
+            ->deleteJson(
+                "/api/pets/{$pet->id}/medical-records/{$medical->id}?linked_transaction=keep",
+                [...$medicalPayload, 'expected_record_type' => 'X-Ray'],
+            )->assertConflict();
         $this->withToken($token)
             ->withHeader('Idempotency-Key', 'phase-five-medical-finance-denied')
             ->deleteJson(

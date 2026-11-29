@@ -32,7 +32,7 @@ steps:
   # instead of production waiting on a second full run of the same files. Any
   # doubt, an API error included, leaves the marker absent and the gate runs.
   reuse:
-    image: alpine:3.20
+    image: alpine:3.24
     commands:
       # Always scheduled, so the steps after it can depend on it on any event.
       - if [ "${CI_PIPELINE_EVENT}" != push ] || [ "${CI_COMMIT_BRANCH}" != main ]; then exit 0; fi
@@ -180,7 +180,7 @@ steps:
   # a branch push, which on main is also the only word that production did not
   # deploy. Pull requests show their result on GitHub and stay quiet here.
   notify_failure:
-    image: curlimages/curl:8.16.0
+    image: curlimages/curl:8.23.0
     # Without this it is scheduled at the start, sees nothing failed, and skips.
     depends_on:
       - deps

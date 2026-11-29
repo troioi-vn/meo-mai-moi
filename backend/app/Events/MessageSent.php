@@ -48,7 +48,7 @@ class MessageSent implements ShouldBroadcast
                 'avatar_url' => $this->message->sender->avatar_url,
             ],
             'type' => $this->message->type->value,
-            'content' => $this->message->content,
+            'content' => $this->message->displayContent(),
             'is_mine' => false,
             'created_at' => $this->message->created_at->toIso8601String(),
         ];

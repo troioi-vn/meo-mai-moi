@@ -119,7 +119,7 @@ class ListMessagesController extends Controller
                     'is_premium' => $message->sender->hasRole('premium'),
                 ],
                 'type' => $message->type->value,
-                'content' => $message->content,
+                'content' => $message->displayContent(),
                 'is_mine' => $message->sender_id === $user->id,
                 'created_at' => $message->created_at,
                 'updated_at' => $message->updated_at,

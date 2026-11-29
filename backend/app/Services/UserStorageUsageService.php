@@ -10,6 +10,8 @@ use App\Models\MedicalRecord;
 use App\Models\Pet;
 use App\Models\User;
 use App\Models\VaccinationRecord;
+use App\Support\Media\PrivateChatImage;
+use App\Support\Media\PrivateMedia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -114,22 +116,32 @@ class UserStorageUsageService
 
     private function chatImageBytes(User $user): int
     {
-        $paths = [];
+        $publicPaths = [];
+        $privateBytes = 0;
 
         foreach (
             DB::table('chat_messages')
                 ->where('sender_id', $user->id)
                 ->where('type', 'image')
-                ->pluck('content') as $url
+                ->pluck('content') as $content
         ) {
-            $path = $this->extractPublicDiskPath($url);
+            if (! is_string($content)) {
+                continue;
+            }
+            // A bare key is on the private disk; any older form (a /storage/
+            // or media-host URL) is still on the public one.
+            if (PrivateChatImage::isKey($content)) {
+                $privateBytes += $this->fileSize(PrivateMedia::DISK, $content);
 
-            if ($path !== null) {
-                $paths[] = $path;
+                continue;
+            }
+            $key = PrivateChatImage::keyFrom($content) ?? $this->extractPublicDiskPath($content);
+            if ($key !== null) {
+                $publicPaths[] = $key;
             }
         }
 
-        return $this->sumExistingPublicFiles($paths);
+        return $privateBytes + $this->sumExistingPublicFiles($publicPaths);
     }
 
     /**
@@ -152,12 +164,17 @@ class UserStorageUsageService
 
     private function publicFileSize(string $path): int
     {
+        return $this->fileSize('public', $path);
+    }
+
+    private function fileSize(string $disk, string $path): int
+    {
         try {
-            if (! Storage::disk('public')->exists($path)) {
+            if (! Storage::disk($disk)->exists($path)) {
                 return 0;
             }
 
-            return (int) Storage::disk('public')->size($path);
+            return (int) Storage::disk($disk)->size($path);
         } catch (Throwable $exception) {
             report($exception);
 

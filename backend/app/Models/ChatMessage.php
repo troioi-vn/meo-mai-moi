@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ChatMessageType;
+use App\Support\Media\PrivateChatImage;
 use Database\Factories\ChatMessageFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,6 +55,18 @@ class ChatMessage extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sender_id');
+    }
+
+    /**
+     * What a reader sees in `content`: the text, or for an image a signed
+     * link (App\Support\Media\PrivateChatImage). Serialize this, never the
+     * raw column: for an image the column is a private storage key.
+     */
+    public function displayContent(): string
+    {
+        $content = (string) $this->content;
+
+        return $this->type === ChatMessageType::IMAGE ? PrivateChatImage::displayUrl($content) : $content;
     }
 
     /**

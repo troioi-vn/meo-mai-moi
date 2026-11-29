@@ -194,6 +194,7 @@ class MessagingTest extends TestCase
         ]);
 
         Storage::fake('public');
+        Storage::fake('private');
 
         $image = File::image('chat_image.jpg', 800, 600);
 
@@ -203,7 +204,7 @@ class MessagingTest extends TestCase
         ]);
 
         $response->assertStatus(201);
-        $this->assertStringContainsString('/storage/chat-images/', $response->json('data.content'));
+        $this->assertStringContainsString("/media/chat-{$chat->id}/", $response->json('data.content'));
 
         $this->assertDatabaseHas('chat_messages', [
             'chat_id' => $chat->id,

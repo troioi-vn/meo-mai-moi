@@ -500,10 +500,23 @@ The command copies each item, checks sizes, switches the row, then deletes the
 public copy. Until it runs, the old public URLs keep working. Re-running it is
 safe.
 
+Chat images work the same way, one link per image:
+`/media/chat-{chatId}/{expires}/{signature}/{uuid}.jpg`. A message stores the
+key `chat-images/{chatId}/{uuid}.jpg` and the API signs it when it serializes
+the message (`ChatMessage::displayContent()`, never the raw column). A link
+also needs a live message that still holds the key, so deleting a message ends
+its links. Move older images once per environment:
+
+```bash
+docker compose exec -u www-data backend php artisan chat-images:make-private --dry-run
+docker compose exec -u www-data backend php artisan chat-images:make-private
+```
+
+
 ## Media storage on S3
 
-Uploads live on two Laravel disks: `public` (pet, helper and avatar photos,
-chat images) and `private` (finance receipts, and medical, vaccination and
+Uploads live on two Laravel disks: `public` (pet, helper and avatar photos)
+and `private` (finance receipts, chat images, and medical, vaccination and
 deleted pet photos, served through signed `/media/...` links; see
 `backend/app/Support/Media/PrivateMedia.php`). By default both are local
 directories, `public` on the `uploads_data` volume. With

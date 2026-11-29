@@ -23,6 +23,13 @@ describe('private media cache', () => {
     expect(privateMediaCacheKey(later)).toBe(privateMediaCacheKey(first))
   })
 
+  it('keys a signed chat image by chat and file', () => {
+    const file = '11111111-2222-4333-8444-555555555555.jpg'
+    const href = `https://meo.test/media/chat-7/1795946400/${signature}/${file}`
+
+    expect(privateMediaCacheKey(href)).toBe(`https://meo.test/media/chat-7/${file}`)
+  })
+
   it('leaves other URLs alone', () => {
     expect(privateMediaCacheKey('https://storage.meo.test/16/photo.jpg')).toBe(
       'https://storage.meo.test/16/photo.jpg'

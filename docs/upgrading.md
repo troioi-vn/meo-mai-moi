@@ -564,7 +564,7 @@ Main breakage areas:
 | Laravel                    | ^13.0   |
 | Filament                   | ^5.2    |
 | PHPUnit                    | ^13.1   |
-| React                      | ^19.2   |
+| React                      | ^19.3   |
 | Vite+ (frontend toolchain) | 1.8.0   |
 | Vite+ (root helper pin)    | 1.8.0   |
 | TypeScript                 | ~7.0    |

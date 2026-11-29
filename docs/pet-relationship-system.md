@@ -122,7 +122,7 @@ $relationship = PetRelationshipService::createRelationship(
 
 ### Ending relationships
 
-Active relationships (where `end_date` is null) can be ended by setting an end date:
+Active relationships (where `end_at` is null) can be ended by setting an end date:
 
 ```php
 PetRelationshipService::endRelationship($relationship, $endDate);
@@ -138,7 +138,7 @@ PetRelationshipService::transferOwnership($pet, $fromUser, $toUser, $createdBy);
 
 ## Resource invitations (pets)
 
-Owners can invite others to become co-owners, editors, or viewers via a shareable link or QR code. Pet and Group invitations share the same resource-invitation lifecycle (Ledgers reuse it later).
+Owners can invite others to become co-owners, editors, or viewers via a shareable link or QR code. Pet, Group, and Ledger invitations share the same resource-invitation lifecycle.
 
 ### Invitation flow
 
@@ -194,6 +194,7 @@ Accepting an invitation creates the requested active relationship without ending
 POST   /api/pets/{pet}/invitations                       # Create invitation (owner only)
 GET    /api/pets/{pet}/invitations                       # List pending (owner only)
 DELETE /api/pets/{pet}/invitations/{id}                  # Revoke (owner only)
+POST   /api/pets/{pet}/users                             # Add an owner/editor/viewer by user id (owner only)
 PUT    /api/pets/{pet}/users/{user}                      # Change owner/editor/viewer role (owner only)
 DELETE /api/pets/{pet}/users/{user}                      # Remove owner/editor/viewer sharing access (owner only)
 GET    /api/resource-invitations/{token}                 # Preview (public, optional auth)
@@ -314,23 +315,17 @@ See also Groups collaboration: pets may belong to multiple Groups or none; Group
 
 ### Relationship management endpoints
 
-```php
-// Add editor access
-POST /api/pets/{pet}/relationships
+Sharing is managed through `/api/pets/{pet}/users` and resource invitations; the full list is under [API endpoints](#api-endpoints). Request body for adding a user directly:
+
+```jsonc
+// POST /api/pets/{pet}/users
 {
   "user_id": 123,
   "relationship_type": "editor"
 }
-
-// Remove user access
-DELETE /api/pets/{pet}/relationships/{relationship}
-
-// Transfer ownership
-POST /api/pets/{pet}/transfer-ownership
-{
-  "to_user_id": 456
-}
 ```
+
+There is no ownership-transfer endpoint in the main API. Ownership changes through placement handover (`PetRelationshipService::transferAllOwnership`) or by granting another user the `owner` role.
 
 ### Querying relationships
 

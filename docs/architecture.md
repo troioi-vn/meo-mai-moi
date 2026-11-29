@@ -5,7 +5,7 @@ This document outlines the architecture of the Meo Mai Moi application, includin
 ## Tech and architecture
 
 - **Backend**: Laravel 13 + PHP 8.5
-- **Frontend**: React 19 + TypeScript + Vite 7 + Tailwind CSS v4 + shadcn/ui
+- **Frontend**: React 19 + TypeScript + Vite+ (Vite 8) + Tailwind CSS v4 + shadcn/ui
 - **Database**: PostgreSQL only (all envs). SQLite is not supported.
 - **Build/Run**: Dockerized with multi-stage builds; frontend assets copied into backend image.
 - **API First**: OpenAPI documented with contract testing. The frontend uses **Orval** to automatically generate typesafe React Query hooks from the backend specification.
@@ -143,8 +143,8 @@ Two complementary mechanisms ensure users run the latest version:
   My Pets and pet management routes. Cache-derived sessions are revalidated on
   reconnect/focus and are cleared only after a server-confirmed `401`.
 - **Persisted query cache** (`frontend/src/lib/query-cache.ts`): Selected pet, taxonomy, and list queries are stored in IndexedDB for 24 hours so offline reloads can still render useful data.
-- **Offline pet mutation registry** (`frontend/src/lib/offline-mutations.ts`): Pet create, update, delete, and status-change mutations register stable mutation keys plus `setMutationDefaults()` so paused mutations can resume after app restore.
-- **Optimistic pet cache updates** (`frontend/src/lib/optimistic-pet.ts`): Offline-safe pet mutations update cached pet sections/details immediately, then roll back or replace optimistic records when the server result arrives.
+- **Offline pet writes** (`frontend/src/lib/pet-offline-writes.ts`): Pet create, update, delete, and status changes go onto the durable offline operation queue (`frontend/src/offline/operations`) instead of paused React Query mutations, so they survive an app restart.
+- **Projected pet state** (`frontend/src/offline/projections/pets.ts`, `frontend/src/hooks/use-projected-pets.ts`): Pending pet operations are projected over the cached server data, so lists and profiles show offline changes immediately. Replay remaps local ids to server ids once a create lands (`frontend/src/offline/sync`).
 - **Sync lifecycle UI** (`frontend/src/hooks/use-sync-status.ts`, `frontend/src/components/layout/OfflineBadge.tsx`): The app surfaces pending offline work with an offline/syncing badge, reconnect toasts, deferred photo upload follow-up for offline-created pets, and a `beforeunload` warning when a deferred photo is still waiting to upload.
 - **Offline create prerequisites**: First-ever offline create needs pet types and
   categories to have been fetched while online so they exist in the persisted
@@ -154,24 +154,24 @@ Two complementary mechanisms ensure users run the latest version:
 
 **UI Component Library**:
 
-- **shadcn/ui**: All 24 components installed and configured for Tailwind v4
+- **shadcn/ui**: primitives in `frontend/src/components/ui/`, configured for Tailwind v4
   - Copy-paste component architecture (components owned by the project)
   - Built on Radix UI primitives for accessibility
   - Fully customizable with Tailwind CSS
 - **Tailwind CSS v4**: Modern utility-first CSS framework
   - Uses `@import 'tailwindcss'` syntax (v4 style)
-  - Dual color system: HSL (backward compat) + OKLCH (modern)
+  - Colors are OKLCH CSS variables
   - `@theme inline` directive for CSS variable exposure
   - Custom dark mode with `@custom-variant dark (&:is(.dark *))`
 - **lucide-react**: Icon library for consistent iconography
 
 **Theme System**:
 
-- App-owned theme state lives in `frontend/src/components/shared/theme-provider.tsx`
-- DOM and PWA theme side effects are centralized in `frontend/src/lib/theme-runtime.ts`
+- Theme state comes from `next-themes`, wrapped in `frontend/src/components/shared/theme-provider.tsx`
+- The same file applies the DOM and PWA side effects (`data-theme`, `color-scheme`, the `theme-color` meta)
 - The provider exposes both the saved preference (`light` / `dark` / `system`) and the resolved effective theme (`light` / `dark`)
-- The shared default theme is `system`; both the React provider and the runtime resolve through the same `vite-ui-theme` storage key
-- The backend SPA shell (`backend/resources/views/welcome.blade.php.template`) applies the initial class, `data-theme`, `color-scheme`, `theme-color`, and manifest before React hydrates to avoid first-paint mismatches across browsers
+- The shared default theme is `system`; both the React provider and the SPA shell read the same `vite-ui-theme` storage key
+- The backend SPA shell (`backend/resources/views/welcome.blade.php.template`) applies the initial class, `data-theme`, `color-scheme`, and `theme-color` before React hydrates to avoid first-paint mismatches across browsers
 
 **Custom Form Components**:
 
@@ -200,8 +200,8 @@ Two complementary mechanisms ensure users run the latest version:
 **Naming Conventions**:
 
 - **Models**: Singular PascalCase (`Pet`, `User`, `PlacementRequest`)
-- **Controllers**: PascalCase + Controller suffix (`PetController`)
-- **Services**: PascalCase + Service suffix (`PetManagementService`)
+- **Controllers**: single-action, named for the action, with a Controller suffix (`StorePetController`)
+- **Services**: PascalCase + Service suffix (`PetAccessService`)
 - **Methods**: camelCase (`createPet`, `updateStatus`)
 
 ### TypeScript/React Standards

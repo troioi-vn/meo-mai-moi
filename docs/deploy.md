@@ -375,24 +375,9 @@ Notes:
 
 ## Branch strategy
 
-Deployment target branch is determined by environment and can be customized:
+`./utils/deploy.sh` deploys the working tree as it is checked out. It does not fetch, pull, or switch branches, so check out the branch you mean to ship first.
 
-1. Defaults:
-
-- production → `main`
-- staging → `staging`
-- development → `dev`
-
-2. Project‑level overrides: create a `.deploy-config` file in the repo root or base on the example:
-
-```
-# .deploy-config.example
-DEPLOY_BRANCH_PRODUCTION=main
-DEPLOY_BRANCH_STAGING=staging
-DEPLOY_BRANCH_DEVELOPMENT=dev
-```
-
-3. One‑off override: set `DEPLOY_BRANCH_OVERRIDE` env var when invoking the script.
+The CI entrypoints add a guard: `deploy-ci-dev-ab.sh` refuses to run unless the commit's branch is `dev`, and `deploy-ci-prod-ab.sh` unless it is `main`. Override the expected branch with `MEO_CI_EXPECT_BRANCH`. They read the branch from Woodpecker (`CI_COMMIT_BRANCH`) and fall back to the checked-out branch.
 
 ## Webhook / CI automation
 

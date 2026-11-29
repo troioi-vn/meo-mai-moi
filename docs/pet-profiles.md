@@ -20,10 +20,11 @@ Pet profiles use a flexible relationship system that supports multiple user role
 
 ### Relationship Types
 
-The system supports four relationship types:
+The system supports five relationship types:
 
 - **Owner**: Full access with ownership rights, including the ability to transfer ownership, manage relationships, and delete the pet
-- **Foster**: Caretaking access for temporary fostering situations, with edit permissions but no ownership rights
+- **Foster**: View access during a temporary fostering placement; no edit or ownership rights
+- **Sitter**: View access during a pet-sitting placement; no edit or ownership rights
 - **Editor**: Edit access for pet management assistance, including updating information and managing health records
 - **Viewer**: Read-only access for monitoring pet information without edit capabilities
 
@@ -42,7 +43,7 @@ Full view includes:
 
 - All basic pet information
 - Health records (weight, vaccinations, medical records) for editors/owners
-- Placement requests with management capabilities (editors/owners)
+- Placement requests with management capabilities (owners and active members of the pet's group, not editors; see `docs/group-placement.md`)
 - Relationship management — invite people via QR/link, view pending invitations, change owner/editor/viewer roles, and remove sharing access while keeping at least one owner
 - Leave button for editors and co-owners (hidden for the last remaining owner)
 - Edit controls when `viewer_permissions.can_edit` is true

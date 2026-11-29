@@ -44,8 +44,8 @@ The system includes email notifications and management tools. There is no waitli
 
 #### Controllers
 
-- **`InvitationController`** (`backend/app/Http/Controllers/InvitationController.php`): API endpoints for invitation management
-- **`SettingsController`** (`backend/app/Http/Controllers/SettingsController.php`): Public settings endpoint
+- **`Invitation/*`** (`backend/app/Http/Controllers/Invitation/`): single-action controllers to list, store, delete, validate, and count invitations
+- **`Settings/*`** (`backend/app/Http/Controllers/Settings/`): `GetPublicSettingsController` and `GetInviteOnlyStatusController` for the public settings endpoints
 
 #### Notifications
 
@@ -61,12 +61,12 @@ The system includes email notifications and management tools. There is no waitli
 
 #### API Layer
 
-- **`invite-system.ts`** (`frontend/src/api/invite-system.ts`): TypeScript API client for all invitation endpoints
+- The Orval-generated client (`frontend/src/api/generated/invitations/` and `generated/settings/`) covers every invitation endpoint. It is gitignored and regenerated with `vp run api:generate`
 
 #### Components
 
-- **`InvitationShare`** (`frontend/src/components/InvitationShare.tsx`): Share invitations via multiple channels
-- **`InvitationQRCode`** (`frontend/src/components/InvitationQRCode.tsx`): Generate and download QR codes
+- **`InvitationShare`** (`frontend/src/components/invitations/InvitationShare.tsx`): Share invitations via multiple channels
+- **`InvitationQRCode`** (`frontend/src/components/invitations/InvitationQRCode.tsx`): Generate and download QR codes
 
 #### Pages
 
@@ -236,14 +236,19 @@ Authorization: Bearer {token}
 
 ### Authentication Flow
 
-The invitation system integrates with the registration process through the `RegisterRequest` validation:
+Registration goes through Fortify, so the check lives in `backend/app/Actions/Fortify/CreateNewUser.php`:
 
 ```php
 // When invite-only mode is enabled
-if (Settings::isInviteOnlyEnabled()) {
-    $rules['invitation_code'] = ['required', new ValidInvitationCode()];
+if ($isInviteOnlyEnabled) {
+    $validationRules['invitation_code'] = ['required', 'string'];
 }
+
+// A code that is present must also be valid
+$invitation = $this->invitationService->validateInvitationCode($input['invitation_code']);
 ```
+
+A present code is validated even with invite-only mode off, and an invitation sent to an email address can only be claimed by that address through password sign-up (Google and Telegram sign-up stay unbound, since their emails can differ).
 
 ### Frontend Registration Detection
 

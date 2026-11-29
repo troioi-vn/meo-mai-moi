@@ -50,16 +50,13 @@ cd frontend && vp run e2e:direct --headed e2e/profile.spec.ts
 If you want the full backend/test-data setup first, run `cd frontend && vp run e2e`
 once, then start `vp run e2e:ui` in another terminal.
 
-Important when debugging E2E against `http://localhost:8000`: this repo serves the SPA from the backend container, so frontend source edits do not automatically show up in Playwright. After frontend changes that affect the bundled app, rebuild the frontend and then rebuild the backend image:
+Important when debugging E2E against `http://localhost:8000`: the backend container serves the SPA, and its image bakes in both the compiled frontend and the PHP source. Source edits do not show up in Playwright until you redeploy:
 
 ```bash
-cd frontend
-bun run build
-cd ..
-docker compose up -d --build backend
+./utils/deploy.sh
 ```
 
-Use plain `docker compose restart backend` only for backend-only PHP changes. If you skip `--build` after frontend changes, Playwright can end up testing stale bundled assets from the existing container image.
+A host-side `vp build` or a `docker compose restart backend` does not reach the running app. A bare `docker compose up -d --build` fails with `401 Unauthorized` without registry credentials, because only `./utils/deploy.sh` builds the PHP runtime base locally.
 
 If Playwright reports missing browser executables, install them once:
 
@@ -72,7 +69,7 @@ vp exec playwright install chromium
 
 The offline queue Playwright coverage in `frontend/e2e/offline-mode.spec.ts` is intentionally stricter than a simple "toast appeared" check. It verifies that offline pet creation, editing, and deletion survive reconnect and reload against the Docker-served app at `http://localhost:8000`.
 
-That matters because persisted React Query mutations can be restored in an in-between state during hydration. If you ever touch the offline mutation plumbing again, rerun this spec after rebuilding the frontend bundle and backend image:
+That matters because queued operations replay after a reload, and a write that looks done in the UI can still be stuck in the queue. If you touch the offline operation queue (`frontend/src/offline`), redeploy and rerun this spec:
 
 ```bash
 cd frontend
@@ -81,14 +78,13 @@ vp run e2e e2e/offline-mode.spec.ts
 
 ### Runner Behavior (Current)
 
-The E2E runner script (`frontend/scripts/e2e-test.sh`) now explicitly ensures required services are running before tests:
+`vp run e2e` runs `utils/e2e-run.sh --target=local`, the same script CI uses for the e2e stack (see `docs/e2e-ci.md`). Locally it:
 
-- `docker compose up -d db backend`
-- `docker compose --profile e2e up -d mailhog`
+- starts `db`, `backend`, `mailhog`, and `https-proxy` with the `local-db,e2e,https` Compose profiles
+- reseeds the database unless you pass `--no-reseed`
+- does not rebuild the app image, so redeploy first after code changes
 
-This avoids the old "port in use => skip startup" trap where backend could be up but MailHog was down.
-
-The wrapper script forwards extra arguments directly to `playwright test`. That means flags like `--headed` and file filters work, but custom non-Playwright flags should not be assumed unless the script explicitly implements them.
+Arguments the script does not recognise are passed on to `playwright test`, so flags like `--headed` and file filters work.
 
 Playwright now defaults to `1` worker in this repo because the suite still leans on a small set of seeded accounts and a few write-heavy flows. You can override that locally with `PLAYWRIGHT_WORKERS`, but the single-worker default is the safest baseline when you want reproducible results:
 
@@ -126,10 +122,10 @@ The seeder recreates the placeholder by email rather than repairing the mutated
 row. When writing a spec, assert on relationship roles or other structure rather
 than on a seeded user's name; `e2e/placement-lifecycle.spec.ts` has the pattern.
 
-If you change backend seeders or other backend-only E2E setup code, rebuild the backend container before rerunning Playwright:
+If you change backend seeders or other backend-only E2E setup code, redeploy before rerunning Playwright:
 
 ```bash
-docker compose up -d --build backend
+./utils/deploy.sh
 ```
 
 ## Architecture

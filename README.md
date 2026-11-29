@@ -28,7 +28,7 @@ This project was built with heavy AI assistance, but not on autopilot. I used AI
 
 AI-assisted development turned out to be like crane-assisted construction: powerful, but only if you still understand load paths, failure modes, and what has to be rebuilt instead of merely moved faster.
 
-The real work was debugging, simplifying, testing, and shipping. Around 2,400 unit tests across both sides, plus 17 E2E specs with real email verification. Deployment scripts, backups, rollbacks. The architecture stayed boring on purpose.
+The real work was debugging, simplifying, testing, and shipping. Around 3,000 unit and integration tests across both sides, plus 24 E2E spec files with real email verification. Deployment scripts, backups, rollbacks. The architecture stayed boring on purpose.
 
 **Stack**: Laravel 13 (API) • React 19 (SPA + PWA) • Vite+ • PostgreSQL • Filament (Admin) • Docker • Bun
 
@@ -42,7 +42,7 @@ If you're reviewing this repo as a portfolio project, start here:
 - **Admin**: http://localhost:8001
 - **Seeded accounts**: `admin@catarchy.space / password`, `user1@catarchy.space / password`
 - **Architecture overview**: `docs/architecture.md`
-- **Everything else**: [`docs/`](docs/index.md), around 35 documents covering auth, API conventions, offline mode, the rehoming state machine, deployment, and rate limiting
+- **Everything else**: [`docs/`](docs/index.md), around 40 documents covering auth, API conventions, offline mode, the rehoming state machine, deployment, and rate limiting
 
 ## Features
 

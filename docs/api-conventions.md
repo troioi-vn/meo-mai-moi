@@ -56,7 +56,7 @@ Controllers should use the `App\Traits\ApiResponseTrait` to generate responses.
 
 ### OpenAPI (Swagger) Documentation
 
-All endpoints must be annotated with OpenAPI attributes. Use the centralized schemas in `app/Schemas/ResponseSchemas.php` to define the response structure:
+All endpoints must be annotated with OpenAPI attributes. Use the centralized schemas in `app/OpenApi/Schemas/ResponseSchemas.php` to define the response structure:
 
 ```php
 #[OA\Response(

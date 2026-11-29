@@ -479,10 +479,33 @@ They appear because the actual build happens inside Docker rather than relying o
 - Logs older than 30 days are cleaned up automatically.
 - Volume deletion events are logged to `.deploy/volume-deletions.log` for audit trail.
 
+## Private health media
+
+Medical, vaccination and deleted pet photos are stored on the `private` disk
+and reach the browser only through signed links,
+`/media/{uuid}/{expires}/{signature}/{file}`, minted by the API inside
+responses it has already authorized. A link lives 30 to 60 minutes; the
+signature is an HMAC with `APP_KEY`, so rotating `APP_KEY` also invalidates
+every open link (the next API read mints new ones).
+
+Media uploaded before this change sits on the `public` disk. Move it once per
+environment after the deploy:
+
+```bash
+docker compose exec -u www-data backend php artisan media:make-private --dry-run
+docker compose exec -u www-data backend php artisan media:make-private
+```
+
+The command copies each item, checks sizes, switches the row, then deletes the
+public copy. Until it runs, the old public URLs keep working. Re-running it is
+safe.
+
 ## Media storage on S3
 
-Uploads live on two Laravel disks: `public` (media library images, chat
-images) and `private` (finance receipts). By default both are local
+Uploads live on two Laravel disks: `public` (pet, helper and avatar photos,
+chat images) and `private` (finance receipts, and medical, vaccination and
+deleted pet photos, served through signed `/media/...` links; see
+`backend/app/Support/Media/PrivateMedia.php`). By default both are local
 directories, `public` on the `uploads_data` volume. With
 `MEDIA_STORAGE_DRIVER=s3` in `backend/.env` the same two disk names point at two
 buckets instead. Nothing else changes:

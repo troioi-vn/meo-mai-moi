@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\PetRelationshipType;
 use App\Enums\PetSex;
 use App\Enums\PetStatus;
+use App\Support\Media\PrivateMedia;
 use Carbon\CarbonInterface;
 use Database\Factories\PetFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -580,6 +581,7 @@ class Pet extends Model implements HasMedia
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/jpg', 'image/gif']);
 
         $this->addMediaCollection('deleted_photos')
+            ->useDisk(PrivateMedia::DISK)
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/jpg', 'image/gif']);
     }
 

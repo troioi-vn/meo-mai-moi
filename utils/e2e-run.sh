@@ -266,7 +266,7 @@ ensure_node_modules_volume() {
         || docker volume create "$NODE_MODULES_VOLUME" >/dev/null
 
     local owner
-    owner="$(docker run --rm -v "$NODE_MODULES_VOLUME:/mount" alpine:3.20 \
+    owner="$(docker run --rm -v "$NODE_MODULES_VOLUME:/mount" alpine:3.24 \
         stat -c '%u:%g' /mount 2>/dev/null || echo 'unknown')"
 
     if [ "$owner" = "$(id -u):$(id -g)" ]; then
@@ -274,7 +274,7 @@ ensure_node_modules_volume() {
     fi
 
     note "Taking ownership of $NODE_MODULES_VOLUME (was $owner)"
-    docker run --rm -v "$NODE_MODULES_VOLUME:/mount" alpine:3.20 \
+    docker run --rm -v "$NODE_MODULES_VOLUME:/mount" alpine:3.24 \
         chown -R "$(id -u):$(id -g)" /mount
 }
 

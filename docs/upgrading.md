@@ -325,6 +325,12 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### CI helper images and L5-Swagger patch (November 2026)
+
+The CI helper steps move from `alpine:3.20` to `alpine:3.24` and from `curlimages/curl:8.16.0` to `8.23.0`, in all three workflows and in `utils/e2e-run.sh`. Every package the steps `apk add` (`openssh-client`, `git`, `bash`, `docker-cli`, `curl`, `jq`) installs on 3.24. `darkaonline/l5-swagger` `12.0.0` -> `12.0.1` brings in-range minors with it, mostly Symfony `8.1` -> `8.2`. The spec is byte-identical, and phpstan, deptrac and the backend suite pass.
+
+PostgreSQL 19.0 is out, but `postgres:18-alpine` stays. Dev and production use the shared external server (`DB_SERVICE_MODE=external`), so the image here pins only local development and CI. Bumping it ahead of the shared server would test against a version production does not run. Upgrade the shared server first, then follow it here. For local volumes, the 18+ image keeps data under `/var/lib/postgresql/<major>/docker`, so a 19 image starts a fresh empty cluster beside the old one instead of failing. Local data looks gone until it is migrated with `pg_upgrade` or reseeded.
+
 ### Node 26 in CI (November 2026)
 
 The `frontend` and `build` steps in `.woodpecker/test.yml` move from `node:24` to `node:26`, the current LTS line and the version local development and the Playwright image already run. Replayed in `node:26`, the steps pass unchanged: install, `api:generate`, `i18n:ci`, `icons:test`, `vp check`, all 1431 tests, and `build:docker`.
@@ -333,6 +339,7 @@ Local lessons:
 
 - A Node gap between CI and local hides failures. MSW 3 on Node 24 turned a stubbed `204` with a JSON body into a network error that Node 26 let through, so seven tests failed only in CI. Keep the CI image on the Node line developers run.
 - `bun run build:docker` rewrites the tracked `backend/public/offline.html`. Restore it after a local replay of the CI build step.
+
 ### TypeScript 7 (November 2026)
 
 `typescript` `6.0.3` -> `7.0.2`, the Go-based compiler. No source changes: `vp check`, `tsc -p tsconfig.typecheck.json`, `vp test`, `vp build`, `i18n:ci` and `ts-prune` all pass unchanged, and the generated API client is identical.

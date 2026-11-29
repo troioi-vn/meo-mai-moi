@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\MedicalRecord;
 use App\Models\Pet;
 use App\Models\PetType;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Support\Media\UuidPathGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
@@ -96,6 +98,46 @@ class UuidMediaPathsTest extends TestCase
         $this->artisan('media:move-to-uuid-paths')->expectsOutputToContain('Moved 0 item(s)')->assertSuccessful();
 
         Storage::disk('public')->assertExists("{$media->uuid}/cat.png");
+    }
+
+    /**
+     * @return array<string, array{0: list<string>}>
+     */
+    public static function commandOrders(): array
+    {
+        return [
+            'uuid paths first' => [['media:move-to-uuid-paths', 'media:make-private']],
+            'private first' => [['media:make-private', 'media:move-to-uuid-paths']],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $commands
+     */
+    #[DataProvider('commandOrders')]
+    public function test_legacy_health_media_ends_private_under_its_uuid_in_either_order(array $commands): void
+    {
+        $record = MedicalRecord::query()->create([
+            'pet_id' => $this->pet->id,
+            'record_type' => 'X-Ray',
+            'record_date' => '2026-11-29',
+        ]);
+        $media = $record->addMedia(UploadedFile::fake()->createWithContent('xray.png', $this->png()))
+            ->toMediaCollection('photos', 'public');
+        $media->forgetCustomProperty(UuidPathGenerator::PROPERTY);
+        $media->saveQuietly();
+        Storage::disk('public')->move("{$media->uuid}/xray.png", "{$media->id}/xray.png");
+
+        foreach ($commands as $command) {
+            $this->artisan($command)->assertSuccessful();
+        }
+
+        $done = $media->fresh();
+        $this->assertSame('private', $done->disk);
+        $this->assertSame("{$done->uuid}/xray.png", $done->getPathRelativeToRoot());
+        Storage::disk('private')->assertExists("{$done->uuid}/xray.png");
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame($this->png(), $this->get($done->getUrl())->assertOk()->streamedContent());
     }
 
     private function addPhoto(string $name): Media

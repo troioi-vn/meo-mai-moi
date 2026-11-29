@@ -129,7 +129,7 @@ class DatabaseSeeder extends Seeder
             $this->createPet($user3, $birdType, 'bird.png');
         }
 
-        $this->call(DemoLedgerSeeder::class);
+        $this->call([DemoLedgerSeeder::class, DemoHabitSeeder::class]);
     }
 
     private function seedDemoExperience(User $demoUser, PetType $catType, PetType $dogType, ?User $partnerUser): void

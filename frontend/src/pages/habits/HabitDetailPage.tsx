@@ -38,7 +38,7 @@ import { cn } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { addDays, addWeeks, format, startOfWeek, subWeeks } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { Bell, CircleHelp, Link2, Pencil } from 'lucide-react'
+import { Bell, CalendarPlus, CircleHelp, Pencil } from 'lucide-react'
 import { toast } from '@/lib/i18n-toast'
 import { useProjectedHabitHeatmap } from '@/hooks/use-projected-habit-heatmap'
 import { useNetworkStatus } from '@/hooks/use-network-status'
@@ -86,6 +86,17 @@ function heatColor(day: HabitDaySummary | undefined) {
   if ((day.normalized_intensity ?? 0) < 0.5) return 'border-sky-300 bg-sky-300 text-slate-950'
   if ((day.normalized_intensity ?? 0) < 0.75) return 'border-cyan-300 bg-cyan-300 text-slate-950'
   return 'border-teal-300 bg-teal-300 text-slate-950'
+}
+
+/**
+ * A yes/no square shows a check only when every pet is done. A bare count such as
+ * "3" read like a score; the colour already carries how many pets were done.
+ */
+function formatCellValue(day: HabitDaySummary | undefined, isYesNo: boolean) {
+  if (!isYesNo) return formatDisplayValue(day)
+  // For yes/no the backend's display_value is the number of pets marked yes.
+  if (!day?.entry_count || !day.display_value) return ''
+  return day.display_value >= (day.visible_pet_count ?? Infinity) ? '✓' : ''
 }
 
 function formatDisplayValue(day: HabitDaySummary | undefined) {
@@ -200,6 +211,7 @@ export default function HabitDetailPage() {
   const isEditRoute = location.pathname.endsWith('/edit')
   const editOpen = isEditRoute && Boolean(habit?.capabilities?.can_edit)
   const canTrackHabit = (habit?.pet_count ?? 0) > 0
+  const isYesNo = habit?.value_type === 'yes_no'
 
   const ownedPets = useMemo<HabitPetSummary[]>(
     () =>
@@ -407,7 +419,7 @@ export default function HabitDetailPage() {
               </PopoverContent>
             </Popover>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             {habit.capabilities?.can_archive && habit.archived_at ? (
               <Button
                 variant="outline"
@@ -418,6 +430,19 @@ export default function HabitDetailPage() {
                 {t('restore')}
               </Button>
             ) : null}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+              disabled={!canTrackHabit}
+              title={canTrackHabit ? t('logSelectedDay') : t('noCurrentPets')}
+              aria-label={t('logSelectedDay')}
+              onClick={() => {
+                setDayDialogDate(endDate)
+              }}
+            >
+              <CalendarPlus className="h-4 w-4" />
+            </Button>
             {habit.capabilities?.can_edit && (
               <Button
                 variant="ghost"
@@ -434,20 +459,6 @@ export default function HabitDetailPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div>
-            <Button
-              variant="outline"
-              disabled={!canTrackHabit}
-              title={!canTrackHabit ? t('noCurrentPets') : undefined}
-              onClick={() => {
-                setDayDialogDate(endDate)
-              }}
-            >
-              <Link2 className="mr-2 h-4 w-4" />
-              {t('logSelectedDay')}
-            </Button>
-          </div>
-
           <div className="w-full min-w-0" ref={setGridContainerNode}>
             <div
               aria-hidden="true"
@@ -496,8 +507,11 @@ export default function HabitDetailPage() {
                         type="button"
                         className={cn(
                           'relative flex items-center justify-center rounded-md border text-[11px] font-semibold tracking-tight transition hover:ring-2 hover:ring-primary/40',
-                          heatColor(day.summary)
+                          heatColor(day.summary),
+                          day.dateKey === todayKey &&
+                            'ring-2 ring-primary ring-offset-1 ring-offset-background'
                         )}
+                        aria-current={day.dateKey === todayKey ? 'date' : undefined}
                         style={{
                           gridColumn: String(weekIndex + 1),
                           gridRow: String(dayIndex + 2),
@@ -505,9 +519,14 @@ export default function HabitDetailPage() {
                           width: `${String(DAY_CELL_SIZE)}px`,
                         }}
                         title={
-                          day.summary?.entry_count
-                            ? `${day.dateKey}: ${formatDisplayValue(day.summary)} (${String(day.summary.entry_count)})`
-                            : `${day.dateKey}: ${t('grid.emptyDay')}`
+                          !day.summary?.entry_count
+                            ? `${day.dateKey}: ${t('grid.emptyDay')}`
+                            : isYesNo
+                              ? `${day.dateKey}: ${t('grid.petsDone', {
+                                  count: day.summary.display_value ?? 0,
+                                  total: day.summary.visible_pet_count ?? day.summary.entry_count,
+                                })}`
+                              : `${day.dateKey}: ${formatDisplayValue(day.summary)} (${String(day.summary.entry_count)})`
                         }
                         onClick={() => {
                           setDayDialogDate(day.dateKey)
@@ -521,7 +540,7 @@ export default function HabitDetailPage() {
                             />
                           </span>
                         ) : null}
-                        {formatDisplayValue(day.summary)}
+                        {formatCellValue(day.summary, isYesNo)}
                       </button>
                     )
                   })

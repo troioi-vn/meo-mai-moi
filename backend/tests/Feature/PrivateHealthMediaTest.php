@@ -14,6 +14,8 @@ use App\Support\Media\PrivateMedia;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 use Tests\TestCase;
 
 class PrivateHealthMediaTest extends TestCase
@@ -74,7 +76,7 @@ class PrivateHealthMediaTest extends TestCase
     {
         [$record, $url] = $this->uploadMedicalPhoto();
         $media = $record->getFirstMedia('photos');
-        Storage::disk('private')->put($media->id.'/secret.txt', 'not a media file');
+        Storage::disk('private')->put($this->dir($media).'secret.txt', 'not a media file');
         $prefix = substr($url, 0, strrpos($url, '/') + 1);
 
         $this->get($prefix.'secret.txt')->assertNotFound();
@@ -109,7 +111,7 @@ class PrivateHealthMediaTest extends TestCase
         ];
         $media->save();
         Storage::disk('private')->put(
-            $media->id.'/responsive-images/photo___media_library_original_320_320.png',
+            $this->dir($media).'responsive-images/photo___media_library_original_320_320.png',
             $this->png(),
         );
 
@@ -148,7 +150,7 @@ class PrivateHealthMediaTest extends TestCase
         $media = $record->addMedia(UploadedFile::fake()->createWithContent('legacy.png', $this->png()))
             ->toMediaCollection('photos', 'public');
         $path = $media->getPathRelativeToRoot();
-        Storage::disk('public')->put($media->id.'/conversions/legacy-thumb.jpg', 'thumb');
+        Storage::disk('public')->put($this->dir($media).'conversions/legacy-thumb.jpg', 'thumb');
         Storage::disk('public')->assertExists($path);
 
         $this->artisan('media:make-private', ['--dry-run' => true])->assertSuccessful();
@@ -160,8 +162,8 @@ class PrivateHealthMediaTest extends TestCase
         $this->assertSame('private', $moved->disk);
         $this->assertSame('private', $moved->conversions_disk);
         Storage::disk('private')->assertExists($path);
-        Storage::disk('private')->assertExists($media->id.'/conversions/legacy-thumb.jpg');
-        $this->assertSame([], Storage::disk('public')->allFiles((string) $media->id));
+        Storage::disk('private')->assertExists($this->dir($media).'conversions/legacy-thumb.jpg');
+        $this->assertSame([], Storage::disk('public')->allFiles($this->dir($media)));
 
         $this->artisan('media:make-private')->expectsOutputToContain('Moved 0 item(s)')->assertSuccessful();
     }
@@ -187,6 +189,12 @@ class PrivateHealthMediaTest extends TestCase
         )->assertOk();
 
         return [$record->fresh(), (string) $response->json('data.photos.0.url')];
+    }
+
+    /** The item's directory, whichever path scheme is in force. */
+    private function dir(Media $media): string
+    {
+        return PathGeneratorFactory::create($media)->getPath($media);
     }
 
     private function png(): string

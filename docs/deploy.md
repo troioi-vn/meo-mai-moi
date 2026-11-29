@@ -583,6 +583,25 @@ any file whose row is gone from the bucket.
 To go back, unset `MEDIA_STORAGE_DRIVER` and the `MEDIA_WEB_*` values and
 deploy; anything uploaded in the meantime has to be copied back to the volume.
 
+## Media paths
+
+Media files live under the item's random UUID, `{uuid}/{file name}`
+(`backend/app/Support/Media/UuidPathGenerator.php`), so a public URL can't be
+found by counting ids. Each row records its scheme in the `path_scheme` custom
+property: rows from before the change stay at `{id}/` until they are moved.
+Move them once per environment after the deploy:
+
+```bash
+docker compose exec -u www-data backend php artisan media:move-to-uuid-paths --dry-run
+docker compose exec -u www-data backend php artisan media:move-to-uuid-paths
+```
+
+It copies each item (original, conversions, responsive images), checks sizes,
+marks the row, then deletes the old directory. Old public URLs, including
+images hot-linked from outside, stop working at that point; that is the
+intent. Re-running it is safe, and it does not matter whether it runs before
+or after `media:make-private`.
+
 ## Volume safety and debugging
 
 ### Database volume protection

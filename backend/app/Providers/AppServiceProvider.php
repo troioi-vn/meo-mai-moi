@@ -28,6 +28,7 @@ use App\Services\ResourceInvitations\LedgerResourceInvitationHandler;
 use App\Services\ResourceInvitations\PetResourceInvitationHandler;
 use App\Services\ResourceInvitations\ResourceInvitationHandlerRegistry;
 use App\Services\Translation\TranslationSettingsService;
+use App\Support\Media\UuidPathGenerator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
@@ -42,6 +43,7 @@ use Laravel\Fortify\Contracts\PasswordResetResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -94,6 +96,10 @@ class AppServiceProvider extends ServiceProvider
         // Blocks migrate:fresh, migrate:refresh, migrate:reset and db:wipe on
         // production, including when someone passes --force. See docs/e2e-ci.md.
         DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        // New media files go under a random UUID, not the sequential id
+        // (App\Support\Media\UuidPathGenerator). Marked before Spatie writes them.
+        Media::creating(fn (Media $media) => UuidPathGenerator::markNew($media));
 
         // Override Fortify response classes for cookie-based SPA authentication
         // Must be done in boot() to override package bindings

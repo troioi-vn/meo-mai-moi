@@ -489,16 +489,18 @@ signature is an HMAC with `APP_KEY`, so rotating `APP_KEY` also invalidates
 every open link (the next API read mints new ones).
 
 Media uploaded before this change sits on the `public` disk. Move it once per
-environment after the deploy:
+environment after the deploy. `backend_admin` runs in every layout; on a
+single-service deploy `backend` works too (A/B deploys stop it):
 
 ```bash
-docker compose exec -u www-data backend php artisan media:make-private --dry-run
-docker compose exec -u www-data backend php artisan media:make-private
+docker compose exec -u www-data backend_admin php artisan media:make-private --dry-run
+docker compose exec -u www-data backend_admin php artisan media:make-private
 ```
 
 The command copies each item, checks sizes, switches the row, then deletes the
 public copy. Until it runs, the old public URLs keep working. Re-running it is
-safe.
+safe: it also deletes any public copy an interrupted or failed run left
+behind, and exits non-zero while one remains.
 
 ## Media storage on S3
 
@@ -506,7 +508,7 @@ Uploads live on two Laravel disks: `public` (pet, helper and avatar photos,
 chat images) and `private` (finance receipts, and medical, vaccination and
 deleted pet photos, served through signed `/media/...` links; see
 `backend/app/Support/Media/PrivateMedia.php`). By default both are local
-directories, `public` on the `uploads_data` volume. With
+directories, on the `uploads_data` and `private_uploads_data` volumes. With
 `MEDIA_STORAGE_DRIVER=s3` in `backend/.env` the same two disk names point at two
 buckets instead. Nothing else changes:
 

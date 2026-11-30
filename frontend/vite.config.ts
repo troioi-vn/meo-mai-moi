@@ -494,11 +494,13 @@ export default defineConfig({
           },
           {
             // Private health media: signed /media/{uuid}/{expires}/{signature}/ links.
-            // Keyed without the signature so a photo stays viewable offline after
-            // its link expires; cleared on logout (src/lib/private-media-cache.ts,
-            // which holds the same pattern: Workbox serializes this function).
+            // Online, the server checks every link; the cache only answers when the
+            // network is gone. Keyed without the signature so a photo seen once
+            // stays viewable offline after its link expires; cleared on logout
+            // (src/lib/private-media-cache.ts, which holds the same pattern:
+            // Workbox serializes this function).
             urlPattern: ({ url }) => url.pathname.startsWith('/media/'),
-            handler: 'CacheFirst',
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'private-media-cache',
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
@@ -525,7 +527,9 @@ export default defineConfig({
               url.pathname.startsWith('/storage/') || url.hostname.startsWith('storage.'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'media-cache',
+              // v2: the old cache may hold health photos from before they went
+              // private; it is no longer read and goes on logout.
+              cacheName: 'media-cache-v2',
               expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },

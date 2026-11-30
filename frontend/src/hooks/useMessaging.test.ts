@@ -167,6 +167,38 @@ describe('useMessaging hooks', () => {
         expect(result.current.messages[0]?.content).toBe('Hello, world!')
       })
     })
+
+    it('swaps in fresh signed links when an image fails to load', async () => {
+      const image = { ...mockChatMessage, id: 77, type: 'image' as const }
+      let calls = 0
+      server.use(
+        http.get('http://localhost:3000/api/msg/chats/1', () =>
+          HttpResponse.json({ data: mockChat })
+        ),
+        http.get('http://localhost:3000/api/msg/chats/1/messages', () => {
+          calls++
+          const content = calls === 1 ? '/media/chat-1/old' : '/media/chat-1/fresh'
+          return HttpResponse.json({ data: [{ ...image, content }], next_cursor: null })
+        }),
+        http.post('http://localhost:3000/api/msg/chats/1/read', () =>
+          HttpResponse.json({ success: true })
+        )
+      )
+
+      const { result } = renderHook(() => useChat(1))
+      await waitFor(() => {
+        expect(result.current.messages[0]?.content).toBe('/media/chat-1/old')
+      })
+
+      await result.current.refreshImageLinks()
+      await waitFor(() => {
+        expect(result.current.messages[0]?.content).toBe('/media/chat-1/fresh')
+      })
+
+      // Throttled: a second failure right away does not refetch.
+      await result.current.refreshImageLinks()
+      expect(calls).toBe(2)
+    })
   })
 
   // Nav badge unread count is covered by unified notifications context tests.

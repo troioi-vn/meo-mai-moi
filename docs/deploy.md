@@ -508,14 +508,21 @@ Chat images work the same way, one link per image:
 key `chat-images/{chatId}/{uuid}.jpg` and the API signs it when it serializes
 the message (`ChatMessage::displayContent()`, never the raw column). A link
 also needs a live message that still holds the key, so deleting a message ends
-its links; moderators can still download the image of a deleted message from
-the admin panel's chat messages list. Move older images once per environment,
+its links at the server; a viewer who already loaded the image can keep it in
+their browser cache until the link expires (an hour at most), and offline in
+the PWA until they sign out. Moderators can still download the image of a
+deleted message from the admin panel's chat messages list. The chat refreshes
+expired links by itself when an image fails to load. Move older images once per environment,
 with the same retry rules as above:
 
 ```bash
 docker compose exec -u www-data backend_admin php artisan chat-images:make-private --dry-run
 docker compose exec -u www-data backend_admin php artisan chat-images:make-private
 ```
+
+Like the UUID move below, this is roll-forward only: once a new chat image is
+sent or the command has run, a release from before it shows the bare key
+instead of the image and can't serve the signed link.
 
 ## Media storage on S3
 

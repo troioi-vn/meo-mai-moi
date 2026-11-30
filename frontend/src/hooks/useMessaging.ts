@@ -100,6 +100,9 @@ export function useChatList() {
 /**
  * Hook for managing a single chat conversation
  */
+const IMAGE_REFRESH_THROTTLE_MS = 30_000
+const IMAGE_REFRESH_MAX_PAGES = 20
+
 export function useChat(chatId: number | null) {
   const [chat, setChat] = useState<Chat | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -111,6 +114,10 @@ export function useChat(chatId: number | null) {
   const [hasMore, setHasMore] = useState(false)
   const [counterpartyReadAt, setCounterpartyReadAt] = useState<string | null>(null)
   const cursorRef = useRef<string | null>(null)
+  const messagesRef = useRef<ChatMessage[]>([])
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
   const hasLoadedRef = useRef(false)
   const { isAuthenticated, user } = useAuth()
   const { refresh: refreshNotifications } = useNotifications()
@@ -230,6 +237,48 @@ export function useChat(chatId: number | null) {
       setLoadingMore(false)
     }
   }, [chatId, hasMore, loadingMore])
+
+  // Chat images arrive as signed links that expire within the hour. When one
+  // fails to load (a chat left open, an older page scrolled into view), fetch
+  // the pages back to the oldest loaded message and swap in fresh links, keeping
+  // everything already loaded. Throttled, so an image that is really gone
+  // (deleted message) can't start a loop.
+  const lastImageRefreshRef = useRef(0)
+  const refreshImageLinks = useCallback(async () => {
+    if (!chatId || !isAuthenticated) return
+    const now = Date.now()
+    if (now - lastImageRefreshRef.current < IMAGE_REFRESH_THROTTLE_MS) return
+    lastImageRefreshRef.current = now
+
+    const oldestLoadedId = messagesRef.current[0]?.id
+    const fresh = new Map<number, string>()
+    let cursor: string | undefined
+    try {
+      for (let page = 0; page < IMAGE_REFRESH_MAX_PAGES; page++) {
+        const data = await getMessages(chatId, cursor ? { cursor } : undefined)
+        const list: ChatMessage[] = Array.isArray(data)
+          ? (data as ChatMessage[])
+          : (data.data ?? [])
+        for (const m of list) {
+          if (m.type === 'image') fresh.set(m.id, m.content)
+        }
+        const next = Array.isArray(data) ? null : (data.meta?.next_cursor ?? null)
+        const reachedOldest =
+          oldestLoadedId === undefined || list.some((m) => m.id <= oldestLoadedId)
+        if (!next || reachedOldest) break
+        cursor = next
+      }
+    } catch (err) {
+      console.error('Failed to refresh image links:', err)
+      return
+    }
+    setMessages((prev) =>
+      prev.map((m) => {
+        const content = m.type === 'image' ? fresh.get(m.id) : undefined
+        return content && content !== m.content ? { ...m, content } : m
+      })
+    )
+  }, [chatId, isAuthenticated])
 
   // Send a message
   const send = useCallback(
@@ -373,6 +422,7 @@ export function useChat(chatId: number | null) {
     sendImage,
     deleteMessage,
     refresh: loadChat,
+    refreshImageLinks,
   }
 }
 

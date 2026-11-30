@@ -37,6 +37,7 @@ interface ChatWindowProps {
   onSend: (content: string) => Promise<void>
   onSendImage?: (file: File) => Promise<void>
   onDeleteMessage?: (messageId: number) => void
+  onImageError?: () => void
   onBack: () => void
 }
 
@@ -63,6 +64,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   onSend,
   onSendImage,
   onDeleteMessage,
+  onImageError,
   onBack,
 }) => {
   const { t } = useTranslation('common')
@@ -217,6 +219,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                         showAvatar={item.showAvatar}
                         isRead={item.isRead}
                         onDelete={onDeleteMessage}
+                        onImageError={onImageError}
                       />
                     </MessageScrollerItem>
                   )

@@ -27,6 +27,7 @@ const MessagesPage: React.FC = () => {
     sendImage,
     deleteMessage,
     counterpartyReadAt,
+    refreshImageLinks,
   } = useChat(selectedChatId)
 
   const handleSelectChat = (id: number) => {
@@ -85,6 +86,7 @@ const MessagesPage: React.FC = () => {
               onSend={handleSend}
               onSendImage={handleSendImage}
               onDeleteMessage={(id) => void deleteMessage(id)}
+              onImageError={() => void refreshImageLinks()}
               onBack={handleBack}
             />
           ) : (

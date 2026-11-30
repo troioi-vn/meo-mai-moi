@@ -19,14 +19,14 @@ All Fortify routes are registered under the web middleware group. Your React SPA
 - POST /forgot-password — Fortify request reset link
 - POST /reset-password — Fortify perform reset
 - GET /email/verify — Verification notice page (HTML)
-- GET /email/verification-notification — Resend verification (throttled)
+- POST /email/verification-notification — Resend verification (throttled)
 
 Additional endpoints added for SPA support:
 
-- GET /api/email/verify/{id}/{hash} — Signed, auth:sanctum; returns JSON for SPA.
+- GET /api/email/verify/{id}/{hash} — Signed link; redirects browsers to the SPA and returns the JSON envelope to JSON clients.
   - Name: api.verification.verify
-  - Middleware: signed, throttle, auth:sanctum
-- GET /api/email/status — JSON: { verified: boolean }
+  - Middleware: signed, throttle:6,1
+- GET /api/email/verification-status — envelope data: { verified: boolean, email: string }
 - POST /api/demo/login-token — Issues a short-lived, single-use token for the configured demo user.
 - GET /demo/login?token=... — Consumes the token, logs the demo user into the web session, regenerates the session, and redirects to `/`.
 
@@ -62,10 +62,10 @@ Notes:
 5. Email verification
 
 - After registration or login of an unverified user, the SPA should show a verification prompt
-- Use GET /api/email/status to poll or reflect verification
+- Use GET /api/email/verification-status to poll or reflect verification
 - When clicking the verification link (from email), the route can be:
   - Web: /email/verify/{id}/{hash} → redirects/HTML
-  - API: /api/email/verify/{id}/{hash} (recommended for SPA) → JSON 200 { verified: true }
+  - API: /api/email/verify/{id}/{hash} (recommended for SPA) → an HTML request redirects to `<frontend>/email/verify?status=success` (or `already_verified`); a JSON request gets 200 `{ success: true, data: { message, verified: true } }`
 
 6. Frontend Auth Bootstrap and Recovery
 

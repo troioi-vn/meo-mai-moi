@@ -217,11 +217,12 @@ Push notifications work in:
 - Firefox 44+
 - Edge 17+
 - Safari 16+ (macOS Ventura+)
+- iOS and iPadOS 16.4+, only for the PWA added to the Home Screen (not in a Safari tab)
 - Opera 37+
 
 Not supported:
 
-- iOS Safari (mobile)
+- iOS Safari tabs and iOS versions before 16.4
 - IE 11
 
 ### Embedded in-app browsers
@@ -245,14 +246,14 @@ Current frontend behavior (`usePushNotifications` hook / `DeviceNotificationsCar
 
 - Uses VAPID authentication for secure message delivery
 - Subscriptions are tied to specific users
-- Endpoint URLs are hashed for privacy
-- Keys stored encrypted in database
+- Each endpoint is stored with a SHA-256 `endpoint_hash`, used as the unique lookup key; the endpoint itself and the `p256dh` / `auth` keys are stored in plain columns, because sending a push needs them
+- The VAPID key pair lives in the environment (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`), not in the database
 - Subject must be valid mailto: or https: URL
 
 ## Limitations
 
 - Notifications require user permission
-- iOS Safari does not support web push (yet)
+- On iOS, web push works only from the Home Screen PWA (iOS 16.4+)
 - Payload size limited to ~4KB
 - Rate limits vary by browser vendor
 - Users can revoke permission at any time

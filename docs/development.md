@@ -168,11 +168,11 @@ If your shell does not recognize `vp`, the repo is still usable with `bun run ..
     bun run api:check
     ```
 
-    (Exits with code 1 if there are uncommitted changes to generated files).
+    It regenerates the spec and the client, then runs `vp check`, so it exits non-zero when a backend change breaks a frontend call site. The generated client is gitignored, so there is never a diff to commit.
 
     **Deployment**: The `./utils/deploy.sh` script automatically regenerates both the OpenAPI spec and the frontend client during the pre-build stage to ensure the production image is always consistent.
 
-    **Usage**: Refer to `frontend/src/api/generated/` for the output. Prefer using the generated hooks (`useGetPets`, `usePostPets`, etc.) over manual Axios calls for full type safety.
+    **Usage**: Refer to `frontend/src/api/generated/` for the output. Prefer using the generated hooks (`useGetPetsId`, `usePostPets`, etc.) over manual Axios calls for full type safety.
 
     See [API Conventions](./api-conventions.md) for more details on full-stack typesafety.
 
@@ -249,7 +249,7 @@ vp run test:coverage
 
 Playwright E2E tests live under `frontend/e2e/`.
 
-For this project, the default E2E runner (`frontend/scripts/e2e-test.sh`) manages Docker services (`db`, `backend`, `mailhog`) and database seeding automatically before running Playwright.
+For this project, the default E2E runner (`utils/e2e-run.sh --target=local`, behind `vp run e2e`) starts the Docker services (`db`, `backend`, `mailhog`, `https-proxy`) and reseeds the database before running Playwright. It does not rebuild the app image.
 
 Offline-mode E2E coverage lives in `frontend/e2e/offline-mode.spec.ts` (pet create/edit/delete, medical record create, and habit day check-in queue/replay). Integration coverage for the same journeys without a full browser is in `frontend/src/offline/offline-mode.integration.test.tsx`. See [Offline Mode](./offline-mode.md) for the feature matrix and test-layer guidance.
 
@@ -266,20 +266,21 @@ vp run e2e:ui          # interactive UI against an already prepared stack
 vp run e2e:report      # open the last HTML report
 ```
 
-The setup-backed `e2e` command is the safe default. Both `e2e:direct` and `e2e:ui`
-skip service startup and database seeding, so use them only after the Docker app
-stack and MailHog are ready.
+The setup-backed `e2e` command is the most complete run, but it reseeds by
+default, and reseeding runs `migrate:fresh` on your local dev database. Pass
+`--no-reseed` to keep your data. The first run needs certificates, an explicit
+reseed opt-in in `backend/.env`, and `--initialize`; see the
+[E2E testing guide](./e2e-testing-guide.md#quick-start). Both `e2e:direct` and
+`e2e:ui` skip service startup and database seeding, so use them only after the
+Docker app stack and MailHog are ready.
 
-Important when debugging against `http://localhost:8000`: Playwright is exercising the Docker-served app, not a live Vite dev server. If you change frontend code that is bundled into the backend-served SPA, rebuild the frontend and then rebuild the backend container image so the running app actually serves the new assets:
+Important when debugging against `http://localhost:8000`: Playwright is exercising the Docker-served app, not a live Vite dev server. The image bakes in both the compiled frontend and the PHP source, so after any code change, frontend or backend, redeploy before rerunning Playwright:
 
 ```bash
-cd frontend
-bun run build
-cd ..
-docker compose up -d --build backend
+./utils/deploy.sh
 ```
 
-A plain `docker compose restart backend` is enough for backend-only PHP changes, but not for frontend asset changes that are baked into the image.
+A host-side `vp build` or a `docker compose restart backend` does not reach the running app. A bare `docker compose up -d --build` fails with `401 Unauthorized` without registry credentials, because only `./utils/deploy.sh` builds the PHP runtime base locally.
 
 If Playwright browsers are missing on your machine, install them once:
 
@@ -347,9 +348,9 @@ stamps. Root icon files retain their one-day HTTP cache policy.
 See `docs/logo-update.md` for the SVG source family, icon generation commands,
 platform fallbacks, and visual verification checklist.
 
-The frontend ships separate light and dark web manifests. Theme switching between
-them is handled by the app-owned runtime in `frontend/src/lib/theme-runtime.ts`,
-while the backend SPA shell applies the initial resolved theme before hydration so
-the manifest, `theme-color`, and `color-scheme` metadata stay in sync from first
-paint onward. Those manifests intentionally do not lock `orientation`, so the
-installed PWA can rotate with the device.
+The SPA shell always links `site.webmanifest`. It applies the initial resolved
+theme before hydration, and `frontend/src/components/shared/theme-provider.tsx`
+keeps `theme-color` and `color-scheme` in sync after that. The build still emits
+`site-light.webmanifest` and `site-dark.webmanifest` for installations made back
+when the app switched between them (see `docs/pwa.md`). The manifests intentionally do not
+lock `orientation`, so the installed PWA can rotate with the device.

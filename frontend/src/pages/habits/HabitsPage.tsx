@@ -238,8 +238,18 @@ export default function HabitsPage() {
                             {activityLoading ? (
                               <div className="text-xs text-muted-foreground md:text-base">...</div>
                             ) : habit.value_type === 'yes_no' ? (
-                              <div className="text-2xl font-semibold leading-none md:text-4xl">
-                                {value ?? '-'}
+                              // "3/5" pets done; a bare "3" read like a score.
+                              <div className="text-2xl font-semibold leading-none tabular-nums md:text-4xl">
+                                {day?.entry_count ? (
+                                  <>
+                                    <span>{day.display_value ?? 0}</span>
+                                    <span className="text-sm font-medium text-muted-foreground md:text-xl">
+                                      /{day.visible_pet_count ?? habit.pet_count ?? 0}
+                                    </span>
+                                  </>
+                                ) : (
+                                  '-'
+                                )}
                               </div>
                             ) : (
                               <>

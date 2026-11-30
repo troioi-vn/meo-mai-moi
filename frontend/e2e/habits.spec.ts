@@ -51,7 +51,7 @@ test.describe('Habits', () => {
       timeout: 10000,
     })
 
-    await page.getByRole('button', { name: 'Track activity', exact: true }).click()
+    await page.getByRole('button', { name: 'Log today', exact: true }).click()
 
     const dayDialog = habitDialog(page)
     const daySwitch = dayDialog.getByRole('switch').first()
@@ -71,7 +71,7 @@ test.describe('Habits', () => {
       timeout: 10000,
     })
 
-    await page.getByRole('button', { name: 'Track activity', exact: true }).click()
+    await page.getByRole('button', { name: 'Log today', exact: true }).click()
     const reloadedDayDialog = habitDialog(page)
     await expect(reloadedDayDialog.getByRole('switch').first()).toHaveAttribute(
       'aria-checked',

@@ -12,6 +12,8 @@ use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Support\Media\PrivateChatImage;
+use App\Support\Media\PrivateMedia;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -146,7 +148,7 @@ class StoreMessageController extends Controller
                 'is_premium' => $message->sender->hasRole('premium'),
             ],
             'type' => $message->type->value,
-            'content' => $message->content,
+            'content' => $message->displayContent(),
             'is_mine' => true,
             'created_at' => $message->created_at,
             'updated_at' => $message->updated_at,
@@ -162,14 +164,13 @@ class StoreMessageController extends Controller
         // Resize to max 1024x1024 keeping aspect ratio
         $image->scaleDown(1024, 1024);
 
-        $filename = Str::uuid()->toString().'.jpg';
-        $directory = "chat-images/{$chatId}";
-        $path = "{$directory}/{$filename}";
+        $path = PrivateChatImage::key($chatId, Str::uuid()->toString().'.jpg');
 
-        // Save as JPEG with quality 75 via configured filesystem
+        // Save as JPEG with quality 75 on the private disk. The message
+        // stores the key; readers get a signed link (ChatMessage::displayContent).
         $contents = $image->encode(new JpegEncoder(75))->toString();
-        Storage::disk('public')->put($path, $contents);
+        Storage::disk(PrivateMedia::DISK)->put($path, $contents);
 
-        return Storage::disk('public')->url($path);
+        return $path;
     }
 }

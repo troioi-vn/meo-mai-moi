@@ -66,15 +66,17 @@ certutil -addstore -f "ROOT" backend\certs\localhost.crt
 ### Reverting to HTTP Only
 
 ```bash
-# Stop containers
-docker compose down
+# In backend/.env
+ENABLE_HTTPS=false
 
-# Start without dev override (HTTP only)
-docker compose up -d --build
+# Redeploy; the https Compose profile is no longer enabled
+./utils/deploy.sh
 
 # Access via HTTP
 # http://localhost:8000
 ```
+
+If the proxy container keeps running from the earlier deploy, stop it with `docker compose --profile https stop https-proxy`.
 
 ## Production Deployment
 

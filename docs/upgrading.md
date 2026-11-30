@@ -325,6 +325,49 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### CI helper images and L5-Swagger patch (November 2026)
+
+The CI helper steps move from `alpine:3.20` to `alpine:3.24` and from `curlimages/curl:8.16.0` to `8.23.0`, in all three workflows and in `utils/e2e-run.sh`. Every package the steps `apk add` (`openssh-client`, `git`, `bash`, `docker-cli`, `curl`, `jq`) installs on 3.24. `darkaonline/l5-swagger` `12.0.0` -> `12.0.1` brings in-range minors with it, mostly Symfony `8.1` -> `8.2`. The spec is byte-identical, and phpstan, deptrac and the backend suite pass.
+
+PostgreSQL 19.0 is out, but `postgres:18-alpine` stays. Dev and production use the shared external server (`DB_SERVICE_MODE=external`), so the image here pins only local development and CI. Bumping it ahead of the shared server would test against a version production does not run. Upgrade the shared server first, then follow it here. For local volumes, the 18+ image keeps data under `/var/lib/postgresql/<major>/docker`, so a 19 image starts a fresh empty cluster beside the old one instead of failing. Local data looks gone until it is migrated with `pg_upgrade` or reseeded.
+
+### Node 26 in CI (November 2026)
+
+The `frontend` and `build` steps in `.woodpecker/test.yml` move from `node:24` to `node:26`, the current LTS line and the version local development and the Playwright image already run. Replayed in `node:26`, the steps pass unchanged: install, `api:generate`, `i18n:ci`, `icons:test`, `vp check`, all 1431 tests, and `build:docker`.
+
+Local lessons:
+
+- A Node gap between CI and local hides failures. MSW 3 on Node 24 turned a stubbed `204` with a JSON body into a network error that Node 26 let through, so seven tests failed only in CI. Keep the CI image on the Node line developers run.
+- `bun run build:docker` rewrites the tracked `backend/public/offline.html`. Restore it after a local replay of the CI build step.
+
+### TypeScript 7 (November 2026)
+
+`typescript` `6.0.3` -> `7.0.2`, the Go-based compiler. No source changes: `vp check`, `tsc -p tsconfig.typecheck.json`, `vp test`, `vp build`, `i18n:ci` and `ts-prune` all pass unchanged, and the generated API client is identical.
+
+Local lessons:
+
+- TypeScript 7's package no longer exports the classic compiler API: `require('typescript')` returns only `version` and `versionMajorMinor`. Tools that parse with it keep working only if they bring their own copy. `@lingual/i18n-check` installs TypeScript `5.9` and `@formatjs/*` install `6.0` as nested dependencies, so `i18n:*` is unaffected.
+- dependency-cruiser supports TypeScript `<7.0.0 || >=7.1.0`. On 7.0, `lint:deps` reports "no dependency violations found" after cruising 0 modules and exits 0. `.dependency-cruiser.cjs` now sets `parser: 'swc'` with `@swc/core` as a dev dependency. It cruises the same 1180 modules and reports the same 51 warnings, and it counts more dependencies (3549 instead of 2947), most likely because swc keeps `import type` edges. Check that the module count is non-zero after any parser or TypeScript change.
+- `typescript-eslint` still declares TypeScript `<6.1.0`, which only adds a peer warning: linting runs through oxlint, and the repository has no ESLint config.
+
+### Routine refresh and deferred majors (November 2026, last pass)
+
+In-range refresh first, then every deferred major that had no blocker:
+
+- In range: Lucide `1.83`, `react-resizable-panels` `4.26`, Recharts `3.11.2`, ESLint `10.16`; Symfony `8.1.13`, swagger-php `7.11.0`, Spatie Permission `8.5.1` and related lockfile updates. The generated spec came out identical
+- Frontend majors: `dotenv` `18`, `glob` `14`, `unpdf` `2` (still pinned exactly), `@testing-library/jest-dom` `8`, jsdom `31`, MSW `3`, `@hookform/resolvers` `7`, i18next `27` with react-i18next `18`, and `vite-plugin-pwa` `2`
+- Backend majors: L5-Swagger `12` and `laravel-notification-channels/telegram` `8`
+- Left for the next PR: TypeScript `7`. A trial on `7.0.2` passed `vp check`, `vp test`, `vp build` and `i18n:ci`, and generated an identical API client. `@lingual/i18n-check` and `@formatjs/*` call the classic compiler API that TypeScript 7's package no longer exports, but each installs its own nested TypeScript (5.9 and 6.0). The only casualty is dependency-cruiser, which supports `<7.0.0 || >=7.1.0`: on 7.0 `lint:deps` cruises 0 modules and still exits 0. The `typescript-eslint` cap of `<6.1.0` that earlier entries cite is not a blocker either: there is no ESLint config, linting runs through oxlint, and the package only adds a peer warning. Also left: Vitest `5.1.2`, because Vite+ `1.8.0` bundles `5.1.1`. `bun audit` reports two moderate `glob` and `minimatch` advisories, both reached only through `@lingual/i18n-check` and `workbox-build`
+
+Local lessons:
+
+- L5-Swagger 12 scans in `hybrid` mode by default. On this codebase that drops shared schemas such as `ApiMessageResponse` and `Pagination` and copies the `ResponseSchemas.php` file docblock onto every schema in it. `config/l5-swagger.php` sets `scanOptions.mode` to `classic`, which reproduces the previous spec byte for byte. Moving to `hybrid` is separate work.
+- MSW 3 renames `onUnhandledRequest` to `onUnhandledFrame({ frame, defaults })`; an HTTP frame carries the request at `frame.data.request`. It also resolves responses a tick later, which exposed three `MainPage` tests that waited for a heading the loading skeleton already renders.
+- jest-dom 8 types matchers as `void` under Vitest 5, so `waitFor(() => expect(...).toBeInTheDocument())` trips `no-confusing-void-expression`. Use a block body, as the rest of the suite does.
+- i18next 27's `TFunction` is not assignable to `(key: string, options?) => string`. Type helper parameters as `TFunction` from `i18next`, and pass `{}` instead of `undefined` for interpolation options.
+- Telegram channel 8 never returns `null` from `sendMessage()`, and Mockery enforces the return type, so stubs of `NotificationChannels\Telegram\Telegram` must return a PSR-7 response.
+- `vite-plugin-pwa` 2 only widens a peer range: `sw.js` and the web manifests came out byte-identical.
+
 ### Vite+ 1.8 (November 2026)
 
 `vite-plus` `1.5.0` -> `1.8.0` at the root and in `frontend/`, with Vitest and `@vitest/coverage-v8` `5.1.0` -> `5.1.1`, the version 1.8.0 bundles. A minor, so no `vp migrate`: the pins were moved by hand and both lockfiles refreshed. It brings `oxlint` `1.94.0`, `oxfmt` `0.79.0` and a `tsrs` `7.1` beta.
@@ -521,9 +564,9 @@ Main breakage areas:
 | Laravel                    | ^13.0   |
 | Filament                   | ^5.2    |
 | PHPUnit                    | ^13.1   |
-| React                      | ^19.2   |
+| React                      | ^19.3   |
 | Vite+ (frontend toolchain) | 1.8.0   |
 | Vite+ (root helper pin)    | 1.8.0   |
-| TypeScript                 | ~6.0    |
+| TypeScript                 | ~7.0    |
 | dependency-cruiser         | ^18.0   |
 | @types/node                | ^26.1   |

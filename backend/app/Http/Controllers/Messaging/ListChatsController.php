@@ -95,7 +95,7 @@ class ListChatsController extends Controller
                 ] : null,
                 'latest_message' => $latestMessage ? [
                     'id' => $latestMessage->id,
-                    'content' => $latestMessage->content,
+                    'content' => $latestMessage->displayContent(),
                     'sender_name' => $latestMessage->sender?->name,
                     'created_at' => $latestMessage->created_at,
                 ] : null,

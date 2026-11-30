@@ -240,12 +240,12 @@ describe('HabitDetailPage', () => {
     expect(typeInput).toHaveAttribute('readonly')
   })
 
-  it('opens the day dialog from the track activity button', async () => {
+  it('opens the day dialog from the log today button', async () => {
     const { user } = renderHabitDetail()
 
-    await user.click(screen.getByRole('button', { name: 'Track activity' }))
+    await user.click(screen.getByRole('button', { name: 'Log today' }))
 
-    expect(await screen.findByText('Set one value per pet for this date.')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(habitsDayApi.getHabitDayEntries).toHaveBeenCalled()
   })
 
@@ -253,8 +253,8 @@ describe('HabitDetailPage', () => {
     const invalidateQueries = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
     const { user } = renderHabitDetail()
 
-    await user.click(screen.getByRole('button', { name: 'Track activity' }))
-    await screen.findByText('Set one value per pet for this date.')
+    await user.click(screen.getByRole('button', { name: 'Log today' }))
+    await screen.findByRole('dialog')
     await user.click(screen.getByRole('button', { name: 'Save day' }))
 
     await waitFor(() => {
@@ -270,14 +270,14 @@ describe('HabitDetailPage', () => {
     invalidateQueries.mockRestore()
   })
 
-  it('disables the track activity button when the habit has no current pets', async () => {
+  it('disables the log today button when the habit has no current pets', async () => {
     Object.assign(mockHabit, {
       pet_count: 0,
       pets: [],
     })
 
     const { user } = renderHabitDetail()
-    const trackButton = screen.getByRole('button', { name: 'Track activity' })
+    const trackButton = screen.getByRole('button', { name: 'Log today' })
 
     expect(trackButton).toBeDisabled()
     await user.click(trackButton)

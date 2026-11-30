@@ -11,7 +11,7 @@ labels:
 
 steps:
   notify_start:
-    image: curlimages/curl:8.16.0
+    image: curlimages/curl:8.23.0
     environment:
       N8N_WEBHOOK_URL:
         from_secret: N8N_WEBHOOK_URL
@@ -75,7 +75,7 @@ steps:
         rm -f "$$payload_file"
 
   verify_deploy_files:
-    image: alpine:3.20
+    image: alpine:3.24
     commands:
       - test -f docker-compose.yml
       - test -f .env.example
@@ -107,7 +107,7 @@ steps:
       - grep -q 'BACKEND_IMAGE' docker-compose.yml
 
   build_dev_image:
-    image: alpine:3.20
+    image: alpine:3.24
     when:
       - event: [push, manual]
         branch: dev
@@ -117,7 +117,7 @@ steps:
       - echo "Dev image will be built on the deploy host over SSH, using host Docker layer cache without exposing /var/run/docker.sock to Woodpecker."
 
   deploy_dev:
-    image: alpine:3.20
+    image: alpine:3.24
     when:
       - event: [push, manual]
         branch: dev
@@ -182,7 +182,7 @@ steps:
           "bash -s -- dev $$(printf '%s' "$$deploy_cmd" | base64 | tr -d '\n')" < utils/ci-detached.sh
 
   notify_ab_switch_dev:
-    image: alpine:3.20
+    image: alpine:3.24
     when:
       - status: success
         branch: dev
@@ -227,7 +227,7 @@ steps:
         bash ./utils/woodpecker-notify-ab-switch.sh
 
   notify_failure:
-    image: curlimages/curl:8.16.0
+    image: curlimages/curl:8.23.0
     depends_on:
       - deploy_dev
     when:

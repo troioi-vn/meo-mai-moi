@@ -27,6 +27,8 @@ interface MessageBubbleProps {
   showAvatar: boolean
   isRead?: boolean
   onDelete?: (messageId: number) => void
+  /** A signed image link failed, most likely expired. */
+  onImageError?: () => void
 }
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
@@ -34,6 +36,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   showAvatar,
   isRead,
   onDelete,
+  onImageError,
 }) => {
   const { t } = useTranslation(['common', 'media'])
   const isOwn = message.is_mine
@@ -91,6 +94,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   src={message.content}
                   alt={t('media:alt.chatImage')}
                   className="max-h-64 w-auto rounded-lg object-cover"
+                  onError={onImageError}
                 />
               </AttachmentMedia>
               <AttachmentTrigger
@@ -186,6 +190,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <img
                 src={message.content}
                 alt={t('media:alt.chatImage')}
+                onError={onImageError}
                 className="max-w-full max-h-[75vh] object-contain transition-transform duration-150 motion-reduce:transition-none"
                 style={{ transform: `scale(${String(zoomLevel)})` }}
               />

@@ -378,38 +378,21 @@ export interface CreatePetPayload {
 
 ### API Functions
 
-Located in `frontend/src/api/categories.ts`
+The frontend uses the Orval-generated client in `frontend/src/api/generated/categories/` (gitignored, regenerated with `vp run api:generate`). There is no hand-written categories module.
+
+**Example Usage** (from `CategorySelect`):
 
 ```typescript
-// Fetch categories for a pet type, with optional search
-export async function getCategories(params: {
-  pet_type_id: number;
-  search?: string;
-}): Promise<Category[]>;
+import {
+  postCategories,
+  useGetCategories,
+} from "@/api/generated/categories/categories";
 
-// Create a new category (user-initiated, requires auth)
-export async function createCategory(data: {
-  name: string;
-  pet_type_id: number;
-  description?: string;
-}): Promise<Category>;
-```
-
-**Example Usage:**
-
-```typescript
-// Fetch approved + user's pending categories for dogs
-const categories = await getCategories({
-  pet_type_id: 2,
-  search: "labrador",
-});
+// Fetch approved + user's pending categories for a pet type
+const { data } = useGetCategories({ pet_type_id: petTypeId });
 
 // Create new category pending approval
-const newCategory = await createCategory({
-  name: "Service Dog",
-  pet_type_id: 2,
-  description: "Trained service dog",
-});
+await postCategories({ name: "Service Dog", pet_type_id: petTypeId });
 ```
 
 ### Component: CategorySelect

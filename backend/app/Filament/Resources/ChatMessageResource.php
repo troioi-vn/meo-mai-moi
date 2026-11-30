@@ -8,6 +8,8 @@ use App\Enums\ChatMessageType;
 use App\Filament\Resources\ChatMessageResource\Pages;
 use App\Models\ChatMessage;
 use App\Services\ChatMessageModerationService;
+use App\Support\Media\PrivateChatImage;
+use App\Support\Media\PrivateMedia;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
@@ -18,6 +20,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Storage;
 
 class ChatMessageResource extends Resource
 {
@@ -120,6 +123,14 @@ class ChatMessageResource extends Resource
             ])
             ->actions([
                 Actions\ViewAction::make(),
+                // Signed links stop with the message; moderators still need the evidence.
+                Actions\Action::make('download_image')
+                    ->label('Download image')
+                    ->icon('heroicon-o-photo')
+                    ->visible(fn (ChatMessage $record): bool => $record->type === ChatMessageType::IMAGE
+                        && PrivateChatImage::isKey((string) $record->content)
+                        && Storage::disk(PrivateMedia::DISK)->exists((string) $record->content))
+                    ->action(fn (ChatMessage $record) => Storage::disk(PrivateMedia::DISK)->download((string) $record->content)),
                 Actions\Action::make('soft_delete')
                     ->label('Delete')
                     ->icon('heroicon-o-trash')

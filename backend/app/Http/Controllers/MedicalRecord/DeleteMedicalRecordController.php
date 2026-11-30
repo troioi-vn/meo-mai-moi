@@ -31,7 +31,7 @@ use OpenApi\Attributes as OA;
     ],
     requestBody: new OA\RequestBody(content: new OA\JsonContent(properties: [
         new OA\Property(property: 'base_version', type: 'string', description: 'Required for health:write PATs'),
-        new OA\Property(property: 'expected_record_type', type: 'string', description: 'Required for health:write PATs'),
+        new OA\Property(property: 'expected_record_type', type: 'string', description: 'Required for health:write PATs. Matched against the stored type ignoring case and surrounding whitespace'),
         new OA\Property(property: 'expected_record_date', type: 'string', format: 'date', description: 'Required for health:write PATs'),
     ])),
     responses: [
@@ -64,8 +64,11 @@ class DeleteMedicalRecordController extends Controller
             'expected_record_type' => [$isMcpWrite ? 'required' : 'sometimes', 'string', 'max:100'],
             'expected_record_date' => [$isMcpWrite ? 'required' : 'sometimes', 'date_format:Y-m-d'],
         ]);
+        // record_type is free text, so match it the way people type it:
+        // ignoring case and surrounding spaces.
         if (isset($validated['expected_record_type'])
-            && ! hash_equals((string) $record->record_type, $validated['expected_record_type'])) {
+            && $this->foldRecordType((string) $record->record_type)
+                !== $this->foldRecordType($validated['expected_record_type'])) {
             return $this->sendError(__('messages.offline.version_conflict'), 409);
         }
         if (isset($validated['expected_record_date'])
@@ -85,5 +88,10 @@ class DeleteMedicalRecordController extends Controller
         }
 
         return $this->sendSuccess(true);
+    }
+
+    private function foldRecordType(string $type): string
+    {
+        return mb_convert_case(mb_trim($type), MB_CASE_FOLD_SIMPLE);
     }
 }

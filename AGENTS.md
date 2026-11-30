@@ -43,7 +43,7 @@ Http -> Services -> Domain
 ```
 
 - Keep controllers thin; business logic belongs in Services
-- Controllers are single-action (`__invoke`) and named for the action: `StorePetController`, `ListCitiesController`. 205 of 218 follow this; the handful of multi-method ones left at the top level of `Http/Controllers` are older and are not the pattern to copy
+- Controllers are single-action (`__invoke`) and named for the action: `StorePetController`, `ListCitiesController`. 226 of 238 follow this; the handful of multi-method ones left at the top level of `Http/Controllers` are older and are not the pattern to copy
 - Authorization uses Policies and `$user->can(...)`
 - RBAC uses Spatie Permission as the source of truth
 - Backend endpoints use the `ApiResponseTrait` envelope: `{ success, data, message }`

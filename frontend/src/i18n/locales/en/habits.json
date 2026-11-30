@@ -16,7 +16,7 @@
     "title": "Delete habit?",
     "description": "Are you sure you want to delete this habit? This action cannot be undone."
   },
-  "logSelectedDay": "Track activity",
+  "logSelectedDay": "Log today",
   "noCurrentPets": "No current pets to track.",
   "types": {
     "yes_no": "Yes / No",
@@ -79,20 +79,20 @@
     "yesterday": "yesterday",
     "daysAgo": "{{count}} days ago",
     "never": "never",
-    "noData": "No entries in this range."
+    "noData": "No entries in this range.",
+    "weekOf": "Week of {{date}}"
   },
   "grid": {
     "description": "Each square is one day. Click a day to view or update entries.",
-    "emptyDay": "No entries"
+    "emptyDay": "No entries",
+    "petsDone": "{{count}} of {{total}} pets"
   },
   "list": {
     "scaleValue": "score"
   },
   "dayDialog": {
     "title": "{{date}}",
-    "description": "Set one value per pet for this date.",
     "unset": "Not set",
-    "no": "No",
     "yes": "Yes",
     "save": "Save day",
     "unsavedChangesTitle": "Save scores before closing?",
@@ -100,7 +100,11 @@
     "saveBeforeClosing": "Save and close",
     "closeWithoutSaving": "Close without saving",
     "saving": "Saving...",
-    "historicalPet": "Historical entry for a pet that is no longer in the current habit pet list."
+    "historicalPet": "Historical entry for a pet that is no longer in the current habit pet list.",
+    "allPets": "All pets",
+    "yesterday": "yesterday {{value}}",
+    "yesterdayDone": "done yesterday",
+    "copyYesterday": "Same as yesterday"
   },
   "messages": {
     "created": "Habit created.",

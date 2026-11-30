@@ -6,6 +6,8 @@ use App\Http\Controllers\Demo\ConsumeDemoLoginTokenController;
 use App\Http\Controllers\EmailVerification\VerifyEmailWebController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\Impersonation\ConsumeImpersonationHandoffController;
+use App\Http\Controllers\Media\ShowPrivateChatImageController;
+use App\Http\Controllers\Media\ShowPrivateMediaController;
 use App\Http\Controllers\PlacementQuestion\ConfirmPlacementQuestionEmailController;
 use App\Http\Controllers\PlacementRequest\ShowPlacementRequestShellController;
 use App\Http\Controllers\Seo\ShowSitemapController;
@@ -16,8 +18,13 @@ use App\Http\Controllers\Shell\ShowPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowPublicPetShellController;
 use App\Http\Controllers\Telegram\ConsumeTelegramLoginReturnController;
 use App\Services\Seo\LocaleUrlService;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /** @var view-string $welcomeView */
 $welcomeView = 'welcome';
@@ -248,6 +255,44 @@ Route::get('/placement-questions/{placementQuestion}/confirm', ConfirmPlacementQ
     ->middleware('throttle:10,1')
     ->name('placement-question.confirm');
 
+// Private health media behind signed links (App\Support\Media\PrivateMedia).
+// No session or cookies: the signature is the permission, and an image
+// response must not start a session.
+Route::get('/media/{uuid}/{expires}/{signature}/{path}', ShowPrivateMediaController::class)
+    ->where([
+        'uuid' => '[0-9a-f-]{36}',
+        'expires' => '[0-9]{1,12}',
+        'signature' => '[0-9a-f]{64}',
+        'path' => '[^?#]+',
+    ])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->middleware('throttle:600,1')
+    ->name('media.private');
+
+// Private chat images: one signed link per image (App\Support\Media\PrivateChatImage).
+Route::get('/media/chat-{chat}/{expires}/{signature}/{file}', ShowPrivateChatImageController::class)
+    ->where([
+        'chat' => '[0-9]{1,12}',
+        'expires' => '[0-9]{1,12}',
+        'signature' => '[0-9a-f]{64}',
+        'file' => '[0-9a-f-]{36}\.jpg',
+    ])
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->middleware('throttle:600,1')
+    ->name('media.private-chat-image');
+
 // Catch-all route for SPA (serve frontend for non-API, non-admin paths)
 Route::get('/{any}', function (Request $request) use ($welcomeView) {
     if (app()->environment('testing')) {
@@ -264,4 +309,4 @@ Route::get('/{any}', function (Request $request) use ($welcomeView) {
 
     // Preserve path and query string when redirecting to external frontend
     return redirect()->away(rtrim($frontend, '/').$request->getRequestUri());
-})->where('any', '^(?!api(?:\/|$)|admin(?:\/|$)).*');
+})->where('any', '^(?!api(?:\/|$)|admin(?:\/|$)|media\/).*');

@@ -159,6 +159,7 @@ export function HabitPetSummaryCard({ habit }: { habit: Habit }) {
                     scaleMin={habit.scale_min ?? 0}
                     scaleMax={habit.scale_max ?? 10}
                     emptyLabel={t('byPet.noData')}
+                    weekLabel={(date) => t('byPet.weekOf', { date })}
                   />
                 </Suspense>
               </LazyChunkBoundary>

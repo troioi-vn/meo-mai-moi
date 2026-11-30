@@ -32,7 +32,7 @@ steps:
   # instead of production waiting on a second full run of the same files. Any
   # doubt, an API error included, leaves the marker absent and the gate runs.
   reuse:
-    image: alpine:3.20
+    image: alpine:3.24
     commands:
       # Always scheduled, so the steps after it can depend on it on any event.
       - if [ "${CI_PIPELINE_EVENT}" != push ] || [ "${CI_COMMIT_BRANCH}" != main ]; then exit 0; fi
@@ -106,7 +106,7 @@ steps:
   frontend:
     # A real Node, not oven/bun: bun's image only has a node wrapper, and vp
     # runs Vitest on Node.
-    image: node:24
+    image: node:26
     depends_on:
       - deps
     commands:
@@ -124,7 +124,7 @@ steps:
   # welcome view in place of the template copy deps made. It waits for backend
   # because the suite reads both while it runs.
   build:
-    image: node:24
+    image: node:26
     depends_on:
       - backend
       - frontend
@@ -180,7 +180,7 @@ steps:
   # a branch push, which on main is also the only word that production did not
   # deploy. Pull requests show their result on GitHub and stay quiet here.
   notify_failure:
-    image: curlimages/curl:8.16.0
+    image: curlimages/curl:8.23.0
     # Without this it is scheduled at the start, sees nothing failed, and skips.
     depends_on:
       - deps

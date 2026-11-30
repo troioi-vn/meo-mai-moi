@@ -375,24 +375,9 @@ Notes:
 
 ## Branch strategy
 
-Deployment target branch is determined by environment and can be customized:
+`./utils/deploy.sh` deploys the working tree as it is checked out. It does not fetch, pull, or switch branches, so check out the branch you mean to ship first.
 
-1. Defaults:
-
-- production → `main`
-- staging → `staging`
-- development → `dev`
-
-2. Project‑level overrides: create a `.deploy-config` file in the repo root or base on the example:
-
-```
-# .deploy-config.example
-DEPLOY_BRANCH_PRODUCTION=main
-DEPLOY_BRANCH_STAGING=staging
-DEPLOY_BRANCH_DEVELOPMENT=dev
-```
-
-3. One‑off override: set `DEPLOY_BRANCH_OVERRIDE` env var when invoking the script.
+The CI entrypoints add a guard: `deploy-ci-dev-ab.sh` refuses to run unless the commit's branch is `dev`, and `deploy-ci-prod-ab.sh` unless it is `main`. Override the expected branch with `MEO_CI_EXPECT_BRANCH`. They read the branch from Woodpecker (`CI_COMMIT_BRANCH`) and fall back to the checked-out branch. If neither is available (no CI variables and a detached HEAD), the guard has nothing to compare and the deploy proceeds.
 
 ## Webhook / CI automation
 
@@ -479,11 +464,60 @@ They appear because the actual build happens inside Docker rather than relying o
 - Logs older than 30 days are cleaned up automatically.
 - Volume deletion events are logged to `.deploy/volume-deletions.log` for audit trail.
 
+## Private health media
+
+Medical, vaccination and deleted pet photos are stored on the `private` disk
+and reach the browser only through signed links,
+`/media/{uuid}/{expires}/{signature}/{file}`, minted by the API inside
+responses it has already authorized. A link lives 30 to 60 minutes; the
+signature is an HMAC with `APP_KEY`, so rotating `APP_KEY` also invalidates
+every open link (the next API read mints new ones).
+
+Media uploaded before this change sits on the `public` disk. Move it once per
+environment after the deploy. `backend_admin` runs in every layout; on a
+single-service deploy `backend` works too (A/B deploys stop it):
+
+```bash
+docker compose exec -u www-data backend_admin php artisan media:make-private --dry-run
+docker compose exec -u www-data backend_admin php artisan media:make-private
+```
+
+Run it with `MEDIA_WEB_FALLBACK` off (see below): the fallback would keep
+serving a local copy the command can't see. The command copies each item,
+checks sizes, switches the row, then deletes the public copy. Until it runs, the old public URLs keep working. Re-running it is
+safe: it also deletes any public copy an interrupted or failed run left
+behind, and exits non-zero while one remains.
+
+Chat images work the same way, one link per image:
+`/media/chat-{chatId}/{expires}/{signature}/{uuid}.jpg`. A message stores the
+key `chat-images/{chatId}/{uuid}.jpg` and the API signs it when it serializes
+the message (`ChatMessage::displayContent()`, never the raw column). A link
+also needs a live message that still holds the key, so deleting a message ends
+its links at the server; a viewer who already loaded the image can keep it in
+their browser cache until the link expires (an hour at most), and offline in
+the PWA until they sign out. Moderators can still download the image of a
+deleted message from the admin panel's chat messages list. When an image fails
+to load, the chat refetches its recent messages (up to 1,000) and swaps in fresh
+links; an older image needs the chat reopened. Move older images once per environment,
+with the same retry rules and the same prerequisite as above (`MEDIA_WEB_FALLBACK`
+off), then check that a moved `/storage/chat-images/...` URL returns `404`:
+
+```bash
+docker compose exec -u www-data backend_admin php artisan chat-images:make-private --dry-run
+docker compose exec -u www-data backend_admin php artisan chat-images:make-private
+```
+
+Like the UUID move below, this is roll-forward only: once a new chat image is
+sent or the command has run, a release from before it shows the bare key
+instead of the image and can't serve the signed link.
+
 ## Media storage on S3
 
-Uploads live on two Laravel disks: `public` (media library images, chat
-images) and `private` (finance receipts). By default both are local
-directories, `public` on the `uploads_data` volume. With
+Uploads live on two Laravel disks: `public` (pet, helper and avatar photos)
+and `private` (finance receipts, chat images, and medical, vaccination and
+deleted pet photos, served through signed `/media/...` links; see
+`backend/app/Support/Media/PrivateMedia.php`). By default both are local
+directories, on the `uploads_data` and `private_uploads_data` volumes. With
 `MEDIA_STORAGE_DRIVER=s3` in `backend/.env` the same two disk names point at two
 buckets instead. Nothing else changes:
 
@@ -540,13 +574,15 @@ Moving an existing deployment:
 
 1. create the two buckets and a key with read/write on both; enable website
    access (public read) on the media bucket only
-2. note the time, then copy the volume into the media bucket, preserving paths,
-   e.g. `rclone copy /var/lib/docker/volumes/<project>_uploads_data/_data :s3:<bucket>`
+2. note the time, then copy each volume into its bucket, preserving paths:
+   `uploads_data` into the media bucket and `private_uploads_data` into the
+   private one, e.g. `rclone copy /var/lib/docker/volumes/<project>_uploads_data/_data :s3:<bucket>`
 3. set the `backend/.env` and root `.env` values above and deploy
-4. right away, copy again, but only files newer than step 2 (`rclone copy -v
-   --max-age 2h ...`, sized to cover since step 2): uploads made before the
-   switch. Until it finishes, those last uploads are `404`.
-5. verify a few `/storage/...` URLs return `200` from the bucket
+4. right away, copy both volumes again, but only files newer than step 2
+   (`rclone copy -v --max-age 2h ...`, sized to cover since step 2): uploads
+   made before the switch. Until it finishes, those last uploads are `404`.
+5. verify a few `/storage/...` URLs return `200` from the bucket, and a health
+   photo and a receipt still open in the app
 
 The age filter in step 4 narrows the gap but does not close it. An
 unrestricted second copy would bring back every file deleted from the bucket
@@ -554,11 +590,49 @@ since the switch. The filtered one can still bring back a photo uploaded after
 step 2 and deleted before step 4, because its volume copy is recent. Only
 stopping uploads and deletions from step 2 through step 4 closes the gap. Without
 that, check what step 4 copied (`-v` lists it): a media library path starts
-with the media id, and each id must still exist in the `media` table. Delete
-any file whose row is gone from the bucket.
+with the media id (`{id}/`) or, for rows whose `path_scheme` is `uuid`, with
+the media uuid. Look each directory up by `media.id` or `media.uuid`
+accordingly, and delete from the bucket only files whose row is gone.
 
 To go back, unset `MEDIA_STORAGE_DRIVER` and the `MEDIA_WEB_*` values and
 deploy; anything uploaded in the meantime has to be copied back to the volume.
+
+## Media paths
+
+Media files live under the item's random UUID, `{uuid}/{file name}`
+(`backend/app/Support/Media/UuidPathGenerator.php`), so a public URL can't be
+found by counting ids. Each row records its scheme in the `path_scheme` custom
+property: rows from before the change stay at `{id}/` until they are moved.
+Move them once per environment after the deploy:
+
+```bash
+docker compose exec -u www-data backend_admin php artisan media:move-to-uuid-paths --dry-run
+docker compose exec -u www-data backend_admin php artisan media:move-to-uuid-paths
+```
+
+It copies each item (original, conversions, responsive images), checks sizes,
+marks the row, then deletes the old directory. Old public URLs, including
+images hot-linked from outside, stop working for new requests at that point;
+that is the intent. Browsers and the PWA may keep showing a copy they cached
+before (the media host allows 30 days). Re-running it is safe: it also deletes
+any old directory an interrupted or failed run left behind, and exits non-zero
+while one remains.
+
+Before running it:
+
+- let `media:make-private` finish with exit code 0 first. Each command checks
+  only the disks a row points at now, so a public `{id}/` copy left by an
+  interrupted `media:make-private` would be missed once the row moves on
+- have `MEDIA_WEB_FALLBACK` off, as for `media:make-private`: the fallback
+  would keep serving `{id}/` copies from the old local volume
+
+Afterwards, check that an old `{id}/` URL returns `404` through the public
+media endpoint.
+
+Releases before this one read only `{id}/` paths. Rolling back to one breaks
+every upload made since the deploy (new uploads go to `{uuid}/` at once) and,
+after the move, every moved item. Treat this release as roll-forward only:
+retire the previous slot, or accept that it can't be a rollback target.
 
 ## Volume safety and debugging
 

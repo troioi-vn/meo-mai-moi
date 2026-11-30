@@ -579,8 +579,9 @@ since the switch. The filtered one can still bring back a photo uploaded after
 step 2 and deleted before step 4, because its volume copy is recent. Only
 stopping uploads and deletions from step 2 through step 4 closes the gap. Without
 that, check what step 4 copied (`-v` lists it): a media library path starts
-with the media id, and each id must still exist in the `media` table. Delete
-any file whose row is gone from the bucket.
+with the media id (`{id}/`) or, for rows whose `path_scheme` is `uuid`, with
+the media uuid. Look each directory up by `media.id` or `media.uuid`
+accordingly, and delete from the bucket only files whose row is gone.
 
 To go back, unset `MEDIA_STORAGE_DRIVER` and the `MEDIA_WEB_*` values and
 deploy; anything uploaded in the meantime has to be copied back to the volume.
@@ -594,15 +595,21 @@ property: rows from before the change stay at `{id}/` until they are moved.
 Move them once per environment after the deploy:
 
 ```bash
-docker compose exec -u www-data backend php artisan media:move-to-uuid-paths --dry-run
-docker compose exec -u www-data backend php artisan media:move-to-uuid-paths
+docker compose exec -u www-data backend_admin php artisan media:move-to-uuid-paths --dry-run
+docker compose exec -u www-data backend_admin php artisan media:move-to-uuid-paths
 ```
 
 It copies each item (original, conversions, responsive images), checks sizes,
 marks the row, then deletes the old directory. Old public URLs, including
 images hot-linked from outside, stop working at that point; that is the
-intent. Re-running it is safe, and it does not matter whether it runs before
-or after `media:make-private`.
+intent. Re-running it is safe: it also deletes any old directory an
+interrupted or failed run left behind, and exits non-zero while one remains.
+It does not matter whether it runs before or after `media:make-private`.
+
+Releases before this one read only `{id}/` paths. Rolling back to one breaks
+every moved item and every upload made since, so retire the previous slot
+(or accept that it can't be a rollback target) before running the move, and
+roll forward rather than back once it has run.
 
 ## Volume safety and debugging
 

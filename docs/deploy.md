@@ -497,8 +497,9 @@ docker compose exec -u www-data backend_admin php artisan media:make-private --d
 docker compose exec -u www-data backend_admin php artisan media:make-private
 ```
 
-The command copies each item, checks sizes, switches the row, then deletes the
-public copy. Until it runs, the old public URLs keep working. Re-running it is
+Run it with `MEDIA_WEB_FALLBACK` off (see below): the fallback would keep
+serving a local copy the command can't see. The command copies each item,
+checks sizes, switches the row, then deletes the public copy. Until it runs, the old public URLs keep working. Re-running it is
 safe: it also deletes any public copy an interrupted or failed run left
 behind, and exits non-zero while one remains.
 
@@ -579,13 +580,15 @@ Moving an existing deployment:
 
 1. create the two buckets and a key with read/write on both; enable website
    access (public read) on the media bucket only
-2. note the time, then copy the volume into the media bucket, preserving paths,
-   e.g. `rclone copy /var/lib/docker/volumes/<project>_uploads_data/_data :s3:<bucket>`
+2. note the time, then copy each volume into its bucket, preserving paths:
+   `uploads_data` into the media bucket and `private_uploads_data` into the
+   private one, e.g. `rclone copy /var/lib/docker/volumes/<project>_uploads_data/_data :s3:<bucket>`
 3. set the `backend/.env` and root `.env` values above and deploy
-4. right away, copy again, but only files newer than step 2 (`rclone copy -v
-   --max-age 2h ...`, sized to cover since step 2): uploads made before the
-   switch. Until it finishes, those last uploads are `404`.
-5. verify a few `/storage/...` URLs return `200` from the bucket
+4. right away, copy both volumes again, but only files newer than step 2
+   (`rclone copy -v --max-age 2h ...`, sized to cover since step 2): uploads
+   made before the switch. Until it finishes, those last uploads are `404`.
+5. verify a few `/storage/...` URLs return `200` from the bucket, and a health
+   photo and a receipt still open in the app
 
 The age filter in step 4 narrows the gap but does not close it. An
 unrestricted second copy would bring back every file deleted from the bucket

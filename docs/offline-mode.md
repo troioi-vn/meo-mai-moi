@@ -236,7 +236,7 @@ Keep these layers separate. Do not blur them without an explicit design review.
 
 | Layer                             | Stores                                                                  | Lifetime / scope                                                | Cleared on logout / user switch   |
 | --------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------- |
-| **Workbox (service worker)**      | App shell, hashed build assets, icons, fonts, public `/storage/` images | Precache + runtime caches; not authenticated JSON               | No — public assets only           |
+| **Workbox (service worker)**      | App shell, hashed build assets, icons, fonts, public `/storage/` images | Precache + runtime caches; not authenticated JSON               | Media caches yes, with private photos; the rest no |
 | **Workbox `private-media-cache`** | Signed health photos (`/media/...`), keyed without the signature        | Network first; the cache answers only offline                   | Yes — `clearPrivateMediaCache()`  |
 | **TanStack Query persistence**    | Allowlisted authenticated API reads (pets, taxonomy, featured)          | IndexedDB `meo-query-cache`, 24h `maxAge`; mutations not stored | Yes — `clearOfflineCache()`       |
 | **Cached auth identity**          | Last known user snapshot for offline bootstrap                          | Versioned, 24h TTL                                              | Yes — `clearCachedAuthIdentity()` |

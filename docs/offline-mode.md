@@ -162,7 +162,7 @@ TanStack Query **mutations are not persisted**; durable writes live only in the 
 - **Errors thrown while offline never reach the sink.** `reportError` in
   `frontend/src/lib/error-reporter.ts` returns early when `navigator.onLine` is false, so
   `errors:report --json` shows nothing, and `RouteErrorBoundary` renders `ConnectionLostState` for
-  *any* error while offline. An offline E2E failure therefore looks like "Connection lost" in the
+  _any_ error while offline. An offline E2E failure therefore looks like "Connection lost" in the
   screenshot with no trace anywhere else. Reproduce it in a throwaway Playwright spec with
   `page.on('console', ...)` and `page.on('pageerror', ...)` listeners and read the real exception
   off the console. Chunk-load failures raised while online do reach the sink as
@@ -234,13 +234,14 @@ Prefer queued writes with honest pending state over hard failure for supported p
 
 Keep these layers separate. Do not blur them without an explicit design review.
 
-| Layer                          | Stores                                                                  | Lifetime / scope                                                | Cleared on logout / user switch   |
-| ------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------- |
-| **Workbox (service worker)**   | App shell, hashed build assets, icons, fonts, public `/storage/` images | Precache + runtime caches; not authenticated JSON               | No — public assets only           |
-| **TanStack Query persistence** | Allowlisted authenticated API reads (pets, taxonomy, featured)          | IndexedDB `meo-query-cache`, 24h `maxAge`; mutations not stored | Yes — `clearOfflineCache()`       |
-| **Cached auth identity**       | Last known user snapshot for offline bootstrap                          | Versioned, 24h TTL                                              | Yes — `clearCachedAuthIdentity()` |
-| **Media upload queue**         | Private photo blobs and upload metadata                                 | IndexedDB `meo-media-uploads`                                   | Yes — `clearMediaUploadQueue()`   |
-| **Operation queue**            | Durable domain write operations                                         | IndexedDB `meo-offline-operations`, not localStorage            | Yes — `clearOperations()`         |
+| Layer                             | Stores                                                                  | Lifetime / scope                                                | Cleared on logout / user switch   |
+| --------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------- |
+| **Workbox (service worker)**      | App shell, hashed build assets, icons, fonts, public `/storage/` images | Precache + runtime caches; not authenticated JSON               | Media caches yes, with private photos; the rest no |
+| **Workbox `private-media-cache`** | Signed health photos (`/media/...`), keyed without the signature        | Network first; the cache answers only offline                   | Yes — `clearPrivateMediaCache()`  |
+| **TanStack Query persistence**    | Allowlisted authenticated API reads (pets, taxonomy, featured)          | IndexedDB `meo-query-cache`, 24h `maxAge`; mutations not stored | Yes — `clearOfflineCache()`       |
+| **Cached auth identity**          | Last known user snapshot for offline bootstrap                          | Versioned, 24h TTL                                              | Yes — `clearCachedAuthIdentity()` |
+| **Media upload queue**            | Private photo blobs and upload metadata                                 | IndexedDB `meo-media-uploads`                                   | Yes — `clearMediaUploadQueue()`   |
+| **Operation queue**               | Durable domain write operations                                         | IndexedDB `meo-offline-operations`, not localStorage            | Yes — `clearOperations()`         |
 
 Private cleanup is centralized in `frontend/src/lib/authenticated-offline-cleanup.ts`.
 

@@ -35,6 +35,7 @@ x-backend-common: &backend-common
   volumes:
     - ./backend/.env:/var/www/.env:ro
     - uploads_data:/var/www/storage/app/public
+    - private_uploads_data:/var/www/storage/app/private
     - logs_data:/var/www/storage/logs
     - ./docs/.vitepress/dist:/var/www/public/docs:ro
     - ./backend/certs:/etc/nginx/certs:ro
@@ -84,6 +85,7 @@ services:
     volumes:
       - ./backend/.env:/var/www/.env:ro
       - uploads_data:/var/www/storage/app/public
+      - private_uploads_data:/var/www/storage/app/private
       - logs_data:/var/www/storage/logs
       - ./docs/.vitepress/dist:/var/www/public/docs:ro
       - ./backend/certs:/etc/nginx/certs:ro
@@ -165,6 +167,7 @@ services:
     volumes:
       - ./backend/.env:/var/www/.env:ro
       - e2e_uploads_data:/var/www/storage/app/public
+      - e2e_private_uploads_data:/var/www/storage/app/private
       - e2e_logs_data:/var/www/storage/logs
       - ./docs/.vitepress/dist:/var/www/public/docs:ro
       - ./backend/certs:/etc/nginx/certs:ro
@@ -256,8 +259,10 @@ services:
 volumes:
   pgdata:
   uploads_data:
+  private_uploads_data:
   logs_data:
   e2e_uploads_data:
+  e2e_private_uploads_data:
   e2e_logs_data:
 
 networks:

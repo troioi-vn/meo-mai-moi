@@ -459,6 +459,7 @@ export default defineConfig({
           /^\/demo\/login(?:\/|$)/,
           /^\/sanctum\//,
           /^\/storage\//,
+          /^\/media\//,
           /^\/admin(?:\/|$)/,
           /^\/livewire\//,
           // Server entries from notification emails must reach Laravel, not the SPA shell.
@@ -492,13 +493,44 @@ export default defineConfig({
             },
           },
           {
+            // Private health media: signed /media/{uuid}/{expires}/{signature}/ links.
+            // Online, the server checks every link; the cache only answers when the
+            // network is gone. Keyed without the signature so a photo seen once
+            // stays viewable offline after its link expires; cleared on logout
+            // (src/lib/private-media-cache.ts, which holds the same pattern:
+            // Workbox serializes this function).
+            urlPattern: ({ url }) => url.pathname.startsWith('/media/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'private-media-cache',
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async ({ request }) => {
+                    const url = new URL(typeof request === 'string' ? request : request.url)
+                    url.pathname = url.pathname.replace(
+                      /^\/media\/([^/]+)\/\d+\/[0-9a-f]{64}\//,
+                      '/media/$1/'
+                    )
+                    url.search = ''
+                    return url.href
+                  },
+                },
+              ],
+            },
+          },
+          {
             // Uploads: /storage/ on the app host, or the media host
             // (storage.<domain>, MEDIA_PUBLIC_URL) once they have their own.
             urlPattern: ({ url }) =>
               url.pathname.startsWith('/storage/') || url.hostname.startsWith('storage.'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'media-cache',
+              // v2: the old cache may hold health photos from before they went
+              // private; it is no longer read. Both go on logout
+              // (src/lib/private-media-cache.ts).
+              cacheName: 'media-cache-v2',
               expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },
             },

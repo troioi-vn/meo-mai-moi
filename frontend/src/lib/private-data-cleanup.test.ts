@@ -131,3 +131,17 @@ describe('authenticated private-data cleanup', () => {
     expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:user-a-preview')
   })
 })
+
+describe('private health media on logout', () => {
+  it('drops the signed-photo cache with the rest of the private state', async () => {
+    const remove = vi.fn().mockResolvedValue(true)
+    vi.stubGlobal('caches', { delete: remove })
+    try {
+      await clearAuthenticatedOfflineData()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    expect(remove).toHaveBeenCalledWith('private-media-cache')
+  })
+})

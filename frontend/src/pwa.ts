@@ -96,7 +96,7 @@ export function triggerAppUpdate() {
  * makes Workbox's precache strategy fall through to the network instead, so
  * recovery no longer depends on how quickly the browser releases the worker.
  *
- * Only the Workbox precache goes. `media-cache` and `image-cache` hold user
+ * Only the Workbox precache goes. `media-cache-v2` and `image-cache` hold user
  * photos that are still valid and expensive to fetch again, and hashed entries
  * in `build-asset-cache` can never be stale because a new build renames them.
  *

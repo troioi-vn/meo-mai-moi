@@ -1,5 +1,6 @@
 import { clearCachedAuthIdentity } from '@/lib/auth-identity-cache'
 import { clearMediaUploadQueue } from '@/lib/media-upload-queue'
+import { clearPrivateMediaCache } from '@/lib/private-media-cache'
 import { clearOfflineCache } from '@/lib/query-cache'
 import { clearOperations } from '@/offline/operations'
 
@@ -11,5 +12,6 @@ export async function clearAuthenticatedOfflineData(): Promise<void> {
   await clearOfflineCache()
   await clearMediaUploadQueue()
   await clearOperations()
+  await clearPrivateMediaCache()
   clearCachedAuthIdentity()
 }

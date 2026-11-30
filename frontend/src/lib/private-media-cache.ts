@@ -8,6 +8,13 @@
  */
 export const PRIVATE_MEDIA_CACHE_NAME = 'private-media-cache'
 
+/**
+ * The public media cache from before health photos went private. It may still
+ * hold some, under their old unsigned URLs; the worker reads `media-cache-v2`
+ * now, so this one only needs deleting.
+ */
+export const LEGACY_MEDIA_CACHE_NAME = 'media-cache'
+
 const SIGNED_SEGMENTS = /^\/media\/([^/]+)\/\d+\/[0-9a-f]{64}\//
 
 export function privateMediaCacheKey(href: string): string {
@@ -22,7 +29,10 @@ export async function clearPrivateMediaCache(): Promise<void> {
     return
   }
   try {
-    await caches.delete(PRIVATE_MEDIA_CACHE_NAME)
+    await Promise.all([
+      caches.delete(PRIVATE_MEDIA_CACHE_NAME),
+      caches.delete(LEGACY_MEDIA_CACHE_NAME),
+    ])
   } catch (error: unknown) {
     console.warn('[PWA] Could not clear private media', error)
   }

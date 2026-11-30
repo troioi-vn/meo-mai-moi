@@ -9,6 +9,7 @@ use App\Models\Pet;
 use App\Models\VaccinationRecord;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 
 /**
  * Media only the people who may see its record should open.
@@ -82,6 +83,45 @@ final class PrivateMedia
         $signature = self::signature((string) $media->uuid, $expires);
 
         return url("/media/{$media->uuid}/{$expires}/{$signature}/".ltrim($relativePath, '/'));
+    }
+
+    /**
+     * The disk and path of one file of a private media item: its original,
+     * a generated conversion, or a responsive image. Anything else, including
+     * any `..`, is null.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public static function file(string $uuid, string $path): ?array
+    {
+        $media = Media::query()->where('uuid', $uuid)->first();
+        if ($media === null || ! self::isServedPrivately($media)) {
+            return null;
+        }
+
+        $generator = PathGeneratorFactory::create($media);
+        $requested = $generator->getPath($media).$path;
+        if ($requested === $media->getPathRelativeToRoot()) {
+            return [$media->disk, $requested];
+        }
+
+        $conversionsDisk = $media->conversions_disk ?: $media->disk;
+        foreach (array_keys(array_filter($media->generated_conversions ?? [])) as $conversion) {
+            if ($requested === $media->getPathRelativeToRoot((string) $conversion)) {
+                return [$conversionsDisk, $requested];
+            }
+        }
+
+        $responsiveDirectory = $generator->getPathForResponsiveImages($media);
+        foreach ($media->responsive_images ?? [] as $set) {
+            foreach ($set['urls'] ?? [] as $fileName) {
+                if ($requested === $responsiveDirectory.$fileName) {
+                    return [$conversionsDisk, $requested];
+                }
+            }
+        }
+
+        return null;
     }
 
     private static function key(): string

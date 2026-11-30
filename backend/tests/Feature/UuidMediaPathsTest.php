@@ -9,6 +9,7 @@ use App\Models\Pet;
 use App\Models\PetType;
 use App\Models\User;
 use App\Support\Media\UuidPathGenerator;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -27,9 +28,10 @@ class UuidMediaPathsTest extends TestCase
         parent::setUp();
         Storage::fake('public');
         Storage::fake('private');
+        $this->seed(PetTypeSeeder::class);
         $this->pet = Pet::factory()->create([
             'created_by' => User::factory()->create()->id,
-            'pet_type_id' => PetType::factory()->create(['slug' => 'cat'])->id,
+            'pet_type_id' => PetType::query()->where('slug', 'cat')->value('id'),
             'country' => 'VN',
         ]);
     }
@@ -89,6 +91,18 @@ class UuidMediaPathsTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles((string) $media->id));
 
         $this->artisan('media:move-to-uuid-paths')->expectsOutputToContain('Moved 0 item(s)')->assertSuccessful();
+    }
+
+    public function test_a_rerun_deletes_an_old_directory_an_interrupted_run_left_behind(): void
+    {
+        $media = $this->addPhoto('cat.png');
+        // As if a run marked the row and died before deleting {id}/.
+        Storage::disk('public')->put("{$media->id}/cat.png", $this->png());
+
+        $this->artisan('media:move-to-uuid-paths')->expectsOutputToContain('Moved 0 item(s), cleaned up 1')->assertSuccessful();
+
+        $this->assertSame([], Storage::disk('public')->allFiles((string) $media->id));
+        Storage::disk('public')->assertExists("{$media->uuid}/cat.png");
     }
 
     public function test_the_command_leaves_new_media_alone(): void

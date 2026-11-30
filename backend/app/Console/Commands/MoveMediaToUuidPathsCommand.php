@@ -13,7 +13,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * Moves files written before UuidPathGenerator from {id}/ to {uuid}/ on their
  * own disks. Each item is copied and checked by size, the row is marked, and
  * only then is the old directory deleted: until that delete, the old
- * guessable URL keeps working. Safe to re-run.
+ * guessable URL keeps working. A re-run retries any old directory a crashed
+ * or failed run left behind, so it is safe to repeat.
  */
 class MoveMediaToUuidPathsCommand extends Command
 {
@@ -25,12 +26,10 @@ class MoveMediaToUuidPathsCommand extends Command
     {
         $dryRun = (bool) $this->option('dry-run');
         $moved = 0;
+        $cleaned = 0;
         $failed = 0;
 
-        $candidates = Media::query()->orderBy('id')->get()
-            ->reject(fn (Media $media): bool => UuidPathGenerator::usesUuid($media));
-
-        foreach ($candidates as $media) {
+        foreach (Media::query()->orderBy('id')->get() as $media) {
             if (blank($media->uuid)) {
                 $this->error("#{$media->id}: no uuid; left in place");
                 $failed++;
@@ -38,7 +37,10 @@ class MoveMediaToUuidPathsCommand extends Command
                 continue;
             }
 
-            $from = $paths->getPath($media);
+            $needsMove = ! UuidPathGenerator::usesUuid($media);
+            $legacy = clone $media;
+            $legacy->forgetCustomProperty(UuidPathGenerator::PROPERTY);
+            $from = $paths->getPath($legacy);
             $marked = clone $media;
             $marked->setCustomProperty(UuidPathGenerator::PROPERTY, UuidPathGenerator::UUID);
             $to = $paths->getPath($marked);
@@ -50,40 +52,78 @@ class MoveMediaToUuidPathsCommand extends Command
                     $files[] = [$disk, $file];
                 }
             }
-            $this->line(sprintf('#%d %s/%s: %d file(s), %s -> %s', $media->id, class_basename($media->model_type), $media->collection_name, count($files), $from, $to));
+            if (! $needsMove && $files === []) {
+                continue;
+            }
+            $this->line(sprintf(
+                '#%d %s/%s: %d file(s), %s -> %s%s',
+                $media->id,
+                class_basename($media->model_type),
+                $media->collection_name,
+                count($files),
+                $from,
+                $to,
+                $needsMove ? '' : ' (already moved; old directory left behind)',
+            ));
 
             if ($dryRun) {
                 continue;
             }
 
-            foreach ($files as [$disk, $file]) {
-                $storage = Storage::disk($disk);
-                $target = $to.substr($file, strlen($from));
-                $stream = $storage->readStream($file);
-                $storage->writeStream($target, $stream);
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
-                if ($storage->size($target) !== $storage->size($file)) {
-                    $this->error("#{$media->id}: copy of {$file} does not match; left at {$from}");
+            if ($needsMove) {
+                if (! $this->copy($media->id, $files, $from, $to)) {
                     $failed++;
 
-                    continue 2;
+                    continue;
                 }
+                $media->setCustomProperty(UuidPathGenerator::PROPERTY, UuidPathGenerator::UUID);
+                $media->saveQuietly();
             }
 
-            $media->setCustomProperty(UuidPathGenerator::PROPERTY, UuidPathGenerator::UUID);
-            $media->saveQuietly();
+            $left = 0;
             foreach ($disks as $disk) {
                 Storage::disk($disk)->deleteDirectory($from);
+                $left += count(Storage::disk($disk)->allFiles($from));
             }
-            $moved++;
+            if ($left > 0) {
+                $this->error("#{$media->id}: could not delete {$from}; re-run to retry");
+                $failed++;
+
+                continue;
+            }
+            $needsMove ? $moved++ : $cleaned++;
         }
 
         $this->info($dryRun
-            ? sprintf('Dry run: %d item(s) would move.', $candidates->count())
-            : sprintf('Moved %d item(s), %d failed.', $moved, $failed));
+            ? 'Dry run: nothing changed.'
+            : sprintf('Moved %d item(s), cleaned up %d, %d failed.', $moved, $cleaned, $failed));
 
         return $failed === 0 ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * Copies every file and checks it by size, overwriting whatever an earlier
+     * failed attempt left at the target.
+     *
+     * @param  list<array{0: string, 1: string}>  $files
+     */
+    private function copy(int $mediaId, array $files, string $from, string $to): bool
+    {
+        foreach ($files as [$disk, $file]) {
+            $storage = Storage::disk($disk);
+            $target = $to.substr($file, strlen($from));
+            $stream = $storage->readStream($file);
+            $storage->writeStream($target, $stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            if ($storage->size($target) !== $storage->size($file)) {
+                $this->error("#{$mediaId}: copy of {$file} does not match; left at {$from}");
+
+                return false;
+            }
+        }
+
+        return true;
     }
 }

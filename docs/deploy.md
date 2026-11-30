@@ -511,9 +511,11 @@ also needs a live message that still holds the key, so deleting a message ends
 its links at the server; a viewer who already loaded the image can keep it in
 their browser cache until the link expires (an hour at most), and offline in
 the PWA until they sign out. Moderators can still download the image of a
-deleted message from the admin panel's chat messages list. The chat refreshes
-expired links by itself when an image fails to load. Move older images once per environment,
-with the same retry rules as above:
+deleted message from the admin panel's chat messages list. When an image fails
+to load, the chat refetches its recent messages (up to 1,000) and swaps in fresh
+links; an older image needs the chat reopened. Move older images once per environment,
+with the same retry rules and the same prerequisite as above (`MEDIA_WEB_FALLBACK`
+off), then check that a moved `/storage/chat-images/...` URL returns `404`:
 
 ```bash
 docker compose exec -u www-data backend_admin php artisan chat-images:make-private --dry-run

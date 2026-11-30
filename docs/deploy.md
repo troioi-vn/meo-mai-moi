@@ -604,15 +604,27 @@ docker compose exec -u www-data backend_admin php artisan media:move-to-uuid-pat
 
 It copies each item (original, conversions, responsive images), checks sizes,
 marks the row, then deletes the old directory. Old public URLs, including
-images hot-linked from outside, stop working at that point; that is the
-intent. Re-running it is safe: it also deletes any old directory an
-interrupted or failed run left behind, and exits non-zero while one remains.
-It does not matter whether it runs before or after `media:make-private`.
+images hot-linked from outside, stop working for new requests at that point;
+that is the intent. Browsers and the PWA may keep showing a copy they cached
+before (the media host allows 30 days). Re-running it is safe: it also deletes
+any old directory an interrupted or failed run left behind, and exits non-zero
+while one remains.
+
+Before running it:
+
+- let `media:make-private` finish with exit code 0 first. Each command checks
+  only the disks a row points at now, so a public `{id}/` copy left by an
+  interrupted `media:make-private` would be missed once the row moves on
+- have `MEDIA_WEB_FALLBACK` off, as for `media:make-private`: the fallback
+  would keep serving `{id}/` copies from the old local volume
+
+Afterwards, check that an old `{id}/` URL returns `404` through the public
+media endpoint.
 
 Releases before this one read only `{id}/` paths. Rolling back to one breaks
-every moved item and every upload made since, so retire the previous slot
-(or accept that it can't be a rollback target) before running the move, and
-roll forward rather than back once it has run.
+every upload made since the deploy (new uploads go to `{uuid}/` at once) and,
+after the move, every moved item. Treat this release as roll-forward only:
+retire the previous slot, or accept that it can't be a rollback target.
 
 ## Volume safety and debugging
 

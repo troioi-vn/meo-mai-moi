@@ -84,6 +84,9 @@ class PrivateHealthMediaTest extends TestCase
         $this->get($prefix.'secret.txt')->assertNotFound();
         $this->get($prefix.'..%2F..%2F.env')->assertNotFound();
         $this->get($prefix.'conversions/'.rawurlencode('missing-thumb.jpg'))->assertNotFound();
+
+        Storage::disk('private')->delete($media->getPathRelativeToRoot());
+        $this->get($url)->assertNotFound();
     }
 
     public function test_only_people_who_may_see_the_record_get_a_fresh_link(): void

@@ -26,7 +26,7 @@ class ShowPrivateMediaController extends Controller
         }
 
         $resolved = PrivateMedia::file($uuid, $path);
-        if ($resolved === null) {
+        if ($resolved === null || ! Storage::disk($resolved[0])->exists($resolved[1])) {
             return response('', 404, ['Cache-Control' => 'no-store']);
         }
         [$disk, $file] = $resolved;

@@ -252,14 +252,14 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
             </div>
 
             <div className="space-y-2">
-              <Label>{t('form.timezone')}</Label>
+              <Label htmlFor="habit-timezone">{t('form.timezone')}</Label>
               <Select
                 value={form.timezone}
                 onValueChange={(value) => {
                   setForm((prev) => ({ ...prev, timezone: value }))
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger id="habit-timezone">
                   <SelectValue placeholder={t('form.timezonePlaceholder')} />
                 </SelectTrigger>
                 <SelectContent className="max-h-80">

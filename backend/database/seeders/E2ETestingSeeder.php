@@ -28,6 +28,7 @@ class E2ETestingSeeder extends Seeder
             DemoPetsSeeder::class,
             DemoPlacementSeeder::class,
             DemoLedgerSeeder::class,
+            DemoHabitSeeder::class,
         ]);
 
         // Which mailer gets activated depends on which stack is being seeded.

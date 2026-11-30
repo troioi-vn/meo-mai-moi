@@ -280,7 +280,7 @@ test.describe('Offline Mode', () => {
 
     await emulateOffline(page)
 
-    await page.getByRole('button', { name: 'Track activity', exact: true }).click()
+    await page.getByRole('button', { name: 'Log today', exact: true }).click()
     const dayDialog = habitDialog(page)
     const daySwitch = dayDialog.getByRole('switch').first()
     await expect(daySwitch).toBeVisible({ timeout: 10000 })
@@ -303,7 +303,7 @@ test.describe('Offline Mode', () => {
       timeout: 10000,
     })
 
-    await page.getByRole('button', { name: 'Track activity', exact: true }).click()
+    await page.getByRole('button', { name: 'Log today', exact: true }).click()
     const reloadedDayDialog = habitDialog(page)
     await expect(reloadedDayDialog.getByRole('switch').first()).toHaveAttribute(
       'aria-checked',

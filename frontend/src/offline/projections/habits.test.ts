@@ -80,4 +80,25 @@ describe('projectHabitHeatmapDays', () => {
       },
     ])
   })
+
+  it('counts only Yes pets against the visible pet total', () => {
+    const projected = projectHabitHeatmapDays(
+      [{ date: '2026-04-11', entry_count: 0, display_value: null, visible_pet_count: 3 }],
+      [
+        dayOperation('2026-04-11', [
+          { pet_id: 1, value_int: 1 },
+          { pet_id: 2, value_int: 1 },
+          { pet_id: 3, value_int: 0 },
+        ]),
+      ],
+      habit
+    )
+
+    expect(projected[0]).toMatchObject({
+      entry_count: 3,
+      display_value: 2,
+      normalized_intensity: 2 / 3,
+      visible_pet_count: 3,
+    })
+  })
 })

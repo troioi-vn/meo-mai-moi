@@ -16,7 +16,7 @@
     "title": "Xóa thói quen?",
     "description": "Bạn có chắc muốn xóa thói quen này không? Hành động này không thể hoàn tác."
   },
-  "logSelectedDay": "Theo dõi hoạt động",
+  "logSelectedDay": "Ghi hôm nay",
   "noCurrentPets": "Không có thú cưng hiện tại để theo dõi.",
   "types": {
     "yes_no": "Có / Không",
@@ -78,20 +78,20 @@
     "yesterday": "hôm qua",
     "daysAgo": "{{count}} ngày trước",
     "never": "chưa bao giờ",
-    "noData": "Không có mục nào trong khoảng này."
+    "noData": "Không có mục nào trong khoảng này.",
+    "weekOf": "Tuần từ {{date}}"
   },
   "grid": {
     "description": "Mỗi ô vuông là một ngày. Bấm vào ngày để xem hoặc cập nhật bản ghi.",
-    "emptyDay": "Không có bản ghi"
+    "emptyDay": "Không có bản ghi",
+    "petsDone": "{{count}}/{{total}} thú cưng"
   },
   "list": {
     "scaleValue": "điểm"
   },
   "dayDialog": {
     "title": "{{date}}",
-    "description": "Đặt một giá trị cho mỗi thú cưng vào ngày này.",
     "unset": "Chưa đặt",
-    "no": "Không",
     "yes": "Có",
     "save": "Lưu ngày",
     "unsavedChangesTitle": "Lưu điểm trước khi đóng?",
@@ -99,7 +99,11 @@
     "saveBeforeClosing": "Lưu và đóng",
     "closeWithoutSaving": "Đóng mà không lưu",
     "saving": "Đang lưu...",
-    "historicalPet": "Bản ghi lịch sử cho thú cưng không còn nằm trong danh sách hiện tại của thói quen."
+    "historicalPet": "Bản ghi lịch sử cho thú cưng không còn nằm trong danh sách hiện tại của thói quen.",
+    "allPets": "Tất cả thú cưng",
+    "yesterday": "hôm qua {{value}}",
+    "yesterdayDone": "hôm qua đã làm",
+    "copyYesterday": "Giống hôm qua"
   },
   "messages": {
     "created": "Đã tạo thói quen.",

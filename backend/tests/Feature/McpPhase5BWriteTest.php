@@ -57,13 +57,13 @@ class McpPhase5BWriteTest extends TestCase
 
         $medical = MedicalRecord::query()->create([
             'pet_id' => $pet->id,
-            'record_type' => 'Test Result',
+            'record_type' => " Test Result\u{00A0}",
             'description' => 'Disposable record',
             'record_date' => '2026-07-19',
         ]);
         $medicalPayload = [
             'base_version' => $medical->updated_at?->toISOString(),
-            'expected_record_type' => ' test result',
+            'expected_record_type' => 'test result',
             'expected_record_date' => '2026-07-19',
         ];
         $this->withToken($token)

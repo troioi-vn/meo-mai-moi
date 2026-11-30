@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Media;
 
-use App\Enums\ChatMessageType;
 use App\Http\Controllers\Controller;
-use App\Models\ChatMessage;
 use App\Support\Media\PrivateChatImage;
 use App\Support\Media\PrivateMedia;
 use Illuminate\Support\Facades\Storage;
@@ -30,13 +28,8 @@ class ShowPrivateChatImageController extends Controller
             return response('', 403, ['Cache-Control' => 'no-store']);
         }
 
-        $key = PrivateChatImage::key($chatId, $file);
-        $live = ChatMessage::query()
-            ->where('chat_id', $chatId)
-            ->where('type', ChatMessageType::IMAGE)
-            ->where('content', $key)
-            ->exists();
-        if (! $live || ! Storage::disk(PrivateMedia::DISK)->exists($key)) {
+        $key = PrivateChatImage::liveKey($chatId, $file);
+        if ($key === null || ! Storage::disk(PrivateMedia::DISK)->exists($key)) {
             return response('', 404, ['Cache-Control' => 'no-store']);
         }
 

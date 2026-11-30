@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support\Media;
 
+use App\Enums\ChatMessageType;
+use App\Models\ChatMessage;
+
 /**
  * Chat images are plain files, not media-library items. A message stores the
  * storage key, `chat-images/{chatId}/{uuid}.jpg`, on the private disk, and
@@ -59,5 +62,21 @@ final class PrivateChatImage
         $signature = PrivateMedia::signature(self::scope((int) $chatId, $file), $expires);
 
         return url("/media/chat-{$chatId}/{$expires}/{$signature}/{$file}");
+    }
+
+    /**
+     * The key of a live image message in this chat, or null. Deleting the
+     * message is what ends its links.
+     */
+    public static function liveKey(int $chatId, string $file): ?string
+    {
+        $key = self::key($chatId, $file);
+        $live = ChatMessage::query()
+            ->where('chat_id', $chatId)
+            ->where('type', ChatMessageType::IMAGE)
+            ->where('content', $key)
+            ->exists();
+
+        return $live ? $key : null;
     }
 }

@@ -132,7 +132,7 @@ class PrivateChatImagesTest extends TestCase
         $this->artisan('chat-images:make-private', ['--dry-run' => true])->assertSuccessful();
         $this->assertSame("/storage/{$key}", $old->fresh()->content);
 
-        $this->artisan('chat-images:make-private')->expectsOutputToContain('Moved 2 message(s), 0 failed')->assertSuccessful();
+        $this->artisan('chat-images:make-private')->expectsOutputToContain('Moved 2 message(s), cleaned up 0, 0 failed')->assertSuccessful();
 
         $this->assertSame($key, $old->fresh()->content);
         $this->assertTrue(PrivateChatImage::isKey((string) ChatMessage::withTrashed()->find($hosted->id)?->content));
@@ -140,7 +140,36 @@ class PrivateChatImagesTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles());
         $this->get(PrivateChatImage::displayUrl($key))->assertOk();
 
-        $this->artisan('chat-images:make-private')->expectsOutputToContain('Moved 0 message(s)')->assertSuccessful();
+        $this->artisan('chat-images:make-private')->expectsOutputToContain('Moved 0 message(s), cleaned up 0')->assertSuccessful();
+    }
+
+    public function test_a_rerun_replaces_a_bad_copy_and_retries_a_leftover_public_file(): void
+    {
+        $file = '22222222-2222-4333-8444-555555555555.jpg';
+        $key = PrivateChatImage::key($this->chat->id, $file);
+        Storage::disk('public')->put($key, 'good-jpeg');
+        Storage::disk('private')->put($key, 'bad');
+        $legacy = ChatMessage::query()->create([
+            'chat_id' => $this->chat->id,
+            'sender_id' => $this->sender->id,
+            'type' => ChatMessageType::IMAGE,
+            'content' => "/storage/{$key}",
+        ]);
+        $leftKey = PrivateChatImage::key($this->chat->id, '33333333-2222-4333-8444-555555555555.jpg');
+        Storage::disk('public')->put($leftKey, 'left-jpeg');
+        Storage::disk('private')->put($leftKey, 'left-jpeg');
+        ChatMessage::query()->create([
+            'chat_id' => $this->chat->id,
+            'sender_id' => $this->sender->id,
+            'type' => ChatMessageType::IMAGE,
+            'content' => $leftKey,
+        ]);
+
+        $this->artisan('chat-images:make-private')->expectsOutputToContain('Moved 1 message(s), cleaned up 1, 0 failed')->assertSuccessful();
+
+        $this->assertSame($key, $legacy->fresh()->content);
+        $this->assertSame('good-jpeg', Storage::disk('private')->get($key));
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_the_command_leaves_a_foreign_path_alone(): void

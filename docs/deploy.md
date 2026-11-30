@@ -507,13 +507,14 @@ Chat images work the same way, one link per image:
 key `chat-images/{chatId}/{uuid}.jpg` and the API signs it when it serializes
 the message (`ChatMessage::displayContent()`, never the raw column). A link
 also needs a live message that still holds the key, so deleting a message ends
-its links. Move older images once per environment:
+its links; moderators can still download the image of a deleted message from
+the admin panel's chat messages list. Move older images once per environment,
+with the same retry rules as above:
 
 ```bash
-docker compose exec -u www-data backend php artisan chat-images:make-private --dry-run
-docker compose exec -u www-data backend php artisan chat-images:make-private
+docker compose exec -u www-data backend_admin php artisan chat-images:make-private --dry-run
+docker compose exec -u www-data backend_admin php artisan chat-images:make-private
 ```
-
 
 ## Media storage on S3
 

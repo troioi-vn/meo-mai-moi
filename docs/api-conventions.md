@@ -156,7 +156,7 @@ The API client is regenerated automatically during deployment:
 
 1. **Docker Build**: The Dockerfile runs the frontend build path, which includes `vp run api:generate` before building the frontend assets.
 2. **Deploy Script**: `utils/deploy.sh` includes a pre-build check that runs `vp run api:generate` to catch OpenAPI spec drift early.
-3. **Local Check**: Run `vp run api:check` to verify generated code matches the committed OpenAPI spec.
+3. **Local Check**: Run `vp run api:check` from the repo root. It regenerates the OpenAPI spec (which is gitignored), confirms it is non-empty, regenerates the client, and runs `vp check`, so it fails when a backend change breaks a frontend call site.
 
 ### Exceptions (Manual API Calls)
 

@@ -16,6 +16,16 @@ Our e2e testing setup uses:
 
 ## Quick Start
 
+Before the first run:
+
+1. Generate the local certificates once with `./utils/generate-dev-certs.sh`. The runner waits for `https://localhost`.
+2. Opt in to reseeding in `backend/.env`: `DEMO_RESEED_ALLOWED=true` and `DEMO_RESEED_EXPECTED_DATABASE` set to your `DB_DATABASE`. Without both, `demo:reseed` refuses.
+3. Run `vp run e2e --initialize` once. The database has no demo sentinel yet, and this run writes it.
+
+::: danger Reseeding wipes your local database
+Every reseed runs `migrate:fresh` on the database the backend points at, which is your local dev database. Anything you created there by hand is gone. To keep it, run `vp run e2e --no-reseed` against data that is already seeded.
+:::
+
 ```bash
 # Run e2e tests with environment setup and fresh seeded data
 cd frontend && vp run e2e

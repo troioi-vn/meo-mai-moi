@@ -49,7 +49,7 @@ The system supports five distinct relationship types. Access decisions are centr
 - **Capabilities**:
   - Edit pet information
   - Update health records
-  - Manage placement requests
+  - Cannot manage placement requests (owners and group members only)
   - Cannot transfer ownership
   - Cannot manage other relationships
 
@@ -315,7 +315,7 @@ See also Groups collaboration: pets may belong to multiple Groups or none; Group
 
 ### Relationship management endpoints
 
-Sharing is managed through `/api/pets/{pet}/users` and resource invitations; the full list is under [API endpoints](#api-endpoints). Request body for adding a user directly:
+Sharing is managed through `/api/pets/{pet}/users` and resource invitations; the full list is under [API endpoints](#api-endpoints). Adding a user directly works only for a suggested collaborator: take the ID from `GET /api/pets/{pet}/relationship-suggestions`. Any other user ID returns `422`, so invite everyone else through a resource invitation. Request body:
 
 ```jsonc
 // POST /api/pets/{pet}/users

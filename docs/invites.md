@@ -244,11 +244,17 @@ if ($isInviteOnlyEnabled) {
     $validationRules['invitation_code'] = ['required', 'string'];
 }
 
-// A code that is present must also be valid
-$invitation = $this->invitationService->validateInvitationCode($input['invitation_code']);
+// A code that is present is looked up; invite-only mode rejects an invalid one
+if (isset($input['invitation_code'])) {
+    $invitation = $this->invitationService->validateInvitationCode($input['invitation_code']);
+
+    if ($isInviteOnlyEnabled && ! $invitation) {
+        throw ValidationException::withMessages([...]);
+    }
+}
 ```
 
-A present code is validated even with invite-only mode off, and an invitation sent to an email address can only be claimed by that address through password sign-up (Google and Telegram sign-up stay unbound, since their emails can differ).
+With invite-only mode off, an invalid or expired code is ignored and registration goes ahead. A valid invitation sent to an email address can still only be claimed by that address through password sign-up, in either mode (Google and Telegram sign-up stay unbound, since their emails can differ).
 
 ### Frontend Registration Detection
 

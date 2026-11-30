@@ -266,9 +266,13 @@ vp run e2e:ui          # interactive UI against an already prepared stack
 vp run e2e:report      # open the last HTML report
 ```
 
-The setup-backed `e2e` command is the safe default. Both `e2e:direct` and `e2e:ui`
-skip service startup and database seeding, so use them only after the Docker app
-stack and MailHog are ready.
+The setup-backed `e2e` command is the most complete run, but it reseeds by
+default, and reseeding runs `migrate:fresh` on your local dev database. Pass
+`--no-reseed` to keep your data. The first run needs certificates, an explicit
+reseed opt-in in `backend/.env`, and `--initialize`; see the
+[E2E testing guide](./e2e-testing-guide.md#quick-start). Both `e2e:direct` and
+`e2e:ui` skip service startup and database seeding, so use them only after the
+Docker app stack and MailHog are ready.
 
 Important when debugging against `http://localhost:8000`: Playwright is exercising the Docker-served app, not a live Vite dev server. The image bakes in both the compiled frontend and the PHP source, so after any code change, frontend or backend, redeploy before rerunning Playwright:
 

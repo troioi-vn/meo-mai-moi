@@ -377,7 +377,7 @@ Notes:
 
 `./utils/deploy.sh` deploys the working tree as it is checked out. It does not fetch, pull, or switch branches, so check out the branch you mean to ship first.
 
-The CI entrypoints add a guard: `deploy-ci-dev-ab.sh` refuses to run unless the commit's branch is `dev`, and `deploy-ci-prod-ab.sh` unless it is `main`. Override the expected branch with `MEO_CI_EXPECT_BRANCH`. They read the branch from Woodpecker (`CI_COMMIT_BRANCH`) and fall back to the checked-out branch.
+The CI entrypoints add a guard: `deploy-ci-dev-ab.sh` refuses to run unless the commit's branch is `dev`, and `deploy-ci-prod-ab.sh` unless it is `main`. Override the expected branch with `MEO_CI_EXPECT_BRANCH`. They read the branch from Woodpecker (`CI_COMMIT_BRANCH`) and fall back to the checked-out branch. If neither is available (no CI variables and a detached HEAD), the guard has nothing to compare and the deploy proceeds.
 
 ## Webhook / CI automation
 

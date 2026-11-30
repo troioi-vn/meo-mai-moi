@@ -29,9 +29,9 @@ The application uses a flexible relationship system to manage connections betwee
 
 - `user_id`: Foreign key to users table
 - `pet_id`: Foreign key to pets table
-- `relationship_type`: Enum (owner, foster, editor, viewer)
-- `start_date`: When relationship began
-- `end_date`: When relationship ended (null = active)
+- `relationship_type`: Enum (owner, foster, sitter, editor, viewer)
+- `start_at`: When relationship began
+- `end_at`: When relationship ended (null = active)
 - `created_by`: User who created this relationship
 
 **Relationship Types**:

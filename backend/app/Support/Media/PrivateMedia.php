@@ -59,15 +59,19 @@ final class PrivateMedia
         return intdiv($now, self::WINDOW_SECONDS) * self::WINDOW_SECONDS + self::LIFETIME_SECONDS;
     }
 
-    public static function signature(string $uuid, int $expires): string
+    /**
+     * @param  string  $scope  what the link opens: a media uuid (all of that
+     *                         item's files) or `chat-{id}/{file}` (one chat image)
+     */
+    public static function signature(string $scope, int $expires): string
     {
-        return hash_hmac('sha256', "private-media|{$uuid}|{$expires}", self::key());
+        return hash_hmac('sha256', "private-media|{$scope}|{$expires}", self::key());
     }
 
-    public static function hasValidSignature(string $uuid, int $expires, string $signature, ?int $now = null): bool
+    public static function hasValidSignature(string $scope, int $expires, string $signature, ?int $now = null): bool
     {
         return $expires > ($now ?? now()->getTimestamp())
-            && hash_equals(self::signature($uuid, $expires), $signature);
+            && hash_equals(self::signature($scope, $expires), $signature);
     }
 
     /**

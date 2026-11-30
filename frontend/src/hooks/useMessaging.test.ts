@@ -167,6 +167,50 @@ describe('useMessaging hooks', () => {
         expect(result.current.messages[0]?.content).toBe('Hello, world!')
       })
     })
+
+    it('swaps in fresh signed links when an image fails to load, across pages', async () => {
+      const text = { ...mockChatMessage, id: 80, type: 'text' as const, content: 'hi' }
+      const image = { ...mockChatMessage, id: 77, type: 'image' as const }
+      let imageReads = 0
+      server.use(
+        http.get('http://localhost:3000/api/msg/chats/1', () =>
+          HttpResponse.json({ data: mockChat })
+        ),
+        http.get('http://localhost:3000/api/msg/chats/1/messages', ({ request }) => {
+          // The production envelope: { data: { data: [...], meta: { next_cursor } } }
+          if (new URL(request.url).searchParams.get('cursor') !== 'page-2') {
+            return HttpResponse.json({ data: { data: [text], meta: { next_cursor: 'page-2' } } })
+          }
+          imageReads++
+          const content = imageReads === 1 ? '/media/chat-1/old' : '/media/chat-1/fresh'
+          return HttpResponse.json({
+            data: { data: [{ ...image, content }], meta: { next_cursor: null } },
+          })
+        }),
+        http.post('http://localhost:3000/api/msg/chats/1/read', () =>
+          HttpResponse.json({ success: true })
+        )
+      )
+
+      const { result } = renderHook(() => useChat(1))
+      await waitFor(() => {
+        expect(result.current.hasMore).toBe(true)
+      })
+      await result.current.loadMore()
+      await waitFor(() => {
+        expect(result.current.messages[0]?.content).toBe('/media/chat-1/old')
+      })
+
+      await result.current.refreshImageLinks()
+      await waitFor(() => {
+        expect(result.current.messages[0]?.content).toBe('/media/chat-1/fresh')
+      })
+      expect(result.current.messages.map((m) => m.id)).toEqual([77, 80])
+
+      // Throttled: a second failure right away does not refetch.
+      await result.current.refreshImageLinks()
+      expect(imageReads).toBe(2)
+    })
   })
 
   // Nav badge unread count is covered by unified notifications context tests.

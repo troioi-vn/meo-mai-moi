@@ -488,10 +488,33 @@ checks sizes, switches the row, then deletes the public copy. Until it runs, the
 safe: it also deletes any public copy an interrupted or failed run left
 behind, and exits non-zero while one remains.
 
+Chat images work the same way, one link per image:
+`/media/chat-{chatId}/{expires}/{signature}/{uuid}.jpg`. A message stores the
+key `chat-images/{chatId}/{uuid}.jpg` and the API signs it when it serializes
+the message (`ChatMessage::displayContent()`, never the raw column). A link
+also needs a live message that still holds the key, so deleting a message ends
+its links at the server; a viewer who already loaded the image can keep it in
+their browser cache until the link expires (an hour at most), and offline in
+the PWA until they sign out. Moderators can still download the image of a
+deleted message from the admin panel's chat messages list. When an image fails
+to load, the chat refetches its recent messages (up to 1,000) and swaps in fresh
+links; an older image needs the chat reopened. Move older images once per environment,
+with the same retry rules and the same prerequisite as above (`MEDIA_WEB_FALLBACK`
+off), then check that a moved `/storage/chat-images/...` URL returns `404`:
+
+```bash
+docker compose exec -u www-data backend_admin php artisan chat-images:make-private --dry-run
+docker compose exec -u www-data backend_admin php artisan chat-images:make-private
+```
+
+Like the UUID move below, this is roll-forward only: once a new chat image is
+sent or the command has run, a release from before it shows the bare key
+instead of the image and can't serve the signed link.
+
 ## Media storage on S3
 
-Uploads live on two Laravel disks: `public` (pet, helper and avatar photos,
-chat images) and `private` (finance receipts, and medical, vaccination and
+Uploads live on two Laravel disks: `public` (pet, helper and avatar photos)
+and `private` (finance receipts, chat images, and medical, vaccination and
 deleted pet photos, served through signed `/media/...` links; see
 `backend/app/Support/Media/PrivateMedia.php`). By default both are local
 directories, on the `uploads_data` and `private_uploads_data` volumes. With

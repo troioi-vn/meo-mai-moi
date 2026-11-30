@@ -6,6 +6,7 @@ import { HabitDayDialog } from './HabitDayDialog'
 import { onlineManager } from '@tanstack/react-query'
 import { resetOperationsStoreForTests } from '@/offline/operations'
 import type { Habit } from '@/api/generated/model'
+import { format, parseISO, subDays } from 'date-fns'
 
 const habitsDayApi = vi.hoisted(() => ({
   getHabitDayEntries: vi.fn(),
@@ -178,9 +179,16 @@ describe('HabitDayDialog', () => {
       scale_max: 5,
     } as Habit
 
+    // The dialog's day is a fixture, not the clock; yesterday is derived from it.
+    const day = '2026-04-08'
+    const previousDay = format(subDays(parseISO(day), 1), 'yyyy-MM-dd')
+
     function mockDays(today: (number | null)[], yesterday: (number | null)[]) {
       habitsDayApi.getHabitDayEntries.mockImplementation((_habitId: number, date: string) => {
-        const values = date === '2026-04-08' ? today : yesterday
+        if (date !== day && date !== previousDay) {
+          return Promise.reject(new Error(`unexpected day ${date}`))
+        }
+        const values = date === day ? today : yesterday
         return Promise.resolve({
           habit: baseHabit,
           date,
@@ -240,13 +248,28 @@ describe('HabitDayDialog', () => {
 
       await user.click(screen.getByRole('button', { name: 'Save day' }))
       await waitFor(() => {
-        expect(habitsDayApi.putHabitDayEntries).toHaveBeenCalledWith(1, '2026-04-08', {
+        expect(habitsDayApi.putHabitDayEntries).toHaveBeenCalledWith(1, day, {
           entries: [
             { pet_id: 101, value_int: 3 },
             { pet_id: 102, value_int: 2 },
           ],
         })
       })
+    })
+
+    it("does not offer yesterday's score once the scale no longer allows it", async () => {
+      mockDays([null, null], [5, 2])
+      renderDialog({ ...scaleHabit, scale_max: 3 })
+
+      expect(await screen.findByText('yesterday 2')).toBeInTheDocument()
+      expect(screen.queryByText('yesterday 5')).not.toBeInTheDocument()
+    })
+
+    it('marks only a recorded Yes as done yesterday', async () => {
+      mockDays([null, null], [1, 0])
+      renderDialog()
+
+      expect(await screen.findAllByText('done yesterday')).toHaveLength(1)
     })
   })
 })

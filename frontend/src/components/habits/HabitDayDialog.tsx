@@ -235,8 +235,18 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
   // Up to ten values fit as tap targets; a wider custom scale falls back to a select.
   const useScaleButtons = scaleOptions.length > 0 && scaleOptions.length <= MAX_SCALE_BUTTONS
   const scaleColumns = Math.min(scaleOptions.length, 5)
+  // A value the scale no longer allows (it was narrowed since yesterday) is not
+  // offered: the server would reject the whole save.
+  const previousValueFor = (entry: HabitDayEntry) => {
+    const previous = previousValues.get(entry.pet_id ?? 0)
+    if (previous === undefined) return undefined
+    if (isYesNo) return previous
+    return previous >= (habit.scale_min ?? 1) && previous <= (habit.scale_max ?? 10)
+      ? previous
+      : undefined
+  }
   const canCopyYesterday = currentEntries.some(
-    (entry) => entry.value_int == null && previousValues.has(entry.pet_id ?? 0)
+    (entry) => entry.value_int == null && previousValueFor(entry) !== undefined
   )
 
   const setAllYes = (checked: boolean) => {
@@ -250,7 +260,7 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
   const copyYesterday = () => {
     setEntries((prev) =>
       prev.map((entry) => {
-        const previous = previousValues.get(entry.pet_id ?? 0)
+        const previous = previousValueFor(entry)
         return entry.is_current_pet && entry.value_int == null && previous !== undefined
           ? { ...entry, value_int: previous }
           : entry
@@ -259,9 +269,10 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
   }
 
   const yesterdayHint = (entry: HabitDayEntry) => {
-    const previous = previousValues.get(entry.pet_id ?? 0)
+    const previous = previousValueFor(entry)
     if (previous === undefined) return null
-    return isYesNo ? t('dayDialog.yesterdayDone') : t('dayDialog.yesterday', { value: previous })
+    if (isYesNo) return previous === 1 ? t('dayDialog.yesterdayDone') : null
+    return t('dayDialog.yesterday', { value: previous })
   }
 
   return (

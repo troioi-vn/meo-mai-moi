@@ -17,7 +17,8 @@ export interface ProjectedHabitUpdate {
 
 function summarizeDayEntries(
   entries: HabitDayEntriesPayload['entries'],
-  valueType: Habit['value_type']
+  valueType: Habit['value_type'],
+  petCount: number
 ): Pick<HabitDaySummary, 'entry_count' | 'display_value' | 'normalized_intensity'> {
   const currentEntries = entries.filter((entry) => entry.value_int !== null)
   const entryCount = currentEntries.length
@@ -31,10 +32,12 @@ function summarizeDayEntries(
   }
 
   if (valueType === 'yes_no') {
+    // Same as the server: the day's value is how many pets got a Yes.
+    const yesCount = currentEntries.filter((entry) => entry.value_int === 1).length
     return {
       entry_count: entryCount,
-      display_value: 1,
-      normalized_intensity: 1,
+      display_value: yesCount,
+      normalized_intensity: Math.min(1, yesCount / Math.max(1, petCount)),
     }
   }
 
@@ -80,8 +83,12 @@ export function projectHabitHeatmapDays(
     }
 
     const { date, entries } = operation.payload
-    const summary = summarizeDayEntries(entries, habit.value_type)
     const existing = dayByDate.get(date)
+    const summary = summarizeDayEntries(
+      entries,
+      habit.value_type,
+      existing?.visible_pet_count ?? entries.length
+    )
 
     dayByDate.set(date, {
       ...(existing ?? { date }),

@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Enums\HabitDaySummaryMode;
 use App\Enums\HabitValueType;
+use App\Enums\PetStatus;
 use App\Models\Habit;
 use App\Models\HabitEntry;
 use App\Models\Pet;
@@ -31,8 +32,13 @@ class DemoHabitSeeder extends Seeder
             return;
         }
 
-        // Every pet the demo user owns, so this works whatever the pets are called.
-        $pets = $user->ownedPets()->orderBy('pets.id')->get()->keyBy('name');
+        // Every active pet the demo user owns, so this works whatever the pets are
+        // called. Lost, deceased and archived pets have left active tracking.
+        $pets = $user->ownedPets()
+            ->where('pets.status', PetStatus::ACTIVE)
+            ->orderBy('pets.id')
+            ->get()
+            ->keyBy('name');
         if ($pets->isEmpty()) {
             return;
         }

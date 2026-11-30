@@ -528,7 +528,8 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               // v2: the old cache may hold health photos from before they went
-              // private; it is no longer read and goes on logout.
+              // private; it is no longer read. Both go on logout
+              // (src/lib/private-media-cache.ts).
               cacheName: 'media-cache-v2',
               expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
               cacheableResponse: { statuses: [0, 200] },

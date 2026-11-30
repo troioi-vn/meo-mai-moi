@@ -15,6 +15,13 @@ export const PRIVATE_MEDIA_CACHE_NAME = 'private-media-cache'
  */
 export const LEGACY_MEDIA_CACHE_NAME = 'media-cache'
 
+/**
+ * Today's public media cache. Health photos not yet moved by
+ * `media:make-private` still arrive as public URLs and land here, so it goes
+ * with the session too; it holds only re-fetchable public photos otherwise.
+ */
+export const MEDIA_CACHE_NAME = 'media-cache-v2'
+
 const SIGNED_SEGMENTS = /^\/media\/([^/]+)\/\d+\/[0-9a-f]{64}\//
 
 export function privateMediaCacheKey(href: string): string {
@@ -32,6 +39,7 @@ export async function clearPrivateMediaCache(): Promise<void> {
     await Promise.all([
       caches.delete(PRIVATE_MEDIA_CACHE_NAME),
       caches.delete(LEGACY_MEDIA_CACHE_NAME),
+      caches.delete(MEDIA_CACHE_NAME),
     ])
   } catch (error: unknown) {
     console.warn('[PWA] Could not clear private media', error)

@@ -246,7 +246,7 @@ describe('pwa service worker update flow', () => {
 
     mocks.mockCacheKeys.mockResolvedValue([
       'workbox-precache-v2-https://example.test/',
-      'media-cache',
+      'media-cache-v2',
       'image-cache',
       'build-asset-cache',
     ])

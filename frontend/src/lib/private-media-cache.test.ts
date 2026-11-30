@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
+  LEGACY_MEDIA_CACHE_NAME,
   PRIVATE_MEDIA_CACHE_NAME,
   clearPrivateMediaCache,
   privateMediaCacheKey,
@@ -35,6 +36,7 @@ describe('private media cache', () => {
 
     await clearPrivateMediaCache()
 
-    expect(remove).toHaveBeenCalledExactlyOnceWith(PRIVATE_MEDIA_CACHE_NAME)
+    expect(remove).toHaveBeenCalledWith(PRIVATE_MEDIA_CACHE_NAME)
+    expect(remove).toHaveBeenCalledWith(LEGACY_MEDIA_CACHE_NAME)
   })
 })

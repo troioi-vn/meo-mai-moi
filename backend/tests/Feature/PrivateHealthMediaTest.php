@@ -11,6 +11,7 @@ use App\Models\PetType;
 use App\Models\User;
 use App\Models\VaccinationRecord;
 use App\Support\Media\PrivateMedia;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -31,10 +32,11 @@ class PrivateHealthMediaTest extends TestCase
         parent::setUp();
         Storage::fake('public');
         Storage::fake('private');
+        $this->seed(PetTypeSeeder::class);
         $this->owner = User::factory()->create();
         $this->pet = Pet::factory()->create([
             'created_by' => $this->owner->id,
-            'pet_type_id' => PetType::factory()->create(['slug' => 'cat'])->id,
+            'pet_type_id' => PetType::query()->where('slug', 'cat')->value('id'),
             'country' => 'VN',
         ]);
     }
@@ -165,7 +167,24 @@ class PrivateHealthMediaTest extends TestCase
         Storage::disk('private')->assertExists($this->dir($media).'conversions/legacy-thumb.jpg');
         $this->assertSame([], Storage::disk('public')->allFiles($this->dir($media)));
 
-        $this->artisan('media:make-private')->expectsOutputToContain('Moved 0 item(s)')->assertSuccessful();
+        $this->artisan('media:make-private')->expectsOutputToContain('Moved 0 item(s), cleaned up 0')->assertSuccessful();
+    }
+
+    public function test_a_rerun_deletes_a_public_copy_an_interrupted_run_left_behind(): void
+    {
+        $record = MedicalRecord::query()->create([
+            'pet_id' => $this->pet->id,
+            'record_type' => 'X-Ray',
+            'record_date' => '2026-11-29',
+        ]);
+        $media = $record->addMedia(UploadedFile::fake()->createWithContent('scan.png', $this->png()))
+            ->toMediaCollection('photos');
+        // As if a run switched the row and died before deleting the public copy.
+        Storage::disk('public')->put($media->getPathRelativeToRoot(), $this->png());
+
+        $this->artisan('media:make-private')->expectsOutputToContain('Moved 0 item(s), cleaned up 1')->assertSuccessful();
+        $this->assertSame([], Storage::disk('public')->allFiles($this->dir($media)));
+        Storage::disk('private')->assertExists($media->getPathRelativeToRoot());
     }
 
     /**

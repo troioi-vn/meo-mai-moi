@@ -14,7 +14,7 @@ class TestEmailSystem extends Command
     /**
      * The name and signature of the console command.
      */
-    protected $signature = 'test:email-system';
+    protected $signature = 'email:test-system';
 
     /**
      * The console command description.

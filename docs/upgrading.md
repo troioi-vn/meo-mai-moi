@@ -327,7 +327,7 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ### Vite+ 1.9 and Symfony 8.2 (December 2026)
 
-In-range refresh on both sides (Laravel `13.45`, Filament `5.12.4`, Symfony `8.1` -> `8.2`, PHPStan `2.4`, swagger-php `7.13`; Lucide `1.87`, axios `1.22`, Orval `8.51`, the Radix packages), plus Vite+ `1.8.0` -> `1.9.0` with its core `8.4.0`. Vite+ 1.9 bundles Vitest `5.1.2`, which unblocks the Vitest bump deferred in November. `glob` `14` -> `15` is ESM-only; `scripts/clean-translation-placeholders.cjs` still loads it through Node 26's `require(esm)`.
+In-range refresh on both sides (Laravel `13.45`, Filament `5.12.4`, Symfony `8.1` -> `8.2`, PHPStan `2.4`, swagger-php `7.13`; Lucide `1.87`, axios `1.22`, Orval `8.51`, the Radix packages), plus Vite+ `1.8.0` -> `1.9.0` with its core `8.4.0`, and Playwright `1.65.2` with the `.woodpecker/test.yml` image tag moved to match. Vite+ 1.9 bundles Vitest `5.1.2`, which unblocks the Vitest bump deferred in November. `glob` `14` -> `15` is ESM-only; `scripts/clean-translation-placeholders.cjs` still loads it through Node 26's `require(esm)`.
 
 Local lessons:
 

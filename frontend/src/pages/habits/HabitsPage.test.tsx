@@ -133,7 +133,7 @@ describe('HabitsPage', () => {
     })
 
     expect(screen.getByRole('heading', { name: 'Habits', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Active habits', level: 2 })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Active habits' })).not.toBeInTheDocument()
 
     const habitLink = await screen.findByRole('link', { name: 'Yoga / Activities' })
     expect(habitLink).toHaveAttribute('href', '/habits/1')

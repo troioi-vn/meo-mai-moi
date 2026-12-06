@@ -65,10 +65,18 @@ class ShowPlacementRequestShellController extends Controller
         ) + [
             'shellText' => $model->notes,
             'shellQuestions' => $model->pet->placementQuestions,
-            'shellLinks' => [[
-                'href' => $this->shellLink($request, 'placements.shell'),
-                'label' => __('messages.seo.placements.title'),
-            ]],
+            // The listing is how a pet reaches search engines (the sitemap
+            // leaves pet profiles out), so link the profile the page links to.
+            'shellLinks' => [
+                [
+                    'href' => $this->shellLink($request, 'pet-public.shell', ['pet' => $model->pet->id]),
+                    'label' => $model->pet->name,
+                ],
+                [
+                    'href' => $this->shellLink($request, 'placements.shell'),
+                    'label' => __('messages.seo.placements.title'),
+                ],
+            ],
         ]);
     }
 }

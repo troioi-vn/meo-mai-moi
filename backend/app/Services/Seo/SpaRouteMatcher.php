@@ -23,8 +23,7 @@ final class SpaRouteMatcher
 
     public function matches(string $path): bool
     {
-        $bare = $this->localeUrls->stripLocale('/'.ltrim($path, '/'));
-        $bare = $bare === '' ? '/' : $bare;
+        $bare = $this->withoutLocale('/'.ltrim($path, '/'));
 
         foreach ($this->patterns() as $pattern) {
             if (preg_match($pattern, $bare) === 1) {
@@ -36,9 +35,34 @@ final class SpaRouteMatcher
     }
 
     /**
+     * Only the leading locale segment goes. Interior empty segments stay, so
+     * `/habits//12` is not quietly read as `/habits/12`: React does not match
+     * it either.
+     */
+    private function withoutLocale(string $path): string
+    {
+        foreach ($this->localeUrls->prefixes() as $locale) {
+            if ($path === '/'.$locale || $path === '/'.$locale.'/') {
+                return '/';
+            }
+
+            if (str_starts_with($path, '/'.$locale.'/')) {
+                return substr($path, strlen($locale) + 1);
+            }
+        }
+
+        return $path;
+    }
+
+    /**
      * React Router syntax: `:param` is one segment, `:param?` an optional one,
      * and a trailing `*` matches the rest of the path, including nothing.
      * Matching is case-insensitive, as React Router's is by default.
+     *
+     * One convention React Router does not know about: a parameter named `id`
+     * or ending in `Id` is a numeric model key everywhere in this app, so it
+     * only matches digits. `/requests/not-an-id` is a 404, the same answer
+     * the numeric shell route would give.
      *
      * @return list<string>
      */
@@ -69,12 +93,19 @@ final class SpaRouteMatcher
         foreach (explode('/', trim($route, '/')) as $segment) {
             $regex .= match (true) {
                 $segment === '*' => '(?:/.*)?',
-                str_starts_with($segment, ':') && str_ends_with($segment, '?') => '(?:/[^/]+)?',
-                str_starts_with($segment, ':') => '/[^/]+',
+                str_starts_with($segment, ':') && str_ends_with($segment, '?') => '(?:/'.$this->parameter(rtrim($segment, '?')).')?',
+                str_starts_with($segment, ':') => '/'.$this->parameter($segment),
                 default => '/'.preg_quote($segment, '#'),
             };
         }
 
         return '#^'.$regex.'/?$#i';
+    }
+
+    private function parameter(string $segment): string
+    {
+        $name = substr($segment, 1);
+
+        return $name === 'id' || str_ends_with($name, 'Id') ? '[0-9]+' : '[^/]+';
     }
 }

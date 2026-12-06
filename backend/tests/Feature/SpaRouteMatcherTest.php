@@ -34,6 +34,14 @@ class SpaRouteMatcherTest extends TestCase
             'missing required param' => ['/litters', false],
             'too many optional params' => ['/finance/3/reports/extra', false],
             'static file that does not exist' => ['/storage/missing.jpg', false],
+            'non-numeric id' => ['/requests/not-an-id', false],
+            'non-numeric id on a public pet' => ['/pets/abc/view', false],
+            'non-numeric named id' => ['/groups/abc', false],
+            'non-numeric optional id' => ['/finance/abc/reports', false],
+            'non-id params take any segment' => ['/invite/a1B2-c3', true],
+            'interior empty segment' => ['/habits//12/edit', false],
+            'interior empty segment after a locale' => ['/vi/habits//12', false],
+            'locale prefix with trailing slash' => ['/vi/', true],
         ];
     }
 
@@ -51,5 +59,7 @@ class SpaRouteMatcherTest extends TestCase
 
         $this->get('/no-such-page')->assertNotFound()->assertSee('<div id="root"></div>', false);
         $this->get('/habits/12')->assertOk()->assertSee('<div id="root"></div>', false);
+        $this->get('/requests/not-an-id')->assertNotFound();
+        $this->get('/helpers/not-an-id')->assertNotFound();
     }
 }

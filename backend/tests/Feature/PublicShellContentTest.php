@@ -135,7 +135,7 @@ class PublicShellContentTest extends TestCase
         $this->assertSame('<em>Yes</em>', trim((string) $body->evaluate('string(//*[@id="root"]//dl/div[1]/dd)')));
         $this->assertSame('Does she like dogs?', $body->evaluate('string(//*[@id="root"]//dl/div[2]/dt)'));
         $this->assertSame('Chưa có câu trả lời', trim((string) $body->evaluate('string(//*[@id="root"]//dl/div[2]/dd)')));
-        $this->assertSame(['/vi/requests'], $this->fallbackLinks($body));
+        $this->assertSame(["/vi/pets/{$listing->pet_id}/view", '/vi/requests'], $this->fallbackLinks($body));
         $this->assertCount(1, $this->jsonLd($body)['mainEntity']);
         $this->assertBrandPreview($response);
         Bus::assertNotDispatched(TranslateContentField::class);

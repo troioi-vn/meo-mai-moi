@@ -25,9 +25,9 @@ All four landing pages include the organization logo. The unprefixed home page a
 
 ## What loads before React
 
-The landing page links to both directories. Each directory lists up to 50 eligible entries ordered by most recently updated, with IDs breaking ties. The eligibility rules are the same as the sitemap's, and the links keep the URL locale prefix.
+The landing page links to both directories. Each directory lists up to 50 eligible entries (`ShellDirectoryService`) ordered by most recently updated, with IDs breaking ties. The eligibility rules are the same as the sitemap's, and the links keep the URL locale prefix.
 
-Placement details include the listing notes and published Q&A. Pet details include the public description and photo when available. Helpers get their public experience text. The fallback uses original user text and translated interface labels. Opening a shell triggers no content translation jobs.
+Placement details include the listing notes, published Q&A, and a link to the pet's public profile, which is how that profile reaches a crawler. Pet details include the public description and photo when available. Helpers get their public experience text. The fallback uses original user text and translated interface labels. Opening a shell triggers no content translation jobs.
 
 React's `createRoot` replaces the fallback on first render. The SPA updates the existing title on public routes, using the same wording as the shell. Private views and unavailable details use the app name.
 
@@ -43,7 +43,7 @@ Nothing about the resource reaches the HTML otherwise, because a crawler caches 
 
 Missing or guest-unavailable detail URLs return the plain SPA shell with `404` and `X-Robots-Tag: noindex`. A signed-in viewer authorized to read a non-public placement or pet still receives the plain shell with `200` and `noindex`. An invisible helper profile returns `404` at its public URL for every viewer. Authorized users access it through the separate helper route.
 
-The SPA catch-all serves the shell with `noindex` everywhere, and with `404` when the path matches no React route. `backend/resources/spa-routes.json` is that route list, matched by `SpaRouteMatcher` after any locale prefix is stripped; `frontend/src/spa-routes.test.tsx` fails when it drifts from the `<Route>` paths in `App.tsx`, so a page added there must be added to the JSON too. The service worker can answer a navigation with the precached `/build/index.html` before it reaches Laravel. Check public status codes and fallback HTML with a direct HTTP request, and check React navigation separately in a controlled browser.
+The SPA catch-all serves the shell with `noindex` everywhere, and with `404` when the path matches no React route. `backend/resources/spa-routes.json` is that route list, matched by `SpaRouteMatcher` after any locale prefix is stripped. A parameter named `id` or ending in `Id` only matches digits, since every such key in the app is numeric, so `/requests/not-an-id` is a 404 like the numeric shell route next to it; `frontend/src/spa-routes.test.tsx` fails when it drifts from the `<Route>` paths in `App.tsx`, so a page added there must be added to the JSON too. The service worker can answer a navigation with the precached `/build/index.html` before it reaches Laravel. Check public status codes and fallback HTML with a direct HTTP request, and check React navigation separately in a controlled browser.
 
 ## The sitemap
 

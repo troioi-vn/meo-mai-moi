@@ -121,6 +121,12 @@ class PlacementRequestResource extends JsonResource
                 'slug' => $this->pet->petType->slug,
             ] : null,
             'city' => $cityData,
+            // The approved city's name in the viewer's language. `city` above
+            // resolves to the free-text column whenever there is one, which is
+            // whatever language the owner typed it in; page titles need this.
+            'city_name' => $this->pet->city_id !== null && $this->pet->relationLoaded('city')
+                ? $this->pet->getRelation('city')?->name
+                : null,
             'country' => $this->pet->country,
             'state' => $this->pet->state,
         ];

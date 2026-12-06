@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Shell;
 use App\Http\Controllers\Concerns\ServesSpaShell;
 use App\Http\Controllers\Controller;
 use App\Models\PlacementRequest;
+use App\Services\Seo\CityListings;
+use App\Services\Seo\CityListingService;
 use App\Services\Seo\ShellDirectoryService;
 use App\Services\Seo\ShellMetaService;
 use Illuminate\Contracts\View\View;
@@ -20,6 +22,7 @@ class ShowPlacementIndexShellController extends Controller
     public function __construct(
         private readonly ShellMetaService $meta,
         private readonly ShellDirectoryService $directory,
+        private readonly CityListingService $cities,
     ) {}
 
     public function __invoke(Request $request): View|RedirectResponse
@@ -28,13 +31,24 @@ class ShowPlacementIndexShellController extends Controller
             return $handoff;
         }
 
-        $links = $this->directory->openListings()
+        // City pages first: they are the entry points search engines should
+        // weigh, and they keep their value as single listings close.
+        $cityLinks = $this->cities->indexable()
+            ->map(fn (CityListings $listings): array => [
+                'href' => $this->cityLink($request, $listings),
+                'label' => $this->meta->cityListingsTitle($listings),
+            ]);
+
+        $listingLinks = $this->directory->openListings()
+            // openListings() drops listings whose pet is gone.
+            ->filter(fn (PlacementRequest $listing): bool => $listing->pet !== null)
             ->map(fn (PlacementRequest $listing): array => [
                 'href' => $this->shellLink($request, 'placement-request.shell', ['placementRequest' => $listing->id]),
-                // openListings() drops listings whose pet is gone.
-                'label' => $this->meta->placementTitle((string) $listing->pet?->name, $listing->request_type),
-            ])->all();
+                'label' => $this->meta->placementTitle($listing->pet, $listing->request_type),
+            ]);
 
-        return $this->shell($this->meta->forPlacementIndex($request->url()) + ['shellLinks' => $links]);
+        return $this->shell($this->meta->forPlacementIndex($request->url()) + [
+            'shellLinks' => $cityLinks->concat($listingLinks)->values()->all(),
+        ]);
     }
 }

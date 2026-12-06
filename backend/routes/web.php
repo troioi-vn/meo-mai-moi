@@ -11,6 +11,7 @@ use App\Http\Controllers\Media\ShowPrivateMediaController;
 use App\Http\Controllers\PlacementQuestion\ConfirmPlacementQuestionEmailController;
 use App\Http\Controllers\PlacementRequest\ShowPlacementRequestShellController;
 use App\Http\Controllers\Seo\ShowSitemapController;
+use App\Http\Controllers\Shell\ShowCityPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowHelperIndexShellController;
 use App\Http\Controllers\Shell\ShowHelperProfileShellController;
 use App\Http\Controllers\Shell\ShowLandingShellController;
@@ -203,6 +204,11 @@ Route::get('/user/confirm-password', function (Request $request) use ($welcomeVi
 $publicShellRoutes = function (): void {
     Route::get('/', ShowLandingShellController::class)->name('landing.shell');
     Route::get('/requests', ShowPlacementIndexShellController::class)->name('placements.shell');
+    // One city's listings. Lowercase only: the country code is stored upper
+    // case, and one spelling per page keeps a single canonical URL.
+    Route::get('/requests/in/{country}/{city}', ShowCityPlacementIndexShellController::class)
+        ->where(['country' => '[a-z]{2}', 'city' => '[a-z0-9]+(?:-[a-z0-9]+)*'])
+        ->name('city-placements.shell');
     Route::get('/helpers', ShowHelperIndexShellController::class)->name('helpers.shell');
     Route::get('/helpers/{helperProfile}', ShowHelperProfileShellController::class)
         ->where('helperProfile', SpaRouteMatcher::ID_PATTERN)

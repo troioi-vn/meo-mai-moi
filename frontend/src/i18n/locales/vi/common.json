@@ -12,7 +12,13 @@
     "petWithLocation": "{{name}} ở {{location}}",
     "placementPermanent": "{{name}} đang cần một mái nhà",
     "placementFoster": "{{name}} đang cần nhà nuôi tạm",
-    "placementPetSitting": "{{name}} cần người trông nom"
+    "placementPetSitting": "{{name}} cần người trông nom",
+    "placementPermanentInCity": "Bé {{species}} {{name}} ở {{city}} đang cần một mái nhà",
+    "placementFosterInCity": "Bé {{species}} {{name}} ở {{city}} đang cần nhà nuôi tạm",
+    "placementPetSittingInCity": "Bé {{species}} {{name}} ở {{city}} cần người trông nom",
+    "cityPlacements": "Nhận nuôi thú cưng ở {{city}}",
+    "cityPlacementsCat": "Nhận nuôi mèo ở {{city}}",
+    "cityPlacementsDog": "Nhận nuôi chó ở {{city}}"
   },
   "nav": {
     "home": "Trang chủ",

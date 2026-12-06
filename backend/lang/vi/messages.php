@@ -347,6 +347,10 @@ return [
             'foster' => ':name đang cần nhà nuôi tạm',
             'pet_sitting' => ':name cần người trông nom',
             'fallback' => 'Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'permanent_in_city' => 'Bé :species :name ở :city đang cần một mái nhà',
+            'foster_in_city' => 'Bé :species :name ở :city đang cần nhà nuôi tạm',
+            'pet_sitting_in_city' => 'Bé :species :name ở :city cần người trông nom',
+            'fallback_in_city' => 'Bé :species :name đang ở :city. Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
         ],
         'helper_profile_required' => 'Bạn cần hồ sơ người hỗ trợ để phản hồi yêu cầu gửi gắm này.',
         'invalid_helper_profile' => 'Hồ sơ người hỗ trợ đó không phải của bạn.',
@@ -747,6 +751,14 @@ return [
         'placements' => [
             'title' => 'Thú cưng đang tìm nhà',
             'description' => 'Tin đăng từ chủ nuôi và nhóm cứu trợ: nhận nuôi lâu dài, chăm sóc tạm thời và trông giữ thú cưng.',
+        ],
+        'city' => [
+            'title' => 'Nhận nuôi thú cưng ở :city',
+            'title_by_type' => [
+                'cat' => 'Nhận nuôi mèo ở :city',
+                'dog' => 'Nhận nuôi chó ở :city',
+            ],
+            'description' => 'Tin đăng ở :city từ chủ nuôi và nhóm cứu trợ: nhận nuôi lâu dài, chăm sóc tạm thời và trông giữ thú cưng.',
         ],
         'helpers' => [
             'title' => 'Những người sẵn sàng giúp đỡ',

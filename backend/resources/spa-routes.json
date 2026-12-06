@@ -2,6 +2,7 @@
   "/",
   "/requests",
   "/requests/:id",
+  "/requests/in/:country/:city",
   "/requests/:id/poster",
   "/invite/:token",
   "/pets/invite/:token",

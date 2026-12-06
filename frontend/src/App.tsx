@@ -154,6 +154,15 @@ export function AppRoutes() {
           </OfflineAwareRoute>
         }
       />
+      {/* One city's listings: the page a search for a pet nearby lands on. */}
+      <Route
+        path="/requests/in/:country/:city"
+        element={
+          <OfflineAwareRoute>
+            <RequestsPage />
+          </OfflineAwareRoute>
+        }
+      />
       <Route
         path="/requests/:id"
         element={

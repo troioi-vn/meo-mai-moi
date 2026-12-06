@@ -43,10 +43,11 @@ import { PublicQuestionsSection } from './request-detail/questions/PublicQuestio
 import { resolveDetailLayout } from './request-detail/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
+import { placementListingTitle } from '@/lib/seo-titles'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 
 export default function RequestDetailPage() {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -87,17 +88,12 @@ export default function RequestDetailPage() {
   if (isError || (!isPending && request?.status !== 'open') || numericId === undefined) {
     title = BRAND_TITLE
   } else if (request?.status === 'open') {
-    const name = request.pet.name
-    switch (request.request_type) {
-      case 'permanent':
-        title = t('seo.placementPermanent', { name })
-        break
-      case 'pet_sitting':
-        title = t('seo.placementPetSitting', { name })
-        break
-      default:
-        title = t('seo.placementFoster', { name })
-    }
+    title = placementListingTitle(t, i18n.resolvedLanguage ?? i18n.language, {
+      name: request.pet.name,
+      requestType: request.request_type,
+      species: request.pet.pet_type?.name,
+      city: request.pet.city_name,
+    })
   }
   usePageTitle(title)
 

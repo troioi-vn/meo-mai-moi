@@ -12,7 +12,13 @@
     "petWithLocation": "{{name}} у {{location}}",
     "placementPermanent": "{{name}} шукає дім",
     "placementFoster": "{{name}} шукає перетримку",
-    "placementPetSitting": "Тваринці «{{name}}» потрібен догляд"
+    "placementPetSitting": "Тваринці «{{name}}» потрібен догляд",
+    "placementPermanentInCity": "{{name}} ({{species}}) шукає дім — {{city}}",
+    "placementFosterInCity": "{{name}} ({{species}}) шукає перетримку — {{city}}",
+    "placementPetSittingInCity": "{{name}} ({{species}}): потрібен догляд — {{city}}",
+    "cityPlacements": "Тваринки шукають дім — {{city}}",
+    "cityPlacementsCat": "Коти шукають дім — {{city}}",
+    "cityPlacementsDog": "Собаки шукають дім — {{city}}"
   },
   "nav": {
     "home": "Головна",

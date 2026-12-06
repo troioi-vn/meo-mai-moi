@@ -347,6 +347,10 @@ return [
             'foster' => ':name ищет передержку',
             'pet_sitting' => 'Питомцу «:name» нужен присмотр',
             'fallback' => 'Познакомьтесь на Meo Mai Moi и предложите помощь.',
+            'permanent_in_city' => ':name (:species) ищет дом — :city',
+            'foster_in_city' => ':name (:species) ищет передержку — :city',
+            'pet_sitting_in_city' => ':name (:species): нужен присмотр — :city',
+            'fallback_in_city' => ':name (:species), :city. Познакомьтесь на Meo Mai Moi и предложите помощь.',
         ],
         'helper_profile_required' => 'Чтобы откликнуться на эту заявку, нужен профиль помощника.',
         'invalid_helper_profile' => 'Этот профиль помощника вам не принадлежит.',
@@ -747,6 +751,14 @@ return [
         'placements' => [
             'title' => 'Питомцы в поиске дома',
             'description' => 'Открытые объявления от владельцев и приютов: постоянный дом, передержка и присмотр за питомцем.',
+        ],
+        'city' => [
+            'title' => 'Питомцы в поиске дома — :city',
+            'title_by_type' => [
+                'cat' => 'Кошки в поиске дома — :city',
+                'dog' => 'Собаки в поиске дома — :city',
+            ],
+            'description' => 'Открытые объявления от владельцев и приютов, :city: постоянный дом, передержка и присмотр за питомцем.',
         ],
         'helpers' => [
             'title' => 'Те, кто готов помочь',

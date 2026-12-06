@@ -83,6 +83,8 @@ export interface PetSnapshot {
     slug: string
   } | null
   city?: string | { id: number; name: string } | null
+  /** The approved city's name in the viewer's language, when the pet has one. */
+  city_name?: string | null
   country?: string | null
   state?: string | null
 }

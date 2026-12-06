@@ -11,6 +11,7 @@ use App\Models\Pet;
 use App\Models\PlacementQuestion;
 use App\Models\PlacementRequest;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Lang;
 
 /**
  * Head metadata for the public SPA shell routes.
@@ -146,9 +147,9 @@ final class ShellMetaService
             ->values();
 
         return $this->meta(
-            title: $this->placementTitle($pet->name, $placementRequest->request_type),
+            title: $this->placementTitle($pet, $placementRequest->request_type),
             description: $this->shorten($placementRequest->notes)
-                ?? __('messages.placement.og.fallback'),
+                ?? $this->placementFallbackDescription($pet),
             url: $url,
             type: 'article',
             image: $pet->photo_url,
@@ -168,13 +169,91 @@ final class ShellMetaService
         );
     }
 
-    public function placementTitle(string $petName, PlacementRequestType $type): string
+    /**
+     * "Mây the cat needs a home in Nha Trang" rather than "Mây needs a home".
+     * The species and the city are what people search for; a name alone could
+     * be anything. Without a city to name, the shorter title stands.
+     *
+     * Reads the pet's `city` and `petType` relations, loading them if needed.
+     */
+    public function placementTitle(Pet $pet, PlacementRequestType $type): string
     {
-        return match ($type) {
-            PlacementRequestType::PERMANENT => __('messages.placement.og.permanent', ['name' => $petName]),
-            PlacementRequestType::PET_SITTING => __('messages.placement.og.pet_sitting', ['name' => $petName]),
-            default => __('messages.placement.og.foster', ['name' => $petName]),
+        $key = match ($type) {
+            PlacementRequestType::PERMANENT => 'permanent',
+            PlacementRequestType::PET_SITTING => 'pet_sitting',
+            default => 'foster',
         };
+
+        $place = $this->speciesAndCity($pet);
+
+        return $place === null
+            ? __("messages.placement.og.{$key}", ['name' => $pet->name])
+            : __("messages.placement.og.{$key}_in_city", ['name' => $pet->name] + $place);
+    }
+
+    /**
+     * Said instead of the owner's notes when there are none.
+     */
+    private function placementFallbackDescription(Pet $pet): string
+    {
+        $place = $this->speciesAndCity($pet);
+
+        return $place === null
+            ? __('messages.placement.og.fallback')
+            : __('messages.placement.og.fallback_in_city', ['name' => $pet->name] + $place);
+    }
+
+    /**
+     * @return ShellMeta
+     */
+    public function forCityListings(CityListings $listings, string $url): array
+    {
+        $title = $this->cityListingsTitle($listings);
+
+        return $this->meta(
+            title: $title,
+            description: __('messages.seo.city.description', ['city' => $this->cityName($listings->city)]),
+            url: $url,
+        );
+    }
+
+    public function cityListingsTitle(CityListings $listings): string
+    {
+        $city = $this->cityName($listings->city);
+        $type = $listings->onlyPetType();
+        $byType = "messages.seo.city.title_by_type.{$type}";
+
+        return $type !== null && Lang::has($byType)
+            ? __($byType, ['city' => $city])
+            : __('messages.seo.city.title', ['city' => $city]);
+    }
+
+    /**
+     * The species, lowercased for mid-sentence use, and the city in the
+     * current language. Null when either is missing.
+     *
+     * @return array{species: string, city: string}|null
+     */
+    private function speciesAndCity(Pet $pet): ?array
+    {
+        $city = $pet->city_id === null ? null : $pet->getRelationValue('city');
+        $species = $pet->getRelationValue('petType')?->name;
+
+        if (! $city instanceof City || ! is_string($species) || $species === '') {
+            return null;
+        }
+
+        $cityName = $this->cityName($city);
+
+        return $cityName === '' ? null : [
+            'species' => mb_strtolower($species),
+            'city' => $cityName,
+        ];
+    }
+
+    private function cityName(City $city): string
+    {
+        return is_string($city->name) ? trim($city->name) : '';
     }
 
     /**

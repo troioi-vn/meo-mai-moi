@@ -193,22 +193,27 @@ Route::get('/user/confirm-password', function (Request $request) use ($welcomeVi
 
 // Public pages served as the SPA shell plus head metadata. All of these must
 // stay above the catch-all, which would otherwise swallow them, and none has an
-// `environment('testing')` short-circuit — the catch-all's stub would make the
-// feature tests assert nothing.
+// `environment('testing')` short-circuit, or the feature tests would assert
+// nothing.
+//
+// IDs are capped at 18 digits, safely inside PHP's int range: a longer one
+// would fail the controller's int parameter with a 500 before it could answer
+// 404. It falls through to the catch-all instead, whose matcher has the same
+// cap.
 $publicShellRoutes = function (): void {
     Route::get('/', ShowLandingShellController::class)->name('landing.shell');
     Route::get('/requests', ShowPlacementIndexShellController::class)->name('placements.shell');
     Route::get('/helpers', ShowHelperIndexShellController::class)->name('helpers.shell');
     Route::get('/helpers/{helperProfile}', ShowHelperProfileShellController::class)
-        ->whereNumber('helperProfile')
+        ->where('helperProfile', SpaRouteMatcher::ID_PATTERN)
         ->name('helper-profile.shell');
     Route::get('/pets/{pet}/view', ShowPublicPetShellController::class)
-        ->whereNumber('pet')
+        ->where('pet', SpaRouteMatcher::ID_PATTERN)
         ->name('pet-public.shell');
 
     // Placement request detail: the page owners actually share.
     Route::get('/requests/{placementRequest}', ShowPlacementRequestShellController::class)
-        ->whereNumber('placementRequest')
+        ->where('placementRequest', SpaRouteMatcher::ID_PATTERN)
         ->name('placement-request.shell');
 };
 

@@ -18,7 +18,12 @@ class SpaRouteMatcherTest extends TestCase
             'root' => ['/', true],
             'static page' => ['/notifications', true],
             'trailing slash' => ['/notifications/', true],
-            'case-insensitive like React Router' => ['/Notifications', true],
+            'case-sensitive like the Laravel routes' => ['/Notifications', false],
+            'case variant of a public detail' => ['/Requests/999999', false],
+            'percent-encoded id' => ['/habits/%31', true],
+            'encoded slash stays inside its segment' => ['/habits/1%2F2', false],
+            'id at the 18-digit cap' => ['/habits/'.str_repeat('9', 18), true],
+            'id past the cap' => ['/habits/'.str_repeat('9', 19), false],
             'one param' => ['/habits/12', true],
             'param then static' => ['/habits/12/edit', true],
             'splat with nothing after it' => ['/settings', true],
@@ -61,5 +66,12 @@ class SpaRouteMatcherTest extends TestCase
         $this->get('/habits/12')->assertOk()->assertSee('<div id="root"></div>', false);
         $this->get('/requests/not-an-id')->assertNotFound();
         $this->get('/helpers/not-an-id')->assertNotFound();
+        $this->get('/Requests/999999')->assertNotFound();
+
+        foreach (['/requests/', '/helpers/', '/pets/'] as $prefix) {
+            $suffix = $prefix === '/pets/' ? '/view' : '';
+            $this->get($prefix.str_repeat('9', 18).$suffix)->assertNotFound();
+            $this->get($prefix.str_repeat('9', 30).$suffix)->assertNotFound();
+        }
     }
 }

@@ -16,6 +16,12 @@ final class SpaRouteMatcher
 {
     private const MANIFEST = 'spa-routes.json';
 
+    /**
+     * A numeric model key, short enough to stay inside PHP's int range. The
+     * public shell routes use the same constraint.
+     */
+    public const ID_PATTERN = '[0-9]{1,18}';
+
     /** @var list<string>|null */
     private ?array $patterns = null;
 
@@ -23,7 +29,7 @@ final class SpaRouteMatcher
 
     public function matches(string $path): bool
     {
-        $bare = $this->withoutLocale('/'.ltrim($path, '/'));
+        $bare = $this->withoutLocale($this->decoded('/'.ltrim($path, '/')));
 
         foreach ($this->patterns() as $pattern) {
             if (preg_match($pattern, $bare) === 1) {
@@ -32,6 +38,19 @@ final class SpaRouteMatcher
         }
 
         return false;
+    }
+
+    /**
+     * React Router matches decoded segments, so `/habits/%31` is habit 1. Each
+     * segment is decoded on its own, so an encoded slash stays inside its
+     * segment rather than splitting it in two.
+     */
+    private function decoded(string $path): string
+    {
+        return implode('/', array_map(
+            fn (string $segment): string => str_replace('/', '%2F', rawurldecode($segment)),
+            explode('/', $path),
+        ));
     }
 
     /**
@@ -57,7 +76,11 @@ final class SpaRouteMatcher
     /**
      * React Router syntax: `:param` is one segment, `:param?` an optional one,
      * and a trailing `*` matches the rest of the path, including nothing.
-     * Matching is case-insensitive, as React Router's is by default.
+     * Matching is case-sensitive, unlike React Router's default. Laravel's
+     * routes are case-sensitive, so `/Requests/999999` misses the shell route
+     * that would check the listing; a case-insensitive match here would hand
+     * it a 200 without looking. The app still renders such a URL, since the
+     * shell boots React either way; only crawlers see the 404.
      *
      * One convention React Router does not know about: a parameter named `id`
      * or ending in `Id` is a numeric model key everywhere in this app, so it
@@ -99,13 +122,13 @@ final class SpaRouteMatcher
             };
         }
 
-        return '#^'.$regex.'/?$#i';
+        return '#^'.$regex.'/?$#';
     }
 
     private function parameter(string $segment): string
     {
         $name = substr($segment, 1);
 
-        return $name === 'id' || str_ends_with($name, 'Id') ? '[0-9]+' : '[^/]+';
+        return $name === 'id' || str_ends_with($name, 'Id') ? self::ID_PATTERN : '[^/]+';
     }
 }

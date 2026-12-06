@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { usePageTitle } from '@/hooks/use-page-title'
 import { Search, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { getPetTypes } from '@/api/generated/pet-types/pet-types'
 import { getPublicHelperProfiles } from '@/api/public-helpers'
@@ -35,6 +36,7 @@ const REQUEST_TYPE_OPTIONS: PlacementRequestType[] = [
 
 export default function PublicHelperProfilesPage() {
   const { t } = useTranslation(['common', 'helper', 'placement'])
+  usePageTitle(t('seo.helpers'))
   const [searchParams, setSearchParams] = useSearchParams()
   const [profiles, setProfiles] = useState<HelperProfile[]>([])
   const [petTypes, setPetTypes] = useState<PetType[]>([])

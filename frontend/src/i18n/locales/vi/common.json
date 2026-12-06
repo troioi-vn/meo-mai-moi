@@ -2,6 +2,18 @@
   "app": {
     "name": "Mèo Mãi Mới"
   },
+  "seo": {
+    "landing": "Meo Mai Moi: cứu trợ, tìm nhà mới và chăm sóc thú cưng",
+    "placements": "Thú cưng đang tìm nhà",
+    "helpers": "Những người sẵn sàng giúp đỡ",
+    "helperProfile": "Một người ở {{location}} sẵn sàng giúp đỡ",
+    "helperProfileWithoutLocation": "Một người sẵn sàng giúp chăm sóc thú cưng",
+    "pet": "{{name}} trên Meo Mai Moi",
+    "petWithLocation": "{{name}} ở {{location}}",
+    "placementPermanent": "{{name}} đang cần một mái nhà",
+    "placementFoster": "{{name}} đang cần nhà nuôi tạm",
+    "placementPetSitting": "{{name}} cần người trông nom"
+  },
   "nav": {
     "home": "Trang chủ",
     "pets": "Thú cưng",

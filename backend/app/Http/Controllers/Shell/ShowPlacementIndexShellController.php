@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Shell;
 
 use App\Http\Controllers\Concerns\ServesSpaShell;
 use App\Http\Controllers\Controller;
+use App\Models\PlacementRequest;
+use App\Services\Seo\ShellDirectoryService;
 use App\Services\Seo\ShellMetaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -15,11 +17,24 @@ class ShowPlacementIndexShellController extends Controller
 {
     use ServesSpaShell;
 
-    public function __construct(private readonly ShellMetaService $meta) {}
+    public function __construct(
+        private readonly ShellMetaService $meta,
+        private readonly ShellDirectoryService $directory,
+    ) {}
 
     public function __invoke(Request $request): View|RedirectResponse
     {
-        return $this->frontendHandoff($request)
-            ?? $this->shell($this->meta->forPlacementIndex($request->url()));
+        if ($handoff = $this->frontendHandoff($request)) {
+            return $handoff;
+        }
+
+        $links = $this->directory->openListings()
+            ->map(fn (PlacementRequest $listing): array => [
+                'href' => $this->shellLink($request, 'placement-request.shell', ['placementRequest' => $listing->id]),
+                // openListings() drops listings whose pet is gone.
+                'label' => $this->meta->placementTitle((string) $listing->pet?->name, $listing->request_type),
+            ])->all();
+
+        return $this->shell($this->meta->forPlacementIndex($request->url()) + ['shellLinks' => $links]);
     }
 }

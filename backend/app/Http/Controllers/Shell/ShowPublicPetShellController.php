@@ -12,6 +12,7 @@ use App\Services\Seo\ShellMetaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class ShowPublicPetShellController extends Controller
 {
@@ -22,7 +23,7 @@ class ShowPublicPetShellController extends Controller
         private readonly PetAccessService $petAccess,
     ) {}
 
-    public function __invoke(Request $request, int $pet): View|RedirectResponse
+    public function __invoke(Request $request, int $pet): View|RedirectResponse|Response
     {
         if ($handoff = $this->frontendHandoff($request)) {
             return $handoff;
@@ -35,9 +36,15 @@ class ShowPublicPetShellController extends Controller
         // A viewer who can see more because of a relationship gets that from the
         // API after sign-in, never from a crawlable head.
         if ($model === null || ! $this->petAccess->isPubliclyViewable($model)) {
-            return $this->shell();
+            return $this->unavailableShell($model !== null && $request->user()?->can('view', $model) === true);
         }
 
-        return $this->shell($this->meta->forPublicPet($model, $request->url()));
+        return $this->shell($this->meta->forPublicPet($model, $request->url()) + [
+            'shellText' => $model->description,
+            'shellLinks' => [[
+                'href' => $this->shellLink($request, 'placements.shell'),
+                'label' => __('messages.seo.placements.title'),
+            ]],
+        ]);
     }
 }

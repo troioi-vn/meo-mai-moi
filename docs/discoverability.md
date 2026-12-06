@@ -2,7 +2,7 @@
 
 _What the app tells search engines and link-preview crawlers, and what it deliberately withholds._
 
-The app is a SPA. Everything a visitor reads arrives after JavaScript runs, which is fine for people and awkward for crawlers. Rather than server-render pages, the public routes serve the same React shell with a head that a crawler can read on its own.
+The six public shell routes send metadata and basic page content in the initial HTML. React takes over the body on startup. Visitors without JavaScript can read the public content and follow the links between pages.
 
 ## Where the head comes from
 
@@ -10,7 +10,7 @@ The app is a SPA. Everything a visitor reads arrives after JavaScript runs, whic
 
 | Route | Title source | Extras |
 | --- | --- | --- |
-| `/` | `messages.seo.landing` | `Organization` JSON-LD |
+| `/` | `messages.seo.landing` | `WebSite` and `Organization` JSON-LD with the app logo |
 | `/requests` | `messages.seo.placements` | |
 | `/requests/{id}` | the pet's name and the request type | `og:image`, `FAQPage` JSON-LD when the listing has published Q&A |
 | `/helpers` | `messages.seo.helpers` | |
@@ -21,6 +21,16 @@ Titles and descriptions are translated, so a visitor arriving with `Accept-Langu
 
 Every interpolated value goes through Blade's `{{ }}`. The one exception is the JSON-LD block, which uses `{!! !!}` on `json_encode(..., JSON_HEX_TAG | ...)`; `JSON_HEX_TAG` is what stops a pet description from closing the script tag.
 
+All four landing pages include the organization logo. The unprefixed home page also declares the website name. Public pages use the square app icon for link previews when the shell has no photo. Only real pet photos use a large Twitter card. Helper profiles use the app icon and describe the helper by location and experience.
+
+## What loads before React
+
+The landing page links to both directories. Each directory lists up to 50 eligible entries (`ShellDirectoryService`) ordered by most recently updated, with IDs breaking ties. The eligibility rules are the same as the sitemap's, and the links keep the URL locale prefix.
+
+Placement details include the listing notes, published Q&A, and a link to the pet's public profile, which is how that profile reaches a crawler. Pet details include the public description and photo when available. Helpers get their public experience text. The fallback uses original user text and translated interface labels. Opening a shell triggers no content translation jobs.
+
+React's `createRoot` replaces the fallback on first render. The SPA updates the existing title on public routes, using the same wording as the shell. Private views and unavailable details use the app name.
+
 ## What each route withholds
 
 A shell only describes a resource while that resource is public to a stranger:
@@ -29,7 +39,11 @@ A shell only describes a resource while that resource is public to a stranger:
 - A helper profile needs `status = public` and `approval_status = approved`, the same gate as `GET /api/helpers`.
 - A pet needs `PetAccessService::isPubliclyViewable()`, which is the guest half of `PetPolicy::view`: an open listing, or reported lost.
 
-Anything else falls back to the plain shell. The reason is that a crawler caches what it sees: a withdrawn profile or a closed listing that leaked a description once stays leaked.
+Nothing about the resource reaches the HTML otherwise, because a crawler caches what it sees: a withdrawn profile or a closed listing that leaked a description once stays leaked.
+
+Missing or guest-unavailable detail URLs return the plain SPA shell with `404` and `X-Robots-Tag: noindex`. A signed-in viewer authorized to read a non-public placement or pet still receives the plain shell with `200` and `noindex`. An invisible helper profile returns `404` at its public URL for every viewer. Authorized users access it through the separate helper route.
+
+The SPA catch-all serves the shell with `noindex` everywhere, and with `404` when the path matches no React route. `backend/resources/spa-routes.json` is that route list, matched by `SpaRouteMatcher` after any locale prefix is stripped. A parameter named `id` or ending in `Id` only matches up to 18 digits, since every such key in the app is numeric, so `/requests/not-an-id` is a 404 like the numeric shell route next to it (which has the same cap, keeping an overlong ID from failing PHP's int conversion with a 500). Matching is case-sensitive like Laravel's routes, so `/Requests/999999` cannot slip past the shell route that checks the listing; `frontend/src/spa-routes.test.tsx` fails when it drifts from the `<Route>` paths in `App.tsx`, so a page added there must be added to the JSON too. The service worker can answer a navigation with the precached `/build/index.html` before it reaches Laravel. Check public status codes and fallback HTML with a direct HTTP request, and check React navigation separately in a controlled browser.
 
 ## The sitemap
 

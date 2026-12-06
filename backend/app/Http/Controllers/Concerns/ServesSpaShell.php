@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Services\Seo\LocaleUrlService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * Shared plumbing for the routes that serve the SPA shell with real head
@@ -40,5 +42,20 @@ trait ServesSpaShell
         $view = 'welcome';
 
         return view($view, $meta);
+    }
+
+    protected function unavailableShell(bool $canView = false): Response
+    {
+        return response($this->shell(), $canView ? 200 : 404)
+            ->header('X-Robots-Tag', 'noindex')
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** @param array<string, int> $parameters */
+    protected function shellLink(Request $request, string $name, array $parameters = []): string
+    {
+        $locale = app(LocaleUrlService::class)->fromPath($request->path());
+
+        return route($locale === null ? $name : $locale.'.'.$name, $parameters, absolute: false);
     }
 }

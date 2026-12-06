@@ -43,6 +43,7 @@ import { PublicQuestionsSection } from './request-detail/questions/PublicQuestio
 import { resolveDetailLayout } from './request-detail/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
+import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 
 export default function RequestDetailPage() {
   const { t } = useTranslation('common')
@@ -82,6 +83,23 @@ export default function RequestDetailPage() {
   })
 
   const request = (requestData ?? null) as PlacementRequestDetail | null
+  let title: string | undefined
+  if (isError || (!isPending && request?.status !== 'open') || numericId === undefined) {
+    title = BRAND_TITLE
+  } else if (request?.status === 'open') {
+    const name = request.pet.name
+    switch (request.request_type) {
+      case 'permanent':
+        title = t('seo.placementPermanent', { name })
+        break
+      case 'pet_sitting':
+        title = t('seo.placementPetSitting', { name })
+        break
+      default:
+        title = t('seo.placementFoster', { name })
+    }
+  }
+  usePageTitle(title)
 
   const fetchRequest = useCallback(() => {
     void refetch()

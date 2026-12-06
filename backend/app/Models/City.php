@@ -23,6 +23,10 @@ class City extends Model
     use HasTranslations;
     use SerializesTranslatableAsString;
 
+    public const COUNTRY_SEGMENT_PATTERN = '[a-z]{2}';
+
+    public const SLUG_PATTERN = '[a-z0-9-]+';
+
     /**
      * Attributes that are translatable.
      *
@@ -104,6 +108,13 @@ class City extends Model
     public function isApproved(): bool
     {
         return $this->approved_at !== null;
+    }
+
+    public function hasRoutableIdentifier(): bool
+    {
+        return $this->country === strtoupper($this->country)
+            && preg_match('/\A'.self::COUNTRY_SEGMENT_PATTERN.'\z/', strtolower($this->country)) === 1
+            && preg_match('/\A'.self::SLUG_PATTERN.'\z/', $this->slug) === 1;
     }
 
     public function approve(): void

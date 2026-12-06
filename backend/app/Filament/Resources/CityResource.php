@@ -57,7 +57,7 @@ class CityResource extends Resource
                     TextInput::make('slug')
                         ->required()
                         ->maxLength(120)
-                        ->rules(['regex:/^[a-z0-9-]+$/'])
+                        ->rules(['regex:/\A'.City::SLUG_PATTERN.'\z/'])
                         ->helperText('Lowercase letters, numbers, and hyphens only'),
 
                     Select::make('country')

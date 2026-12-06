@@ -133,6 +133,17 @@ class CityTest extends TestCase
         ]);
     }
 
+    public function test_cannot_create_city_with_a_nonletter_country_code(): void
+    {
+        Sanctum::actingAs($this->user);
+
+        $this->postJson('/api/cities', ['name' => 'Sample City', 'country' => 'V1'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('country');
+
+        $this->assertDatabaseMissing('cities', ['country' => 'V1']);
+    }
+
     public function test_cannot_create_duplicate_city_in_same_country(): void
     {
         Sanctum::actingAs($this->user);

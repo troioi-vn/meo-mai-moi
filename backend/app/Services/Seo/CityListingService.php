@@ -55,7 +55,7 @@ final class CityListingService
             ->whereNotNull('approved_at')
             ->first();
 
-        if ($city === null) {
+        if ($city === null || ! $city->hasRoutableIdentifier()) {
             return null;
         }
 
@@ -116,6 +116,7 @@ final class CityListingService
 
                 return new CityListings($city, $group->count(), $types);
             })
+            ->filter(fn (CityListings $listings): bool => $listings->city->hasRoutableIdentifier())
             ->sortBy([
                 fn (CityListings $a, CityListings $b): int => $b->petCount <=> $a->petCount,
                 fn (CityListings $a, CityListings $b): int => $a->city->id <=> $b->city->id,

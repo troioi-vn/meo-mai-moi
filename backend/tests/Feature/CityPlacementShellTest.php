@@ -11,6 +11,7 @@ use App\Models\Pet;
 use App\Models\PetType;
 use App\Models\PlacementRequest;
 use App\Models\User;
+use App\Services\Seo\ShellDirectoryService;
 use App\Services\Seo\SitemapService;
 use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -289,6 +290,44 @@ class CityPlacementShellTest extends TestCase
         $this->get("/vi/requests/{$listing->id}")
             ->assertOk()
             ->assertSee('href="/vi/requests/in/vn/nha-trang"', false);
+    }
+
+    #[Test]
+    public function cities_with_legacy_unroutable_identifiers_are_not_advertised(): void
+    {
+        $cities = [
+            City::factory()->create(['slug' => 'invalid-country', 'country' => 'V1']),
+            City::factory()->create(['slug' => 'invalid_slug', 'country' => 'VN']),
+        ];
+
+        foreach ($cities as $city) {
+            $listing = $this->listing('Mây', $city);
+            $this->listing('Len', $city);
+            $this->listing('Rin', $city);
+
+            $this->getJson("/api/placement-requests/{$listing->id}")
+                ->assertOk()
+                ->assertJsonMissingPath('data.city_listing');
+        }
+
+        $this->getJson('/api/placement-cities')->assertOk()->assertJsonPath('data', []);
+        $this->get('/requests')->assertOk()->assertDontSee('href="/requests/in/', false);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('/requests/in/', false);
+    }
+
+    #[Test]
+    public function the_directory_shell_caps_city_and_listing_links_together(): void
+    {
+        $this->threeCatsInNhaTrang();
+        for ($i = 0; $i < ShellDirectoryService::LIMIT - 3; $i++) {
+            $this->listing("Pet {$i}");
+        }
+
+        $this->get('/requests')->assertOk()->assertViewHas(
+            'shellLinks',
+            fn (array $links): bool => count($links) === ShellDirectoryService::LIMIT
+                && $links[0]['href'] === '/requests/in/vn/nha-trang',
+        );
     }
 
     #[Test]

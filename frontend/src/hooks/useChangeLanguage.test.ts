@@ -41,6 +41,21 @@ describe('useChangeLanguage', () => {
     expect(assign).toHaveBeenCalledWith('/vi/requests')
   })
 
+  it('localizes a city page and keeps the query and fragment', async () => {
+    const { result } = renderHook(() => useChangeLanguage())
+    const assign = vi.fn()
+    vi.stubGlobal('window', {
+      location: {
+        pathname: '/requests/in/vn/nha--trang',
+        search: '?sort=oldest',
+        hash: '#pets',
+        assign,
+      },
+    })
+    await act(async () => result.current('vi'))
+    expect(assign).toHaveBeenCalledWith('/vi/requests/in/vn/nha--trang?sort=oldest#pets')
+  })
+
   it('keeps unprefixed private sessions at their existing URL', async () => {
     const { result } = renderHook(() => useChangeLanguage())
     const assign = vi.fn()

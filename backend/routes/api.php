@@ -225,6 +225,7 @@ use App\Http\Controllers\WeightHistory\ShowWeightController;
 use App\Http\Controllers\WeightHistory\StoreWeightController;
 use App\Http\Controllers\WeightHistory\UpdateWeightController;
 use App\Http\Middleware\ThrottleHealthCheck;
+use App\Models\City;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
@@ -651,7 +652,7 @@ Route::get('/placement-cities', ListPlacementCitiesController::class)
     ->middleware(['optional.auth', 'require.pat.ability:read,placement:read', 'throttle:public-api']);
 Route::get('/placement-cities/{country}/{city}', ShowPlacementCityController::class)
     ->middleware(['optional.auth', 'require.pat.ability:read,placement:read', 'throttle:public-api'])
-    ->where(['country' => '[a-z]{2}', 'city' => '[a-z0-9-]+']);
+    ->where(['country' => City::COUNTRY_SEGMENT_PATTERN, 'city' => City::SLUG_PATTERN]);
 Route::get('/placement-requests/{placementRequest}', ShowPlacementRequestController::class)
     ->middleware(['optional.auth', 'require.pat.ability:read,placement:read', 'throttle:public-api'])
     ->whereNumber('placementRequest');

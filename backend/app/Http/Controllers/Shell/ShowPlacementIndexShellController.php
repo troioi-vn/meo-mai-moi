@@ -48,7 +48,7 @@ class ShowPlacementIndexShellController extends Controller
             ]);
 
         return $this->shell($this->meta->forPlacementIndex($request->url()) + [
-            'shellLinks' => $cityLinks->concat($listingLinks)->values()->all(),
+            'shellLinks' => $cityLinks->concat($listingLinks)->take(ShellDirectoryService::LIMIT)->values()->all(),
         ]);
     }
 }

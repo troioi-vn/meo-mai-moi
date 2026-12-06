@@ -18,6 +18,7 @@ use App\Http\Controllers\Shell\ShowLandingShellController;
 use App\Http\Controllers\Shell\ShowPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowPublicPetShellController;
 use App\Http\Controllers\Telegram\ConsumeTelegramLoginReturnController;
+use App\Models\City;
 use App\Services\Seo\LocaleUrlService;
 use App\Services\Seo\SpaRouteMatcher;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -207,7 +208,7 @@ $publicShellRoutes = function (): void {
     // One city's listings. Lowercase only: the country code is stored upper
     // case, and one spelling per page keeps a single canonical URL.
     Route::get('/requests/in/{country}/{city}', ShowCityPlacementIndexShellController::class)
-        ->where(['country' => '[a-z]{2}', 'city' => '[a-z0-9-]+'])
+        ->where(['country' => City::COUNTRY_SEGMENT_PATTERN, 'city' => City::SLUG_PATTERN])
         ->name('city-placements.shell');
     Route::get('/helpers', ShowHelperIndexShellController::class)->name('helpers.shell');
     Route::get('/helpers/{helperProfile}', ShowHelperProfileShellController::class)

@@ -188,8 +188,18 @@ const RequestsPage = () => {
     if (pets.length === 0) return [] as Pet[]
     const visibleStatuses = ['open', 'fulfilled', 'pending_transfer', 'active', 'finalized']
 
-    const filtered = pets.filter((pet) => {
-      if (isCityPage && pet.city_id !== cityId) return false
+    const eligiblePets = isCityPage
+      ? pets
+          .filter((pet) => pet.city_id === cityId)
+          .map((pet) => ({
+            ...pet,
+            placement_requests: pet.placement_requests?.filter(
+              (request) => request.status.toLowerCase() === 'open'
+            ),
+          }))
+      : pets
+
+    const filtered = eligiblePets.filter((pet) => {
       const prs = pet.placement_requests
       if (!prs || prs.length === 0) return false
       if (!prs.some((pr) => visibleStatuses.includes(pr.status.toLowerCase()))) return false

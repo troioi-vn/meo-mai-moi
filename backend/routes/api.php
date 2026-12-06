@@ -155,7 +155,9 @@ use App\Http\Controllers\PlacementRequest\ConfirmPlacementRequestController;
 use App\Http\Controllers\PlacementRequest\DeletePlacementRequestController;
 use App\Http\Controllers\PlacementRequest\FinalizePlacementRequestController;
 use App\Http\Controllers\PlacementRequest\GetPlacementRequestViewerContextController;
+use App\Http\Controllers\PlacementRequest\ListPlacementCitiesController;
 use App\Http\Controllers\PlacementRequest\RejectPlacementRequestController;
+use App\Http\Controllers\PlacementRequest\ShowPlacementCityController;
 use App\Http\Controllers\PlacementRequest\ShowPlacementRequestController;
 use App\Http\Controllers\PlacementRequest\StorePlacementRequestController;
 use App\Http\Controllers\PlacementRequestResponse\AcceptPlacementRequestResponseController;
@@ -223,6 +225,7 @@ use App\Http\Controllers\WeightHistory\ShowWeightController;
 use App\Http\Controllers\WeightHistory\StoreWeightController;
 use App\Http\Controllers\WeightHistory\UpdateWeightController;
 use App\Http\Middleware\ThrottleHealthCheck;
+use App\Models\City;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
@@ -645,6 +648,11 @@ Route::get('/helpers/{helperProfile}', ShowPublicHelperProfileController::class)
     ->whereNumber('helperProfile');
 
 // Placement request detail (public with optional auth for role-shaping)
+Route::get('/placement-cities', ListPlacementCitiesController::class)
+    ->middleware(['optional.auth', 'require.pat.ability:read,placement:read', 'throttle:public-api']);
+Route::get('/placement-cities/{country}/{city}', ShowPlacementCityController::class)
+    ->middleware(['optional.auth', 'require.pat.ability:read,placement:read', 'throttle:public-api'])
+    ->where(['country' => City::COUNTRY_SEGMENT_PATTERN, 'city' => City::SLUG_PATTERN]);
 Route::get('/placement-requests/{placementRequest}', ShowPlacementRequestController::class)
     ->middleware(['optional.auth', 'require.pat.ability:read,placement:read', 'throttle:public-api'])
     ->whereNumber('placementRequest');

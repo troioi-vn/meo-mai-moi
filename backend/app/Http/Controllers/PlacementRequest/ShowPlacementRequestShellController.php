@@ -8,6 +8,7 @@ use App\Enums\PlacementRequestStatus;
 use App\Http\Controllers\Concerns\ServesSpaShell;
 use App\Http\Controllers\Controller;
 use App\Models\PlacementRequest;
+use App\Services\Seo\CityListingService;
 use App\Services\Seo\ShellMetaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,7 +28,10 @@ class ShowPlacementRequestShellController extends Controller
 {
     use ServesSpaShell;
 
-    public function __construct(private readonly ShellMetaService $meta) {}
+    public function __construct(
+        private readonly ShellMetaService $meta,
+        private readonly CityListingService $cities,
+    ) {}
 
     public function __invoke(Request $request, int $placementRequest): View|RedirectResponse|Response
     {
@@ -37,6 +41,8 @@ class ShowPlacementRequestShellController extends Controller
 
         $model = PlacementRequest::with([
             'pet',
+            'pet.city',
+            'pet.petType',
             // Pet-scoped, matching what the page itself lists: an owner who
             // relists keeps the answers already written about this animal.
             'pet.placementQuestions' => fn (HasMany $query) => $query->published()
@@ -57,6 +63,8 @@ class ShowPlacementRequestShellController extends Controller
             );
         }
 
+        $cityPage = $this->cities->forPet($model->pet);
+
         return $this->shell($this->meta->forPlacementRequest(
             placementRequest: $model,
             pet: $model->pet,
@@ -72,6 +80,10 @@ class ShowPlacementRequestShellController extends Controller
                     'href' => $this->shellLink($request, 'pet-public.shell', ['pet' => $model->pet->id]),
                     'label' => $model->pet->name,
                 ],
+                ...($cityPage === null ? [] : [[
+                    'href' => $this->cityLink($request, $cityPage),
+                    'label' => $this->meta->cityListingsTitle($cityPage),
+                ]]),
                 [
                     'href' => $this->shellLink($request, 'placements.shell'),
                     'label' => __('messages.seo.placements.title'),

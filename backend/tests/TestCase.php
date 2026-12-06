@@ -19,6 +19,11 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // A parallel worker must only clean up its own Media Library files.
+        $mediaTempPath = storage_path('framework/testing/media-library/'.getmypid());
+        $this->app['config']['media-library.temporary_directory_path'] = $mediaTempPath;
+        $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($mediaTempPath));
+
         // Set the base URL for tests
         $this->app['config']['app.url'] = 'http://laravel.test';
         $this->app['config']['app.asset_url'] = 'http://laravel.test';
@@ -48,17 +53,6 @@ abstract class TestCase extends BaseTestCase
         ];
         // Keep session domain unset in tests to use host-only cookies.
         $this->app['config']['session.domain'] = null;
-    }
-
-    protected function tearDown(): void
-    {
-        // Spatie MediaLibrary uses storage_path('media-library/temp') by default.
-        // In tests we also point it at storage/framework/testing/media-library/temp.
-        // Either way, clean up so the repo doesn't accumulate temp artifacts.
-        File::deleteDirectory(storage_path('framework/testing/media-library'));
-        File::deleteDirectory(storage_path('media-library'));
-
-        parent::tearDown();
     }
 
     /**

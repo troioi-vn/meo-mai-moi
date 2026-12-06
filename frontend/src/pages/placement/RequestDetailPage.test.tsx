@@ -71,6 +71,22 @@ describe('RequestDetailPage', () => {
     mockUseParams.mockReturnValue({ id: '1' })
   })
 
+  it('renders the link to an eligible city in the listing', async () => {
+    const path = '/requests/in/vn/nha-trang'
+    const title = 'Cats looking for a home in Nha Trang'
+    server.use(
+      http.get('http://localhost:3000/api/placement-requests/1', () =>
+        HttpResponse.json({
+          data: quickRequestPayload({ city_listing: { city_id: 19, path, title } }),
+        })
+      )
+    )
+
+    renderWithProviders(<RequestDetailPage />)
+
+    expect(await screen.findByRole('link', { name: title })).toHaveAttribute('href', path)
+  })
+
   it('opens helper profile drawer when owner clicks helper name in Responses list', async () => {
     server.use(
       http.get('http://localhost:3000/api/placement-requests/1', () => {

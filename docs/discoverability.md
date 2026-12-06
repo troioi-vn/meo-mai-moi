@@ -25,7 +25,7 @@ All four landing pages include the organization logo. The unprefixed home page a
 
 ## What loads before React
 
-The landing page links to both directories. Each directory lists up to 50 eligible entries (`ShellDirectoryService`) ordered by most recently updated, with IDs breaking ties. The eligibility rules are the same as the sitemap's, and the links keep the URL locale prefix.
+The landing page links to both directories. Each directory lists up to 50 eligible entries (`ShellDirectoryService`). The placement directory puts indexable city pages first, ordered by open pet count, then fills the remaining slots with individual listings. Listings and helper profiles are ordered by most recently updated, with IDs breaking ties. The eligibility rules are the same as the sitemap's, and the links keep the URL locale prefix.
 
 Placement details include the listing notes, published Q&A, and a link to the pet's public profile, which is how that profile reaches a crawler. Pet details include the public description and photo when available. Helpers get their public experience text. The fallback uses original user text and translated interface labels. Opening a shell triggers no content translation jobs.
 

@@ -347,6 +347,13 @@ return [
             'foster' => ':name шукає перетримку',
             'pet_sitting' => 'Тваринці «:name» потрібен догляд',
             'fallback' => 'Познайомтеся на Meo Mai Moi та запропонуйте допомогу.',
+            'permanent_in_city' => ':name (:species) шукає дім — :city',
+            'foster_in_city' => ':name (:species) шукає перетримку — :city',
+            'pet_sitting_in_city' => ':name (:species): потрібен догляд — :city',
+            'fallback_with_name' => 'Познайомтеся з :name на Meo Mai Moi та запропонуйте допомогу.',
+            'fallback_with_species' => ':name (:species). Познайомтеся на Meo Mai Moi та запропонуйте допомогу.',
+            'fallback_with_city' => ':name, :city. Познайомтеся на Meo Mai Moi та запропонуйте допомогу.',
+            'fallback_in_city' => ':name (:species), :city. Познайомтеся на Meo Mai Moi та запропонуйте допомогу.',
         ],
         'helper_profile_required' => 'Щоб відповісти на цей запит, потрібен профіль помічника.',
         'invalid_helper_profile' => 'Цей профіль помічника вам не належить.',
@@ -747,6 +754,15 @@ return [
         'placements' => [
             'title' => 'Тваринки шукають дім',
             'description' => 'Відкриті оголошення від власників і прихистків: постійний дім, перетримка та догляд за тваринкою.',
+        ],
+        'city' => [
+            'title' => 'Тваринки шукають дім — :city',
+            'title_with_species' => 'Тварини шукають дім — :city (:species)',
+            'title_by_type' => [
+                'cat' => 'Коти шукають дім — :city',
+                'dog' => 'Собаки шукають дім — :city',
+            ],
+            'description' => 'Відкриті оголошення від власників і прихистків, :city: постійний дім, перетримка та догляд за тваринкою.',
         ],
         'helpers' => [
             'title' => 'Ті, хто готовий допомогти',

@@ -12,7 +12,10 @@
     "petWithLocation": "{{name}} in {{location}}",
     "placementPermanent": "{{name}} needs a home",
     "placementFoster": "{{name}} needs a foster home",
-    "placementPetSitting": "{{name}} needs someone to look after them"
+    "placementPetSitting": "{{name}} needs someone to look after them",
+    "placementPermanentInCity": "{{name}} the {{species}} needs a home in {{city}}",
+    "placementFosterInCity": "{{name}} the {{species}} needs a foster home in {{city}}",
+    "placementPetSittingInCity": "{{name}} the {{species}} needs a sitter in {{city}}"
   },
   "nav": {
     "home": "Home",

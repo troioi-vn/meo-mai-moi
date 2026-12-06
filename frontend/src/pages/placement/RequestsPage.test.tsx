@@ -1,7 +1,7 @@
 import { renderWithRouter, screen, userEvent, waitFor } from '@/testing'
 import { describe, it, expect } from 'vite-plus/test'
 import RequestsPage from '@/pages/placement/RequestsPage'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
 import { mockPet } from '@/testing/mocks/data/pets'
 
@@ -14,6 +14,110 @@ describe('RequestsPage', () => {
     )
     renderWithRouter(<RequestsPage />)
     expect(await screen.findByRole('heading', { name: /placement requests/i })).toBeInTheDocument()
+  })
+
+  it('links to eligible city pages from the directory', async () => {
+    const title = 'Cats looking for a home in Nha Trang'
+    const path = '/requests/in/vn/nha--trang'
+    server.use(
+      http.get('http://localhost:3000/api/placement-cities', () =>
+        HttpResponse.json({ data: [{ city_id: 19, path, title }] })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, { route: '/requests' })
+
+    expect(await screen.findByRole('link', { name: title })).toHaveAttribute('href', path)
+  })
+
+  it('preserves the shell title and renders the city heading when listings are empty', async () => {
+    const title = 'Pets looking for a home in Nha Trang'
+    const path = '/requests/in/vn/nha--trang'
+    server.use(
+      http.get('http://localhost:3000/api/placement-cities/vn/nha--trang', async () => {
+        await delay(50)
+        return HttpResponse.json({ data: { city_id: 19, path, title } })
+      }),
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({ data: [] })
+      )
+    )
+    document.title = title
+
+    renderWithRouter(<RequestsPage />, {
+      route: path,
+      routes: [{ path: '/requests/in/:country/:city', element: <RequestsPage /> }],
+    })
+
+    expect(document.title).toBe(title)
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    expect(document.title).toBe(title)
+  })
+
+  it('keeps listings out of a city page when the city lookup returns 404', async () => {
+    const path = '/requests/in/vn/revoked'
+    server.use(
+      http.get('http://localhost:3000/api/placement-cities/vn/revoked', () =>
+        HttpResponse.json({ success: false, message: 'Not found' }, { status: 404 })
+      ),
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({ data: [{ ...mockPet, city: { slug: 'revoked', country: 'VN' } }] })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, {
+      route: path,
+      routes: [{ path: '/requests/in/:country/:city', element: <RequestsPage /> }],
+    })
+
+    expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+    expect(screen.queryByText(mockPet.name)).not.toBeInTheDocument()
+  })
+
+  it('uses only open requests for city card links and filters', async () => {
+    const user = userEvent.setup()
+    const path = '/requests/in/vn/nha-trang'
+    server.use(
+      http.get('http://localhost:3000/api/placement-cities/vn/nha-trang', () =>
+        HttpResponse.json({ data: { city_id: 19, path, title: 'Cats in Nha Trang' } })
+      ),
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ...mockPet,
+              city_id: 19,
+              placement_requests: [
+                { id: 30, pet_id: mockPet.id, request_type: 'permanent', status: 'open' },
+                { id: 31, pet_id: mockPet.id, request_type: 'pet_sitting', status: 'active' },
+              ],
+            },
+          ],
+        })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, {
+      route: path,
+      routes: [
+        { path: '/requests/in/:country/:city', element: <RequestsPage /> },
+        { path: '/requests/30', element: <h1>Open permanent request</h1> },
+      ],
+    })
+
+    const expandedLinks = await screen.findAllByRole('link', { name: mockPet.name })
+    for (const link of expandedLinks) expect(link).toHaveAttribute('href', '/requests/30')
+
+    await user.click(screen.getByLabelText('Compact view'))
+    await user.click(screen.getByLabelText('Filters'))
+    await user.click(screen.getByRole('button', { name: 'Pet Sitting' }))
+    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Pet Sitting' }))
+    await user.click(await screen.findByTestId(`pet-card-compact-${String(mockPet.id)}`))
+    expect(await screen.findByRole('heading', { name: 'Open permanent request' })).toBeVisible()
+    localStorage.removeItem('requests-view')
   })
 
   it('switches to the compact view and remembers it', async () => {

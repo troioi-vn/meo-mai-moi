@@ -6,6 +6,7 @@ namespace App\Services\Seo;
 
 use App\Models\HelperProfile;
 use App\Models\PlacementRequest;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,11 +23,16 @@ final class ShellDirectoryService
     /**
      * @return Collection<int, PlacementRequest>
      */
-    public function openListings(): Collection
+    public function openListings(?int $cityId = null): Collection
     {
         return PlacementRequest::query()
             ->publiclyListed()
-            ->with('pet:id,name')
+            ->when($cityId !== null, fn (Builder $query) => $query->whereHas(
+                'pet',
+                fn (Builder $pet) => $pet->where('city_id', $cityId),
+            ))
+            // Titles name the species and the city.
+            ->with(['pet:id,name,city_id,pet_type_id', 'pet.city', 'pet.petType:id,name,slug'])
             ->latest('updated_at')
             ->orderByDesc('id')
             ->limit(self::LIMIT)

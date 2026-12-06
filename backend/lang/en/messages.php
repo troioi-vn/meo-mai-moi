@@ -347,6 +347,13 @@ return [
             'foster' => ':name needs a foster home',
             'pet_sitting' => ':name needs someone to look after them',
             'fallback' => 'Meet them on Meo Mai Moi and offer to help.',
+            'permanent_in_city' => ':name the :species needs a home in :city',
+            'foster_in_city' => ':name the :species needs a foster home in :city',
+            'pet_sitting_in_city' => ':name the :species needs a sitter in :city',
+            'fallback_with_name' => 'Meet :name on Meo Mai Moi and offer to help.',
+            'fallback_with_species' => ':name is a :species. Meet them on Meo Mai Moi and offer to help.',
+            'fallback_with_city' => 'Meet :name in :city on Meo Mai Moi and offer to help.',
+            'fallback_in_city' => ':name is a :species in :city. Meet them on Meo Mai Moi and offer to help.',
         ],
         'helper_profile_required' => 'You need a helper profile to respond to this placement request.',
         'invalid_helper_profile' => 'That helper profile is not yours.',
@@ -747,6 +754,15 @@ return [
         'placements' => [
             'title' => 'Pets looking for a home',
             'description' => 'Open listings from owners and rescues: permanent homes, foster placements and pet sitting.',
+        ],
+        'city' => [
+            'title' => 'Pets looking for a home in :city',
+            'title_with_species' => 'Pets looking for a home in :city (:species)',
+            'title_by_type' => [
+                'cat' => 'Cats looking for a home in :city',
+                'dog' => 'Dogs looking for a home in :city',
+            ],
+            'description' => 'Open listings in :city from owners and rescues: permanent homes, foster placements and pet sitting.',
         ],
         'helpers' => [
             'title' => 'People offering to help',

@@ -12,7 +12,10 @@
     "petWithLocation": "{{name}} в {{location}}",
     "placementPermanent": "{{name}} ищет дом",
     "placementFoster": "{{name}} ищет передержку",
-    "placementPetSitting": "Питомцу «{{name}}» нужен присмотр"
+    "placementPetSitting": "Питомцу «{{name}}» нужен присмотр",
+    "placementPermanentInCity": "{{name}} ({{species}}) ищет дом — {{city}}",
+    "placementFosterInCity": "{{name}} ({{species}}) ищет передержку — {{city}}",
+    "placementPetSittingInCity": "{{name}} ({{species}}): нужен присмотр — {{city}}"
   },
   "nav": {
     "home": "Главная",

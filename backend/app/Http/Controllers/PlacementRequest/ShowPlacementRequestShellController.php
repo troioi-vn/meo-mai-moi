@@ -13,6 +13,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * Serves the SPA shell for /requests/{id} with link-preview metadata filled in.
@@ -28,7 +29,7 @@ class ShowPlacementRequestShellController extends Controller
 
     public function __construct(private readonly ShellMetaService $meta) {}
 
-    public function __invoke(Request $request, int $placementRequest): View|RedirectResponse
+    public function __invoke(Request $request, int $placementRequest): View|RedirectResponse|Response
     {
         if ($handoff = $this->frontendHandoff($request)) {
             return $handoff;
@@ -51,7 +52,9 @@ class ShowPlacementRequestShellController extends Controller
             || $model->status !== PlacementRequestStatus::OPEN
             || $model->pet === null
         ) {
-            return $this->shell();
+            return $this->unavailableShell(
+                $model?->pet !== null && $request->user()?->can('view', $model) === true,
+            );
         }
 
         return $this->shell($this->meta->forPlacementRequest(
@@ -59,6 +62,13 @@ class ShowPlacementRequestShellController extends Controller
             pet: $model->pet,
             url: $request->url(),
             publishedQuestions: $model->pet->placementQuestions,
-        ));
+        ) + [
+            'shellText' => $model->notes,
+            'shellQuestions' => $model->pet->placementQuestions,
+            'shellLinks' => [[
+                'href' => $this->shellLink($request, 'placements.shell'),
+                'label' => __('messages.seo.placements.title'),
+            ]],
+        ]);
     }
 }

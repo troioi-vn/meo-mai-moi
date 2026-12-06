@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageTitle } from '@/hooks/use-page-title'
 import { useSearchParams } from 'react-router-dom'
 import { PetCard } from '@/components/pets/PetCard'
 import { PetCardCompact } from '@/components/pets/PetCardCompact'
@@ -54,6 +55,7 @@ const isRequestsView = (value: unknown): value is RequestsView =>
 
 const RequestsPage = () => {
   const { t, i18n } = useTranslation(['common', 'placement', 'pets'])
+  usePageTitle(t('seo.placements'))
   const locale = i18n.resolvedLanguage ?? i18n.language
   const [pets, setPets] = useState<Pet[]>([])
   const [petTypes, setPetTypes] = useState<PetType[]>([])

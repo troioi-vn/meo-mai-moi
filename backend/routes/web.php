@@ -295,16 +295,12 @@ Route::get('/media/chat-{chat}/{expires}/{signature}/{file}', ShowPrivateChatIma
 
 // Catch-all route for SPA (serve frontend for non-API, non-admin paths)
 Route::get('/{any}', function (Request $request) use ($welcomeView) {
-    if (app()->environment('testing')) {
-        return response('SPA Catch-all (testing stub)', 200);
-    }
-
     $frontend = frontend_url();
     $frontendHost = parse_url($frontend, PHP_URL_HOST);
     $requestHost = $request->getHost();
 
     if ($frontendHost === $requestHost) {
-        return view($welcomeView);
+        return response()->view($welcomeView)->header('X-Robots-Tag', 'noindex');
     }
 
     // Preserve path and query string when redirecting to external frontend

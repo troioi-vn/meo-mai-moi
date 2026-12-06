@@ -737,6 +737,8 @@ return [
         ],
     ],
     'seo' => [
+        'questions' => 'Вопросы и ответы',
+        'awaiting_answer' => 'Ответа пока нет',
         'default_description' => 'Бесплатная платформа для спасения, передачи в новый дом и повседневной заботы о питомцах.',
         'landing' => [
             'title' => 'Meo Mai Moi: спасение, новый дом и забота о питомцах',
@@ -756,6 +758,7 @@ return [
             'description' => 'Профиль помощника на Meo Mai Moi. Напишите о передержке, присмотре или устройстве питомца.',
         ],
         'pet' => [
+            'photo_alt' => 'Фото питомца :name',
             'title' => ':name на Meo Mai Moi',
             'title_with_location' => ':name в :location',
             'description' => 'Познакомьтесь с питомцем «:name» на Meo Mai Moi и предложите помощь.',

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Seo;
 
-use App\Enums\PlacementRequestStatus;
 use App\Models\HelperProfile;
 use App\Models\PlacementRequest;
 use Carbon\CarbonInterface;
@@ -87,8 +86,7 @@ final class SitemapService
         // anyone arriving from search, and the detail shell already declines to
         // render a preview for it.
         PlacementRequest::query()
-            ->where('status', PlacementRequestStatus::OPEN)
-            ->whereHas('pet')
+            ->publiclyListed()
             ->orderByDesc('updated_at')
             ->limit(self::MAX_URLS)
             ->get(['id', 'updated_at'])

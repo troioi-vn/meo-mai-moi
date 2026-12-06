@@ -23,7 +23,7 @@ use Illuminate\Support\Collection;
  * Callers pass the canonical URL rather than letting this reach for the current
  * request, so the output is a pure function of its arguments.
  *
- * @phpstan-type ShellMeta array{ogTitle: string, ogDescription: string, ogType: string, ogImage: string|null, ogUrl: string, canonicalUrl: string, jsonLd: array<string, mixed>|null, alternates: array<string, string>}
+ * @phpstan-type ShellMeta array{ogTitle: string, ogDescription: string, ogType: string, ogImage: string|null, ogImageAlt: string|null, ogUrl: string, canonicalUrl: string, jsonLd: array<string, mixed>|null, alternates: array<string, string>}
  */
 final class ShellMetaService
 {
@@ -37,19 +37,26 @@ final class ShellMetaService
     /**
      * @return ShellMeta
      */
-    public function forLanding(string $url): array
+    public function forLanding(string $url, string $logo, bool $domainHome): array
     {
+        $organization = [
+            '@type' => 'Organization',
+            'name' => 'Meo Mai Moi',
+            'url' => $url,
+            'description' => __('messages.seo.landing.description'),
+            'logo' => $logo,
+        ];
+
         return $this->meta(
             title: __('messages.seo.landing.title'),
             description: __('messages.seo.landing.description'),
             url: $url,
-            jsonLd: [
-                '@context' => 'https://schema.org',
-                '@type' => 'Organization',
-                'name' => 'Meo Mai Moi',
-                'url' => $url,
-                'description' => __('messages.seo.landing.description'),
-            ],
+            jsonLd: ['@context' => 'https://schema.org'] + ($domainHome ? [
+                '@graph' => [
+                    $organization,
+                    ['@type' => 'WebSite', 'name' => 'Meo Mai Moi', 'url' => $url],
+                ],
+            ] : $organization),
         );
     }
 
@@ -82,17 +89,22 @@ final class ShellMetaService
      */
     public function forHelperProfile(HelperProfile $profile, string $url): array
     {
-        $location = $this->location($profile->city, $profile->country);
-
         return $this->meta(
-            title: $location === null
-                ? __('messages.seo.helper_profile.title_without_location')
-                : __('messages.seo.helper_profile.title', ['location' => $location]),
+            title: $this->helperProfileTitle($profile),
             description: $this->shorten($profile->experience)
                 ?? __('messages.seo.helper_profile.description'),
             url: $url,
             type: 'profile',
         );
+    }
+
+    public function helperProfileTitle(HelperProfile $profile): string
+    {
+        $location = $this->location($profile->city, $profile->country);
+
+        return $location === null
+            ? __('messages.seo.helper_profile.title_without_location')
+            : __('messages.seo.helper_profile.title', ['location' => $location]);
     }
 
     /**
@@ -111,6 +123,7 @@ final class ShellMetaService
             url: $url,
             type: 'article',
             image: $pet->photo_url,
+            imageAlt: __('messages.seo.pet.photo_alt', ['name' => $pet->name]),
         );
     }
 
@@ -139,6 +152,7 @@ final class ShellMetaService
             url: $url,
             type: 'article',
             image: $pet->photo_url,
+            imageAlt: __('messages.seo.pet.photo_alt', ['name' => $pet->name]),
             jsonLd: $answered->isEmpty() ? null : [
                 '@context' => 'https://schema.org',
                 '@type' => 'FAQPage',
@@ -154,7 +168,7 @@ final class ShellMetaService
         );
     }
 
-    private function placementTitle(string $petName, PlacementRequestType $type): string
+    public function placementTitle(string $petName, PlacementRequestType $type): string
     {
         return match ($type) {
             PlacementRequestType::PERMANENT => __('messages.placement.og.permanent', ['name' => $petName]),
@@ -173,6 +187,7 @@ final class ShellMetaService
         string $url,
         string $type = 'website',
         ?string $image = null,
+        ?string $imageAlt = null,
         ?array $jsonLd = null,
     ): array {
         return [
@@ -180,6 +195,7 @@ final class ShellMetaService
             'ogDescription' => $description,
             'ogType' => $type,
             'ogImage' => $image,
+            'ogImageAlt' => $imageAlt,
             'ogUrl' => $url,
             'canonicalUrl' => $url,
             'jsonLd' => $jsonLd,

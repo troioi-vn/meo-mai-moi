@@ -737,6 +737,8 @@ return [
         ],
     ],
     'seo' => [
+        'questions' => 'Câu hỏi và câu trả lời',
+        'awaiting_answer' => 'Chưa có câu trả lời',
         'default_description' => 'Nền tảng miễn phí để cứu trợ, tìm nhà mới và chăm sóc thú cưng hằng ngày.',
         'landing' => [
             'title' => 'Meo Mai Moi: cứu trợ, tìm nhà mới và chăm sóc thú cưng',
@@ -756,6 +758,7 @@ return [
             'description' => 'Hồ sơ người hỗ trợ trên Meo Mai Moi. Hãy liên hệ về việc chăm sóc tạm thời, trông giữ hoặc nhận nuôi.',
         ],
         'pet' => [
+            'photo_alt' => 'Ảnh của :name',
             'title' => ':name trên Meo Mai Moi',
             'title_with_location' => ':name ở :location',
             'description' => 'Gặp :name trên Meo Mai Moi và ngỏ ý giúp đỡ.',

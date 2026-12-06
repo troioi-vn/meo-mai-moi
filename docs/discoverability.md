@@ -43,7 +43,7 @@ Nothing about the resource reaches the HTML otherwise, because a crawler caches 
 
 Missing or guest-unavailable detail URLs return the plain SPA shell with `404` and `X-Robots-Tag: noindex`. A signed-in viewer authorized to read a non-public placement or pet still receives the plain shell with `200` and `noindex`. An invisible helper profile returns `404` at its public URL for every viewer. Authorized users access it through the separate helper route.
 
-The SPA catch-all uses `200` and `noindex` for both unknown paths and valid app deep links. The service worker can answer a navigation with the precached `/build/index.html` before it reaches Laravel. Check public status codes and fallback HTML with a direct HTTP request, and check React navigation separately in a controlled browser.
+The SPA catch-all serves the shell with `noindex` everywhere, and with `404` when the path matches no React route. `backend/resources/spa-routes.json` is that route list, matched by `SpaRouteMatcher` after any locale prefix is stripped; `frontend/src/spa-routes.test.tsx` fails when it drifts from the `<Route>` paths in `App.tsx`, so a page added there must be added to the JSON too. The service worker can answer a navigation with the precached `/build/index.html` before it reaches Laravel. Check public status codes and fallback HTML with a direct HTTP request, and check React navigation separately in a controlled browser.
 
 ## The sitemap
 

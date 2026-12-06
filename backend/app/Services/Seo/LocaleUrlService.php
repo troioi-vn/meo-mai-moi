@@ -48,7 +48,7 @@ final class LocaleUrlService
      * The same path with any locale segment removed. Has a leading slash
      * except at the root, where the path is '' rather than '/'.
      */
-    private function stripLocale(string $path): string
+    public function stripLocale(string $path): string
     {
         $segments = array_values(array_filter(explode('/', $path), fn (string $s): bool => $s !== ''));
 

@@ -103,9 +103,10 @@ class LocaleUrlTest extends TestCase
     public function an_unsupported_locale_prefix_is_not_a_shell_route(): void
     {
         // It falls through to the SPA catch-all rather than serving metadata
-        // for a language the app does not have.
+        // for a language the app does not have. The React app has no route
+        // for it either, so the catch-all answers 404.
         $this->get('/de/requests')
-            ->assertOk()
+            ->assertNotFound()
             ->assertDontSee('<link rel="canonical"', false);
     }
 

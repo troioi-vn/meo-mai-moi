@@ -228,7 +228,8 @@ class PublicShellContentTest extends TestCase
         $this->assertPlainShell($this->get("/requests/{$deleted->id}")->assertNotFound());
         $this->assertPlainShell($this->get("/requests/{$orphan->id}")->assertNotFound());
         $this->assertPlainShell($this->get("/pets/{$missingPet->id}/view")->assertNotFound());
-        $this->assertPlainShell($this->get('/no-such-page')->assertOk());
+        $this->assertPlainShell($this->get('/no-such-page')->assertNotFound());
+        $this->assertPlainShell($this->get('/vi/no-such-page')->assertNotFound());
         $this->assertPlainShell($this->get('/vi/settings')->assertOk());
     }
 

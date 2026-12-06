@@ -18,6 +18,7 @@ use App\Http\Controllers\Shell\ShowPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowPublicPetShellController;
 use App\Http\Controllers\Telegram\ConsumeTelegramLoginReturnController;
 use App\Services\Seo\LocaleUrlService;
+use App\Services\Seo\SpaRouteMatcher;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -300,7 +301,14 @@ Route::get('/{any}', function (Request $request) use ($welcomeView) {
     $requestHost = $request->getHost();
 
     if ($frontendHost === $requestHost) {
-        return response()->view($welcomeView)->header('X-Robots-Tag', 'noindex');
+        // Every app page is noindex here: the public ones that should be indexed
+        // have their own shell routes above. A path the React app has no route
+        // for still gets the shell, so its not-found page renders, but with a
+        // 404 a crawler will believe.
+        $known = app(SpaRouteMatcher::class)->matches($request->path());
+
+        return response()->view($welcomeView, [], $known ? 200 : 404)
+            ->header('X-Robots-Tag', 'noindex');
     }
 
     // Preserve path and query string when redirecting to external frontend

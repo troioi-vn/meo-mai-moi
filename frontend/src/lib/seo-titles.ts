@@ -40,23 +40,3 @@ export function placementListingTitle(
 
   return t(`seo.placement${kind}`, { name })
 }
-
-type CityTitleKey = 'seo.cityPlacements' | 'seo.cityPlacementsCat' | 'seo.cityPlacementsDog'
-
-const CITY_TITLE_BY_TYPE: Partial<Record<string, CityTitleKey>> = {
-  cat: 'seo.cityPlacementsCat',
-  dog: 'seo.cityPlacementsDog',
-}
-
-/**
- * "Cats looking for a home in Nha Trang" when every pet on the page is a cat,
- * otherwise the species-neutral title.
- */
-export function cityListingsTitle(t: TFunction, city: string, petTypeSlugs: string[]): string {
-  const distinct = Array.from(new Set(petTypeSlugs))
-  const onlyType = distinct.length === 1 ? distinct[0] : undefined
-  const key: CityTitleKey =
-    (onlyType === undefined ? undefined : CITY_TITLE_BY_TYPE[onlyType]) ?? 'seo.cityPlacements'
-
-  return t(key, { city })
-}

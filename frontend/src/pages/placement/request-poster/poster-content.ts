@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { PetSnapshot, PlacementRequestDetail } from '@/types/placement'
+import type { PlacementRequestDetail } from '@/types/placement'
 import { formatPetAge, type Pet, type PetHealthSummary } from '@/types/pet'
 import { cityName } from '@/lib/city-name'
 
@@ -45,7 +45,9 @@ export function posterHeadline(
  * "Nha Trang, VN", or whichever half the record has. `city` arrives either as a
  * plain string or as the related record, depending on the endpoint.
  */
-export function petLocation(pet: Pick<PetSnapshot, 'city' | 'country'>): string | null {
+export function petLocation(
+  pet: Pick<PlacementRequestDetail['pet'], 'city' | 'country'>
+): string | null {
   const city = cityName(pet.city)
   const parts = [city, pet.country].filter(
     (part): part is string => typeof part === 'string' && part.trim() !== ''

@@ -350,6 +350,9 @@ return [
             'permanent_in_city' => 'Bé :species :name ở :city đang cần một mái nhà',
             'foster_in_city' => 'Bé :species :name ở :city đang cần nhà nuôi tạm',
             'pet_sitting_in_city' => 'Bé :species :name ở :city cần người trông nom',
+            'fallback_with_name' => 'Gặp bé :name trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'fallback_with_species' => 'Gặp bé :species :name trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'fallback_with_city' => 'Bé :name đang ở :city. Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
             'fallback_in_city' => 'Bé :species :name đang ở :city. Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
         ],
         'helper_profile_required' => 'Bạn cần hồ sơ người hỗ trợ để phản hồi yêu cầu gửi gắm này.',
@@ -754,6 +757,7 @@ return [
         ],
         'city' => [
             'title' => 'Nhận nuôi thú cưng ở :city',
+            'title_with_species' => 'Thú cưng cần tìm nhà ở :city (:species)',
             'title_by_type' => [
                 'cat' => 'Nhận nuôi mèo ở :city',
                 'dog' => 'Nhận nuôi chó ở :city',

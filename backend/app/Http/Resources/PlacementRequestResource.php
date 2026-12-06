@@ -6,6 +6,7 @@ namespace App\Http\Resources;
 
 use App\Enums\PlacementResponseStatus;
 use App\Models\Chat;
+use App\Models\City;
 use App\Models\User;
 use App\Services\Placement\PlacementChatLocator;
 use App\Services\Placement\PlacementRequestActionsService;
@@ -111,6 +112,8 @@ class PlacementRequestResource extends JsonResource
             $cityData = $this->pet->city;
         }
 
+        $approvedCity = $this->pet->relationLoaded('city') ? $this->pet->getRelation('city') : null;
+
         return [
             'id' => $this->pet->id,
             'name' => $this->pet->name,
@@ -124,9 +127,7 @@ class PlacementRequestResource extends JsonResource
             // The approved city's name in the viewer's language. `city` above
             // resolves to the free-text column whenever there is one, which is
             // whatever language the owner typed it in; page titles need this.
-            'city_name' => $this->pet->city_id !== null && $this->pet->relationLoaded('city')
-                ? $this->pet->getRelation('city')?->name
-                : null,
+            'city_name' => $approvedCity instanceof City && $approvedCity->isApproved() ? $approvedCity->name : null,
             'country' => $this->pet->country,
             'state' => $this->pet->state,
         ];

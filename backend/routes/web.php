@@ -207,7 +207,7 @@ $publicShellRoutes = function (): void {
     // One city's listings. Lowercase only: the country code is stored upper
     // case, and one spelling per page keeps a single canonical URL.
     Route::get('/requests/in/{country}/{city}', ShowCityPlacementIndexShellController::class)
-        ->where(['country' => '[a-z]{2}', 'city' => '[a-z0-9]+(?:-[a-z0-9]+)*'])
+        ->where(['country' => '[a-z]{2}', 'city' => '[a-z0-9-]+'])
         ->name('city-placements.shell');
     Route::get('/helpers', ShowHelperIndexShellController::class)->name('helpers.shell');
     Route::get('/helpers/{helperProfile}', ShowHelperProfileShellController::class)

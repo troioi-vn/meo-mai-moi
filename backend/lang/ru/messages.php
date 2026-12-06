@@ -350,6 +350,9 @@ return [
             'permanent_in_city' => ':name (:species) ищет дом — :city',
             'foster_in_city' => ':name (:species) ищет передержку — :city',
             'pet_sitting_in_city' => ':name (:species): нужен присмотр — :city',
+            'fallback_with_name' => 'Познакомьтесь с :name на Meo Mai Moi и предложите помощь.',
+            'fallback_with_species' => ':name (:species). Познакомьтесь на Meo Mai Moi и предложите помощь.',
+            'fallback_with_city' => ':name, :city. Познакомьтесь на Meo Mai Moi и предложите помощь.',
             'fallback_in_city' => ':name (:species), :city. Познакомьтесь на Meo Mai Moi и предложите помощь.',
         ],
         'helper_profile_required' => 'Чтобы откликнуться на эту заявку, нужен профиль помощника.',
@@ -754,6 +757,7 @@ return [
         ],
         'city' => [
             'title' => 'Питомцы в поиске дома — :city',
+            'title_with_species' => 'Питомцы ищут дом — :city (:species)',
             'title_by_type' => [
                 'cat' => 'Кошки в поиске дома — :city',
                 'dog' => 'Собаки в поиске дома — :city',

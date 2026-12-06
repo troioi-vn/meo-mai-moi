@@ -196,11 +196,16 @@ final class ShellMetaService
      */
     private function placementFallbackDescription(Pet $pet): string
     {
-        $place = $this->speciesAndCity($pet);
+        $name = $pet->name;
+        $species = $this->placementSpecies($pet);
+        $city = $this->placementCity($pet);
 
-        return $place === null
-            ? __('messages.placement.og.fallback')
-            : __('messages.placement.og.fallback_in_city', ['name' => $pet->name] + $place);
+        return match (true) {
+            $species !== null && $city !== null => __('messages.placement.og.fallback_in_city', compact('name', 'species', 'city')),
+            $species !== null => __('messages.placement.og.fallback_with_species', compact('name', 'species')),
+            $city !== null => __('messages.placement.og.fallback_with_city', compact('name', 'city')),
+            default => __('messages.placement.og.fallback_with_name', compact('name')),
+        };
     }
 
     /**
@@ -223,8 +228,14 @@ final class ShellMetaService
         $type = $listings->onlyPetType();
         $byType = "messages.seo.city.title_by_type.{$type}";
 
-        return $type !== null && Lang::has($byType)
-            ? __($byType, ['city' => $city])
+        if ($type !== null && Lang::has($byType)) {
+            return __($byType, ['city' => $city]);
+        }
+
+        $species = $listings->petTypes[$type] ?? '';
+
+        return $species !== ''
+            ? __('messages.seo.city.title_with_species', ['city' => $city, 'species' => $species])
             : __('messages.seo.city.title', ['city' => $city]);
     }
 
@@ -236,19 +247,24 @@ final class ShellMetaService
      */
     private function speciesAndCity(Pet $pet): ?array
     {
+        $species = $this->placementSpecies($pet);
+        $city = $this->placementCity($pet);
+
+        return $species !== null && $city !== null ? compact('species', 'city') : null;
+    }
+
+    private function placementSpecies(Pet $pet): ?string
+    {
+        $species = trim($pet->getRelationValue('petType')->name ?? '');
+
+        return $species !== '' ? mb_strtolower($species) : null;
+    }
+
+    private function placementCity(Pet $pet): ?string
+    {
         $city = $pet->city_id === null ? null : $pet->getRelationValue('city');
-        $species = $pet->getRelationValue('petType')?->name;
 
-        if (! $city instanceof City || ! is_string($species) || $species === '') {
-            return null;
-        }
-
-        $cityName = $this->cityName($city);
-
-        return $cityName === '' ? null : [
-            'species' => mb_strtolower($species),
-            'city' => $cityName,
-        ];
+        return $city instanceof City && $city->isApproved() ? ($this->cityName($city) ?: null) : null;
     }
 
     private function cityName(City $city): string

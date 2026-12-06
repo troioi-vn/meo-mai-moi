@@ -90,7 +90,7 @@ final class CityListingService
             ->when($cityId !== null, fn (Builder $query) => $query->where('city_id', $cityId))
             ->whereHas('placementRequests', fn (Builder $query) => $query->publiclyListed())
             ->whereHas('city', fn (Builder $query) => $query->whereNotNull('approved_at'))
-            ->with(['city', 'petType:id,slug'])
+            ->with(['city', 'petType:id,slug,name'])
             ->get(['id', 'city_id', 'pet_type_id']);
     }
 
@@ -109,11 +109,9 @@ final class CityListingService
                 $city = $first->getRelation('city');
 
                 $types = $group
-                    ->map(fn (Pet $pet): ?string => $pet->petType?->slug)
+                    ->pluck('petType')
                     ->filter()
-                    ->unique()
-                    ->sort()
-                    ->values()
+                    ->mapWithKeys(fn ($type): array => [$type->slug => $type->name])
                     ->all();
 
                 return new CityListings($city, $group->count(), $types);

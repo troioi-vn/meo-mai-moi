@@ -20,12 +20,12 @@ final readonly class CityListings
     public const MIN_TO_INDEX = 3;
 
     /**
-     * @param  list<string>  $petTypeSlugs  distinct, sorted
+     * @param  array<string, string>  $petTypes  slugs mapped to localized names
      */
     public function __construct(
         public City $city,
         public int $petCount,
-        public array $petTypeSlugs,
+        public array $petTypes,
     ) {}
 
     public function indexable(): bool
@@ -39,7 +39,7 @@ final readonly class CityListings
      */
     public function onlyPetType(): ?string
     {
-        return count($this->petTypeSlugs) === 1 ? $this->petTypeSlugs[0] : null;
+        return count($this->petTypes) === 1 ? array_key_first($this->petTypes) : null;
     }
 
     public function countrySegment(): string

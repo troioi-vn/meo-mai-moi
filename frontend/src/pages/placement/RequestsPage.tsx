@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { usePageTitle } from '@/hooks/use-page-title'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PetCard } from '@/components/pets/PetCard'
 import { PetCardCompact } from '@/components/pets/PetCardCompact'
 import {
@@ -25,6 +26,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { DatePicker } from '@/components/ui/date-picker'
 import { DiscoverPageSwitch } from '@/components/navigation/DiscoverPageSwitch'
 import { getPetsPlacementRequests as getPlacementRequests } from '@/api/generated/pets/pets'
+import {
+  getGetPlacementCitiesCountryCityQueryKey,
+  getGetPlacementCitiesQueryKey,
+  useGetPlacementCities,
+  useGetPlacementCitiesCountryCity,
+} from '@/api/generated/placement-cities/placement-cities'
 import { getPetTypes } from '@/api/generated/pet-types/pet-types'
 import type { Pet, PetType } from '@/types/pet'
 import { getPlacementRequestHref } from '@/types/pet'
@@ -36,8 +43,6 @@ import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
 import { consumeListScrollPosition } from '@/lib/scroll-restoration'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
-import { cityName } from '@/lib/city-name'
-import { cityListingsTitle } from '@/lib/seo-titles'
 
 type PlacementRequestType = 'all' | 'foster_paid' | 'foster_free' | 'permanent' | 'pet_sitting'
 type SortDirection = 'newest' | 'oldest'
@@ -51,15 +56,6 @@ const REQUEST_TYPE_OPTIONS: Exclude<PlacementRequestType, 'all'>[] = [
 ]
 const DATE_COMPARISON_OPTIONS: DateComparison[] = ['before', 'on', 'after']
 
-/**
- * Whether a pet lives in the city a /requests/in/:country/:city page is about.
- * Slugs are unique per country only, so both have to match.
- */
-const isInCity = (pet: Pet, country: string, slug: string): boolean =>
-  typeof pet.city === 'object' &&
-  pet.city?.slug === slug &&
-  pet.city.country.toLowerCase() === country
-
 type RequestsView = 'expanded' | 'compact'
 const isRequestsView = (value: unknown): value is RequestsView =>
   value === 'expanded' || value === 'compact'
@@ -67,8 +63,22 @@ const isRequestsView = (value: unknown): value is RequestsView =>
 const RequestsPage = () => {
   const { t, i18n } = useTranslation(['common', 'placement', 'pets'])
   // Set on a city page, /requests/in/:country/:city.
-  const { country: cityCountry, city: citySlug } = useParams<{ country?: string; city?: string }>()
+  const { country = '', city = '' } = useParams<{ country?: string; city?: string }>()
+  const isCityPage = Boolean(country && city)
   const locale = i18n.resolvedLanguage ?? i18n.language
+  const cityPage = useGetPlacementCitiesCountryCity(country, city, {
+    query: {
+      enabled: isCityPage,
+      queryKey: [...getGetPlacementCitiesCountryCityQueryKey(country, city), locale],
+      retry: false,
+    },
+  })
+  const { data: cityLinks } = useGetPlacementCities({
+    query: {
+      enabled: !isCityPage,
+      queryKey: [...getGetPlacementCitiesQueryKey(), locale],
+    },
+  })
   const [pets, setPets] = useState<Pet[]>([])
   const [petTypes, setPetTypes] = useState<PetType[]>([])
   const [loading, setLoading] = useState(true)
@@ -156,23 +166,11 @@ const RequestsPage = () => {
     })
   }, [loading])
 
-  const cityPets = useMemo(
-    () =>
-      cityCountry && citySlug ? pets.filter((pet) => isInCity(pet, cityCountry, citySlug)) : null,
-    [pets, cityCountry, citySlug]
-  )
-
-  // Same wording as the server's <title>, which this replaces once React runs.
-  const pageTitle = useMemo(() => {
-    const firstCityName = cityPets?.[0] ? cityName(cityPets[0].city) : null
-    if (!cityPets || !firstCityName) return t('seo.placements')
-
-    return cityListingsTitle(
-      t,
-      firstCityName,
-      cityPets.map((pet) => pet.pet_type?.slug ?? '').filter(Boolean)
-    )
-  }, [cityPets, t])
+  const pageTitle = isCityPage
+    ? cityPage.isError
+      ? BRAND_TITLE
+      : cityPage.data?.title
+    : t('seo.placements')
   usePageTitle(pageTitle)
 
   const availableCountries = useMemo(() => {
@@ -185,11 +183,13 @@ const RequestsPage = () => {
     )
   }, [pets])
 
+  const cityId = cityPage.data?.city_id
   const filteredPets = useMemo(() => {
     if (pets.length === 0) return [] as Pet[]
     const visibleStatuses = ['open', 'fulfilled', 'pending_transfer', 'active', 'finalized']
 
-    const filtered = (cityPets ?? pets).filter((pet) => {
+    const filtered = pets.filter((pet) => {
+      if (isCityPage && pet.city_id !== cityId) return false
       const prs = pet.placement_requests
       if (!prs || prs.length === 0) return false
       if (!prs.some((pr) => visibleStatuses.includes(pr.status.toLowerCase()))) return false
@@ -255,7 +255,8 @@ const RequestsPage = () => {
       .map(({ pet }) => pet)
   }, [
     pets,
-    cityPets,
+    isCityPage,
+    cityId,
     requestTypeFilter,
     petTypeFilter,
     countryFilter,
@@ -311,11 +312,30 @@ const RequestsPage = () => {
     setPetTypeFilter((prev) => (prev === slug ? 'all' : slug))
   }
 
+  if (isCityPage && cityPage.isPending) {
+    return <LoadingState message={t('requests.loading')} />
+  }
+
+  if (isCityPage && cityPage.isError) {
+    const notFound = isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
+
+    return (
+      <PageContainer width="wide">
+        <h1 className="text-2xl font-bold">
+          {t(notFound ? 'notFound.title' : 'requests.loadError')}
+        </h1>
+        <Link to="/requests" className="text-primary underline">
+          {t('requests.title')}
+        </Link>
+      </PageContainer>
+    )
+  }
+
   return (
     <PageContainer width="wide">
       {/* Header */}
       <div className="mb-6 flex items-center gap-3">
-        <h1 className="text-2xl font-bold">{cityPets ? pageTitle : t('requests.title')}</h1>
+        <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
         <DiscoverPageSwitch
           target="helpers"
           label={t('nav.helpers')}
@@ -367,6 +387,18 @@ const RequestsPage = () => {
           </Tooltip>
         </TooltipProvider>
       </div>
+
+      {!isCityPage && cityLinks && cityLinks.length > 0 && (
+        <ul className="mb-6 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          {cityLinks.map(({ city_id, path, title }) => (
+            <li key={city_id}>
+              <Link to={path} className="text-primary underline">
+                {title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Filter panel */}
       {filterOpen && (

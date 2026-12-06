@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\PlacementRequest;
 
+use App\Enums\PlacementRequestStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\CityPlacementResource;
 use App\Http\Resources\PlacementRequestResource;
 use App\Models\PlacementRequest;
+use App\Services\Seo\CityListingService;
 use App\Services\Translation\ContentTranslationService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -52,8 +55,12 @@ class ShowPlacementRequestController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __invoke(Request $request, PlacementRequest $placementRequest, ContentTranslationService $translationService): JsonResponse
-    {
+    public function __invoke(
+        Request $request,
+        PlacementRequest $placementRequest,
+        ContentTranslationService $translationService,
+        CityListingService $cities,
+    ): JsonResponse {
         // Authorization is handled by the policy
         $this->authorize('view', $placementRequest);
 
@@ -74,6 +81,16 @@ class ShowPlacementRequestController extends Controller
             viewerLocale: app()->getLocale(),
         ));
 
-        return $this->sendSuccess(new PlacementRequestResource($placementRequest));
+        $data = (new PlacementRequestResource($placementRequest))->resolve($request);
+        $pet = $placementRequest->pet;
+
+        if ($placementRequest->status === PlacementRequestStatus::OPEN && $pet !== null) {
+            $city = $cities->forPet($pet);
+            if ($city !== null) {
+                $data['city_listing'] = new CityPlacementResource($city);
+            }
+        }
+
+        return $this->sendSuccess($data);
     }
 }

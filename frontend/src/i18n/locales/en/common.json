@@ -15,10 +15,7 @@
     "placementPetSitting": "{{name}} needs someone to look after them",
     "placementPermanentInCity": "{{name}} the {{species}} needs a home in {{city}}",
     "placementFosterInCity": "{{name}} the {{species}} needs a foster home in {{city}}",
-    "placementPetSittingInCity": "{{name}} the {{species}} needs a sitter in {{city}}",
-    "cityPlacements": "Pets looking for a home in {{city}}",
-    "cityPlacementsCat": "Cats looking for a home in {{city}}",
-    "cityPlacementsDog": "Dogs looking for a home in {{city}}"
+    "placementPetSittingInCity": "{{name}} the {{species}} needs a sitter in {{city}}"
   },
   "nav": {
     "home": "Home",

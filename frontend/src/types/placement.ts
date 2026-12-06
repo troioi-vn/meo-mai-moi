@@ -1,3 +1,4 @@
+import type { PlacementPetSnapshot } from '@/api/generated/model'
 import type { Pet } from './pet'
 import type { ContentTranslation } from './content-translation'
 
@@ -72,23 +73,6 @@ export interface PlacementRequestResponse {
   transfer_request?: TransferRequest | null // Only present when accepted (non-pet_sitting)
 }
 
-// Pet snapshot for breadcrumb context
-export interface PetSnapshot {
-  id: number
-  name: string
-  photo_url?: string | null
-  pet_type?: {
-    id: number
-    name: string
-    slug: string
-  } | null
-  city?: string | { id: number; name: string } | null
-  /** The approved city's name in the viewer's language, when the pet has one. */
-  city_name?: string | null
-  country?: string | null
-  state?: string | null
-}
-
 // Owner info (privacy-safe)
 export interface OwnerInfo {
   id: number
@@ -132,7 +116,7 @@ export interface PlacementRequest {
 // Extended placement request detail (from GET /api/placement-requests/{id})
 export interface PlacementRequestDetail extends Omit<PlacementRequest, 'pet'> {
   response_count: number
-  pet: PetSnapshot
+  pet: PlacementPetSnapshot
   owner?: OwnerInfo | null
   viewer_role: ViewerRole
   my_response_id?: number | null

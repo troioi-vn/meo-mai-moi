@@ -8,6 +8,7 @@ use App\Enums\PlacementRequestStatus;
 use App\Enums\PlacementRequestType;
 use App\Models\City;
 use App\Models\Pet;
+use App\Models\PetType;
 use App\Models\PlacementRequest;
 use App\Models\User;
 use App\Services\Seo\SitemapService;
@@ -116,6 +117,90 @@ class CityPlacementShellTest extends TestCase
     }
 
     #[Test]
+    public function a_listing_without_notes_or_an_approved_city_describes_the_pet(): void
+    {
+        $listing = $this->listing('Mây', notes: null);
+
+        $this->get("/requests/{$listing->id}")
+            ->assertOk()
+            ->assertSee('Mây is a cat. Meet them on Meo Mai Moi and offer to help.', false);
+    }
+
+    #[Test]
+    public function an_approved_city_without_listings_keeps_its_localized_title(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $this->get('/ru/requests/in/vn/nha-trang')
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertSee('<title>Питомцы в поиске дома — Нячанг</title>', false);
+
+        $this->getJson('/api/placement-cities/vn/nha-trang', ['Accept-Language' => 'ru'])
+            ->assertOk()
+            ->assertJsonPath('data.city_id', $this->nhaTrang->id)
+            ->assertJsonPath('data.title', 'Питомцы в поиске дома — Нячанг');
+
+        $this->getJson('/api/placement-cities')->assertOk()->assertJsonPath('data', []);
+    }
+
+    #[Test]
+    public function an_editor_slug_with_consecutive_hyphens_is_indexable(): void
+    {
+        $this->nhaTrang->update(['slug' => 'nha--trang']);
+        $this->threeCatsInNhaTrang();
+        $this->app->instance('env', 'production');
+
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/requests/in/vn/nha--trang', false);
+        $this->get('/requests/in/vn/nha--trang')
+            ->assertOk()
+            ->assertHeaderMissing('X-Robots-Tag')
+            ->assertSee('hreflang="x-default"', false);
+
+        $this->getJson('/api/placement-cities/vn/nha--trang')->assertOk();
+    }
+
+    #[Test]
+    public function a_city_page_names_another_species_if_all_pets_share_it(): void
+    {
+        $rabbit = PetType::factory()->create([
+            'name' => ['en' => 'Rabbit'],
+            'slug' => 'rabbit-for-placements',
+            'placement_requests_allowed' => true,
+        ]);
+        $listing = $this->listing('Clover', $this->nhaTrang);
+        Pet::query()->whereKey($listing->pet_id)->update(['pet_type_id' => $rabbit->id]);
+
+        $this->get('/requests/in/vn/nha-trang')
+            ->assertOk()
+            ->assertSee('<title>Pets looking for a home in Nha Trang (Rabbit)</title>', false);
+
+        $this->getJson('/api/placement-cities/vn/nha-trang')
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Pets looking for a home in Nha Trang (Rabbit)');
+    }
+
+    #[Test]
+    public function revoking_approval_removes_the_city_from_routes_and_listing_metadata(): void
+    {
+        $this->threeCatsInNhaTrang();
+        $listing = PlacementRequest::query()->orderBy('id')->firstOrFail();
+        $this->nhaTrang->update(['approved_at' => null]);
+
+        $this->get('/requests/in/vn/nha-trang')->assertNotFound();
+        $this->getJson('/api/placement-cities/vn/nha-trang')->assertNotFound();
+        $this->getJson('/api/placement-cities')->assertOk()->assertJsonPath('data', []);
+        $this->get("/requests/{$listing->id}")
+            ->assertOk()
+            ->assertSee('<title>Mây needs a home</title>', false);
+
+        $this->getJson("/api/placement-requests/{$listing->id}")
+            ->assertOk()
+            ->assertJsonPath('data.pet.city_name', null)
+            ->assertJsonMissingPath('data.city_listing');
+    }
+
+    #[Test]
     public function a_city_with_enough_listings_gets_an_indexable_page(): void
     {
         $this->threeCatsInNhaTrang();
@@ -190,6 +275,16 @@ class CityPlacementShellTest extends TestCase
             ->assertOk()
             ->assertSee('href="/requests/in/vn/nha-trang"', false)
             ->assertSee('Cats looking for a home in Nha Trang', false);
+
+        $this->getJson('/api/placement-cities')
+            ->assertOk()
+            ->assertJsonPath('data.0.path', '/requests/in/vn/nha-trang')
+            ->assertJsonPath('data.0.title', 'Cats looking for a home in Nha Trang');
+
+        $this->getJson("/api/placement-requests/{$listing->id}", ['Accept-Language' => 'vi'])
+            ->assertOk()
+            ->assertJsonPath('data.city_listing.path', '/requests/in/vn/nha-trang')
+            ->assertJsonPath('data.city_listing.title', 'Nhận nuôi mèo ở Nha Trang');
 
         $this->get("/vi/requests/{$listing->id}")
             ->assertOk()

@@ -183,7 +183,7 @@ gh pr create --base dev --fill       # --base matters: GitHub's default branch i
 
 ## Dependency Upgrades
 
-Full protocol in `docs/upgrading.md`. In short: patch and minor are routine but still need the full verification suite; majors get their own branch. `vite-plus` is pinned exactly in three places (`frontend` dependencies, `frontend` overrides, and root `package.json`) and all three must move together.
+Full protocol in `docs/upgrading.md`. In short: patch and minor are routine but still need the full verification suite; majors get their own branch. The Vite+ toolchain moves as one: `vite-plus` (root and `frontend` `package.json`), the `vite` alias to `@voidzero-dev/vite-plus-core` (`devDependencies` and `overrides` in both), and `vitest` in `frontend`, pinned to the version `vite-plus` bundles.
 
 ## Key Files
 

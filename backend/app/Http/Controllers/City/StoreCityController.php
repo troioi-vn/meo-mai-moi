@@ -32,7 +32,7 @@ class StoreCityController extends Controller
                 required: ['name', 'country'],
                 properties: [
                     new OA\Property(property: 'name', type: 'string', maxLength: 100, example: 'Hanoi'),
-                    new OA\Property(property: 'country', type: 'string', minLength: 2, maxLength: 2, example: 'VN'),
+                    new OA\Property(property: 'country', type: 'string', minLength: 2, maxLength: 2, pattern: '^[A-Za-z]{2}$', example: 'VN'),
                     new OA\Property(property: 'description', type: 'string', maxLength: 500, example: 'Capital city of Vietnam'),
                 ]
             )
@@ -59,7 +59,7 @@ class StoreCityController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
-            'country' => 'required|string|size:2',
+            'country' => ['required', 'string', 'regex:/\A'.City::COUNTRY_SEGMENT_PATTERN.'\z/i'],
             'description' => 'nullable|string|max:500',
         ]);
         $user = $request->user();

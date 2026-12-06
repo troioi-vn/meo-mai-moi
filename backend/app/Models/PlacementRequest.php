@@ -288,4 +288,13 @@ class PlacementRequest extends Model
     {
         return $query->where('status', PlacementRequestStatus::OPEN);
     }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePubliclyListed(Builder $query): Builder
+    {
+        return $query->active()->whereHas('pet');
+    }
 }

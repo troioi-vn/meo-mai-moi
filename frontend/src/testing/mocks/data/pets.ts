@@ -409,6 +409,7 @@ export const setPlacementRequestScenario = (scenario: keyof typeof testScenarios
 }
 
 export const petHandlers = [
+  http.get('http://localhost:3000/api/placement-cities', () => HttpResponse.json({ data: [] })),
   // Pet Types
   http.get('http://localhost:3000/api/pet-types', () => {
     return HttpResponse.json({ data: mockPetTypes })

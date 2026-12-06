@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
+import { seoLocation } from '@/lib/seo-location'
 import type { TFunction } from 'i18next'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { Info, Eye, Mars, Venus, LogOut, Images } from 'lucide-react'
@@ -165,6 +167,20 @@ const PetPublicProfilePage: React.FC = () => {
     query: { enabled: petId > 0 },
   })
   const error = isError ? getPublicPetErrorMessage(id, queryError) : null
+  const isLost = pet?.status === 'lost'
+  const hasActivePlacementRequests =
+    pet?.placement_requests?.some((pr) => pr.status === 'open') ?? false
+  let title: string | undefined
+  if (isError || !loading) {
+    title = BRAND_TITLE
+  }
+  if (!isError && pet?.name && (isLost || hasActivePlacementRequests)) {
+    const location = seoLocation(pet.city, pet.country)
+    title = location
+      ? t('common:seo.petWithLocation', { name: pet.name, location })
+      : t('common:seo.pet', { name: pet.name })
+  }
+  usePageTitle(title)
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
   const [leaveLoading, setLeaveLoading] = useState(false)
@@ -240,11 +256,7 @@ const PetPublicProfilePage: React.FC = () => {
   const showViewerBanner = hasActiveRelationship && isViewer && !isOwner
   const imageUrl = derivePublicPetImageUrl(pet)
   const ageDisplay = formatPublicPetAge(pet, t)
-  const isLost = pet.status === 'lost'
   const isDeceased = pet.status === 'deceased'
-  const hasActivePlacementRequests = (pet.placement_requests ?? []).some(
-    (pr) => pr.status === 'open'
-  )
 
   return (
     <div className="min-h-[calc(100vh-4rem)]">

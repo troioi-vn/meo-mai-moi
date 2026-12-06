@@ -7,10 +7,11 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom'
-import { useEffect, useRef, lazy, Suspense, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/hooks/use-auth'
 import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
+import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { toast } from '@/lib/i18n-toast'
 import { Toaster } from '@/components/ui/sonner'
 import MainNav from '@/components/layout/MainNav'
@@ -116,12 +117,29 @@ function OfflinePrivateRoute({ children }: { children: React.ReactNode }) {
 function HomePage() {
   const { isLoading, isAuthenticated } = useAuth()
   const { hasOfflinePetSession } = useOfflinePetSession()
+  const { t } = useTranslation('common')
+  const showMyPets = isAuthenticated || hasOfflinePetSession
+  usePageTitle(isLoading ? undefined : showMyPets ? BRAND_TITLE : t('seo.landing'))
 
   if (isLoading) {
     return <PageLoadingSpinner />
   }
 
-  return isAuthenticated || hasOfflinePetSession ? <MyPetsPage /> : <LandingPage />
+  return showMyPets ? <MyPetsPage /> : <LandingPage />
+}
+
+function ResetRouteTitle() {
+  const { pathname } = useLocation()
+  const previousPathname = useRef(pathname)
+
+  useLayoutEffect(() => {
+    if (previousPathname.current !== pathname) {
+      document.title = BRAND_TITLE
+      previousPathname.current = pathname
+    }
+  }, [pathname])
+
+  return null
 }
 
 export function AppRoutes() {
@@ -130,6 +148,15 @@ export function AppRoutes() {
       <Route path="/" element={<HomePage />} />
       <Route
         path="/requests"
+        element={
+          <OfflineAwareRoute>
+            <RequestsPage />
+          </OfflineAwareRoute>
+        }
+      />
+      {/* One city's listings: the page a search for a pet nearby lands on. */}
+      <Route
+        path="/requests/in/:country/:city"
         element={
           <OfflineAwareRoute>
             <RequestsPage />
@@ -422,6 +449,7 @@ function AppContent() {
       {!hideChrome && <BannedReadOnlyBanner />}
       {!hideChrome && <InAppBrowserPrompt />}
       <main className={`flex-1 ${hideChrome ? '' : 'pt-16'}`}>
+        <ResetRouteTitle />
         <RouteErrorBoundary>
           <Suspense fallback={<PageLoadingSpinner />}>
             <AppRoutes />

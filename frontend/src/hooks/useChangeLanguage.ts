@@ -22,7 +22,10 @@ export function useChangeLanguage() {
     // Public URLs acquire the chosen prefix. A visitor already using a prefix
     // keeps it elsewhere in the SPA too. Other private URLs stay unprefixed.
     const bare = localizedPath(pathname, 'en')
-    const isPublic = /^\/(?:requests(?:\/\d+)?|helpers(?:\/\d+)?|pets\/\d+\/view)?\/?$/.test(bare)
+    const isPublic =
+      /^\/(?:requests(?:\/\d+|\/in\/[a-z]{2}\/[a-z0-9-]+)?|helpers(?:\/\d+)?|pets\/\d+\/view)?\/?$/.test(
+        bare
+      )
     const target = isPublic || localeFromPath(pathname) ? localizedPath(pathname, locale) : pathname
     if (target !== pathname) {
       // basename is set at mount, so changing it requires a full navigation.

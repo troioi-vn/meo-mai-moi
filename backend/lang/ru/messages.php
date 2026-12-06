@@ -347,6 +347,13 @@ return [
             'foster' => ':name ищет передержку',
             'pet_sitting' => 'Питомцу «:name» нужен присмотр',
             'fallback' => 'Познакомьтесь на Meo Mai Moi и предложите помощь.',
+            'permanent_in_city' => ':name (:species) ищет дом — :city',
+            'foster_in_city' => ':name (:species) ищет передержку — :city',
+            'pet_sitting_in_city' => ':name (:species): нужен присмотр — :city',
+            'fallback_with_name' => 'Познакомьтесь с :name на Meo Mai Moi и предложите помощь.',
+            'fallback_with_species' => ':name (:species). Познакомьтесь на Meo Mai Moi и предложите помощь.',
+            'fallback_with_city' => ':name, :city. Познакомьтесь на Meo Mai Moi и предложите помощь.',
+            'fallback_in_city' => ':name (:species), :city. Познакомьтесь на Meo Mai Moi и предложите помощь.',
         ],
         'helper_profile_required' => 'Чтобы откликнуться на эту заявку, нужен профиль помощника.',
         'invalid_helper_profile' => 'Этот профиль помощника вам не принадлежит.',
@@ -737,6 +744,8 @@ return [
         ],
     ],
     'seo' => [
+        'questions' => 'Вопросы и ответы',
+        'awaiting_answer' => 'Ответа пока нет',
         'default_description' => 'Бесплатная платформа для спасения, передачи в новый дом и повседневной заботы о питомцах.',
         'landing' => [
             'title' => 'Meo Mai Moi: спасение, новый дом и забота о питомцах',
@@ -745,6 +754,15 @@ return [
         'placements' => [
             'title' => 'Питомцы в поиске дома',
             'description' => 'Открытые объявления от владельцев и приютов: постоянный дом, передержка и присмотр за питомцем.',
+        ],
+        'city' => [
+            'title' => 'Питомцы в поиске дома — :city',
+            'title_with_species' => 'Питомцы ищут дом — :city (:species)',
+            'title_by_type' => [
+                'cat' => 'Кошки в поиске дома — :city',
+                'dog' => 'Собаки в поиске дома — :city',
+            ],
+            'description' => 'Открытые объявления от владельцев и приютов, :city: постоянный дом, передержка и присмотр за питомцем.',
         ],
         'helpers' => [
             'title' => 'Те, кто готов помочь',
@@ -756,6 +774,7 @@ return [
             'description' => 'Профиль помощника на Meo Mai Moi. Напишите о передержке, присмотре или устройстве питомца.',
         ],
         'pet' => [
+            'photo_alt' => 'Фото питомца :name',
             'title' => ':name на Meo Mai Moi',
             'title_with_location' => ':name в :location',
             'description' => 'Познакомьтесь с питомцем «:name» на Meo Mai Moi и предложите помощь.',

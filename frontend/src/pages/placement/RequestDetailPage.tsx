@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/lib/i18n-toast'
 import {
@@ -43,9 +43,11 @@ import { PublicQuestionsSection } from './request-detail/questions/PublicQuestio
 import { resolveDetailLayout } from './request-detail/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
+import { placementListingTitle } from '@/lib/seo-titles'
+import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 
 export default function RequestDetailPage() {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -82,6 +84,18 @@ export default function RequestDetailPage() {
   })
 
   const request = (requestData ?? null) as PlacementRequestDetail | null
+  let title: string | undefined
+  if (isError || (!isPending && request?.status !== 'open') || numericId === undefined) {
+    title = BRAND_TITLE
+  } else if (requestData?.status === 'open' && requestData.pet) {
+    title = placementListingTitle(t, i18n.resolvedLanguage ?? i18n.language, {
+      name: requestData.pet.name,
+      requestType: requestData.request_type,
+      species: requestData.pet.pet_type?.name,
+      city: requestData.pet.city_name,
+    })
+  }
+  usePageTitle(title)
 
   const fetchRequest = useCallback(() => {
     void refetch()
@@ -596,6 +610,14 @@ export default function RequestDetailPage() {
         showOwnerTools={layout === 'owner'}
         variant={layout === 'discovery' ? 'discovery' : 'standard'}
       />
+
+      {requestData?.city_listing && (
+        <p className="my-4 text-sm">
+          <Link to={requestData.city_listing.path} className="text-primary underline">
+            {requestData.city_listing.title}
+          </Link>
+        </p>
+      )}
 
       {/* Three orders, one page. A stranger meets the animal first; an owner
           wants the responses they have to act on; someone mid-handover wants

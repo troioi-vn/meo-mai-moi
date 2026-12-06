@@ -2,6 +2,21 @@
   "app": {
     "name": "Meo Mai Moi"
   },
+  "seo": {
+    "landing": "Meo Mai Moi: спасение, новый дом и забота о питомцах",
+    "placements": "Питомцы в поиске дома",
+    "helpers": "Те, кто готов помочь",
+    "helperProfile": "Кто-то в {{location}} готов помочь",
+    "helperProfileWithoutLocation": "Кто-то готов помочь с питомцем",
+    "pet": "{{name}} на Meo Mai Moi",
+    "petWithLocation": "{{name}} в {{location}}",
+    "placementPermanent": "{{name}} ищет дом",
+    "placementFoster": "{{name}} ищет передержку",
+    "placementPetSitting": "Питомцу «{{name}}» нужен присмотр",
+    "placementPermanentInCity": "{{name}} ({{species}}) ищет дом — {{city}}",
+    "placementFosterInCity": "{{name}} ({{species}}) ищет передержку — {{city}}",
+    "placementPetSittingInCity": "{{name}} ({{species}}): нужен присмотр — {{city}}"
+  },
   "nav": {
     "home": "Главная",
     "pets": "Питомцы",

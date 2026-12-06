@@ -2,6 +2,21 @@
   "app": {
     "name": "Meo Mai Moi"
   },
+  "seo": {
+    "landing": "Meo Mai Moi: rescue, rehoming and everyday pet care",
+    "placements": "Pets looking for a home",
+    "helpers": "People offering to help",
+    "helperProfile": "Someone in {{location}} offering to help",
+    "helperProfileWithoutLocation": "Someone offering to help with a pet",
+    "pet": "{{name}} on Meo Mai Moi",
+    "petWithLocation": "{{name}} in {{location}}",
+    "placementPermanent": "{{name}} needs a home",
+    "placementFoster": "{{name}} needs a foster home",
+    "placementPetSitting": "{{name}} needs someone to look after them",
+    "placementPermanentInCity": "{{name}} the {{species}} needs a home in {{city}}",
+    "placementFosterInCity": "{{name}} the {{species}} needs a foster home in {{city}}",
+    "placementPetSittingInCity": "{{name}} the {{species}} needs a sitter in {{city}}"
+  },
   "nav": {
     "home": "Home",
     "pets": "Pets",

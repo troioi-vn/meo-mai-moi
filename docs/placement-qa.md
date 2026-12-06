@@ -38,6 +38,8 @@ Answering, approving, hiding and unhiding all run through `PlacementQuestionPoli
 
 Reading is not policy-gated at all. Published questions are public by definition; pending and hidden ones are filtered out in `ListPlacementQuestionsController` for anyone who cannot manage the pet.
 
+Open listings also include their published threads in the initial HTML. The shell includes the original question and any answer, with a translated label for questions awaiting an answer. It omits asker and answerer identities. Shell requests never start translation jobs, and only answered pairs appear in FAQ structured data.
+
 ## Why the prompt is fenced
 
 `ContentTranslationService` is lazy — it dispatches an OpenRouter call from inside a `GET` whenever the viewer's locale differs from the content's. That was fine when the only translated field was `notes`, written by an authenticated owner. Public Q&A points it at text written by strangers.

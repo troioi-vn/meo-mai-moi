@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Seo;
 
-use App\Enums\PlacementRequestStatus;
 use App\Models\HelperProfile;
 use App\Models\PlacementRequest;
 use Carbon\CarbonInterface;
@@ -42,7 +41,10 @@ final class SitemapService
 
     private const CACHE_TTL_SECONDS = 3600;
 
-    public function __construct(private readonly LocaleUrlService $localeUrls) {}
+    public function __construct(
+        private readonly LocaleUrlService $localeUrls,
+        private readonly CityListingService $cities,
+    ) {}
 
     /**
      * @return list<SitemapEntry>
@@ -83,12 +85,22 @@ final class SitemapService
             $this->entry($base.'/helpers', null, 'daily', '0.7'),
         ];
 
+        // City pages, once a city has enough listings to be worth a page of
+        // its own. These are what answer "cat Nha Trang" in a search box.
+        $this->cities->indexable()->each(function (CityListings $listings) use (&$entries, $base): void {
+            $entries[] = $this->entry(
+                $base.'/requests/in/'.$listings->countrySegment().'/'.$listings->city->slug,
+                null,
+                'daily',
+                '0.8',
+            );
+        });
+
         // Only open requests. A fulfilled or cancelled one is a dead end for
         // anyone arriving from search, and the detail shell already declines to
         // render a preview for it.
         PlacementRequest::query()
-            ->where('status', PlacementRequestStatus::OPEN)
-            ->whereHas('pet')
+            ->publiclyListed()
             ->orderByDesc('updated_at')
             ->limit(self::MAX_URLS)
             ->get(['id', 'updated_at'])

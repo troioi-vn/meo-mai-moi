@@ -86,7 +86,7 @@ class PlacementRequestShellMetaTest extends TestCase
         $placementRequest->update(['status' => PlacementRequestStatus::FINALIZED]);
 
         $this->get("/requests/{$placementRequest->id}")
-            ->assertOk()
+            ->assertNotFound()
             ->assertDontSee('Minnie', false);
     }
 
@@ -94,7 +94,7 @@ class PlacementRequestShellMetaTest extends TestCase
     public function a_missing_request_falls_back_to_the_plain_shell(): void
     {
         $this->get('/requests/999999')
-            ->assertOk()
+            ->assertNotFound()
             ->assertSee('Meo Mai Moi', false);
     }
 

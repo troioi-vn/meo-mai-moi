@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 
 class TestNotificationResource extends Command
 {
-    protected $signature = 'test:notification-resource';
+    protected $signature = 'notifications:test-resource';
 
     protected $description = 'Test the NotificationResource functionality';
 

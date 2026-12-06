@@ -96,7 +96,7 @@ class PublicShellMetaTest extends TestCase
         // A page we declined to describe must not also claim to be canonical:
         // that is the fallback telling a crawler to index it anyway.
         $this->get('/helpers/999999')
-            ->assertOk()
+            ->assertNotFound()
             ->assertDontSee('rel="canonical"', false);
     }
 
@@ -111,7 +111,7 @@ class PublicShellMetaTest extends TestCase
         ]);
 
         $this->get("/helpers/{$profile->id}")
-            ->assertOk()
+            ->assertNotFound()
             ->assertSee('<title>Meo Mai Moi</title>', false)
             ->assertDontSee('Fostered eleven kittens', false);
     }
@@ -120,7 +120,7 @@ class PublicShellMetaTest extends TestCase
     public function a_missing_helper_profile_still_renders_the_shell(): void
     {
         $this->get('/helpers/999999')
-            ->assertOk()
+            ->assertNotFound()
             ->assertSee('<title>Meo Mai Moi</title>', false);
     }
 
@@ -146,7 +146,7 @@ class PublicShellMetaTest extends TestCase
         ]);
 
         $this->get("/pets/{$pet->id}/view")
-            ->assertOk()
+            ->assertNotFound()
             ->assertSee('<title>Meo Mai Moi</title>', false)
             ->assertDontSee('Nyusha', false);
     }

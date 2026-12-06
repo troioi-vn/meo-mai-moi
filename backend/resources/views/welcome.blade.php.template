@@ -97,9 +97,14 @@
         <meta property="og:description" content="{{ $ogDescription ?? __('messages.seo.default_description') }}">
         <meta property="og:url" content="{{ $ogUrl ?? url()->current() }}">
         @if (! empty($ogImage))
-            <meta property="og:image" content="{{ $ogImage }}">
+            <meta property="og:image" content="{{ asset($ogImage) }}">
+            <meta property="og:image:alt" content="{{ $ogImageAlt }}">
             <meta name="twitter:card" content="summary_large_image">
         @else
+            @isset($canonicalUrl)
+                <meta property="og:image" content="{{ asset('icon-512.png') }}">
+                <meta property="og:image:alt" content="Meo Mai Moi">
+            @endisset
             <meta name="twitter:card" content="summary">
         @endif
         <meta name="twitter:title" content="{{ $ogTitle ?? 'Meo Mai Moi' }}">
@@ -134,6 +139,6 @@
         <script type="module" src="{{ asset('build/assets/index-mKHsPWRa.js') }}"></script>
     </head>
     <body class="bg-background text-foreground">
-        <div id="root"></div>
+        <div id="root">@isset($canonicalUrl)@include('seo.shell-content')@endisset</div>
     </body>
 </html>

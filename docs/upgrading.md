@@ -325,6 +325,15 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### Vite+ 1.9 and Symfony 8.2 (December 2026)
+
+In-range refresh on both sides (Laravel `13.45`, Filament `5.12.4`, Symfony `8.1` -> `8.2`, PHPStan `2.4`, swagger-php `7.13`; Lucide `1.87`, axios `1.22`, Orval `8.51`, the Radix packages), plus Vite+ `1.8.0` -> `1.9.0` with its core `8.4.0`, and Playwright `1.65.2` with the `.woodpecker/test.yml` image tag moved to match. Vite+ 1.9 bundles Vitest `5.1.2`, which unblocks the Vitest bump deferred in November. `glob` `14` -> `15` is ESM-only; `scripts/clean-translation-placeholders.cjs` still loads it through Node 26's `require(esm)`.
+
+Local lessons:
+
+- Symfony Console 8.2 resolves command trees: a command whose name prefixes others (`test` and `test:email-system`) is parsed strictly before the command runs, so `ignoreValidationErrors()` no longer helps. `php artisan test --parallel --processes=4` failed with `The "--processes" option does not exist`. The two debugging commands moved to `email:test-system` and `notifications:test-resource`. Keep app commands out of the `test:` namespace.
+- PHPUnit `13.5` changed `ReorderPipeline::fromConfiguration()`, and ParaTest `7.30` (the latest) still calls it with three arguments, so parallel runs crash. `composer.json` holds `phpunit/phpunit` at `~13.4.8`; widen it back once ParaTest supports 13.5.
+
 ### CI helper images and L5-Swagger patch (November 2026)
 
 The CI helper steps move from `alpine:3.20` to `alpine:3.24` and from `curlimages/curl:8.16.0` to `8.23.0`, in all three workflows and in `utils/e2e-run.sh`. Every package the steps `apk add` (`openssh-client`, `git`, `bash`, `docker-cli`, `curl`, `jq`) installs on 3.24. `darkaonline/l5-swagger` `12.0.0` -> `12.0.1` brings in-range minors with it, mostly Symfony `8.1` -> `8.2`. The spec is byte-identical, and phpstan, deptrac and the backend suite pass.
@@ -563,10 +572,10 @@ Main breakage areas:
 | PHP                        | ^8.5    |
 | Laravel                    | ^13.0   |
 | Filament                   | ^5.2    |
-| PHPUnit                    | ^13.1   |
+| PHPUnit                    | ~13.4.8 |
 | React                      | ^19.3   |
-| Vite+ (frontend toolchain) | 1.8.0   |
-| Vite+ (root helper pin)    | 1.8.0   |
+| Vite+ (frontend toolchain) | 1.9.0   |
+| Vite+ (root helper pin)    | 1.9.0   |
 | TypeScript                 | ~7.0    |
 | dependency-cruiser         | ^18.0   |
 | @types/node                | ^26.1   |

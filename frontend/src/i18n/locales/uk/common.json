@@ -2,6 +2,21 @@
   "app": {
     "name": "Meo Mai Moi"
   },
+  "seo": {
+    "landing": "Meo Mai Moi: порятунок, новий дім і догляд за тваринками",
+    "placements": "Тваринки шукають дім",
+    "helpers": "Ті, хто готовий допомогти",
+    "helperProfile": "Хтось у {{location}} готовий допомогти",
+    "helperProfileWithoutLocation": "Хтось готовий допомогти з тваринкою",
+    "pet": "{{name}} на Meo Mai Moi",
+    "petWithLocation": "{{name}} у {{location}}",
+    "placementPermanent": "{{name}} шукає дім",
+    "placementFoster": "{{name}} шукає перетримку",
+    "placementPetSitting": "Тваринці «{{name}}» потрібен догляд",
+    "placementPermanentInCity": "{{name}} ({{species}}) шукає дім — {{city}}",
+    "placementFosterInCity": "{{name}} ({{species}}) шукає перетримку — {{city}}",
+    "placementPetSittingInCity": "{{name}} ({{species}}): потрібен догляд — {{city}}"
+  },
   "nav": {
     "home": "Головна",
     "pets": "Тваринки",

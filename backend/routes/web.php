@@ -11,13 +11,16 @@ use App\Http\Controllers\Media\ShowPrivateMediaController;
 use App\Http\Controllers\PlacementQuestion\ConfirmPlacementQuestionEmailController;
 use App\Http\Controllers\PlacementRequest\ShowPlacementRequestShellController;
 use App\Http\Controllers\Seo\ShowSitemapController;
+use App\Http\Controllers\Shell\ShowCityPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowHelperIndexShellController;
 use App\Http\Controllers\Shell\ShowHelperProfileShellController;
 use App\Http\Controllers\Shell\ShowLandingShellController;
 use App\Http\Controllers\Shell\ShowPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowPublicPetShellController;
 use App\Http\Controllers\Telegram\ConsumeTelegramLoginReturnController;
+use App\Models\City;
 use App\Services\Seo\LocaleUrlService;
+use App\Services\Seo\SpaRouteMatcher;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -192,22 +195,32 @@ Route::get('/user/confirm-password', function (Request $request) use ($welcomeVi
 
 // Public pages served as the SPA shell plus head metadata. All of these must
 // stay above the catch-all, which would otherwise swallow them, and none has an
-// `environment('testing')` short-circuit — the catch-all's stub would make the
-// feature tests assert nothing.
+// `environment('testing')` short-circuit, or the feature tests would assert
+// nothing.
+//
+// IDs are capped at 18 digits, safely inside PHP's int range: a longer one
+// would fail the controller's int parameter with a 500 before it could answer
+// 404. It falls through to the catch-all instead, whose matcher has the same
+// cap.
 $publicShellRoutes = function (): void {
     Route::get('/', ShowLandingShellController::class)->name('landing.shell');
     Route::get('/requests', ShowPlacementIndexShellController::class)->name('placements.shell');
+    // One city's listings. Lowercase only: the country code is stored upper
+    // case, and one spelling per page keeps a single canonical URL.
+    Route::get('/requests/in/{country}/{city}', ShowCityPlacementIndexShellController::class)
+        ->where(['country' => City::COUNTRY_SEGMENT_PATTERN, 'city' => City::SLUG_PATTERN])
+        ->name('city-placements.shell');
     Route::get('/helpers', ShowHelperIndexShellController::class)->name('helpers.shell');
     Route::get('/helpers/{helperProfile}', ShowHelperProfileShellController::class)
-        ->whereNumber('helperProfile')
+        ->where('helperProfile', SpaRouteMatcher::ID_PATTERN)
         ->name('helper-profile.shell');
     Route::get('/pets/{pet}/view', ShowPublicPetShellController::class)
-        ->whereNumber('pet')
+        ->where('pet', SpaRouteMatcher::ID_PATTERN)
         ->name('pet-public.shell');
 
     // Placement request detail: the page owners actually share.
     Route::get('/requests/{placementRequest}', ShowPlacementRequestShellController::class)
-        ->whereNumber('placementRequest')
+        ->where('placementRequest', SpaRouteMatcher::ID_PATTERN)
         ->name('placement-request.shell');
 };
 
@@ -295,16 +308,19 @@ Route::get('/media/chat-{chat}/{expires}/{signature}/{file}', ShowPrivateChatIma
 
 // Catch-all route for SPA (serve frontend for non-API, non-admin paths)
 Route::get('/{any}', function (Request $request) use ($welcomeView) {
-    if (app()->environment('testing')) {
-        return response('SPA Catch-all (testing stub)', 200);
-    }
-
     $frontend = frontend_url();
     $frontendHost = parse_url($frontend, PHP_URL_HOST);
     $requestHost = $request->getHost();
 
     if ($frontendHost === $requestHost) {
-        return view($welcomeView);
+        // Every app page is noindex here: the public ones that should be indexed
+        // have their own shell routes above. A path the React app has no route
+        // for still gets the shell, so its not-found page renders, but with a
+        // 404 a crawler will believe.
+        $known = app(SpaRouteMatcher::class)->matches($request->path());
+
+        return response()->view($welcomeView, [], $known ? 200 : 404)
+            ->header('X-Robots-Tag', 'noindex');
     }
 
     // Preserve path and query string when redirecting to external frontend

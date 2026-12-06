@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
+import { seoLocation } from '@/lib/seo-location'
 import { getPublicHelperProfile } from '@/api/public-helpers'
 import type { HelperProfile } from '@/types/helper-profile'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -36,6 +38,17 @@ export default function PublicHelperProfileViewPage() {
     queryFn: () => getPublicHelperProfile(Number(id)),
     enabled: Boolean(id),
   })
+
+  const location = seoLocation(data?.city, data?.country)
+  let title: string | undefined
+  if (isError || (!isLoading && !data)) {
+    title = BRAND_TITLE
+  } else if (data) {
+    title = location
+      ? t('common:seo.helperProfile', { location })
+      : t('common:seo.helperProfileWithoutLocation')
+  }
+  usePageTitle(title)
 
   const handleTranslationPending = useCallback(() => {
     void refetch()

@@ -347,6 +347,13 @@ return [
             'foster' => ':name đang cần nhà nuôi tạm',
             'pet_sitting' => ':name cần người trông nom',
             'fallback' => 'Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'permanent_in_city' => 'Bé :species :name ở :city đang cần một mái nhà',
+            'foster_in_city' => 'Bé :species :name ở :city đang cần nhà nuôi tạm',
+            'pet_sitting_in_city' => 'Bé :species :name ở :city cần người trông nom',
+            'fallback_with_name' => 'Gặp bé :name trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'fallback_with_species' => 'Gặp bé :species :name trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'fallback_with_city' => 'Bé :name đang ở :city. Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
+            'fallback_in_city' => 'Bé :species :name đang ở :city. Gặp bé trên Meo Mai Moi và đề nghị giúp đỡ.',
         ],
         'helper_profile_required' => 'Bạn cần hồ sơ người hỗ trợ để phản hồi yêu cầu gửi gắm này.',
         'invalid_helper_profile' => 'Hồ sơ người hỗ trợ đó không phải của bạn.',
@@ -737,6 +744,8 @@ return [
         ],
     ],
     'seo' => [
+        'questions' => 'Câu hỏi và câu trả lời',
+        'awaiting_answer' => 'Chưa có câu trả lời',
         'default_description' => 'Nền tảng miễn phí để cứu trợ, tìm nhà mới và chăm sóc thú cưng hằng ngày.',
         'landing' => [
             'title' => 'Meo Mai Moi: cứu trợ, tìm nhà mới và chăm sóc thú cưng',
@@ -745,6 +754,15 @@ return [
         'placements' => [
             'title' => 'Thú cưng đang tìm nhà',
             'description' => 'Tin đăng từ chủ nuôi và nhóm cứu trợ: nhận nuôi lâu dài, chăm sóc tạm thời và trông giữ thú cưng.',
+        ],
+        'city' => [
+            'title' => 'Nhận nuôi thú cưng ở :city',
+            'title_with_species' => 'Thú cưng cần tìm nhà ở :city (:species)',
+            'title_by_type' => [
+                'cat' => 'Nhận nuôi mèo ở :city',
+                'dog' => 'Nhận nuôi chó ở :city',
+            ],
+            'description' => 'Tin đăng ở :city từ chủ nuôi và nhóm cứu trợ: nhận nuôi lâu dài, chăm sóc tạm thời và trông giữ thú cưng.',
         ],
         'helpers' => [
             'title' => 'Những người sẵn sàng giúp đỡ',
@@ -756,6 +774,7 @@ return [
             'description' => 'Hồ sơ người hỗ trợ trên Meo Mai Moi. Hãy liên hệ về việc chăm sóc tạm thời, trông giữ hoặc nhận nuôi.',
         ],
         'pet' => [
+            'photo_alt' => 'Ảnh của :name',
             'title' => ':name trên Meo Mai Moi',
             'title_with_location' => ':name ở :location',
             'description' => 'Gặp :name trên Meo Mai Moi và ngỏ ý giúp đỡ.',

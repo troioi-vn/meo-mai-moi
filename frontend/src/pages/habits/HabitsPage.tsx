@@ -131,10 +131,11 @@ export default function HabitsPage() {
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        className="flex-row items-center justify-between sm:items-center"
+        className="flex-row flex-wrap items-center sm:items-center [&>div:last-child]:ms-auto [&>div:last-child]:max-w-full"
         title={t('title')}
         actions={
           <Button
+            className="h-auto min-h-9 max-w-full whitespace-normal py-1.5"
             onClick={() => {
               setCreateOpen(true)
             }}

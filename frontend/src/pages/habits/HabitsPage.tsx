@@ -131,6 +131,7 @@ export default function HabitsPage() {
   return (
     <PageContainer className="space-y-8">
       <PageHeader
+        className="flex-row items-center justify-between sm:items-center"
         title={t('title')}
         actions={
           <Button
@@ -144,139 +145,134 @@ export default function HabitsPage() {
         }
       />
 
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-xl font-semibold">{t('active')}</h2>
-        </div>
-        {activeHabits.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t('empty.title')}</EmptyTitle>
-              <EmptyDescription>{t('empty.description')}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <Card className="py-0">
-            <CardHeader className="border-b border-border/60 py-3 md:py-5">
-              <div className="grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] items-end gap-2 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4">
-                <div aria-hidden="true" />
-                {recentDays.map((date) => (
-                  <div key={date.toISOString()} className="text-center">
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground md:text-xs md:tracking-[0.18em]">
-                      {new Intl.DateTimeFormat(locale, { weekday: 'short' })
-                        .format(date)
-                        .replace('.', '')
-                        .toUpperCase()}
-                    </div>
-                    <div className="mt-1 text-base font-semibold leading-none md:text-xl">
-                      {format(date, 'd')}
-                    </div>
+      {activeHabits.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t('empty.title')}</EmptyTitle>
+            <EmptyDescription>{t('empty.description')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <Card className="py-0">
+          <CardHeader className="border-b border-border/60 py-3 md:py-5">
+            <div className="grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] items-end gap-2 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4">
+              <div aria-hidden="true" />
+              {recentDays.map((date) => (
+                <div key={date.toISOString()} className="text-center">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground md:text-xs md:tracking-[0.18em]">
+                    {new Intl.DateTimeFormat(locale, { weekday: 'short' })
+                      .format(date)
+                      .replace('.', '')
+                      .toUpperCase()}
                   </div>
-                ))}
-              </div>
-            </CardHeader>
-            <CardContent className="px-0">
-              <div>
-                {activeHabits.map((habit, index) => {
-                  const habitId = habit.id ?? 0
-                  const activity =
-                    activityByHabitId.get(habitId) ?? new Map<string, HabitDaySummary>()
-                  const dayMarkers =
-                    dayMarkersByHabitId.get(habitId) ?? new Map<string, OfflineEntityMarker>()
-                  const activityLoading = activeHabitActivityQueries[index]?.isLoading
-                  const canTrackHabit = (habit.pet_count ?? 0) > 0
+                  <div className="mt-1 text-base font-semibold leading-none md:text-xl">
+                    {format(date, 'd')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardHeader>
+          <CardContent className="px-0">
+            <div>
+              {activeHabits.map((habit, index) => {
+                const habitId = habit.id ?? 0
+                const activity =
+                  activityByHabitId.get(habitId) ?? new Map<string, HabitDaySummary>()
+                const dayMarkers =
+                  dayMarkersByHabitId.get(habitId) ?? new Map<string, OfflineEntityMarker>()
+                const activityLoading = activeHabitActivityQueries[index]?.isLoading
+                const canTrackHabit = (habit.pet_count ?? 0) > 0
 
-                  return (
-                    <div
-                      key={habit.id}
-                      className="grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] items-center gap-2 border-b border-border/60 px-3 py-3 transition-colors hover:bg-muted/30 last:border-b-0 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4 md:px-6 md:py-5"
-                    >
-                      <div className="min-w-0">
-                        <Link
-                          className="block truncate text-base font-medium text-primary hover:underline md:text-2xl"
-                          to={`/habits/${String(habit.id ?? '')}`}
-                        >
-                          {habit.name}
-                        </Link>
-                        <div className="mt-2 hidden flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground md:flex">
-                          <span>{getTrackingTypeLabel(t, habit)}</span>
-                          <span>
-                            {t('card.petCount', {
-                              count: habit.pet_count ?? 0,
-                            })}
-                          </span>
-                          <span>{habit.share_with_coowners ? t('shared') : t('private')}</span>
-                        </div>
+                return (
+                  <div
+                    key={habit.id}
+                    className="grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] items-center gap-2 border-b border-border/60 px-3 py-3 transition-colors hover:bg-muted/30 last:border-b-0 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4 md:px-6 md:py-5"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        className="block truncate text-base font-medium text-primary hover:underline md:text-2xl"
+                        to={`/habits/${String(habit.id ?? '')}`}
+                      >
+                        {habit.name}
+                      </Link>
+                      <div className="mt-2 hidden flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground md:flex">
+                        <span>{getTrackingTypeLabel(t, habit)}</span>
+                        <span>
+                          {t('card.petCount', {
+                            count: habit.pet_count ?? 0,
+                          })}
+                        </span>
+                        <span>{habit.share_with_coowners ? t('shared') : t('private')}</span>
                       </div>
-
-                      {recentDays.map((date) => {
-                        const dateKey = getHabitDateKey(date, habit.timezone)
-                        const day = activity.get(dateKey)
-                        const value = formatDisplayValue(day)
-                        const dayMarker = dayMarkers.get(dateKey) ?? null
-
-                        return (
-                          <button
-                            key={dateKey}
-                            type="button"
-                            className="relative flex min-h-14 flex-col items-center justify-center rounded-md text-center transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent md:min-h-20"
-                            disabled={!canTrackHabit}
-                            onClick={() => {
-                              setDayDialogHabit(habit)
-                              setDayDialogDate(dateKey)
-                            }}
-                            aria-label={t('dayDialog.title', { date: dateKey })}
-                          >
-                            {dayMarker ? (
-                              <span className="absolute right-0.5 top-0.5 md:right-1 md:top-1">
-                                <OfflineSyncMarker
-                                  marker={dayMarker}
-                                  className="px-1 py-0 text-[8px] md:text-[9px]"
-                                />
-                              </span>
-                            ) : null}
-                            {activityLoading ? (
-                              <div className="text-xs text-muted-foreground md:text-base">...</div>
-                            ) : habit.value_type === 'yes_no' ? (
-                              // "3/5" pets done; a bare "3" read like a score.
-                              <div className="text-2xl font-semibold leading-none tabular-nums md:text-4xl">
-                                {day?.entry_count ? (
-                                  <>
-                                    <span>{day.display_value ?? 0}</span>
-                                    <span className="text-sm font-medium text-muted-foreground md:text-xl">
-                                      /{day.visible_pet_count ?? habit.pet_count ?? 0}
-                                    </span>
-                                  </>
-                                ) : (
-                                  '-'
-                                )}
-                              </div>
-                            ) : (
-                              <>
-                                <div className="text-2xl font-semibold leading-none md:text-4xl">
-                                  {value ?? '-'}
-                                </div>
-                                <div
-                                  className={cn(
-                                    'mt-1 text-[10px] text-muted-foreground md:text-sm',
-                                    value === null && 'opacity-50'
-                                  )}
-                                >
-                                  {t('list.scaleValue')}
-                                </div>
-                              </>
-                            )}
-                          </button>
-                        )
-                      })}
                     </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </section>
+
+                    {recentDays.map((date) => {
+                      const dateKey = getHabitDateKey(date, habit.timezone)
+                      const day = activity.get(dateKey)
+                      const value = formatDisplayValue(day)
+                      const dayMarker = dayMarkers.get(dateKey) ?? null
+
+                      return (
+                        <button
+                          key={dateKey}
+                          type="button"
+                          className="relative flex min-h-14 flex-col items-center justify-center rounded-md text-center transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent md:min-h-20"
+                          disabled={!canTrackHabit}
+                          onClick={() => {
+                            setDayDialogHabit(habit)
+                            setDayDialogDate(dateKey)
+                          }}
+                          aria-label={t('dayDialog.title', { date: dateKey })}
+                        >
+                          {dayMarker ? (
+                            <span className="absolute right-0.5 top-0.5 md:right-1 md:top-1">
+                              <OfflineSyncMarker
+                                marker={dayMarker}
+                                className="px-1 py-0 text-[8px] md:text-[9px]"
+                              />
+                            </span>
+                          ) : null}
+                          {activityLoading ? (
+                            <div className="text-xs text-muted-foreground md:text-base">...</div>
+                          ) : habit.value_type === 'yes_no' ? (
+                            // "3/5" pets done; a bare "3" read like a score.
+                            <div className="text-2xl font-semibold leading-none tabular-nums md:text-4xl">
+                              {day?.entry_count ? (
+                                <>
+                                  <span>{day.display_value ?? 0}</span>
+                                  <span className="text-sm font-medium text-muted-foreground md:text-xl">
+                                    /{day.visible_pet_count ?? habit.pet_count ?? 0}
+                                  </span>
+                                </>
+                              ) : (
+                                '-'
+                              )}
+                            </div>
+                          ) : (
+                            <>
+                              <div className="text-2xl font-semibold leading-none md:text-4xl">
+                                {value ?? '-'}
+                              </div>
+                              <div
+                                className={cn(
+                                  'mt-1 text-[10px] text-muted-foreground md:text-sm',
+                                  value === null && 'opacity-50'
+                                )}
+                              >
+                                {t('list.scaleValue')}
+                              </div>
+                            </>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {archivedHabits.length > 0 && (
         <section className="space-y-4">

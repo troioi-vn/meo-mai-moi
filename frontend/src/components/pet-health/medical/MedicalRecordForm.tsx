@@ -20,6 +20,7 @@ import {
   FinanceExpenseFields,
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 export interface MedicalRecordFormValues {
   record_type: string
@@ -93,6 +94,18 @@ export const MedicalRecordForm: React.FC<{
   const [photos, setPhotos] = useState<File[]>([])
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+  // Hold a background app update once the user has changed anything.
+  const draftSnapshot = JSON.stringify([
+    selectedOption,
+    customType,
+    description,
+    date,
+    vetName,
+    photos.map((file) => file.name),
+    financeExpense,
+  ])
+  const [initialDraftSnapshot] = useState(draftSnapshot)
+  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
   const {
     selectFiles,
     previews,

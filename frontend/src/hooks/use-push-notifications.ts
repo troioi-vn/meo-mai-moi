@@ -10,10 +10,24 @@ import {
   urlBase64ToUint8Array,
 } from '@/lib/web-push'
 import { getBrowserEnvironment } from '@/lib/browser-environment'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 
 export type DevicePushStatus = 'checking' | 'enabled' | 'disabled' | 'error'
 
 type PermissionState = 'unsupported' | NotificationPermission
+
+const detectDeviceNotificationSupport = (): boolean =>
+  typeof window !== 'undefined' &&
+  'Notification' in window &&
+  'serviceWorker' in navigator &&
+  'PushManager' in window
+
+const readPushStatus = async (): Promise<'enabled' | 'disabled'> => {
+  const registration = await getServiceWorkerRegistration()
+  if (!registration) return 'disabled'
+  const subscription = await registration.pushManager.getSubscription()
+  return subscription ? 'enabled' : 'disabled'
+}
 
 export function usePushNotifications() {
   const { t } = useTranslation(['settings'])
@@ -21,58 +35,50 @@ export function usePushNotifications() {
   const isLikelyInAppBrowser = browserEnvironment.isLikelyInAppBrowser
   const isTelegramMiniApp = browserEnvironment.isTelegramMiniApp
 
-  const [permission, setPermission] = useState<PermissionState>('default')
+  const [supportsDeviceNotifications] = useState(detectDeviceNotificationSupport)
+  const [permission, setPermission] = useState<PermissionState>(() =>
+    supportsDeviceNotifications ? Notification.permission : 'unsupported'
+  )
   const [requestingPermission, setRequestingPermission] = useState(false)
-  const [supportsDeviceNotifications, setSupportsDeviceNotifications] = useState(false)
-  const [pushStatus, setPushStatus] = useState<DevicePushStatus>('checking')
+  const [pushStatus, setPushStatus] = useState<DevicePushStatus>(
+    supportsDeviceNotifications ? 'checking' : 'disabled'
+  )
   const [pushSyncing, setPushSyncing] = useState(false)
   const [pushError, setPushError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const supports =
-      'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
-    setSupportsDeviceNotifications(supports)
-    if (!supports) {
-      setPermission('unsupported')
-      setPushStatus('disabled')
-      return
-    }
-    setPermission(Notification.permission)
-  }, [])
 
   const refreshPushState = useCallback(async () => {
     if (!supportsDeviceNotifications) {
       return
     }
-    try {
-      const registration = await getServiceWorkerRegistration()
-      if (!registration) {
-        setPushStatus('disabled')
-        return
-      }
-      const subscription = await registration.pushManager.getSubscription()
-      setPushStatus(subscription ? 'enabled' : 'disabled')
-    } catch (error) {
+    await readPushStatus().then(setPushStatus, (error: unknown) => {
       setPushError(
         error instanceof Error
           ? error.message
           : t('settings:notifications.device.errors.statusCheckFailed')
       )
       setPushStatus('error')
-    }
+    })
   }, [supportsDeviceNotifications, t])
 
-  useEffect(() => {
-    if (!supportsDeviceNotifications) {
-      return
-    }
+  // Reset the status during render; the effect below reads the subscription.
+  const statusInputsChanged = useInputsChanged([
+    supportsDeviceNotifications,
+    permission,
+    refreshPushState,
+  ])
+  if (statusInputsChanged && supportsDeviceNotifications) {
     if (permission === 'denied') {
       setPushStatus('disabled')
+    } else {
+      setPushStatus('checking')
+      setPushError(null)
+    }
+  }
+
+  useEffect(() => {
+    if (!supportsDeviceNotifications || permission === 'denied') {
       return
     }
-    setPushStatus('checking')
-    setPushError(null)
     void refreshPushState()
   }, [supportsDeviceNotifications, permission, refreshPushState])
 
@@ -99,96 +105,89 @@ export function usePushNotifications() {
     }
   }, [supportsDeviceNotifications, refreshPushState])
 
-  const subscribeDevice = useCallback(
-    async (options?: { silent?: boolean }) => {
-      if (!supportsDeviceNotifications) return
-      const silent = options?.silent ?? false
-      if (!silent) {
-        setPushSyncing(true)
-        setPushError(null)
-        setPushStatus('checking')
+  // Subscribes this browser and saves the subscription. Throws a translated message on
+  // failure and sets no state, so the silent auto-subscribe below can call it from an effect.
+  const registerPushSubscription = useCallback(async () => {
+    const registration = await getServiceWorkerRegistration()
+    if (!registration) {
+      throw new Error(t('settings:notifications.device.errors.swNotReady'))
+    }
+
+    let subscription = await registration.pushManager.getSubscription()
+    if (!subscription) {
+      const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY
+      if (!vapidPublicKey) {
+        throw new Error(t('settings:notifications.device.errors.notConfigured'))
       }
+
       try {
-        const registration = await getServiceWorkerRegistration()
-        if (!registration) {
-          throw new Error(t('settings:notifications.device.errors.swNotReady'))
-        }
-
-        let subscription = await registration.pushManager.getSubscription()
-        if (!subscription) {
-          const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY
-          if (!vapidPublicKey) {
-            throw new Error(t('settings:notifications.device.errors.notConfigured'))
-          }
-
-          try {
-            subscription = await registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
-            })
-          } catch (subscribeError) {
-            if (subscribeError instanceof Error) {
-              if (subscribeError.name === 'NotAllowedError') {
-                throw new Error(t('settings:notifications.device.errors.permissionDenied'))
-              } else if (subscribeError.name === 'AbortError') {
-                throw new Error(t('settings:notifications.device.errors.aborted'))
-              } else if (subscribeError.name === 'NotSupportedError') {
-                throw new Error(
-                  isLikelyInAppBrowser
-                    ? t('settings:notifications.device.errors.inAppBrowser')
-                    : isTelegramMiniApp
-                      ? t('settings:notifications.device.errors.telegramMiniApp')
-                      : t('settings:notifications.device.errors.notSupported')
-                )
-              }
-            }
-            throw subscribeError
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
+        })
+      } catch (subscribeError) {
+        if (subscribeError instanceof Error) {
+          if (subscribeError.name === 'NotAllowedError') {
+            throw new Error(t('settings:notifications.device.errors.permissionDenied'))
+          } else if (subscribeError.name === 'AbortError') {
+            throw new Error(t('settings:notifications.device.errors.aborted'))
+          } else if (subscribeError.name === 'NotSupportedError') {
+            throw new Error(
+              isLikelyInAppBrowser
+                ? t('settings:notifications.device.errors.inAppBrowser')
+                : isTelegramMiniApp
+                  ? t('settings:notifications.device.errors.telegramMiniApp')
+                  : t('settings:notifications.device.errors.notSupported')
+            )
           }
         }
-
-        const payload = normaliseSubscriptionJSON(subscription)
-        if (!payload) {
-          throw new Error(t('settings:notifications.device.errors.serializationFailed'))
-        }
-
-        if (!payload.keys.p256dh || !payload.keys.auth) {
-          throw new Error(t('settings:notifications.device.errors.keysIncomplete'))
-        }
-
-        try {
-          await upsertPushSubscription({
-            endpoint: payload.endpoint,
-            keys: payload.keys,
-            expiration_time: payload.expirationTime ?? undefined,
-            content_encoding: 'aes128gcm',
-          })
-        } catch (apiError) {
-          console.error('[notifications] Failed to save subscription to backend:', apiError)
-          throw new Error(t('settings:notifications.device.errors.registrationFailed'))
-        }
-
-        setPushStatus('enabled')
-        setPushError(null)
-      } catch (error) {
-        if (!silent) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : t('settings:notifications.device.errors.enableFailed')
-          setPushError(message)
-          setPushStatus('error')
-        } else {
-          console.warn('[notifications] Failed to silently subscribe for push notifications', error)
-        }
-      } finally {
-        if (!silent) {
-          setPushSyncing(false)
-        }
-        await refreshPushState()
+        throw subscribeError
       }
-    },
-    [supportsDeviceNotifications, refreshPushState, t, isLikelyInAppBrowser, isTelegramMiniApp]
-  )
+    }
+
+    const payload = normaliseSubscriptionJSON(subscription)
+    if (!payload) {
+      throw new Error(t('settings:notifications.device.errors.serializationFailed'))
+    }
+
+    if (!payload.keys.p256dh || !payload.keys.auth) {
+      throw new Error(t('settings:notifications.device.errors.keysIncomplete'))
+    }
+
+    try {
+      await upsertPushSubscription({
+        endpoint: payload.endpoint,
+        keys: payload.keys,
+        expiration_time: payload.expirationTime ?? undefined,
+        content_encoding: 'aes128gcm',
+      })
+    } catch (apiError) {
+      console.error('[notifications] Failed to save subscription to backend:', apiError)
+      throw new Error(t('settings:notifications.device.errors.registrationFailed'))
+    }
+  }, [t, isLikelyInAppBrowser, isTelegramMiniApp])
+
+  const subscribeDevice = useCallback(async () => {
+    if (!supportsDeviceNotifications) return
+    setPushSyncing(true)
+    setPushError(null)
+    setPushStatus('checking')
+    try {
+      await registerPushSubscription()
+      setPushStatus('enabled')
+      setPushError(null)
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : t('settings:notifications.device.errors.enableFailed')
+      setPushError(message)
+      setPushStatus('error')
+    } finally {
+      setPushSyncing(false)
+      await refreshPushState()
+    }
+  }, [supportsDeviceNotifications, registerPushSubscription, refreshPushState, t])
 
   const requestPermission = useCallback(async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
@@ -257,13 +256,31 @@ export function usePushNotifications() {
     }
   }, [supportsDeviceNotifications, refreshPushState, t])
 
-  // Auto-subscribe when permission is granted but push is not enabled
+  // Auto-subscribe when permission is granted but push is not enabled. Silent: failures
+  // are logged, not shown.
   useEffect(() => {
     if (!supportsDeviceNotifications) return
     if (permission !== 'granted') return
     if (pushStatus === 'enabled') return
-    void subscribeDevice({ silent: true })
-  }, [supportsDeviceNotifications, permission, pushStatus, subscribeDevice])
+    void registerPushSubscription()
+      .then(
+        () => {
+          setPushStatus('enabled')
+          setPushError(null)
+        },
+        (error: unknown) => {
+          console.warn('[notifications] Failed to silently subscribe for push notifications', error)
+        }
+      )
+      // Both outcomes are handled above, so this always runs, like `finally`.
+      .then(() => refreshPushState())
+  }, [
+    supportsDeviceNotifications,
+    permission,
+    pushStatus,
+    registerPushSubscription,
+    refreshPushState,
+  ])
 
   return {
     permission,

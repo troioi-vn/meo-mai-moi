@@ -36,6 +36,7 @@ import { format, parseISO, subDays } from 'date-fns'
 import { CopyCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNetworkStatus } from '@/hooks/use-network-status'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import {
   enqueueOperation,
   isPendingHabitDayEntriesOperationForDate,
@@ -69,11 +70,16 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
   const previousValues =
     isOnline && previousDay?.key === previousDayKey ? previousDay.values : NO_PREVIOUS_VALUES
 
+  // Show the spinner in the same render that asks for new entries; the effect fetches them.
+  const entryInputsChanged = useInputsChanged([date, habit, isOnline, open])
+  if (entryInputsChanged && open && habit.id) {
+    setLoading(true)
+  }
+
   useEffect(() => {
     if (!open || !habit.id) return
 
     if (!isOnline) {
-      setLoading(true)
       void entriesFromHabitPetsWithPending(habit, date).then((offlineEntries) => {
         setEntries(offlineEntries)
         setInitialEntries(offlineEntries)
@@ -82,7 +88,6 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
       return
     }
 
-    setLoading(true)
     void getHabitDayEntries(habit.id, date)
       .then((data) => {
         setEntries(data.entries)
@@ -122,11 +127,9 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
     }
   }, [date, habit.id, isOnline, open, previousDayKey])
 
-  useEffect(() => {
-    if (!open) {
-      setConfirmCloseOpen(false)
-    }
-  }, [open])
+  if (!open && confirmCloseOpen) {
+    setConfirmCloseOpen(false)
+  }
 
   const comparableEntries = useMemo(
     () =>

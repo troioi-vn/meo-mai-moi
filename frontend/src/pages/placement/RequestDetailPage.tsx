@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
@@ -45,6 +45,7 @@ import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
 import { placementListingTitle } from '@/lib/seo-titles'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 export default function RequestDetailPage() {
   const { t, i18n } = useTranslation('common')
@@ -66,6 +67,9 @@ export default function RequestDetailPage() {
   const [selectedProfileId, setSelectedProfileId] = useState('')
   const [responseMessage, setResponseMessage] = useState('')
   const [submittingResponse, setSubmittingResponse] = useState(false)
+  // Hold a background app update until the response is saved; a successful
+  // submit clears the message.
+  useDirtyFormState(responseMessage.trim() !== '')
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -266,6 +270,7 @@ export default function RequestDetailPage() {
   // recorded. The stored intent is cleared first so a refresh cannot double-post,
   // and the backend 409s on a second response regardless.
   const resumeAttempted = useRef(false)
+  const handleQuickRespondRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   useEffect(() => {
     if (searchParams.get('resume') !== 'respond') return
@@ -295,8 +300,6 @@ export default function RequestDetailPage() {
     readPendingIntent,
     clearPendingIntent,
   ])
-
-  const handleQuickRespondRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   const handleQuickRespond = useCallback(async () => {
     if (!request) return
@@ -356,7 +359,10 @@ export default function RequestDetailPage() {
     t,
   ])
 
-  handleQuickRespondRef.current = handleQuickRespond
+  // A layout effect, so the ref is current before the resume effect above runs.
+  useLayoutEffect(() => {
+    handleQuickRespondRef.current = handleQuickRespond
+  }, [handleQuickRespond])
 
   const handleSubmitResponse = useCallback(async () => {
     if (!request || !effectiveProfileId) return

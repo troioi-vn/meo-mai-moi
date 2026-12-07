@@ -62,6 +62,8 @@ export const useCountdown = (expiresAt: string, onExpired?: () => void): UseCoun
     }
 
     const initialRemaining = calcRemaining()
+    // Re-reads the clock, which lives outside React, as soon as expiresAt changes.
+    // oxlint-disable-next-line react/set-state-in-effect
     setRemainingSeconds(initialRemaining)
 
     if (notifyExpired(initialRemaining)) {

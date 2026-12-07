@@ -8,6 +8,7 @@ import { registerSW } from 'virtual:pwa-register'
 const mocks = vi.hoisted(() => {
   const mockUpdateSw = vi.fn().mockResolvedValue(undefined)
   const reloadMock = vi.fn()
+  const replaceMock = vi.fn()
   const mockRegistrationUpdate = vi.fn().mockResolvedValue(undefined)
   const mockGetRegistrations = vi.fn().mockResolvedValue([])
   const mockCacheKeys = vi.fn().mockResolvedValue([])
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => {
   return {
     mockUpdateSw,
     reloadMock,
+    replaceMock,
     mockRegistrationUpdate,
     mockGetRegistrations,
     mockCacheKeys,
@@ -72,6 +74,10 @@ async function initRegisteredPwa(forceReload = false) {
 describe('pwa service worker update flow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // recoverFromStaleApp leaves a fresh-load fallback timer behind; keep it
+    // from firing into a later test.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    window.sessionStorage.clear()
     mocks.captureRegisterOptions(undefined)
     mocks.focusListeners.clear()
 
@@ -89,6 +95,7 @@ describe('pwa service worker update flow', () => {
       value: {
         href: window.location.href,
         reload: mocks.reloadMock,
+        replace: mocks.replaceMock,
       },
     })
 
@@ -99,12 +106,15 @@ describe('pwa service worker update flow', () => {
 
     Object.defineProperty(navigator, 'serviceWorker', {
       value: {
+        // A controlled page: updates go through the waiting worker.
+        controller: {},
         getRegistrations: mocks.mockGetRegistrations,
         addEventListener: vi.fn(),
       },
       configurable: true,
     })
 
+    mocks.mockGetRegistrations.mockResolvedValue([])
     mocks.mockCacheKeys.mockResolvedValue([])
     mocks.mockCacheDelete.mockResolvedValue(true)
     Object.defineProperty(globalThis, 'caches', {
@@ -121,6 +131,7 @@ describe('pwa service worker update flow', () => {
       window.removeEventListener('focus', listener)
     }
     mocks.focusListeners.clear()
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
     vi.resetModules()
@@ -193,6 +204,125 @@ describe('pwa service worker update flow', () => {
 
     expect(mocks.mockUpdateSw).toHaveBeenCalledWith(true)
     expect(mocks.reloadMock).not.toHaveBeenCalled()
+  })
+
+  it('holds the reload when it became unsafe while the new worker activated', async () => {
+    const { pwa, options } = await initRegisteredPwa(false)
+    let safe = true
+    const onDeferred = vi.fn()
+    pwa.setUpdateReloadGuard(() => safe, onDeferred)
+
+    pwa.triggerAppUpdate()
+    safe = false
+    options?.onNeedReload?.()
+
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+    expect(onDeferred).toHaveBeenCalledOnce()
+
+    // The fallback timer must not recover over the user's work either.
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+
+    safe = true
+    pwa.triggerAppUpdate()
+
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('reloads when the new worker takes control and nothing objects', async () => {
+    const { pwa, options } = await initRegisteredPwa(false)
+    pwa.setUpdateReloadGuard(() => true)
+
+    pwa.triggerAppUpdate()
+    options?.onNeedReload?.()
+
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the update pending and deletes nothing when the worker does not take over', async () => {
+    const unregister = vi.fn().mockResolvedValue(true)
+    const { pwa } = await initRegisteredPwa(false)
+    const onDeferred = vi.fn()
+    pwa.setUpdateReloadGuard(() => true, onDeferred)
+    mocks.mockGetRegistrations.mockResolvedValue([{ unregister }])
+    mocks.mockCacheKeys.mockResolvedValue(['workbox-precache-v2-https://example.test/'])
+    mocks.mockRegistrationUpdate.mockClear()
+
+    pwa.triggerAppUpdate()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    // The running app keeps its precache: it may be the only offline copy.
+    expect(mocks.mockCacheDelete).not.toHaveBeenCalled()
+    expect(unregister).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+    expect(mocks.mockRegistrationUpdate).toHaveBeenCalledOnce()
+    expect(onDeferred).toHaveBeenCalledOnce()
+
+    // The next safe moment asks the worker again.
+    mocks.mockUpdateSw.mockClear()
+    pwa.triggerAppUpdate()
+    expect(mocks.mockUpdateSw).toHaveBeenCalledWith(true)
+  })
+
+  it('keeps the update pending when the updater fails', async () => {
+    const { pwa } = await initRegisteredPwa(false)
+    const onDeferred = vi.fn()
+    pwa.setUpdateReloadGuard(() => true, onDeferred)
+    mocks.mockUpdateSw.mockRejectedValueOnce(new Error('updater failed'))
+
+    pwa.triggerAppUpdate()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(onDeferred).toHaveBeenCalledOnce()
+    expect(mocks.mockCacheDelete).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+  })
+
+  it('reloads straight away when no service worker controls the page', async () => {
+    const { pwa } = await initRegisteredPwa(false)
+    pwa.setUpdateReloadGuard(() => true)
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        controller: null,
+        getRegistrations: mocks.mockGetRegistrations,
+        addEventListener: vi.fn(),
+      },
+      configurable: true,
+    })
+
+    pwa.triggerAppUpdate()
+
+    expect(mocks.mockUpdateSw).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the precache and worker when the connection drops mid-recovery', async () => {
+    const unregister = vi.fn().mockResolvedValue(true)
+    const pwa = await loadPwaModule(false)
+    let online = true
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+    mocks.mockCacheKeys.mockImplementation(() => {
+      online = false
+      return Promise.resolve(['workbox-precache-v2-https://example.test/'])
+    })
+    mocks.mockGetRegistrations.mockResolvedValue([{ unregister }])
+
+    await pwa.recoverFromStaleApp()
+
+    expect(mocks.mockCacheDelete).not.toHaveBeenCalled()
+    expect(unregister).not.toHaveBeenCalled()
+  })
+
+  it('keeps the worker that serves the app shell while offline', async () => {
+    const unregister = vi.fn().mockResolvedValue(true)
+    const pwa = await loadPwaModule(false)
+    mocks.mockGetRegistrations.mockResolvedValue([{ unregister }])
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    await pwa.recoverFromStaleApp()
+
+    expect(unregister).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
   })
 
   it('unregisters stale workers before reloading a page with missing chunks', async () => {
@@ -280,6 +410,52 @@ describe('pwa service worker update flow', () => {
 
     expect(unregister).toHaveBeenCalledOnce()
     expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('reloads even when the service worker API never answers', async () => {
+    // Seen in Telegram's Android webview: the button spun forever because the
+    // recovery waited on a promise that never settled.
+    const pwa = await loadPwaModule(false)
+    mocks.mockGetRegistrations.mockReturnValue(new Promise(() => undefined))
+    mocks.mockCacheKeys.mockReturnValue(new Promise(() => undefined))
+
+    const recovery = pwa.recoverFromStaleApp()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await recovery
+
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('navigates to a fresh URL when the reload does not replace the page', async () => {
+    const pwa = await loadPwaModule(false)
+
+    await pwa.recoverFromStaleApp()
+    expect(mocks.replaceMock).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(mocks.replaceMock).toHaveBeenCalledOnce()
+    expect(new URL(mocks.replaceMock.mock.calls[0]?.[0] as string).searchParams.has('_fresh')).toBe(
+      true
+    )
+  })
+
+  it('lets a later attempt run when the page survived the previous one', async () => {
+    const pwa = await loadPwaModule(false)
+
+    await pwa.recoverFromStaleApp()
+    await pwa.recoverFromStaleApp()
+
+    expect(mocks.reloadMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('allows one automatic recovery per five minutes in a tab', async () => {
+    const pwa = await loadPwaModule(false)
+    const start = 1_000_000
+
+    expect(pwa.claimAutomaticStaleAppRecovery(start)).toBe(true)
+    expect(pwa.claimAutomaticStaleAppRecovery(start + 60_000)).toBe(false)
+    expect(pwa.claimAutomaticStaleAppRecovery(start + 5 * 60_000)).toBe(true)
   })
 
   it('pairs navigation fallback with the installed PWA start URL', () => {

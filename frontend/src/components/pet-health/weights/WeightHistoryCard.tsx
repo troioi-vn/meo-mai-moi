@@ -79,6 +79,8 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
   }, [items])
 
   const chartItems = useMemo(() => {
+    // Reads the clock on purpose: the cutoff tracks today whenever items or range change.
+    // oxlint-disable-next-line react/purity
     const today = new Date()
 
     const cutoff =

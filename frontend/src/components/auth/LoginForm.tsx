@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import EmailVerificationPrompt from './EmailVerificationPrompt'
@@ -32,9 +32,11 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
   const navigate = useNavigate()
   const location = useLocation()
 
-  useEffect(() => {
+  const [shownInitialError, setShownInitialError] = useState(initialErrorMessage)
+  if (initialErrorMessage !== shownInitialError) {
+    setShownInitialError(initialErrorMessage)
     setError(initialErrorMessage)
-  }, [initialErrorMessage])
+  }
 
   const getRedirectPath = (): string => {
     const params = new URLSearchParams(location.search)

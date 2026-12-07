@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import type {
   Habit,
   HabitPetSummary,
@@ -113,9 +114,9 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   const canGoToPetStep = allowPetSelection && !isEditing
   const showInlinePetSelection = isEditing && allowPetSelection
 
-  useEffect(() => {
-    if (!open) return
-
+  // Reset the form during render whenever the dialog opens or the habit changes.
+  const formInputsChanged = useInputsChanged([initialHabit, open])
+  if (formInputsChanged && open) {
     setStep(1)
     setError(null)
     setSubmitting(false)
@@ -137,7 +138,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
 
     setForm(nextForm)
     setInitialFormSnapshot(serializeHabitFormState(nextForm))
-  }, [initialHabit, open])
+  }
 
   useDirtyFormState(open && serializeHabitFormState(form) !== initialFormSnapshot)
 

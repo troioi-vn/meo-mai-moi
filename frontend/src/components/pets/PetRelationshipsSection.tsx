@@ -135,16 +135,18 @@ export const PetRelationshipsSection: React.FC<PetRelationshipsSectionProps> = (
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
 
-  const fetchPendingInvitations = useCallback(async (): Promise<ManagedPetResourceInvitation[]> => {
-    if (!canManagePeople) return []
-    try {
-      const data = await getPetsPetInvitations(petId)
-      setPendingInvitations(data)
-      return data
-    } catch {
+  // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
+  // after `await` as synchronous when the callback is called from an effect.
+  const fetchPendingInvitations = useCallback((): Promise<ManagedPetResourceInvitation[]> => {
+    if (!canManagePeople) return Promise.resolve([])
+    return getPetsPetInvitations(petId).then(
+      (data) => {
+        setPendingInvitations(data)
+        return data
+      },
       // Silently fail
-      return []
-    }
+      () => []
+    )
   }, [petId, canManagePeople])
 
   useEffect(() => {

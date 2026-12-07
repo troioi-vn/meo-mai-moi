@@ -27,6 +27,7 @@ import {
   FinanceExpenseFields,
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 const VACCINATION_TYPES = [
   'Rabies',
@@ -138,14 +139,10 @@ export const VaccinationForm: React.FC<{
 }) => {
   const { t } = useTranslation(['pets', 'common'])
   const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
-  const [administeredAt, setAdministeredAt] = useState<string>(() =>
+  const [initialAdministeredAt] = useState(() =>
     normalizeDate(initial?.administered_at, new Date().toISOString().split('T')[0])
   )
-
-  const initialAdministeredAt = normalizeDate(
-    initial?.administered_at,
-    new Date().toISOString().split('T')[0]
-  )
+  const [administeredAt, setAdministeredAt] = useState<string>(initialAdministeredAt)
   const defaultBooster = getDefaultBoosterInterval(petBirthday, initialAdministeredAt)
 
   const [boosterInterval, setBoosterInterval] = useState(String(defaultBooster))
@@ -159,6 +156,19 @@ export const VaccinationForm: React.FC<{
   const [photo, setPhoto] = useState<File | null>(null)
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+  // Hold a background app update once the user has changed anything.
+  const draftSnapshot = JSON.stringify([
+    vaccineName,
+    administeredAt,
+    boosterInterval,
+    scheduleEarly,
+    dueAt,
+    notes,
+    photo?.name ?? null,
+    financeExpense,
+  ])
+  const [initialDraftSnapshot] = useState(draftSnapshot)
+  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
   const {
     selectFiles,
     previews,

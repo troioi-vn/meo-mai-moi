@@ -110,8 +110,23 @@ The following behavior is in production code now (Phase 0 correctness work is la
 
 ### PWA updates
 
-- Service worker updates are **prompt-based** (`registerType: 'prompt'`), not surprise reloads on detection alone.
-- Focus regain and hourly checks may discover a new worker, but the app reloads only after `AppUpdateProvider` confirms no dirty forms or blocking dialogs remain — unless `VITE_FORCE_RELOAD_ON_UPDATE=true`, which reloads immediately.
+- Updates apply **silently, at a safe moment**. Workbox stays on `registerType: 'prompt'` so the app,
+  not the worker, decides when to activate. A new worker found by the focus or hourly check, or an
+  `X-App-Version` change on an API response, marks the update pending. `AppUpdateProvider` applies
+  it on the next pathname change (a query-only change such as a sort does not count) or when the
+  page becomes hidden. Going to the background is held while anything was typed on the current
+  page (an `input` event since the last pathname change), so inline editors are covered without
+  registering. Both moments are held while a form registered with `useDirtyFormState` has unsaved
+  input (needed for editors that outlive a page change, such as the chat composer), a write
+  request is in flight (`lib/in-flight-writes.ts`, counted on the shared axios clients), a dialog
+  or drawer is open, offline operations or uploads are pending, or the device is offline. Activation takes a moment, so `pwa.ts` asks the same question
+  again when the new worker takes control (`setUpdateReloadGuard`, also passed to the plugin as
+  `onNeedReload`) and keeps the update pending if anything changed. If the new worker does not take
+  over within four seconds, or the updater fails, a silent update deletes nothing: the running app
+  still works, and its precache may be the only copy an offline launch has. The update stays
+  pending, `registration.update()` looks for the worker again, and the next safe moment retries.
+  A page without a controlling worker just reloads. There is no prompt.
+  `VITE_FORCE_RELOAD_ON_UPDATE=true` still reloads as soon as a worker is waiting.
 - Installed PWAs cold-start from precached `/build/index.html` (paired with `site.webmanifest` `start_url`).
 - `/build/index.html` is served `no-cache, must-revalidate` (`location = /build/index.html` in
   `backend/nginx-docker.conf`), unlike the rest of `/build/`. It names the content-hashed chunks
@@ -120,18 +135,36 @@ The following behavior is in production code now (Phase 0 correctness work is la
   environment.
 - Only the app shell and its statically imported chunks are precached; route chunks are fetched
   at runtime. A client that is one build behind therefore cannot load a route it has not visited
-  yet. `RouteErrorBoundary` turns that into the update prompt, and `recoverFromStaleApp()` is the
-  escape hatch: it **deletes the Workbox precache** before unregistering, because a worker keeps
-  controlling the page it is about to reload and would otherwise answer the next navigation with
-  the same obsolete shell.
+  yet, unless the server still has it: `backend/scripts/archive-build-assets.sh` copies the
+  `build/assets/` of each container that serves the SPA (`backend` and the `backend_a`/`backend_b`
+  slots; admin and E2E do not mount the archive) into the shared `build_assets_archive` volume on start and daily, so a
+  file's age counts from the last day a running container shipped it. nginx falls back to that
+  archive for `/build/assets/` misses, and files older than 30 days (`BUILD_ASSET_ARCHIVE_DAYS`)
+  are pruned. A container archives only its own image's assets, so the archive holds a build's
+  chunks only if that build ran with this script. On the first deploy that introduces it, clients
+  already open on the outgoing build have no fallback copies and run that build's own update
+  screen.
+- When a chunk is missing anyway, `RouteErrorBoundary` shows the update screen, which recovers on
+  its own once per five minutes per tab (`sessionStorage`); a second failure inside that window
+  shows the button instead of looping. `recoverFromStaleApp()` **deletes the Workbox precache**
+  before unregistering, because a worker keeps controlling the page it is about to reload and
+  would otherwise answer the next navigation with the same obsolete shell. Offline it keeps both the
+  precache and the worker, which are then the only way the app can start again. Each cache and service
+  worker call gets two seconds, since some webviews never settle them, and a page still present
+  five seconds after the reload navigates to its own URL with a `_fresh` parameter, which
+  `stripFreshLoadMarker()` removes on boot.
 - To reproduce a stale-client failure locally rather than reading code: run `./utils/deploy.sh` for
   build A, then from `frontend/` (where playwright lives) launch
   `chromium.launchPersistentContext(profile)`, visit `/build/index.html` (the PWA `start_url`) and
   wait about 6s for the service worker to precache. Bump `backend/config/version.php` and deploy
   again for build B; a comment-only source edit is **not** enough, because minification strips it
   and the asset hashes do not move. Reopen the same profile and the old shell is served with
-  `performance.getEntriesByType('navigation')[0].transferSize === 0`, then any non-precached route
-  chunk 404s. `transferSize` on the navigation entry is the cheap tell for who served the document:
+  `performance.getEntriesByType('navigation')[0].transferSize === 0`. The route chunks it names now
+  come from the archive, so to see a chunk 404, empty the archive before reopening (local stack
+  only: `docker compose exec backend sh -c 'rm -rf /var/www/build-archive/build'`), or block a
+  chunk in Playwright with `page.route(..., (r) => r.fulfill({ status: 404 }))` and a context
+  created with `serviceWorkers: 'block'`, because `page.route` does not see requests a worker
+  answers. `transferSize` on the navigation entry is the cheap tell for who served the document:
   `0` means service worker or HTTP cache, above `0` means network.
 - The web manifests use stable app identity `id: "/"`. Because the ID resolves
   against the manifest origin, `dev.meo-mai-moi.com` and `meo-mai-moi.com` remain

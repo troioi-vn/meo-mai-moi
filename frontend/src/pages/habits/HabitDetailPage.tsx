@@ -140,6 +140,8 @@ export default function HabitDetailPage() {
     query: { enabled: habitId > 0 },
   })
   const habit = habitQuery.data
+  // Reads the clock on purpose: "today" is recomputed when the habit's timezone arrives or changes.
+  // oxlint-disable-next-line react/purity
   const todayKey = useMemo(() => getHabitDateKey(new Date(), habit?.timezone), [habit?.timezone])
   const today = useMemo(() => dateFromHabitDateKey(todayKey), [todayKey])
   const endDate = todayKey

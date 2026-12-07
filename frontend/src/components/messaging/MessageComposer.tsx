@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageIcon, Paperclip, Send } from 'lucide-react'
 import {
@@ -19,6 +19,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { imageFilesFromClipboardData, useMediaUpload } from '@/hooks/use-media-upload'
 import { useFileDrop } from '@/hooks/use-file-drop'
 import { cn } from '@/lib/utils'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 interface MessageComposerProps {
   onSend: (content: string) => Promise<void>
@@ -38,6 +39,8 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   const { t } = useTranslation('common')
   const resolvedPlaceholder = placeholder ?? t('messaging.typePlaceholder')
   const [content, setContent] = useState('')
+  // Hold a background app update while a message is half written.
+  useDirtyFormState(content.trim() !== '')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const resetUploadRef = useRef<(() => void) | null>(null)
@@ -53,7 +56,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
       })
     },
   })
-  resetUploadRef.current = mediaUpload.reset
+  useLayoutEffect(() => {
+    resetUploadRef.current = mediaUpload.reset
+  }, [mediaUpload.reset])
   const { isDragging, dropProps } = useFileDrop({
     onFiles: mediaUpload.selectFiles,
     disabled: disabled || !onSendImage,

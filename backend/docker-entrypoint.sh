@@ -62,6 +62,9 @@ mkdir -p /var/www/public
 # Avoid recursively chmod'ing mounted subpaths like /var/www/public/docs which may be read-only
 chmod 777 /var/www/public || true
 
+echo "[Step 3.2] Archiving this build's assets for clients still on an older build..."
+/var/www/scripts/archive-build-assets.sh || true
+
 # HTTPS for local development is handled by the dedicated https-proxy service in docker-compose.
 # The backend container serves HTTP on port 80 only to avoid duplication and confusion.
 

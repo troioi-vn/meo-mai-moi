@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { readStoredResendState } from '@/lib/email-resend-storage'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -123,22 +125,18 @@ export default function EmailVerificationPrompt({
     }
   }
 
-  // Initialize resend state from storage and tick down cooldown
-  useEffect(() => {
+  // Resume the resend counter and cooldown saved for this email, on mount and whenever
+  // the email changes. Done during render so the stale values never paint.
+  const storageKeyChanged = useInputsChanged([storageKey])
+  if (storageKeyChanged) {
     try {
-      const raw = localStorage.getItem(storageKey)
-      if (raw) {
-        const parsed = JSON.parse(raw) as { attempts?: number; cooldownUntil?: number }
-        if (typeof parsed.attempts === 'number') setResendAttempts(parsed.attempts)
-        if (typeof parsed.cooldownUntil === 'number') {
-          const remaining = Math.max(0, Math.ceil((parsed.cooldownUntil - Date.now()) / 1000))
-          setCooldownRemaining(remaining)
-        }
-      }
+      const stored = readStoredResendState(storageKey)
+      if (stored.attempts !== undefined) setResendAttempts(stored.attempts)
+      if (stored.cooldownRemaining !== undefined) setCooldownRemaining(stored.cooldownRemaining)
     } catch {
       /* ignore */
     }
-  }, [storageKey])
+  }
 
   useEffect(() => {
     if (cooldownRemaining <= 0) return

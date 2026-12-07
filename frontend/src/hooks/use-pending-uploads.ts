@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback } from 'react'
 import {
   createPreviewUrl,
   getPendingUploadsFor,
@@ -6,6 +6,7 @@ import {
   type QueueUploadTarget,
   type PendingUploadView,
 } from '@/lib/media-upload-queue'
+import { useListSnapshot } from './use-list-snapshot'
 
 export interface PendingUploadPreview extends PendingUploadView {
   previewUrl: string
@@ -19,18 +20,10 @@ const readPendingUploads = (target: QueueUploadTarget): PendingUploadPreview[] =
 
 export function usePendingUploads(target: QueueUploadTarget): PendingUploadPreview[] {
   const targetKey = JSON.stringify(target)
-  const stableTarget = useMemo(() => JSON.parse(targetKey) as QueueUploadTarget, [targetKey])
-  const [uploads, setUploads] = useState<PendingUploadPreview[]>(() =>
-    readPendingUploads(stableTarget)
+  const read = useCallback(
+    () => readPendingUploads(JSON.parse(targetKey) as QueueUploadTarget),
+    [targetKey]
   )
 
-  useEffect(() => {
-    setUploads(readPendingUploads(stableTarget))
-
-    return subscribe(() => {
-      setUploads(readPendingUploads(stableTarget))
-    })
-  }, [stableTarget])
-
-  return uploads
+  return useListSnapshot(subscribe, read)
 }

@@ -152,23 +152,19 @@ Supported locales: `en`, `ru`, `uk`, `vi`
 
 ## Branches And Finishing Work
 
-`dev` deploys the public demo; `main` is production, released from `dev` through the `meo-mai-moi-release` agent skill. Every push to either one deploys.
+`dev` deploys the public demo; `main` is production, released from `dev`. Every push to either one deploys.
 
-A feature or a substantial fix gets a branch in its own worktree and ends at a pull request into `dev`:
+Pull requests target `dev`: GitHub's default branch is `main`, which is production, so pass the base explicitly. `main` only takes pull requests. A one-liner, a docs edit, or a copy fix may go straight to `dev`, knowingly rather than by habit.
+
+A feature or a substantial fix gets a branch in its own worktree:
 
 ```bash
-./utils/worktree.sh feat/pet-notes   # off origin/dev; links .env files and agent config, installs, generates the API client
-cd ../meo-mai-moi-pet-notes          # ... work, commit ...
-git push -u origin feat/pet-notes
-gh pr create --base dev --fill       # --base matters: GitHub's default branch is main, which is production
+./utils/worktree.sh feat/pet-notes            # off origin/dev; links .env files and agent config, installs, generates the API client
+./utils/worktree.sh --remove pet-notes        # after the merge; refuses while anything still runs there
 ```
 
-**Then stop.** Merging is the owner's call. A one-liner, a docs edit, or a copy fix may go straight to `dev`, knowingly rather than by habit. `main` only takes pull requests.
-
 - **Done means the gate passes.** `.woodpecker/test.yml` runs Pint, phpstan, deptrac, the backend suite, `i18n:ci`, `vp check`, `vp test`, and the `@smoke` Playwright tests on every PR and every push to `dev` and `main`, and GitHub requires it before a merge. A feature branch with no PR runs nothing. Run the parts your change touches locally first. The full browser suite runs after the dev deploy (`docs/e2e-ci.md`).
-- **Purrequest reviews PRs into `dev`** in a comment once CI reports. Treat it as a careful second reader, not a verdict. When you decline a finding, say why on the PR: the next round reads the conversation and treats an answered point as settled. Reviews are as public as the repository.
 - **Worktrees share one local Docker stack.** `./utils/deploy.sh` in any of them replaces what `localhost:8000` serves, so deploy and run e2e from one worktree at a time. Backend suites can run side by side because `./utils/test-backend.sh` gives each checkout its own database; bare `php artisan test` in a worktree does not.
-- **After a PR merges**, remove its worktree with `./utils/worktree.sh --remove <name>` and delete the local and remote branch unless asked to keep them. Check that the merge landed and nothing uncommitted is left first; squash-merged branches need `git branch -D`.
 
 ## Deployment And Ops
 

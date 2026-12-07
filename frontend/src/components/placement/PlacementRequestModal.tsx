@@ -64,14 +64,7 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
   const createPlacementRequestMutation = useCreatePlacementRequest()
 
   // Date validation
-  const today = useMemo(() => startOfDay(new Date()), [])
-
-  const expiresAt = useMemo(() => {
-    if (requestType === 'permanent') {
-      return addMonths(new Date(), 6)
-    }
-    return startDate
-  }, [requestType, startDate])
+  const [today] = useState(() => startOfDay(new Date()))
 
   const isStartDateValid = useMemo(() => {
     if (!startDate) return true // No date selected yet, no error
@@ -90,13 +83,14 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
     if (!requestType || !startDate) {
       return
     }
+    const expiresAt = requestType === 'permanent' ? addMonths(new Date(), 6) : startDate
     createPlacementRequestMutation.mutate(
       {
         data: {
           pet_id: petId,
           request_type: requestType,
           notes,
-          expires_at: expiresAt ? format(expiresAt, 'yyyy-MM-dd') : undefined,
+          expires_at: format(expiresAt, 'yyyy-MM-dd'),
           start_date: format(startDate, 'yyyy-MM-dd'),
           end_date:
             requestType !== 'permanent' && endDate ? format(endDate, 'yyyy-MM-dd') : undefined,

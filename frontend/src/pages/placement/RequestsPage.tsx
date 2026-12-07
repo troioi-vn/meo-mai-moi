@@ -90,7 +90,6 @@ const RequestsPage = () => {
   const [pickupDateComparison, setPickupDateComparison] = useState<DateComparison>('on')
   const [dropoffDate, setDropoffDate] = useState<Date | undefined>(undefined)
   const [dropoffDateComparison, setDropoffDateComparison] = useState<DateComparison>('on')
-  const [createdSortDirection, setCreatedSortDirection] = useState<SortDirection>('newest')
   const [filterOpen, setFilterOpen] = useState(false)
   const [petTypesExpanded, setPetTypesExpanded] = useState(false)
   const [view, setView] = usePersistedChoice<RequestsView>(
@@ -100,6 +99,9 @@ const RequestsPage = () => {
   )
   const compact = view === 'compact'
   const [searchParams, setSearchParams] = useSearchParams()
+  // The URL owns the sort; the effect below fills in `newest` when it is missing.
+  const createdSortDirection: SortDirection =
+    searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest'
 
   useEffect(() => {
     setStoredDiscoverPage('requests')
@@ -140,12 +142,7 @@ const RequestsPage = () => {
 
   useEffect(() => {
     const sortParam = searchParams.get('sort')
-    if (sortParam === 'newest' || sortParam === 'oldest') {
-      if (sortParam !== createdSortDirection) {
-        setCreatedSortDirection(sortParam)
-      }
-      return
-    }
+    if (sortParam === 'newest' || sortParam === 'oldest') return
 
     setSearchParams(
       (prev) => {
@@ -155,7 +152,7 @@ const RequestsPage = () => {
       },
       { replace: true }
     )
-  }, [createdSortDirection, searchParams, setSearchParams])
+  }, [searchParams, setSearchParams])
 
   useEffect(() => {
     if (loading) return
@@ -294,7 +291,6 @@ const RequestsPage = () => {
     setCountryFilter('all')
     setPickupDate(undefined)
     setDropoffDate(undefined)
-    setCreatedSortDirection('newest')
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -306,7 +302,6 @@ const RequestsPage = () => {
   }
 
   const setSortDirection = (dir: SortDirection) => {
-    setCreatedSortDirection(dir)
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('sort', dir)

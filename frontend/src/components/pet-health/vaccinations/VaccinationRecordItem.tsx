@@ -55,6 +55,8 @@ export function VaccinationRecordItem({
 }: VaccinationRecordItemProps) {
   const { t, i18n } = useTranslation(['pets', 'common'])
   const dueDate = record.due_at ? parseISO(record.due_at) : null
+  // Reads the clock on purpose: a re-render after the due time (say, a refetch) flips the badge.
+  // oxlint-disable-next-line react/purity
   const isPast = Boolean(dueDate && dueDate < new Date())
   const isCompleted = record.completed_at !== null && record.completed_at !== undefined
   const photo = getVaccinationRecordPhoto(record)

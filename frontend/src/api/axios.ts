@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { AxiosResponse } from 'axios'
 import i18n from '@/i18n'
+import { holdInFlightWrite, isWriteMethod, trackInFlightWrites } from '@/lib/in-flight-writes'
 import {
   getApiErrorCode,
   STORAGE_LIMIT_ERROR_CODE,
@@ -43,6 +44,9 @@ export const authApi = axios.create({
     Accept: 'application/json',
   },
 })
+
+trackInFlightWrites(api)
+trackInFlightWrites(authApi)
 
 type UnauthorizedHandler = (() => void) | null
 let unauthorizedHandler: UnauthorizedHandler = null
@@ -146,8 +150,11 @@ api.interceptors.response.use(
     const retryConfig = error.config as CsrfRetryConfig | undefined
     if (error.response?.status === 419 && retryConfig && !retryConfig._csrfRetried) {
       retryConfig._csrfRetried = true
-      await csrf()
-      return api(retryConfig)
+      const retry = async () => {
+        await csrf()
+        return api(retryConfig)
+      }
+      return isWriteMethod(retryConfig.method) ? holdInFlightWrite(retry) : retry()
     }
 
     if (error.response?.status === 401 && !shouldSkipUnauthorizedHandler(error)) {

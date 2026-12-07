@@ -63,11 +63,12 @@ function HelperProfilePhotoCarouselModal({
   const [carouselApi, setCarouselApi] = useState<CarouselApi>()
   const thumbRefs = useRef<(HTMLButtonElement | null)[]>([])
 
-  useEffect(() => {
-    if (open) {
-      setSelectedPhotoIndex(initialIndex)
-    }
-  }, [initialIndex, open])
+  // Jump to initialIndex whenever the modal opens or the requested index changes.
+  const [openedAt, setOpenedAt] = useState({ open, initialIndex })
+  if (openedAt.open !== open || openedAt.initialIndex !== initialIndex) {
+    setOpenedAt({ open, initialIndex })
+    if (open) setSelectedPhotoIndex(initialIndex)
+  }
 
   const handleCarouselApi = useCallback(
     (api: CarouselApi | undefined) => {
@@ -99,16 +100,15 @@ function HelperProfilePhotoCarouselModal({
     }
   }, [selectedPhotoIndex])
 
+  if (photos.length > 0 && selectedPhotoIndex >= photos.length) {
+    setSelectedPhotoIndex(photos.length - 1)
+  }
+
   useEffect(() => {
     if (photos.length === 0) {
       onOpenChange(false)
-      return
     }
-
-    if (selectedPhotoIndex >= photos.length) {
-      setSelectedPhotoIndex(photos.length - 1)
-    }
-  }, [onOpenChange, photos.length, selectedPhotoIndex])
+  }, [onOpenChange, photos.length])
 
   if (photos.length === 0) return null
 
@@ -295,9 +295,11 @@ export function HelperProfilePhotoGalleryCard({
   const [thumbnailCarouselApi, setThumbnailCarouselApi] = useState<CarouselApi>()
   const previousPhotosCountRef = useRef(0)
 
-  useEffect(() => {
+  const [syncedPhotos, setSyncedPhotos] = useState(photos)
+  if (photos !== syncedPhotos) {
+    setSyncedPhotos(photos)
     setVisiblePhotos(photos)
-  }, [photos])
+  }
 
   useEffect(() => {
     if (visiblePhotos.length > previousPhotosCountRef.current && thumbnailCarouselApi) {

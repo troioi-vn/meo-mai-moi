@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 vi.mock('@/pwa', () => ({
   setNeedsRefreshCallback: vi.fn(),
   triggerAppUpdate: vi.fn(),
+  setUpdateReloadGuard: vi.fn(),
 }))
 
 import { usePwaUpdate } from './use-pwa-update'

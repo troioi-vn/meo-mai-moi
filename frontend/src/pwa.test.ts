@@ -204,6 +204,51 @@ describe('pwa service worker update flow', () => {
     expect(mocks.reloadMock).not.toHaveBeenCalled()
   })
 
+  it('holds the reload when it became unsafe while the new worker activated', async () => {
+    const { pwa, options } = await initRegisteredPwa(false)
+    let safe = true
+    const onDeferred = vi.fn()
+    pwa.setUpdateReloadGuard(() => safe, onDeferred)
+
+    pwa.triggerAppUpdate()
+    safe = false
+    options?.onNeedReload?.()
+
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+    expect(onDeferred).toHaveBeenCalledOnce()
+
+    // The fallback timer must not recover over the user's work either.
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+
+    safe = true
+    pwa.triggerAppUpdate()
+
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('reloads when the new worker takes control and nothing objects', async () => {
+    const { pwa, options } = await initRegisteredPwa(false)
+    pwa.setUpdateReloadGuard(() => true)
+
+    pwa.triggerAppUpdate()
+    options?.onNeedReload?.()
+
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the worker that serves the app shell while offline', async () => {
+    const unregister = vi.fn().mockResolvedValue(true)
+    const pwa = await loadPwaModule(false)
+    mocks.mockGetRegistrations.mockResolvedValue([{ unregister }])
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    await pwa.recoverFromStaleApp()
+
+    expect(unregister).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
   it('unregisters stale workers before reloading a page with missing chunks', async () => {
     const unregister = vi.fn().mockResolvedValue(true)
     const pwa = await loadPwaModule(false)

@@ -5,14 +5,17 @@ const syncSnapshot = vi.hoisted(() => ({ hasActiveWork: false }))
 
 vi.mock('@/pwa', () => ({
   triggerAppUpdate: vi.fn(),
+  setUpdateReloadGuard: vi.fn(),
 }))
+
+import { onlineManager } from '@tanstack/react-query'
 
 vi.mock('@/lib/sync-snapshot', () => ({
   buildSyncSnapshot: () => ({ hasActiveWork: syncSnapshot.hasActiveWork }),
 }))
 
 import { useAppUpdate, useDirtyFormState } from '@/hooks/use-app-update'
-import { triggerAppUpdate } from '@/pwa'
+import { setUpdateReloadGuard, triggerAppUpdate } from '@/pwa'
 import {
   appendBlockingDialogOverlay,
   createAppUpdateHarness,
@@ -32,6 +35,7 @@ describe('AppUpdateProvider', () => {
 
   afterEach(() => {
     setVisibility('visible')
+    onlineManager.setOnline(true)
   })
 
   it('does not reload the page the user is looking at', () => {
@@ -171,5 +175,71 @@ describe('AppUpdateProvider', () => {
     })
 
     expect(triggerAppUpdate).not.toHaveBeenCalled()
+  })
+
+  it('holds the update while the device is offline', () => {
+    onlineManager.setOnline(false)
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    act(() => {
+      navigate('/pets')
+    })
+
+    expect(triggerAppUpdate).not.toHaveBeenCalled()
+  })
+
+  it('treats an open drawer like a dialog', () => {
+    const overlay = document.createElement('div')
+    overlay.setAttribute('data-slot', 'drawer-overlay')
+    document.body.appendChild(overlay)
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    act(() => {
+      navigate('/pets')
+    })
+    overlay.remove()
+
+    expect(triggerAppUpdate).not.toHaveBeenCalled()
+  })
+
+  it('asks the same question at the reload and re-arms when it is held back', () => {
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(
+      ({ isDirty }: { isDirty: boolean }) => {
+        useDirtyFormState(isDirty)
+        return useAppUpdate()
+      },
+      { wrapper: Wrapper, initialProps: { isDirty: false } }
+    )
+
+    const calls = vi.mocked(setUpdateReloadGuard).mock.calls
+    const [guard, onDeferred] = calls[calls.length - 1] ?? []
+    if (!guard || !onDeferred) throw new Error('Reload guard not registered')
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    act(() => {
+      navigate('/pets')
+    })
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
+    expect(guard()).toBe(true)
+
+    act(() => {
+      onDeferred()
+    })
+    act(() => {
+      navigate('/habits')
+    })
+
+    expect(triggerAppUpdate).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,6 +1,7 @@
 const BLOCKING_DIALOG_OVERLAY_SELECTOR = [
   '[data-slot="dialog-overlay"]',
   '[data-slot="alert-dialog-overlay"]',
+  '[data-slot="drawer-overlay"]',
 ].join(', ')
 
 export function hasBlockingDialogOpen() {

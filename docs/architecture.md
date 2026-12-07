@@ -132,8 +132,9 @@ src/
 
 Two complementary mechanisms ensure users run the latest version:
 
-- **API version header** (`useVersionCheck`): The Axios interceptor reads `X-App-Version` from every response. On mismatch with the initially seen version, a persistent toast offers Reload / Later (30-min snooze). If a blocking dialog is open, the toast waits until the dialog closes so its actions remain clickable. The Reload action now routes through the shared app-update helper instead of relying on a plain `window.location.reload()`.
-- **PWA service worker** (`usePwaUpdate`): Detects new frontend asset bundles via SW update cycle (hourly poll + focus events). Shows a similar toast and applies the new service worker only after the user confirms the refresh. Like the API-version prompt, it defers while blocking dialogs are open. Confirming the update listens for service-worker takeover and falls back to a normal reload if the browser does not switch over promptly.
+- **API version header** (`useVersionCheck`): The Axios interceptor reads `X-App-Version` from every response. A mismatch with the initially seen version marks an update pending.
+- **PWA service worker** (`usePwaUpdate`): Detects new frontend asset bundles via the SW update cycle (hourly poll + focus events) and marks an update pending.
+- **Applying it** (`AppUpdateProvider`): There is no prompt. A pending update applies on the next pathname change or when the page becomes hidden, and waits while a registered form is dirty (`useDirtyFormState`), a dialog or drawer is open, offline work is pending, or the device is offline. `pwa.ts` asks the same question again when the new worker takes control and keeps the update pending if the answer changed. Details in `docs/offline-mode.md`.
 
 **Offline Data + Mutations**:
 

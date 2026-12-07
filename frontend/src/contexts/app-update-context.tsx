@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { hasBlockingDialogOpen } from '@/lib/blocking-dialog'
 import { buildSyncSnapshot } from '@/lib/sync-snapshot'
-import { triggerAppUpdate } from '@/pwa'
+import { setUpdateReloadGuard, triggerAppUpdate } from '@/pwa'
 import { AppUpdateContext, type AppUpdateContextValue } from '@/contexts/app-update-context-store'
 
 /**
  * Applies a new app version without asking. A pending update waits for a
- * moment when reloading costs the user nothing: the next in-app navigation,
- * which already replaces the page they were looking at, or the app going to
- * the background. It never applies while a form holds unsaved input, a
- * dialog is open, or offline work is still waiting to sync.
+ * moment when reloading costs the user nothing: the next page change, which
+ * already replaces what they were looking at, or the app going to the
+ * background. It never applies while a form holds unsaved input, a dialog is
+ * open, offline work is still waiting to sync, or the device is offline. The
+ * same check runs again at the reload itself, since activation takes a moment.
  */
 export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient()
@@ -27,22 +28,40 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
 
   const hasDirtyForms = Object.values(dirtyForms).some(Boolean)
 
-  const applyUpdateIfSafe = useCallback(() => {
-    if (!isUpdatePendingRef.current || updateTriggeredRef.current) {
-      return
+  const isSafeToReload = useCallback(() => {
+    if (!onlineManager.isOnline()) {
+      return false
     }
 
     if (Object.values(dirtyFormsRef.current).some(Boolean)) {
-      return
+      return false
     }
 
-    if (hasBlockingDialogOpen() || buildSyncSnapshot(queryClient).hasActiveWork) {
+    return !hasBlockingDialogOpen() && !buildSyncSnapshot(queryClient).hasActiveWork
+  }, [queryClient])
+
+  const applyUpdateIfSafe = useCallback(() => {
+    if (!isUpdatePendingRef.current || updateTriggeredRef.current || !isSafeToReload()) {
       return
     }
 
     updateTriggeredRef.current = true
     triggerAppUpdate()
-  }, [queryClient])
+  }, [isSafeToReload])
+
+  useEffect(() => {
+    // A reload held back at the last moment (or a worker activated from
+    // another tab) leaves the update pending for the next safe moment.
+    setUpdateReloadGuard(isSafeToReload, () => {
+      updateTriggeredRef.current = false
+      isUpdatePendingRef.current = true
+      setIsUpdatePending(true)
+    })
+
+    return () => {
+      setUpdateReloadGuard(null)
+    }
+  }, [isSafeToReload])
 
   useEffect(() => {
     if (previousPathnameRef.current === pathname) {

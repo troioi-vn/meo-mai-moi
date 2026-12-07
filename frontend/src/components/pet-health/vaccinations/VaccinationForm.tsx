@@ -27,6 +27,7 @@ import {
   FinanceExpenseFields,
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 const VACCINATION_TYPES = [
   'Rabies',
@@ -137,6 +138,8 @@ export const VaccinationForm: React.FC<{
   allowFinanceExpense = false,
 }) => {
   const { t } = useTranslation(['pets', 'common'])
+  // An open editor holds a background app update until it closes.
+  useDirtyFormState(true)
   const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
   const [administeredAt, setAdministeredAt] = useState<string>(() =>
     normalizeDate(initial?.administered_at, new Date().toISOString().split('T')[0])

@@ -9,6 +9,10 @@ let pwaUpdatePending = false
 let updateInProgress = false
 let staleAppRecoveryInProgress = false
 let updateReloadFallbackTimer: number | undefined
+let updateReloadGuard: (() => boolean) | null = null
+let onUpdateReloadDeferred: (() => void) | null = null
+// The new worker already controls the page, but reloading was not safe yet.
+let updateReloadDeferred = false
 
 const FORCE_RELOAD_ON_UPDATE = import.meta.env.VITE_FORCE_RELOAD_ON_UPDATE === 'true'
 const UPDATE_RELOAD_FALLBACK_MS = 4000
@@ -60,11 +64,65 @@ function reloadPageForUpdate() {
   window.location.reload()
 }
 
+function isBrowserOnline() {
+  try {
+    return navigator.onLine
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Lets the app veto an update reload. Activation takes a moment, and the
+ * user may have started typing or gone offline since the update was
+ * started, so the reload asks again instead of trusting the earlier check.
+ * `onDeferred` hears about a reload that was held back, so the caller can
+ * keep the update pending and try at the next safe moment.
+ */
+export function setUpdateReloadGuard(guard: (() => boolean) | null, onDeferred?: () => void) {
+  updateReloadGuard = guard
+  onUpdateReloadDeferred = guard ? (onDeferred ?? null) : null
+}
+
+function canReloadForUpdate() {
+  if (!isBrowserOnline()) return false
+
+  try {
+    return updateReloadGuard?.() ?? true
+  } catch {
+    return true
+  }
+}
+
+function deferUpdateReload() {
+  console.log('[PWA] Update reload deferred until it is safe')
+  clearUpdateReloadFallback()
+  updateInProgress = false
+  updateReloadDeferred = true
+  onUpdateReloadDeferred?.()
+}
+
+function reloadForUpdateIfSafe() {
+  if (!canReloadForUpdate()) {
+    deferUpdateReload()
+    return
+  }
+
+  updateReloadDeferred = false
+  reloadPageForUpdate()
+}
+
 function scheduleUpdateReloadFallback() {
   if (typeof window === 'undefined') return
 
   clearUpdateReloadFallback()
   updateReloadFallbackTimer = window.setTimeout(() => {
+    updateReloadFallbackTimer = undefined
+    if (!canReloadForUpdate()) {
+      deferUpdateReload()
+      return
+    }
+
     console.warn('[PWA] Service worker update did not reload in time; recovering from stale app')
     updateInProgress = false
     void recoverFromStaleApp()
@@ -79,7 +137,7 @@ function reloadWhenServiceWorkerTakesControl() {
     () => {
       clearUpdateReloadFallback()
       updateInProgress = false
-      reloadPageForUpdate()
+      reloadForUpdateIfSafe()
     },
     { once: true }
   )
@@ -87,6 +145,11 @@ function reloadWhenServiceWorkerTakesControl() {
 
 export function triggerAppUpdate() {
   pwaUpdatePending = false
+
+  if (updateReloadDeferred) {
+    reloadForUpdateIfSafe()
+    return
+  }
 
   if (updateInProgress) {
     return
@@ -209,7 +272,11 @@ export async function recoverFromStaleApp() {
   try {
     await dropPrecachedAppShell()
 
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    // Offline, the worker and its precache are the only way the app starts
+    // again; dropPrecachedAppShell keeps the precache for the same reason.
+    if (!isBrowserOnline()) {
+      console.warn('[PWA] Offline; keeping the service worker that serves the app shell')
+    } else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const registrations =
         (await settleWithin(
           navigator.serviceWorker.getRegistrations(),
@@ -312,6 +379,14 @@ function registerAppServiceWorker() {
       if (needsRefreshCallback) {
         needsRefreshCallback()
       }
+    },
+
+    // Without this the plugin reloads by itself as soon as the new worker
+    // takes control, which would skip the reload guard.
+    onNeedReload() {
+      clearUpdateReloadFallback()
+      updateInProgress = false
+      reloadForUpdateIfSafe()
     },
 
     onOfflineReady() {

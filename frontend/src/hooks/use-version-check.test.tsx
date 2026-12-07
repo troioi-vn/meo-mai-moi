@@ -7,6 +7,7 @@ vi.mock('@/api/axios', () => ({
 
 vi.mock('@/pwa', () => ({
   triggerAppUpdate: vi.fn(),
+  setUpdateReloadGuard: vi.fn(),
 }))
 
 import { useVersionCheck } from './use-version-check'

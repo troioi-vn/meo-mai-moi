@@ -20,6 +20,7 @@ import {
   FinanceExpenseFields,
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 export interface MedicalRecordFormValues {
   record_type: string
@@ -82,6 +83,8 @@ export const MedicalRecordForm: React.FC<{
   allowFinanceExpense = false,
 }) => {
   const { t } = useTranslation(['pets', 'common'])
+  // An open editor holds a background app update until it closes.
+  useDirtyFormState(true)
   const initialIsKnown = initial?.record_type ? isKnownType(initial.record_type) : true
   const [selectedOption, setSelectedOption] = useState(
     initialIsKnown ? (initial?.record_type ?? 'Vet Visit') : '__other__'

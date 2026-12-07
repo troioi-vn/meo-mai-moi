@@ -45,3 +45,27 @@ describe('useListSnapshot', () => {
     expect(result.current).toEqual([{ id: 1, status: 'uploading' }])
   })
 })
+
+describe('useListSnapshot with renamed fields', () => {
+  it('treats a renamed field as a change even when both values are undefined', () => {
+    let items: object[] = [{ a: undefined }]
+    const listeners = new Set<() => void>()
+    const subscribe = (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    }
+    const read = () => items.map((item) => ({ ...item }))
+    const { result } = renderHook(() => useListSnapshot(subscribe, read))
+    const first = result.current
+
+    act(() => {
+      items = [{ b: undefined }]
+      listeners.forEach((listener) => {
+        listener()
+      })
+    })
+
+    expect(result.current).not.toBe(first)
+    expect(result.current).toEqual([{ b: undefined }])
+  })
+})

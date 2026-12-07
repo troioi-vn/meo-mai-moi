@@ -3,8 +3,10 @@ import { useMemo, useSyncExternalStore } from 'react'
 const shallowEqual = (left: object, right: object): boolean => {
   const leftKeys = Object.keys(left)
   if (leftKeys.length !== Object.keys(right).length) return false
-  return leftKeys.every((key) =>
-    Object.is((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key])
+  return leftKeys.every(
+    (key) =>
+      Object.hasOwn(right, key) &&
+      Object.is((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key])
   )
 }
 

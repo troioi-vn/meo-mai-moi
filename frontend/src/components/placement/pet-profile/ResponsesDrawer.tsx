@@ -75,7 +75,9 @@ export function ResponsesDrawer({
   const helperProfileId = currentResponse?.helper_profile_id
   const hasMultiple = responses.length > 1
 
-  const [autoLoadProfileId, setAutoLoadProfileId] = useState<number | null>(null)
+  // A fresh object per request, so the effect reruns even when the same profile is asked
+  // for again (after a failure the reset and the next request land in one commit).
+  const [autoLoadRequest, setAutoLoadRequest] = useState<{ profileId: number } | null>(null)
 
   // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
   // after `await` as synchronous when the callback is called from an effect.
@@ -95,7 +97,7 @@ export function ResponsesDrawer({
         )
         .finally(() => {
           setLoadingProfile(false)
-          setAutoLoadProfileId(null)
+          setAutoLoadRequest(null)
         }),
     []
   )
@@ -126,13 +128,13 @@ export function ResponsesDrawer({
     !profileData
   ) {
     setLoadingProfile(true)
-    setAutoLoadProfileId(helperProfileId)
+    setAutoLoadRequest({ profileId: helperProfileId })
   }
 
   useEffect(() => {
-    if (autoLoadProfileId == null) return
-    void loadProfile(autoLoadProfileId)
-  }, [autoLoadProfileId, loadProfile])
+    if (autoLoadRequest == null) return
+    void loadProfile(autoLoadRequest.profileId)
+  }, [autoLoadRequest, loadProfile])
 
   const goToPrevious = () => {
     setCurrentIndex((prev) => (prev > 0 ? prev - 1 : responses.length - 1))

@@ -40,23 +40,28 @@ export default function ResetPasswordPage() {
   useDirtyFormState(isValid && !success && (password !== '' || passwordConfirmation !== ''))
 
   // Read the link during render; the effect below validates the token with the server.
+  const emailParam = searchParams.get('email')
+  const linkProblem =
+    searchParams.get('error') === 'missing_email'
+      ? 'missing_email'
+      : !token || !emailParam
+        ? 'invalid'
+        : null
   const linkChanged = useInputsChanged([token, searchParams, t])
   if (linkChanged) {
-    const emailParam = searchParams.get('email')
-    if (searchParams.get('error') === 'missing_email') {
+    if (linkProblem === 'missing_email') {
       setError(t('auth:resetPassword.invalidTokenMessage'))
       setIsValidating(false)
-    } else if (!token || !emailParam) {
+    } else if (linkProblem === 'invalid') {
       setError(t('auth:resetPassword.invalidLink'))
       setIsValidating(false)
-    } else {
+    } else if (emailParam) {
       setEmail(emailParam)
     }
   }
 
   useEffect(() => {
-    const emailParam = searchParams.get('email')
-    if (searchParams.get('error') === 'missing_email' || !token || !emailParam) return
+    if (linkProblem !== null || !token || !emailParam) return
 
     // Validate the token
     const validateToken = async () => {
@@ -80,7 +85,7 @@ export default function ResetPasswordPage() {
     }
 
     void validateToken()
-  }, [token, searchParams, t])
+  }, [emailParam, linkProblem, token, t])
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()

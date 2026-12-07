@@ -54,7 +54,9 @@ export function useChatList() {
     }
   }, [isAuthenticated])
 
-  refreshRef.current = refresh
+  useEffect(() => {
+    refreshRef.current = refresh
+  }, [refresh])
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -122,7 +124,9 @@ export function useChat(chatId: number | null) {
   const { isAuthenticated, user } = useAuth()
   const { refresh: refreshNotifications } = useNotifications()
   const refreshNotificationsRef = useRef(refreshNotifications)
-  refreshNotificationsRef.current = refreshNotifications
+  useEffect(() => {
+    refreshNotificationsRef.current = refreshNotifications
+  }, [refreshNotifications])
 
   const appendMessage = useCallback((event: ChatMessage) => {
     setMessages((prev) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -240,9 +240,11 @@ const useHelperProfileForm = (
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { t } = useTranslation()
-  const initialFormDataRef = useRef(buildInitialHelperProfileForm(initialData))
-  const initialFormSnapshotRef = useRef(serializeHelperProfileForm(initialFormDataRef.current))
-  const [formData, setFormData] = useState<HelperProfileForm>(initialFormDataRef.current)
+  const [initialFormData] = useState(() => buildInitialHelperProfileForm(initialData))
+  const [pristineSnapshot, setPristineSnapshot] = useState(() =>
+    serializeHelperProfileForm(initialFormData)
+  )
+  const [formData, setFormData] = useState<HelperProfileForm>(initialFormData)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [lastSyncedId, setLastSyncedId] = useState<number | undefined>(() =>
@@ -250,23 +252,25 @@ const useHelperProfileForm = (
   )
 
   const applyPristineFormData = (nextFormData: HelperProfileForm) => {
-    initialFormSnapshotRef.current = serializeHelperProfileForm(nextFormData)
+    setPristineSnapshot(serializeHelperProfileForm(nextFormData))
     setFormData(nextFormData)
   }
 
-  const isDirty = serializeHelperProfileForm(formData) !== initialFormSnapshotRef.current
-
-  useDirtyFormState(isDirty)
-
   // Query data arrives after the edit form has mounted. Seed the still-pristine form once
   // for each profile, without overwriting edits after a refetch.
-  useEffect(() => {
-    if (!profileId || !initialData || Object.keys(initialData).length === 0) return
-    if (profileId === lastSyncedId) return
-
+  if (
+    profileId &&
+    initialData &&
+    Object.keys(initialData).length > 0 &&
+    profileId !== lastSyncedId
+  ) {
     setLastSyncedId(profileId)
     applyPristineFormData(buildInitialHelperProfileForm(initialData))
-  }, [initialData, lastSyncedId, profileId])
+  }
+
+  const isDirty = serializeHelperProfileForm(formData) !== pristineSnapshot
+
+  useDirtyFormState(isDirty)
 
   // Wrapper functions to handle FormData for API calls
   const createHelperProfileWithFormData = (data: FormData) => {

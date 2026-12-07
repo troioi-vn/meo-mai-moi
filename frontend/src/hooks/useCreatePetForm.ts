@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -278,10 +278,12 @@ export const useCreatePetForm = (
   const isOnline = useNetworkStatus()
   const isEditMode = Boolean(petId)
   const numericPetId = petId ? parseInt(petId, 10) : 0
-  const initialFormDataRef = useRef<CreatePetFormData>(createInitialPetFormData())
-  const initialFormSnapshotRef = useRef(serializeCreatePetFormData(initialFormDataRef.current))
+  const [initialFormData] = useState(createInitialPetFormData)
+  const [pristineSnapshot, setPristineSnapshot] = useState(() =>
+    serializeCreatePetFormData(initialFormData)
+  )
 
-  const [formData, setFormData] = useState<CreatePetFormData>(initialFormDataRef.current)
+  const [formData, setFormData] = useState<CreatePetFormData>(initialFormData)
 
   // Load pet types via React Query
   const { data: petTypesRaw, isLoading: loadingPetTypes } = useGetPetTypes()
@@ -303,11 +305,11 @@ export const useCreatePetForm = (
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const applyPristineFormData = (nextFormData: CreatePetFormData) => {
-    initialFormSnapshotRef.current = serializeCreatePetFormData(nextFormData)
+    setPristineSnapshot(serializeCreatePetFormData(nextFormData))
     setFormData(nextFormData)
   }
 
-  const isDirty = serializeCreatePetFormData(formData) !== initialFormSnapshotRef.current
+  const isDirty = serializeCreatePetFormData(formData) !== pristineSnapshot
 
   useDirtyFormState(isDirty)
 
@@ -453,7 +455,7 @@ export const useCreatePetForm = (
               payload as unknown as import('@/api/generated/model').Pet
             )
 
-            initialFormSnapshotRef.current = serializeCreatePetFormData(formData)
+            setPristineSnapshot(serializeCreatePetFormData(formData))
 
             if (onAfterCreate && newPet.id) {
               // The caller handles partial success, such as offering a photo retry.

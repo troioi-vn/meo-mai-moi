@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import type { ContentTranslation } from '@/types/content-translation'
@@ -28,8 +28,11 @@ export function TranslatedTextBlock({
   const [showOriginal, setShowOriginal] = useState(false)
   const onPendingRef = useRef(onPending)
   const statusRef = useRef(translation?.status)
-  onPendingRef.current = onPending
-  statusRef.current = translation?.status
+  // Layout effect: the refs are current before the polling effect below reads them.
+  useLayoutEffect(() => {
+    onPendingRef.current = onPending
+    statusRef.current = translation?.status
+  })
   const original = translation?.original ?? text ?? ''
   const translated = translation?.translated ?? null
   const canToggle = Boolean(translated)

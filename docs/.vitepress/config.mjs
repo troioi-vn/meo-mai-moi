@@ -9,7 +9,8 @@ export default defineConfig({
   // This ensures generated links and assets resolve correctly
   base: "/docs/",
   sitemap: {
-    hostname: "https://meo-mai-moi.com",
+    // VitePress leaves `base` out of sitemap URLs, so the hostname carries it.
+    hostname: "https://meo-mai-moi.com/docs/",
   },
   ignoreDeadLinks: [
     // Localhost URLs are expected to be dead during build

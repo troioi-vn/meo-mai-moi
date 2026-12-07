@@ -129,8 +129,9 @@ The following behavior is in production code now (Phase 0 correctness work is la
   environment.
 - Only the app shell and its statically imported chunks are precached; route chunks are fetched
   at runtime. A client that is one build behind therefore cannot load a route it has not visited
-  yet, unless the server still has it: `backend/scripts/archive-build-assets.sh` copies each
-  container's `build/assets/` into the shared `build_assets_archive` volume on start and daily, so a
+  yet, unless the server still has it: `backend/scripts/archive-build-assets.sh` copies the
+  `build/assets/` of each container that serves the SPA (`backend` and the `backend_a`/`backend_b`
+  slots; admin and E2E do not mount the archive) into the shared `build_assets_archive` volume on start and daily, so a
   file's age counts from the last day a running container shipped it. nginx falls back to that
   archive for `/build/assets/` misses, and files older than 30 days (`BUILD_ASSET_ARCHIVE_DAYS`)
   are pruned.

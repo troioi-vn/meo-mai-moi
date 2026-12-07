@@ -237,6 +237,43 @@ describe('pwa service worker update flow', () => {
     expect(mocks.reloadMock).toHaveBeenCalledOnce()
   })
 
+  it('keeps the update pending when recovery would reload over new edits', async () => {
+    const { pwa } = await initRegisteredPwa(false)
+    let safe = true
+    const onDeferred = vi.fn()
+    pwa.setUpdateReloadGuard(() => safe, onDeferred)
+    mocks.mockUpdateSw.mockRejectedValueOnce(new Error('updater failed'))
+
+    pwa.triggerAppUpdate()
+    safe = false
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+    expect(mocks.replaceMock).not.toHaveBeenCalled()
+    expect(onDeferred).toHaveBeenCalled()
+
+    safe = true
+    pwa.triggerAppUpdate()
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the precache and worker when the connection drops mid-recovery', async () => {
+    const unregister = vi.fn().mockResolvedValue(true)
+    const pwa = await loadPwaModule(false)
+    let online = true
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+    mocks.mockCacheKeys.mockImplementation(() => {
+      online = false
+      return Promise.resolve(['workbox-precache-v2-https://example.test/'])
+    })
+    mocks.mockGetRegistrations.mockResolvedValue([{ unregister }])
+
+    await pwa.recoverFromStaleApp()
+
+    expect(mocks.mockCacheDelete).not.toHaveBeenCalled()
+    expect(unregister).not.toHaveBeenCalled()
+  })
+
   it('keeps the worker that serves the app shell while offline', async () => {
     const unregister = vi.fn().mockResolvedValue(true)
     const pwa = await loadPwaModule(false)

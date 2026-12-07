@@ -83,8 +83,6 @@ export const MedicalRecordForm: React.FC<{
   allowFinanceExpense = false,
 }) => {
   const { t } = useTranslation(['pets', 'common'])
-  // An open editor holds a background app update until it closes.
-  useDirtyFormState(true)
   const initialIsKnown = initial?.record_type ? isKnownType(initial.record_type) : true
   const [selectedOption, setSelectedOption] = useState(
     initialIsKnown ? (initial?.record_type ?? 'Vet Visit') : '__other__'
@@ -96,6 +94,18 @@ export const MedicalRecordForm: React.FC<{
   const [photos, setPhotos] = useState<File[]>([])
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+  // Hold a background app update once the user has changed anything.
+  const draftSnapshot = JSON.stringify([
+    selectedOption,
+    customType,
+    description,
+    date,
+    vetName,
+    photos.map((file) => file.name),
+    financeExpense,
+  ])
+  const [initialDraftSnapshot] = useState(draftSnapshot)
+  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
   const {
     selectFiles,
     previews,

@@ -138,8 +138,6 @@ export const VaccinationForm: React.FC<{
   allowFinanceExpense = false,
 }) => {
   const { t } = useTranslation(['pets', 'common'])
-  // An open editor holds a background app update until it closes.
-  useDirtyFormState(true)
   const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
   const [administeredAt, setAdministeredAt] = useState<string>(() =>
     normalizeDate(initial?.administered_at, new Date().toISOString().split('T')[0])
@@ -162,6 +160,19 @@ export const VaccinationForm: React.FC<{
   const [photo, setPhoto] = useState<File | null>(null)
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+  // Hold a background app update once the user has changed anything.
+  const draftSnapshot = JSON.stringify([
+    vaccineName,
+    administeredAt,
+    boosterInterval,
+    scheduleEarly,
+    dueAt,
+    notes,
+    photo?.name ?? null,
+    financeExpense,
+  ])
+  const [initialDraftSnapshot] = useState(draftSnapshot)
+  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
   const {
     selectFiles,
     previews,

@@ -125,7 +125,7 @@ function scheduleUpdateReloadFallback() {
 
     console.warn('[PWA] Service worker update did not reload in time; recovering from stale app')
     updateInProgress = false
-    void recoverFromStaleApp()
+    void recoverFromStaleApp({ guarded: true })
   }, UPDATE_RELOAD_FALLBACK_MS)
 }
 
@@ -162,14 +162,14 @@ export function triggerAppUpdate() {
   if (!updateSW) {
     console.warn('[PWA] Update requested before service worker updater was ready; recovering')
     updateInProgress = false
-    void recoverFromStaleApp()
+    void recoverFromStaleApp({ guarded: true })
     return
   }
 
   void updateSW(true).catch((error: unknown) => {
     console.warn('[PWA] Service worker update failed; recovering from stale app', error)
     updateInProgress = false
-    void recoverFromStaleApp()
+    void recoverFromStaleApp({ guarded: true })
   })
 }
 
@@ -208,6 +208,12 @@ async function dropPrecachedAppShell() {
 
   try {
     const cacheNames = (await settleWithin(caches.keys(), RECOVERY_STEP_TIMEOUT_MS)) ?? []
+
+    // The lookup can take seconds; the connection may have dropped meanwhile.
+    if (!isBrowserOnline()) {
+      console.warn('[PWA] Went offline; keeping the precached app shell')
+      return
+    }
 
     await settleWithin(
       Promise.allSettled(
@@ -260,8 +266,13 @@ export function stripFreshLoadMarker() {
  *
  * Every step is time-limited and the reload always happens. If the page is
  * still here after that, a fresh-URL navigation follows.
+ *
+ * `guarded` is for recovery that an update started while the page still
+ * works: both navigations ask the reload guard first, and a refusal keeps the
+ * update pending instead of discarding what the user started in the meantime.
+ * The chunk-error screen recovers unguarded, since that page is already broken.
  */
-export async function recoverFromStaleApp() {
+export async function recoverFromStaleApp({ guarded = false }: { guarded?: boolean } = {}) {
   if (staleAppRecoveryInProgress || typeof window === 'undefined') {
     return
   }
@@ -282,20 +293,36 @@ export async function recoverFromStaleApp() {
           navigator.serviceWorker.getRegistrations(),
           RECOVERY_STEP_TIMEOUT_MS
         )) ?? []
+      // Same as the precache: recheck after the lookup, right before acting.
+      if (!isBrowserOnline()) {
+        throw new Error('went offline; keeping the service worker')
+      }
       await settleWithin(
         Promise.allSettled(registrations.map((registration) => registration.unregister())),
         RECOVERY_STEP_TIMEOUT_MS
       )
     }
   } catch (error: unknown) {
-    console.warn('[PWA] Stale app cleanup failed; reloading anyway', error)
-  } finally {
-    // A page that reloads takes this flag with it. One that does not must
-    // let the next attempt run instead of returning early.
-    staleAppRecoveryInProgress = false
-    window.setTimeout(forceFreshLoad, FRESH_LOAD_FALLBACK_MS)
-    reloadPageForUpdate()
+    console.warn('[PWA] Stale app cleanup incomplete; reloading anyway', error)
   }
+
+  // A page that reloads takes this flag with it. One that does not must
+  // let the next attempt run instead of returning early.
+  staleAppRecoveryInProgress = false
+
+  if (guarded && !canReloadForUpdate()) {
+    deferUpdateReload()
+    return
+  }
+
+  window.setTimeout(() => {
+    if (guarded && !canReloadForUpdate()) {
+      deferUpdateReload()
+      return
+    }
+    forceFreshLoad()
+  }, FRESH_LOAD_FALLBACK_MS)
+  reloadPageForUpdate()
 }
 
 /**

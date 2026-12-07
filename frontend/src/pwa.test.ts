@@ -106,6 +106,8 @@ describe('pwa service worker update flow', () => {
 
     Object.defineProperty(navigator, 'serviceWorker', {
       value: {
+        // A controlled page: updates go through the waiting worker.
+        controller: {},
         getRegistrations: mocks.mockGetRegistrations,
         addEventListener: vi.fn(),
       },
@@ -237,48 +239,60 @@ describe('pwa service worker update flow', () => {
     expect(mocks.reloadMock).toHaveBeenCalledOnce()
   })
 
-  it('keeps the update pending when recovery would reload over new edits', async () => {
+  it('keeps the update pending and deletes nothing when the worker does not take over', async () => {
+    const unregister = vi.fn().mockResolvedValue(true)
     const { pwa } = await initRegisteredPwa(false)
-    let safe = true
     const onDeferred = vi.fn()
-    pwa.setUpdateReloadGuard(() => safe, onDeferred)
+    pwa.setUpdateReloadGuard(() => true, onDeferred)
+    mocks.mockGetRegistrations.mockResolvedValue([{ unregister }])
+    mocks.mockCacheKeys.mockResolvedValue(['workbox-precache-v2-https://example.test/'])
+    mocks.mockRegistrationUpdate.mockClear()
+
+    pwa.triggerAppUpdate()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    // The running app keeps its precache: it may be the only offline copy.
+    expect(mocks.mockCacheDelete).not.toHaveBeenCalled()
+    expect(unregister).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+    expect(mocks.mockRegistrationUpdate).toHaveBeenCalledOnce()
+    expect(onDeferred).toHaveBeenCalledOnce()
+
+    // The next safe moment asks the worker again.
+    mocks.mockUpdateSw.mockClear()
+    pwa.triggerAppUpdate()
+    expect(mocks.mockUpdateSw).toHaveBeenCalledWith(true)
+  })
+
+  it('keeps the update pending when the updater fails', async () => {
+    const { pwa } = await initRegisteredPwa(false)
+    const onDeferred = vi.fn()
+    pwa.setUpdateReloadGuard(() => true, onDeferred)
     mocks.mockUpdateSw.mockRejectedValueOnce(new Error('updater failed'))
 
     pwa.triggerAppUpdate()
-    safe = false
-    await vi.advanceTimersByTimeAsync(10_000)
-
-    expect(mocks.reloadMock).not.toHaveBeenCalled()
-    expect(mocks.replaceMock).not.toHaveBeenCalled()
-    expect(onDeferred).toHaveBeenCalled()
-
-    // Nothing was cleaned up while it was unsafe.
-    expect(mocks.mockCacheKeys).not.toHaveBeenCalled()
-
-    safe = true
-    pwa.triggerAppUpdate()
     await vi.advanceTimersByTimeAsync(0)
-    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+
+    expect(onDeferred).toHaveBeenCalledOnce()
+    expect(mocks.mockCacheDelete).not.toHaveBeenCalled()
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
   })
 
-  it('retries the recovery, not a plain reload, when the worker never took over', async () => {
+  it('reloads straight away when no service worker controls the page', async () => {
     const { pwa } = await initRegisteredPwa(false)
-    let safe = true
-    pwa.setUpdateReloadGuard(() => safe, vi.fn())
-    mocks.mockCacheKeys.mockResolvedValue(['workbox-precache-v2-https://example.test/'])
+    pwa.setUpdateReloadGuard(() => true)
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        controller: null,
+        getRegistrations: mocks.mockGetRegistrations,
+        addEventListener: vi.fn(),
+      },
+      configurable: true,
+    })
 
     pwa.triggerAppUpdate()
-    safe = false
-    // No controllerchange: the fallback timer finds the page unsafe.
-    await vi.advanceTimersByTimeAsync(4000)
-    expect(mocks.reloadMock).not.toHaveBeenCalled()
 
-    safe = true
-    pwa.triggerAppUpdate()
-    await vi.advanceTimersByTimeAsync(0)
-
-    // The stale precache goes first, so the reload cannot get the old shell.
-    expect(mocks.mockCacheDelete).toHaveBeenCalledWith('workbox-precache-v2-https://example.test/')
+    expect(mocks.mockUpdateSw).not.toHaveBeenCalled()
     expect(mocks.reloadMock).toHaveBeenCalledOnce()
   })
 

@@ -2,7 +2,7 @@ import axios from 'axios'
 import { describe, expect, it } from 'vite-plus/test'
 import { http, HttpResponse, delay } from 'msw'
 import { server } from '@/testing/mocks/server'
-import { getInFlightWriteCount, trackInFlightWrites } from './in-flight-writes'
+import { getInFlightWriteCount, holdInFlightWrite, trackInFlightWrites } from './in-flight-writes'
 
 describe('trackInFlightWrites', () => {
   it('counts writes until they answer, success or failure, and ignores reads', async () => {
@@ -34,6 +34,21 @@ describe('trackInFlightWrites', () => {
     expect(getInFlightWriteCount()).toBe(0)
 
     await expect(client.delete('/fail')).rejects.toThrow()
+    expect(getInFlightWriteCount()).toBe(0)
+  })
+
+  it('holds a write across work that resends it', async () => {
+    let release: () => void = () => undefined
+    const held = holdInFlightWrite(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve
+        })
+    )
+
+    expect(getInFlightWriteCount()).toBe(1)
+    release()
+    await held
     expect(getInFlightWriteCount()).toBe(0)
   })
 })

@@ -11,10 +11,8 @@ let staleAppRecoveryInProgress = false
 let updateReloadFallbackTimer: number | undefined
 let updateReloadGuard: (() => boolean) | null = null
 let onUpdateReloadDeferred: (() => void) | null = null
-// A held-back update: 'reload' when the new worker already controls the page
-// (or recovery already cleaned up), 'recovery' when it never took over, so a
-// plain reload would be answered by the old worker's shell.
-let deferredUpdate: 'reload' | 'recovery' | null = null
+// The new worker already controls the page, but reloading was not safe yet.
+let updateReloadDeferred = false
 
 const FORCE_RELOAD_ON_UPDATE = import.meta.env.VITE_FORCE_RELOAD_ON_UPDATE === 'true'
 const UPDATE_RELOAD_FALLBACK_MS = 4000
@@ -96,11 +94,11 @@ function canReloadForUpdate() {
   }
 }
 
-function deferUpdateReload(kind: 'reload' | 'recovery' = 'reload') {
-  console.log(`[PWA] Update ${kind} deferred until it is safe`)
+function deferUpdateReload() {
+  console.log('[PWA] Update reload deferred until it is safe')
   clearUpdateReloadFallback()
   updateInProgress = false
-  deferredUpdate = kind
+  updateReloadDeferred = true
   onUpdateReloadDeferred?.()
 }
 
@@ -110,8 +108,26 @@ function reloadForUpdateIfSafe() {
     return
   }
 
-  deferredUpdate = null
+  updateReloadDeferred = false
   reloadPageForUpdate()
+}
+
+/**
+ * The new worker did not take over. A silent update never deletes anything
+ * to force it: the running app still works (the server keeps old chunks, see
+ * docs/offline-mode.md), and its precache may be the only copy the next
+ * offline launch has. The update stays pending, the browser is asked to look
+ * for the new worker again, and the next safe moment retries. A page that is
+ * already broken goes through recoverFromStaleApp from the update screen.
+ */
+function keepUpdatePending(reason: string, error?: unknown) {
+  console.warn(`[PWA] ${reason}; keeping the update pending`, error ?? '')
+  clearUpdateReloadFallback()
+  updateInProgress = false
+  swRegistration?.update().catch(() => {
+    // The next check (focus, hourly, or the next attempt) tries again.
+  })
+  onUpdateReloadDeferred?.()
 }
 
 function scheduleUpdateReloadFallback() {
@@ -120,15 +136,16 @@ function scheduleUpdateReloadFallback() {
   clearUpdateReloadFallback()
   updateReloadFallbackTimer = window.setTimeout(() => {
     updateReloadFallbackTimer = undefined
-    if (!canReloadForUpdate()) {
-      deferUpdateReload('recovery')
-      return
-    }
-
-    console.warn('[PWA] Service worker update did not reload in time; recovering from stale app')
-    updateInProgress = false
-    void recoverFromStaleApp({ guarded: true })
+    keepUpdatePending('The new service worker did not take over in time')
   }, UPDATE_RELOAD_FALLBACK_MS)
+}
+
+function pageHasServiceWorker() {
+  try {
+    return typeof navigator !== 'undefined' && Boolean(navigator.serviceWorker.controller)
+  } catch {
+    return false
+  }
 }
 
 function reloadWhenServiceWorkerTakesControl() {
@@ -148,14 +165,8 @@ function reloadWhenServiceWorkerTakesControl() {
 export function triggerAppUpdate() {
   pwaUpdatePending = false
 
-  if (deferredUpdate === 'reload') {
+  if (updateReloadDeferred) {
     reloadForUpdateIfSafe()
-    return
-  }
-
-  if (deferredUpdate === 'recovery') {
-    deferredUpdate = null
-    void recoverFromStaleApp({ guarded: true })
     return
   }
 
@@ -163,21 +174,24 @@ export function triggerAppUpdate() {
     return
   }
 
+  // No worker answers this page's navigations, so a plain reload already
+  // fetches the new build from the network.
+  if (!pageHasServiceWorker()) {
+    reloadForUpdateIfSafe()
+    return
+  }
+
+  if (!updateSW) {
+    keepUpdatePending('Update requested before the service worker updater was ready')
+    return
+  }
+
   updateInProgress = true
   scheduleUpdateReloadFallback()
   reloadWhenServiceWorkerTakesControl()
 
-  if (!updateSW) {
-    console.warn('[PWA] Update requested before service worker updater was ready; recovering')
-    updateInProgress = false
-    void recoverFromStaleApp({ guarded: true })
-    return
-  }
-
   void updateSW(true).catch((error: unknown) => {
-    console.warn('[PWA] Service worker update failed; recovering from stale app', error)
-    updateInProgress = false
-    void recoverFromStaleApp({ guarded: true })
+    keepUpdatePending('Service worker update failed', error)
   })
 }
 
@@ -275,27 +289,16 @@ export function stripFreshLoadMarker() {
  * Every step is time-limited and the reload always happens. If the page is
  * still here after that, a fresh-URL navigation follows.
  *
- * `guarded` is for recovery that an update started while the page still
- * works: both navigations ask the reload guard first, and a refusal keeps the
- * update pending instead of discarding what the user started in the meantime.
- * The chunk-error screen recovers unguarded, since that page is already broken.
+ * Only the update screen calls this, when the page is already broken, so it
+ * does not ask the update reload guard.
  */
-export async function recoverFromStaleApp({ guarded = false }: { guarded?: boolean } = {}) {
+export async function recoverFromStaleApp() {
   if (staleAppRecoveryInProgress || typeof window === 'undefined') {
     return
   }
 
   staleAppRecoveryInProgress = true
   clearUpdateReloadFallback()
-
-  // Ask before touching anything: once the precache is gone there is no
-  // going back, and holding the update after that would leave a page whose
-  // next offline launch has no shell.
-  if (guarded && !canReloadForUpdate()) {
-    staleAppRecoveryInProgress = false
-    deferUpdateReload('recovery')
-    return
-  }
 
   try {
     await dropPrecachedAppShell()
@@ -326,19 +329,7 @@ export async function recoverFromStaleApp({ guarded = false }: { guarded?: boole
   // A page that reloads takes this flag with it. One that does not must
   // let the next attempt run instead of returning early.
   staleAppRecoveryInProgress = false
-
-  if (guarded && !canReloadForUpdate()) {
-    deferUpdateReload()
-    return
-  }
-
-  window.setTimeout(() => {
-    if (guarded && !canReloadForUpdate()) {
-      deferUpdateReload()
-      return
-    }
-    forceFreshLoad()
-  }, FRESH_LOAD_FALLBACK_MS)
+  window.setTimeout(forceFreshLoad, FRESH_LOAD_FALLBACK_MS)
   reloadPageForUpdate()
 }
 

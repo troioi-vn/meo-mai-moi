@@ -121,9 +121,11 @@ The following behavior is in production code now (Phase 0 correctness work is la
   request is in flight (`lib/in-flight-writes.ts`, counted on the shared axios clients), a dialog
   or drawer is open, offline operations or uploads are pending, or the device is offline. Activation takes a moment, so `pwa.ts` asks the same question
   again when the new worker takes control (`setUpdateReloadGuard`, also passed to the plugin as
-  `onNeedReload`) and keeps the update pending if anything changed. A recovery started by an update
-  asks before any cleanup and before each navigation; if the worker never took over, the retry
-  runs the recovery again rather than a plain reload the old worker would answer. There is no prompt.
+  `onNeedReload`) and keeps the update pending if anything changed. If the new worker does not take
+  over within four seconds, or the updater fails, a silent update deletes nothing: the running app
+  still works, and its precache may be the only copy an offline launch has. The update stays
+  pending, `registration.update()` looks for the worker again, and the next safe moment retries.
+  A page without a controlling worker just reloads. There is no prompt.
   `VITE_FORCE_RELOAD_ON_UPDATE=true` still reloads as soon as a worker is waiting.
 - Installed PWAs cold-start from precached `/build/index.html` (paired with `site.webmanifest` `start_url`).
 - `/build/index.html` is served `no-cache, must-revalidate` (`location = /build/index.html` in
@@ -138,7 +140,10 @@ The following behavior is in production code now (Phase 0 correctness work is la
   slots; admin and E2E do not mount the archive) into the shared `build_assets_archive` volume on start and daily, so a
   file's age counts from the last day a running container shipped it. nginx falls back to that
   archive for `/build/assets/` misses, and files older than 30 days (`BUILD_ASSET_ARCHIVE_DAYS`)
-  are pruned.
+  are pruned. A container archives only its own image's assets, so the archive holds a build's
+  chunks only if that build ran with this script. On the first deploy that introduces it, clients
+  already open on the outgoing build have no fallback copies and run that build's own update
+  screen.
 - When a chunk is missing anyway, `RouteErrorBoundary` shows the update screen, which recovers on
   its own once per five minutes per tab (`sessionStorage`); a second failure inside that window
   shows the button instead of looping. `recoverFromStaleApp()` **deletes the Workbox precache**

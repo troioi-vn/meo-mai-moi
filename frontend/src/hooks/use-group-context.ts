@@ -12,7 +12,8 @@ const EMPTY_GROUPS: GroupSummary[] = []
 
 /**
  * Pets-page Group context: All pets vs a named Group.
- * Remembered locally; falls back to All pets when offline or access disappears.
+ * Remembered locally. Shows All pets while offline or loading, and forgets the Group once
+ * access to it disappears.
  */
 export function useGroupContext() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
@@ -36,9 +37,12 @@ export function useGroupContext() {
     return stillMember ? selection : 'all'
   }, [groups, hasGroups, isOnline, selection])
 
-  // Fall back during render rather than in an effect; the effect below remembers the result.
-  if (selection !== resolvedSelection) {
-    setSelectionState(resolvedSelection)
+  // Offline, loading and failed loads only change what is shown. Forget the remembered
+  // Group only once a loaded list says the user no longer belongs to it.
+  const selectionGone =
+    groupsQuery.data !== undefined && selection !== 'all' && !groups.some((g) => g.id === selection)
+  if (selectionGone) {
+    setSelectionState('all')
   }
 
   useEffect(() => {

@@ -45,6 +45,7 @@ import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
 import { placementListingTitle } from '@/lib/seo-titles'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 export default function RequestDetailPage() {
   const { t, i18n } = useTranslation('common')
@@ -66,6 +67,9 @@ export default function RequestDetailPage() {
   const [selectedProfileId, setSelectedProfileId] = useState('')
   const [responseMessage, setResponseMessage] = useState('')
   const [submittingResponse, setSubmittingResponse] = useState(false)
+  // Hold a background app update until the response is saved; a successful
+  // submit clears the message.
+  useDirtyFormState(responseMessage.trim() !== '')
 
   useEffect(() => {
     window.scrollTo(0, 0)

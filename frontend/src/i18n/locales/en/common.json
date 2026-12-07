@@ -398,10 +398,6 @@
     "notNow": "Not now",
     "addToHomeScreen": "Add to Home Screen",
     "done": "Done",
-    "updateTitle": "New version available!",
-    "updateDescription": "Click Update to get the latest features.",
-    "update": "Update",
-    "updateLater": "Later",
     "inApp": {
       "title": "You're in Telegram's browser",
       "description": "You're signed in, but this browser can't keep the app on your home screen or send you notifications.",

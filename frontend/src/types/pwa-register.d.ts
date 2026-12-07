@@ -2,6 +2,7 @@ declare module 'virtual:pwa-register' {
   interface RegisterSWOptions {
     immediate?: boolean
     onNeedRefresh?: () => void
+    onNeedReload?: () => void
     onOfflineReady?: () => void
     onRegisteredSW?: (
       swScriptUrl: string,

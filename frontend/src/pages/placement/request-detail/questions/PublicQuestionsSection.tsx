@@ -18,6 +18,7 @@ import type { PlacementQuestion } from '@/types/placement-question'
 import { AskQuestionForm } from './AskQuestionForm'
 import { QuestionThread } from './QuestionThread'
 import { MessageCircleQuestion } from 'lucide-react'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 interface PublicQuestionsSectionProps {
   placementRequestId: number
@@ -43,6 +44,8 @@ export function PublicQuestionsSection({
   const [busyId, setBusyId] = useState<number | null>(null)
   const [answering, setAnswering] = useState<PlacementQuestion | null>(null)
   const [answerText, setAnswerText] = useState('')
+  // Hold a background app update while an answer is half written.
+  useDirtyFormState(answering !== null && answerText.trim() !== '')
 
   const {
     data,

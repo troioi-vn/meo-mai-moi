@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AltchaWidget } from '@/components/altcha/AltchaWidget'
 import { Info } from 'lucide-react'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 
 const QUESTION_MAX_LENGTH = 1000
 const NAME_MAX_LENGTH = 80
@@ -35,6 +36,8 @@ export function AskQuestionForm({
   const [email, setEmail] = useState('')
   const [question, setQuestion] = useState('')
   const [altcha, setAltcha] = useState('')
+  // Hold a background app update while a question is half written.
+  useDirtyFormState(name !== '' || email !== '' || question !== '')
 
   const handleVerified = useCallback((payload: string) => {
     setAltcha(payload)

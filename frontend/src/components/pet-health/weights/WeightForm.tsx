@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Info } from 'lucide-react'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 import { Button } from '@/components/ui/button'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -36,6 +37,10 @@ export const WeightForm: React.FC<{
   const [tare, setTare] = useState<number | ''>('')
   const [date, setDate] = useState<string>(() => normalizeDate(initial?.record_date))
   const [isTareHintOpen, setIsTareHintOpen] = useState(false)
+  // Hold a background app update once the user has changed anything.
+  const draftSnapshot = JSON.stringify([weight, tare, date])
+  const [initialDraftSnapshot] = useState(draftSnapshot)
+  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
   const [errors, setErrors] = useState<{
     weight_kg?: string
     record_date?: string

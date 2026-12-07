@@ -39,6 +39,9 @@ x-backend-common: &backend-common
     - logs_data:/var/www/storage/logs
     - ./docs/.vitepress/dist:/var/www/public/docs:ro
     - ./backend/certs:/etc/nginx/certs:ro
+    # Hashed frontend assets from earlier builds, so a client still running one
+    # can load its route chunks after a deploy. See docker-entrypoint.sh.
+    - build_assets_archive:/var/www/build-archive
   # Supervisor programs log to stdout, which Vector ships; cap the local copy.
   logging:
     driver: json-file
@@ -261,6 +264,7 @@ volumes:
   uploads_data:
   private_uploads_data:
   logs_data:
+  build_assets_archive:
   e2e_uploads_data:
   e2e_private_uploads_data:
   e2e_logs_data:

@@ -478,8 +478,8 @@ export default defineConfig({
           // content-type error, so it does not belong on the fallback path.
           /^\/altcha-challenge$/,
         ],
-        // Keep caches fresh, but leave activation under app control so the
-        // user-facing update toast can decide when to reload.
+        // Keep caches fresh, but leave activation under app control so
+        // AppUpdateProvider can wait for a safe moment to reload.
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         runtimeCaching: [

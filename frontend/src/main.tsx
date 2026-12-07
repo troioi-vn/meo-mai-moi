@@ -15,11 +15,13 @@ import { setupHtmlLangSync } from '@/lib/html-lang-sync'
 import { setupLocaleQueryInvalidation } from '@/lib/locale-query-invalidation'
 import { processQueue, setupMediaUploadQueue } from '@/lib/media-upload-queue'
 import { NotificationsProvider } from './contexts/NotificationProvider'
-import { initPwaServiceWorker } from './pwa'
+import { initPwaServiceWorker, stripFreshLoadMarker } from './pwa'
 import { initializeGooglePlayTwaContext } from '@/lib/google-play-twa'
 import { installGlobalErrorHandlers } from '@/lib/error-reporter'
 
 installGlobalErrorHandlers()
+// Before the router reads the URL.
+stripFreshLoadMarker()
 initializeGooglePlayTwaContext()
 // Register PWA service worker (kept out of tests by design).
 initPwaServiceWorker()

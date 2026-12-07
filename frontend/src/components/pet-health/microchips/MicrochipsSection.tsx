@@ -55,7 +55,7 @@ const MicrochipForm: React.FC<{
 }> = ({ initial, onSubmit, onCancel, submitting, serverError, allowFinanceExpense = false }) => {
   const [chipNumber, setChipNumber] = useState(initial?.chip_number ?? '')
   const [issuer, setIssuer] = useState(initial?.issuer ?? '')
-  const [implantedAt, setImplantedAt] = useState(
+  const [implantedAt, setImplantedAt] = useState(() =>
     initial
       ? normalizeDateInput(initial.implanted_at)
       : (new Date().toISOString().split('T')[0] ?? '')

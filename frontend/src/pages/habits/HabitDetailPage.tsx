@@ -140,7 +140,8 @@ export default function HabitDetailPage() {
     query: { enabled: habitId > 0 },
   })
   const habit = habitQuery.data
-  const todayKey = useMemo(() => getHabitDateKey(new Date(), habit?.timezone), [habit?.timezone])
+  const [now] = useState(() => new Date())
+  const todayKey = useMemo(() => getHabitDateKey(now, habit?.timezone), [now, habit?.timezone])
   const today = useMemo(() => dateFromHabitDateKey(todayKey), [todayKey])
   const endDate = todayKey
   const heatmapQuery = useGetHabitsHabitHeatmap(

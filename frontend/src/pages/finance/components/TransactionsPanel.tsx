@@ -433,7 +433,7 @@ export function TransactionDialog({
   const [type, setType] = useState<'income' | 'expense'>(transaction?.type ?? initialType)
   const [amount, setAmount] = useState(transaction?.amount ?? '')
   const [date, setDate] = useState(
-    transaction?.occurred_on ?? new Date().toISOString().slice(0, 10)
+    () => transaction?.occurred_on ?? new Date().toISOString().slice(0, 10)
   )
   const [accountId, setAccountId] = useState<number | null>(transaction?.account_id ?? null)
   const [categoryId, setCategoryId] = useState<number | null>(transaction?.category_id ?? null)

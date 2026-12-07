@@ -41,14 +41,20 @@ export function TelegramNotificationsCard() {
   const [testing, setTesting] = useState(false)
   const [disconnectDialogOpen, setDisconnectDialogOpen] = useState(false)
 
-  const checkStatus = useCallback(async () => {
-    try {
-      const data = await api.get<TelegramStatusResponse>('/telegram/status')
-      setStatus(data.is_connected ? 'connected' : 'disconnected')
-    } catch {
-      setStatus('error')
-    }
-  }, [])
+  // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
+  // after `await` as synchronous when the callback is called from an effect.
+  const checkStatus = useCallback(
+    () =>
+      api.get<TelegramStatusResponse>('/telegram/status').then(
+        (data) => {
+          setStatus(data.is_connected ? 'connected' : 'disconnected')
+        },
+        () => {
+          setStatus('error')
+        }
+      ),
+    []
+  )
 
   useEffect(() => {
     void checkStatus()

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageIcon, Paperclip, Send } from 'lucide-react'
 import {
@@ -56,7 +56,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
       })
     },
   })
-  resetUploadRef.current = mediaUpload.reset
+  useLayoutEffect(() => {
+    resetUploadRef.current = mediaUpload.reset
+  }, [mediaUpload.reset])
   const { isDragging, dropProps } = useFileDrop({
     onFiles: mediaUpload.selectFiles,
     disabled: disabled || !onSendImage,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import QRCode from 'qrcode'
 import { Check, Copy, Link as LinkIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -103,14 +104,18 @@ export function ResourceSharingDialog({
     loadSuggestionsRef.current = loadSuggestions
   }, [loadSuggestions])
 
-  useEffect(() => {
-    if (!open) return
+  // Reset during render whenever the dialog opens; the effect below loads suggestions.
+  const dialogInputsChanged = useInputsChanged([open, initialInvitation, defaultRole])
+  if (dialogInputsChanged && open) {
     setSelectedRole(initialInvitation?.role ?? defaultRole ?? '')
     setInvitation(initialInvitation ?? null)
     setCopied(false)
     setConfirmUser(null)
-    if (initialInvitation) return
-    setLoadingSuggestions(true)
+    if (!initialInvitation) setLoadingSuggestions(true)
+  }
+
+  useEffect(() => {
+    if (!open || initialInvitation) return
     void loadSuggestionsRef
       .current()
       .then(setSuggestions)

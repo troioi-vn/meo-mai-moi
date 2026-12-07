@@ -30,7 +30,7 @@ function OwnerWeightForm({
     weight_kg?: string
     record_date?: string
   }>({})
-  const initialDate = useMemo(() => new Date().toISOString().split('T')[0] ?? '', [])
+  const [initialDate] = useState(() => new Date().toISOString().split('T')[0] ?? '')
 
   useDirtyFormState(weight !== '' || date !== initialDate)
 

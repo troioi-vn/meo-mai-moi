@@ -139,14 +139,10 @@ export const VaccinationForm: React.FC<{
 }) => {
   const { t } = useTranslation(['pets', 'common'])
   const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
-  const [administeredAt, setAdministeredAt] = useState<string>(() =>
+  const [initialAdministeredAt] = useState(() =>
     normalizeDate(initial?.administered_at, new Date().toISOString().split('T')[0])
   )
-
-  const initialAdministeredAt = normalizeDate(
-    initial?.administered_at,
-    new Date().toISOString().split('T')[0]
-  )
+  const [administeredAt, setAdministeredAt] = useState<string>(initialAdministeredAt)
   const defaultBooster = getDefaultBoosterInterval(petBirthday, initialAdministeredAt)
 
   const [boosterInterval, setBoosterInterval] = useState(String(defaultBooster))

@@ -140,12 +140,10 @@ export default function MyPetsPage() {
     }
   }, [filterOpen])
 
-  useEffect(() => {
-    if (!isOnline && selectionMode) {
-      setSelectionMode(false)
-      setSelectedPetIds(new Set())
-    }
-  }, [isOnline, selectionMode])
+  if (!isOnline && selectionMode) {
+    setSelectionMode(false)
+    setSelectedPetIds(new Set())
+  }
 
   useEffect(() => {
     if (loading || (!isAuthenticated && !canBrowsePetsOffline)) return

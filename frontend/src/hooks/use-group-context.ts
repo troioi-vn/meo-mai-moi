@@ -36,12 +36,14 @@ export function useGroupContext() {
     return stillMember ? selection : 'all'
   }, [groups, hasGroups, isOnline, selection])
 
+  // Fall back during render rather than in an effect; the effect below remembers the result.
+  if (selection !== resolvedSelection) {
+    setSelectionState(resolvedSelection)
+  }
+
   useEffect(() => {
-    if (selection !== resolvedSelection) {
-      setSelectionState(resolvedSelection)
-      writeGroupContextSelection(resolvedSelection)
-    }
-  }, [resolvedSelection, selection])
+    writeGroupContextSelection(selection)
+  }, [selection])
 
   const setSelection = useCallback(
     (next: GroupContextSelection) => {

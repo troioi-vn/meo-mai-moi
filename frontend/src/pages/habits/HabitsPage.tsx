@@ -83,9 +83,12 @@ export default function HabitsPage() {
     [myPetsSections]
   )
 
-  const activeHabits = (habits ?? []).filter((habit) => !habit.archived_at)
-  const archivedHabits = (habits ?? []).filter((habit) => Boolean(habit.archived_at))
-  const today = useMemo(() => new Date(), [])
+  const activeHabits = useMemo(() => (habits ?? []).filter((habit) => !habit.archived_at), [habits])
+  const archivedHabits = useMemo(
+    () => (habits ?? []).filter((habit) => Boolean(habit.archived_at)),
+    [habits]
+  )
+  const [today] = useState(() => new Date())
   const recentDays = useMemo(
     () => Array.from({ length: RECENT_DAYS_COUNT }, (_, index) => subDays(today, index)),
     [today]

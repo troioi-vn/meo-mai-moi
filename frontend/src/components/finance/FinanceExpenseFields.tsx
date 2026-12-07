@@ -47,9 +47,9 @@ export function FinanceExpenseFields({
     [categories]
   )
 
-  useEffect(() => {
-    if (ledgerId == null && ledgers?.length === 1) setLedgerId(ledgers[0]?.id ?? null)
-  }, [ledgerId, ledgers])
+  if (ledgerId == null && ledgers?.length === 1 && ledgers[0]?.id != null) {
+    setLedgerId(ledgers[0].id)
+  }
 
   useEffect(() => {
     if (!enabled || ledgerId == null || !activeAccounts[0]) {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -38,23 +39,29 @@ export default function ResetPasswordPage() {
 
   useDirtyFormState(isValid && !success && (password !== '' || passwordConfirmation !== ''))
 
-  useEffect(() => {
-    const emailParam = searchParams.get('email')
-    const errorParam = searchParams.get('error')
-
-    if (errorParam === 'missing_email') {
+  // Read the link during render; the effect below validates the token with the server.
+  const emailParam = searchParams.get('email')
+  const linkProblem =
+    searchParams.get('error') === 'missing_email'
+      ? 'missing_email'
+      : !token || !emailParam
+        ? 'invalid'
+        : null
+  const linkChanged = useInputsChanged([token, searchParams, t])
+  if (linkChanged) {
+    if (linkProblem === 'missing_email') {
       setError(t('auth:resetPassword.invalidTokenMessage'))
       setIsValidating(false)
-      return
-    }
-
-    if (!token || !emailParam) {
+    } else if (linkProblem === 'invalid') {
       setError(t('auth:resetPassword.invalidLink'))
       setIsValidating(false)
-      return
+    } else if (emailParam) {
+      setEmail(emailParam)
     }
+  }
 
-    setEmail(emailParam)
+  useEffect(() => {
+    if (linkProblem !== null || !token || !emailParam) return
 
     // Validate the token
     const validateToken = async () => {
@@ -78,7 +85,7 @@ export default function ResetPasswordPage() {
     }
 
     void validateToken()
-  }, [token, searchParams, t])
+  }, [emailParam, linkProblem, token, t])
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readStoredResendState, type StoredResendState } from '@/lib/email-resend-storage'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -35,8 +36,19 @@ export default function EmailVerificationPage() {
   const RESEND_COOLDOWN_SEC = 60
   const RESEND_MAX_ATTEMPTS = 3
   const storageKey = 'emailResend:global'
-  const [resendAttempts, setResendAttempts] = useState(0)
-  const [cooldownRemaining, setCooldownRemaining] = useState(0)
+  // Resume the resend counter and cooldown from storage.
+  const [storedResendState] = useState((): StoredResendState => {
+    try {
+      return readStoredResendState(storageKey)
+    } catch (error) {
+      console.error('Failed to initialize resend state from localStorage:', error)
+      return {}
+    }
+  })
+  const [resendAttempts, setResendAttempts] = useState(storedResendState.attempts ?? 0)
+  const [cooldownRemaining, setCooldownRemaining] = useState(
+    storedResendState.cooldownRemaining ?? 0
+  )
 
   useEffect(() => {
     const handleVerificationResult = async () => {
@@ -177,22 +189,7 @@ export default function EmailVerificationPage() {
     }
   }
 
-  // Initialize resend state from storage and tick down cooldown
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(storageKey)
-      if (raw) {
-        const parsed = JSON.parse(raw) as { attempts?: number; cooldownUntil?: number }
-        if (typeof parsed.attempts === 'number') setResendAttempts(parsed.attempts)
-        if (typeof parsed.cooldownUntil === 'number') {
-          const remaining = Math.max(0, Math.ceil((parsed.cooldownUntil - Date.now()) / 1000))
-          setCooldownRemaining(remaining)
-        }
-      }
-    } catch (error) {
-      console.error('Failed to initialize resend state from localStorage:', error)
-    }
-  }, [])
+  // Tick down the cooldown
 
   useEffect(() => {
     if (cooldownRemaining <= 0) return

@@ -1,16 +1,6 @@
-import { useEffect, useState } from 'react'
 import { getOperationIssuesSnapshot, subscribe, type OfflineOperation } from '@/offline/operations'
+import { useListSnapshot } from './use-list-snapshot'
 
 export function useOfflineOperationIssues(): OfflineOperation[] {
-  const [issues, setIssues] = useState(getOperationIssuesSnapshot)
-
-  useEffect(() => {
-    setIssues(getOperationIssuesSnapshot())
-
-    return subscribe(() => {
-      setIssues(getOperationIssuesSnapshot())
-    })
-  }, [])
-
-  return issues
+  return useListSnapshot(subscribe, getOperationIssuesSnapshot)
 }

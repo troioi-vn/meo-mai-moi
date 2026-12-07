@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getPetsPlacementRequests } from '@/api/generated/pets/pets'
 import type { Pet } from '@/types/pet'
 import { useTranslation } from 'react-i18next'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 
 interface ActivePlacementRequestsSectionProps {
   className?: string
@@ -21,22 +22,34 @@ export const ActivePlacementRequestsSection: React.FC<ActivePlacementRequestsSec
   const [showMoreVisible, setShowMoreVisible] = useState(false)
   const navigate = useNavigate()
 
-  const fetchPlacementRequests = useCallback(async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const response = (await getPetsPlacementRequests()) as unknown as Pet[]
+  // Only the request and what follows it; callers set the loading state first. A promise
+  // chain because the set-state-in-effect lint reads a setState after `await` as synchronous.
+  const fetchPlacementRequests = useCallback(
+    () =>
+      getPetsPlacementRequests()
+        .then(
+          (data) => {
+            const response = data as unknown as Pet[]
+            // Client-side limiting keeps the section compact while preserving a clear "view all" path.
+            setPets(response.slice(0, 4))
+            setShowMoreVisible(response.length > 4)
+          },
+          (err: unknown) => {
+            setError(t('pets:activePlacementRequests.loadError'))
+            console.error('Error fetching placement requests:', err)
+          }
+        )
+        .finally(() => {
+          setLoading(false)
+        }),
+    [t]
+  )
 
-      // Client-side limiting keeps the section compact while preserving a clear "view all" path.
-      setPets(response.slice(0, 4))
-      setShowMoreVisible(response.length > 4)
-    } catch (err: unknown) {
-      setError(t('pets:activePlacementRequests.loadError'))
-      console.error('Error fetching placement requests:', err)
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
+  const fetchInputsChanged = useInputsChanged([fetchPlacementRequests])
+  if (fetchInputsChanged) {
+    setLoading(true)
+    setError(null)
+  }
 
   useEffect(() => {
     void fetchPlacementRequests()
@@ -47,6 +60,8 @@ export const ActivePlacementRequestsSection: React.FC<ActivePlacementRequestsSec
   }
 
   const handleRetry = useCallback(async () => {
+    setLoading(true)
+    setError(null)
     await fetchPlacementRequests()
   }, [fetchPlacementRequests])
 

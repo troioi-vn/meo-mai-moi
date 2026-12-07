@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useGroups, type GroupSummary } from '@/api/groups'
 import {
@@ -12,7 +12,8 @@ const EMPTY_GROUPS: GroupSummary[] = []
 
 /**
  * Pets-page Group context: All pets vs a named Group.
- * Remembered locally; falls back to All pets when offline or access disappears.
+ * Remembered locally. Shows All pets while offline or loading, and forgets the Group once
+ * access to it disappears.
  */
 export function useGroupContext() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
@@ -28,17 +29,15 @@ export function useGroupContext() {
   const groups = groupsQuery.data ?? EMPTY_GROUPS
   const hasGroups = groups.length > 0
 
-  const resolvedSelection: GroupContextSelection = useMemo(() => {
-    if (!isOnline) return 'all'
-    if (!hasGroups) return 'all'
-    if (selection === 'all') return 'all'
-    const stillMember = groups.some((g) => g.id === selection)
-    return stillMember ? selection : 'all'
-  }, [groups, hasGroups, isOnline, selection])
-
-  // Fall back during render rather than in an effect; the effect below remembers the result.
-  if (selection !== resolvedSelection) {
-    setSelectionState(resolvedSelection)
+  // The remembered Group, if the current list has it. A cached list can be stale (shown
+  // while it refetches, or kept after a failed refetch), so only a list fetched since
+  // mount, with no fetch running and no error, may erase the remembered choice.
+  const rememberedGroup =
+    selection === 'all' ? null : (groups.find((g) => g.id === selection) ?? null)
+  const listConfirmed =
+    groupsQuery.isFetchedAfterMount && !groupsQuery.isFetching && !groupsQuery.isError
+  if (selection !== 'all' && rememberedGroup == null && listConfirmed) {
+    setSelectionState('all')
   }
 
   useEffect(() => {
@@ -54,9 +53,10 @@ export function useGroupContext() {
     [isOnline]
   )
 
-  const activeGroupId = resolvedSelection === 'all' ? null : resolvedSelection
-  const activeGroup =
-    activeGroupId == null ? null : (groups.find((g) => g.id === activeGroupId) ?? null)
+  // Offline, the pets page shows All pets without forgetting the remembered Group.
+  const activeGroup = isOnline ? rememberedGroup : null
+  const activeGroupId = activeGroup?.id ?? null
+  const resolvedSelection: GroupContextSelection = activeGroupId ?? 'all'
 
   return {
     groups,

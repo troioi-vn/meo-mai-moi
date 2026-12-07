@@ -252,8 +252,33 @@ describe('pwa service worker update flow', () => {
     expect(mocks.replaceMock).not.toHaveBeenCalled()
     expect(onDeferred).toHaveBeenCalled()
 
+    // Nothing was cleaned up while it was unsafe.
+    expect(mocks.mockCacheKeys).not.toHaveBeenCalled()
+
     safe = true
     pwa.triggerAppUpdate()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('retries the recovery, not a plain reload, when the worker never took over', async () => {
+    const { pwa } = await initRegisteredPwa(false)
+    let safe = true
+    pwa.setUpdateReloadGuard(() => safe, vi.fn())
+    mocks.mockCacheKeys.mockResolvedValue(['workbox-precache-v2-https://example.test/'])
+
+    pwa.triggerAppUpdate()
+    safe = false
+    // No controllerchange: the fallback timer finds the page unsafe.
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(mocks.reloadMock).not.toHaveBeenCalled()
+
+    safe = true
+    pwa.triggerAppUpdate()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // The stale precache goes first, so the reload cannot get the old shell.
+    expect(mocks.mockCacheDelete).toHaveBeenCalledWith('workbox-precache-v2-https://example.test/')
     expect(mocks.reloadMock).toHaveBeenCalledOnce()
   })
 

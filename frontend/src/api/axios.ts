@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { AxiosResponse } from 'axios'
 import i18n from '@/i18n'
+import { trackInFlightWrites } from '@/lib/in-flight-writes'
 import {
   getApiErrorCode,
   STORAGE_LIMIT_ERROR_CODE,
@@ -43,6 +44,9 @@ export const authApi = axios.create({
     Accept: 'application/json',
   },
 })
+
+trackInFlightWrites(api)
+trackInFlightWrites(authApi)
 
 type UnauthorizedHandler = (() => void) | null
 let unauthorizedHandler: UnauthorizedHandler = null

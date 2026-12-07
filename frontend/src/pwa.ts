@@ -11,8 +11,10 @@ let staleAppRecoveryInProgress = false
 let updateReloadFallbackTimer: number | undefined
 let updateReloadGuard: (() => boolean) | null = null
 let onUpdateReloadDeferred: (() => void) | null = null
-// The new worker already controls the page, but reloading was not safe yet.
-let updateReloadDeferred = false
+// A held-back update: 'reload' when the new worker already controls the page
+// (or recovery already cleaned up), 'recovery' when it never took over, so a
+// plain reload would be answered by the old worker's shell.
+let deferredUpdate: 'reload' | 'recovery' | null = null
 
 const FORCE_RELOAD_ON_UPDATE = import.meta.env.VITE_FORCE_RELOAD_ON_UPDATE === 'true'
 const UPDATE_RELOAD_FALLBACK_MS = 4000
@@ -94,11 +96,11 @@ function canReloadForUpdate() {
   }
 }
 
-function deferUpdateReload() {
-  console.log('[PWA] Update reload deferred until it is safe')
+function deferUpdateReload(kind: 'reload' | 'recovery' = 'reload') {
+  console.log(`[PWA] Update ${kind} deferred until it is safe`)
   clearUpdateReloadFallback()
   updateInProgress = false
-  updateReloadDeferred = true
+  deferredUpdate = kind
   onUpdateReloadDeferred?.()
 }
 
@@ -108,7 +110,7 @@ function reloadForUpdateIfSafe() {
     return
   }
 
-  updateReloadDeferred = false
+  deferredUpdate = null
   reloadPageForUpdate()
 }
 
@@ -119,7 +121,7 @@ function scheduleUpdateReloadFallback() {
   updateReloadFallbackTimer = window.setTimeout(() => {
     updateReloadFallbackTimer = undefined
     if (!canReloadForUpdate()) {
-      deferUpdateReload()
+      deferUpdateReload('recovery')
       return
     }
 
@@ -146,8 +148,14 @@ function reloadWhenServiceWorkerTakesControl() {
 export function triggerAppUpdate() {
   pwaUpdatePending = false
 
-  if (updateReloadDeferred) {
+  if (deferredUpdate === 'reload') {
     reloadForUpdateIfSafe()
+    return
+  }
+
+  if (deferredUpdate === 'recovery') {
+    deferredUpdate = null
+    void recoverFromStaleApp({ guarded: true })
     return
   }
 
@@ -279,6 +287,15 @@ export async function recoverFromStaleApp({ guarded = false }: { guarded?: boole
 
   staleAppRecoveryInProgress = true
   clearUpdateReloadFallback()
+
+  // Ask before touching anything: once the precache is gone there is no
+  // going back, and holding the update after that would leave a page whose
+  // next offline launch has no shell.
+  if (guarded && !canReloadForUpdate()) {
+    staleAppRecoveryInProgress = false
+    deferUpdateReload('recovery')
+    return
+  }
 
   try {
     await dropPrecachedAppShell()

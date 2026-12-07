@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { hasBlockingDialogOpen } from '@/lib/blocking-dialog'
+import { getInFlightWriteCount } from '@/lib/in-flight-writes'
 import { buildSyncSnapshot } from '@/lib/sync-snapshot'
 import { setUpdateReloadGuard, triggerAppUpdate } from '@/pwa'
 import { AppUpdateContext, type AppUpdateContextValue } from '@/contexts/app-update-context-store'
@@ -10,8 +11,9 @@ import { AppUpdateContext, type AppUpdateContextValue } from '@/contexts/app-upd
  * Applies a new app version without asking. A pending update waits for a
  * moment when reloading costs the user nothing: the next page change, which
  * already replaces what they were looking at, or the app going to the
- * background. It never applies while a form holds unsaved input, a dialog is
- * open, offline work is still waiting to sync, or the device is offline. The
+ * background. It never applies while a form holds unsaved input, anything was
+ * typed on the current page, a write request is in flight, a dialog is open,
+ * offline work is still waiting to sync, or the device is offline. The
  * same check runs again at the reload itself, since activation takes a moment.
  */
 export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
@@ -25,6 +27,10 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
   const isUpdatePendingRef = useRef(false)
   const updateTriggeredRef = useRef(false)
   const previousPathnameRef = useRef(pathname)
+  // Set by any typing on the current page, cleared when the page changes.
+  // Covers inline editors that keep a draft in component state without
+  // registering it through useDirtyFormState.
+  const pageEditedRef = useRef(false)
 
   const hasDirtyForms = Object.values(dirtyForms).some(Boolean)
 
@@ -33,7 +39,11 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
       return false
     }
 
-    if (Object.values(dirtyFormsRef.current).some(Boolean)) {
+    if (pageEditedRef.current || Object.values(dirtyFormsRef.current).some(Boolean)) {
+      return false
+    }
+
+    if (getInFlightWriteCount() > 0) {
       return false
     }
 
@@ -69,8 +79,22 @@ export function AppUpdateProvider({ children }: { children: React.ReactNode }) {
     }
 
     previousPathnameRef.current = pathname
+    // The page that was edited is gone.
+    pageEditedRef.current = false
     applyUpdateIfSafe()
   }, [pathname, applyUpdateIfSafe])
+
+  useEffect(() => {
+    const onInput = () => {
+      pageEditedRef.current = true
+    }
+
+    document.addEventListener('input', onInput, true)
+
+    return () => {
+      document.removeEventListener('input', onInput, true)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isUpdatePending) {

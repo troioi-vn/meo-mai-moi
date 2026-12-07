@@ -67,8 +67,9 @@ export default function RequestDetailPage() {
   const [selectedProfileId, setSelectedProfileId] = useState('')
   const [responseMessage, setResponseMessage] = useState('')
   const [submittingResponse, setSubmittingResponse] = useState(false)
-  // Hold a background app update while a response message is half written.
-  useDirtyFormState(responseMessage.trim() !== '' && !submittingResponse)
+  // Hold a background app update until the response is saved; a successful
+  // submit clears the message.
+  useDirtyFormState(responseMessage.trim() !== '')
 
   useEffect(() => {
     window.scrollTo(0, 0)

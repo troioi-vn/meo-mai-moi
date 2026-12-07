@@ -114,12 +114,16 @@ The following behavior is in production code now (Phase 0 correctness work is la
   not the worker, decides when to activate. A new worker found by the focus or hourly check, or an
   `X-App-Version` change on an API response, marks the update pending. `AppUpdateProvider` applies
   it on the next pathname change (a query-only change such as a sort does not count) or when the
-  page becomes hidden. It holds the update while a form registered with `useDirtyFormState` has
-  unsaved input, a dialog or drawer is open, offline operations or uploads are pending, or the
-  device is offline. An editor that keeps a draft in component state must register it, or a
-  background update can discard it. Activation takes a moment, so `pwa.ts` asks the same question
+  page becomes hidden. Going to the background is held while anything was typed on the current
+  page (an `input` event since the last pathname change), so inline editors are covered without
+  registering. Both moments are held while a form registered with `useDirtyFormState` has unsaved
+  input (needed for editors that outlive a page change, such as the chat composer), a write
+  request is in flight (`lib/in-flight-writes.ts`, counted on the shared axios clients), a dialog
+  or drawer is open, offline operations or uploads are pending, or the device is offline. Activation takes a moment, so `pwa.ts` asks the same question
   again when the new worker takes control (`setUpdateReloadGuard`, also passed to the plugin as
-  `onNeedReload`) and keeps the update pending if anything changed. There is no prompt.
+  `onNeedReload`) and keeps the update pending if anything changed. A recovery started by an update
+  asks before any cleanup and before each navigation; if the worker never took over, the retry
+  runs the recovery again rather than a plain reload the old worker would answer. There is no prompt.
   `VITE_FORCE_RELOAD_ON_UPDATE=true` still reloads as soon as a worker is waiting.
 - Installed PWAs cold-start from precached `/build/index.html` (paired with `site.webmanifest` `start_url`).
 - `/build/index.html` is served `no-cache, must-revalidate` (`location = /build/index.html` in

@@ -10,6 +10,12 @@ vi.mock('@/pwa', () => ({
 
 import { onlineManager } from '@tanstack/react-query'
 
+const inFlight = vi.hoisted(() => ({ writes: 0 }))
+
+vi.mock('@/lib/in-flight-writes', () => ({
+  getInFlightWriteCount: () => inFlight.writes,
+}))
+
 vi.mock('@/lib/sync-snapshot', () => ({
   buildSyncSnapshot: () => ({ hasActiveWork: syncSnapshot.hasActiveWork }),
 }))
@@ -31,6 +37,7 @@ describe('AppUpdateProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     syncSnapshot.hasActiveWork = false
+    inFlight.writes = 0
   })
 
   afterEach(() => {
@@ -241,5 +248,48 @@ describe('AppUpdateProvider', () => {
     })
 
     expect(triggerAppUpdate).toHaveBeenCalledTimes(2)
+  })
+
+  it('holds a background update after typing on the page, until the page changes', () => {
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    act(() => {
+      setVisibility('hidden')
+    })
+    expect(triggerAppUpdate).not.toHaveBeenCalled()
+
+    act(() => {
+      navigate('/pets')
+    })
+    input.remove()
+
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('holds the update while a write request is in flight', () => {
+    inFlight.writes = 1
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    act(() => {
+      navigate('/pets')
+    })
+    expect(triggerAppUpdate).not.toHaveBeenCalled()
+
+    inFlight.writes = 0
+    act(() => {
+      navigate('/habits')
+    })
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
   })
 })

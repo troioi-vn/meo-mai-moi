@@ -97,4 +97,4 @@ See [Admin](./admin.md) and [Roles](./roles.md).
 - Playwright drives the E2E suite, including real email verification through MailHog
 - Backend tests run in parallel
 - Deptrac enforces the `Http -> Services -> Domain` layer order
-- Two independent update checks: the `X-App-Version` response header catches a backend deploy on any API call, and the service worker catches changed frontend assets. Either one applies the update silently at the next page change or when the app goes to the background, never with unsaved input, an open dialog, pending offline work, or no connection
+- Two independent update checks: the `X-App-Version` response header catches a backend deploy on any API call, and the service worker catches changed frontend assets. Either one applies the update silently at a moment that cannot cost the user any work ([how](./offline-mode.md#pwa-updates))

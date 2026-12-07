@@ -1,51 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import type { AxiosResponse } from 'axios'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/testing/mocks/server'
 import { api, setVersionMismatchHandler } from './axios'
 
-interface ResponseInterceptorHandler {
-  fulfilled?: (value: AxiosResponse<unknown>) => unknown
+// Each call answers with the next version in the list, the way consecutive
+// API responses would straddle a deploy.
+function serveVersions(...versions: string[]) {
+  const remaining = [...versions]
+  server.use(
+    http.get('http://localhost:3000/api/__version-probe', () =>
+      HttpResponse.json(
+        { success: true, data: null },
+        { headers: { 'X-App-Version': remaining.shift() ?? '' } }
+      )
+    )
+  )
 }
-
-const getFirstResponseInterceptor = (): ((value: AxiosResponse<unknown>) => unknown) => {
-  const interceptorManager = api.interceptors.response as unknown as {
-    handlers: ResponseInterceptorHandler[]
-  }
-
-  const fulfilled = interceptorManager.handlers[0]?.fulfilled
-  if (!fulfilled) {
-    throw new Error('Response interceptor not registered')
-  }
-
-  return fulfilled
-}
-
-const createResponse = (version: string): AxiosResponse<unknown> =>
-  ({
-    data: { data: null },
-    status: 200,
-    statusText: 'OK',
-    headers: { 'x-app-version': version },
-    config: {
-      headers: {
-        Accept: 'application/json',
-      },
-    },
-  }) as unknown as AxiosResponse<unknown>
 
 describe('axios app version detection', () => {
   beforeEach(() => {
     setVersionMismatchHandler(null)
   })
 
-  it('notifies only once for the same new app version', () => {
+  it('notifies only once for the same new app version', async () => {
     const onMismatch = vi.fn()
     setVersionMismatchHandler(onMismatch)
+    serveVersions('v-test-initial', 'v-test-next', 'v-test-next')
 
-    const handleResponse = getFirstResponseInterceptor()
-
-    handleResponse(createResponse('v-test-initial'))
-    handleResponse(createResponse('v-test-next'))
-    handleResponse(createResponse('v-test-next'))
+    await api.get('/__version-probe')
+    await api.get('/__version-probe')
+    await api.get('/__version-probe')
 
     expect(onMismatch).toHaveBeenCalledTimes(1)
   })

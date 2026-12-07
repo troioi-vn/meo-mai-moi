@@ -52,7 +52,7 @@ revisits them. Changing maskability is not the normal artwork update procedure.
 ## Browser technology review, October 2026
 
 The project uses a root-scoped Workbox worker, a precached offline shell,
-app-controlled update activation at safe moments, and checks on focus and periodically.
+app-controlled update activation at safe moments ([details](./offline-mode.md#pwa-updates)), and checks on focus and periodically.
 Continue using `beforeinstallprompt` with iOS instructions. The new
 [HTML install element](https://developer.chrome.com/blog/install-element-ot)
 is in an origin trial for Chrome/Edge 148 through 153, so it is not yet a

@@ -130,11 +130,7 @@ src/
 
 **App Update Detection**:
 
-Two complementary mechanisms ensure users run the latest version:
-
-- **API version header** (`useVersionCheck`): The Axios interceptor reads `X-App-Version` from every response. A mismatch with the initially seen version marks an update pending.
-- **PWA service worker** (`usePwaUpdate`): Detects new frontend asset bundles via the SW update cycle (hourly poll + focus events) and marks an update pending.
-- **Applying it** (`AppUpdateProvider`): There is no prompt. A pending update applies on the next pathname change or when the page becomes hidden, and waits while a registered form is dirty (`useDirtyFormState`), a dialog or drawer is open, offline work is pending, or the device is offline. `pwa.ts` asks the same question again when the new worker takes control and keeps the update pending if the answer changed. Details in `docs/offline-mode.md`.
+`useVersionCheck` (an `X-App-Version` mismatch on any API response) and `usePwaUpdate` (a new service worker) both mark an update pending, and `AppUpdateProvider` decides when it is safe to apply. When it applies, what holds it back, and how a stale client recovers are described once, in [Offline mode: PWA updates](./offline-mode.md#pwa-updates).
 
 **Offline Data + Mutations**:
 

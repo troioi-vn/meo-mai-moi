@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -79,27 +79,35 @@ export function ResponsesDrawer({
   // failed load is not retried in a loop; the reader can still press View profile.
   const [autoLoadRequest, setAutoLoadRequest] = useState<{ profileId: number } | null>(null)
 
+  // Bumped on every close, so a load started in an earlier opening cannot fill this one.
+  const openingRef = useRef(0)
+  useEffect(() => {
+    if (!open) openingRef.current += 1
+  }, [open])
+
   // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
   // after `await` as synchronous when the callback is called from an effect.
-  const loadProfile = useCallback(
-    (profileId: number) =>
-      api
-        .get<HelperProfile>(`helper-profiles/${String(profileId)}`)
-        .then(
-          (res) => {
-            setProfileData(res)
-            setViewingProfile(true)
-          },
-          (error: unknown) => {
-            console.error('Failed to load helper profile', error)
-            toast.error('common:errors.generic')
-          }
-        )
-        .finally(() => {
-          setLoadingProfile(false)
-        }),
-    []
-  )
+  const loadProfile = useCallback((profileId: number) => {
+    const opening = openingRef.current
+    const stillOpen = () => opening === openingRef.current
+    return api
+      .get<HelperProfile>(`helper-profiles/${String(profileId)}`)
+      .then(
+        (res) => {
+          if (!stillOpen()) return
+          setProfileData(res)
+          setViewingProfile(true)
+        },
+        (error: unknown) => {
+          if (!stillOpen()) return
+          console.error('Failed to load helper profile', error)
+          toast.error('common:errors.generic')
+        }
+      )
+      .finally(() => {
+        if (stillOpen()) setLoadingProfile(false)
+      })
+  }, [])
 
   const handleViewProfile = useCallback(async () => {
     if (!helperProfileId) return
@@ -118,8 +126,9 @@ export function ResponsesDrawer({
 
   // Optionally auto-open the helper profile view when the drawer opens, once per profile
   // per opening. The loading state is set here, during render; the effect below only fetches.
-  if (!open && autoLoadRequest != null) {
+  if (!open && (autoLoadRequest != null || loadingProfile)) {
     setAutoLoadRequest(null)
+    setLoadingProfile(false)
   }
   if (
     open &&
@@ -209,6 +218,7 @@ export function ResponsesDrawer({
   // Reset state when drawer closes
   const handleOpenChange = (newOpen: boolean) => {
     if (!newOpen) {
+      openingRef.current += 1
       setCurrentIndex(0)
       setViewingProfile(false)
       setProfileData(null)

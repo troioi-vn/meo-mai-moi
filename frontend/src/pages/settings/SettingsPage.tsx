@@ -285,14 +285,17 @@ function AccountTabContent() {
     [updateProfile, user, loadUser, t, nameForm]
   )
 
+  const userEmail = user?.email
+  const userName = user?.name
+
   const submitEmailChange = useCallback(
     async (nextEmail: string) => {
-      const currentEmail = (user?.email ?? '').trim()
+      const currentEmail = (userEmail ?? '').trim()
       const emailChanged = currentEmail.toLowerCase() !== nextEmail.toLowerCase()
 
       try {
         await updateProfile({
-          data: { name: user?.name ?? '', email: nextEmail },
+          data: { name: userName ?? '', email: nextEmail },
         })
 
         setEmailDisplay(nextEmail)
@@ -331,7 +334,7 @@ function AccountTabContent() {
         })
       }
     },
-    [emailForm, loadUser, t, updateProfile, user?.email, user?.name]
+    [emailForm, loadUser, t, updateProfile, userEmail, userName]
   )
 
   const handleSaveEmail = useCallback(

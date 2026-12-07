@@ -71,15 +71,14 @@ export function ResponsesDrawer({
   const [actionLoading, setActionLoading] = useState<'accept' | 'reject' | null>(null)
 
   const currentResponse = responses[currentIndex]
+  const helperProfileId = currentResponse?.helper_profile_id
   const hasMultiple = responses.length > 1
 
   const handleViewProfile = useCallback(async () => {
-    if (!currentResponse?.helper_profile_id) return
+    if (!helperProfileId) return
     setLoadingProfile(true)
     try {
-      const res = await api.get<HelperProfile>(
-        `helper-profiles/${String(currentResponse.helper_profile_id)}`
-      )
+      const res = await api.get<HelperProfile>(`helper-profiles/${String(helperProfileId)}`)
       setProfileData(res)
       setViewingProfile(true)
     } catch (error) {
@@ -88,7 +87,7 @@ export function ResponsesDrawer({
     } finally {
       setLoadingProfile(false)
     }
-  }, [currentResponse?.helper_profile_id])
+  }, [helperProfileId])
 
   // When opening, jump to a specific response if requested.
   useEffect(() => {

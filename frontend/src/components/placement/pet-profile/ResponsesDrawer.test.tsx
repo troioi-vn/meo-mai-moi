@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vite-plus/test'
-import { waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
 import { renderWithRouter } from '@/testing'
@@ -7,7 +8,7 @@ import { mockHelperProfile } from '@/testing/mocks/data/helper-profiles'
 import { ResponsesDrawer } from './ResponsesDrawer'
 
 describe('ResponsesDrawer', () => {
-  it('asks for the helper profile again after an automatic load fails', async () => {
+  it('loads the helper profile on its own once, and leaves a retry to the reader', async () => {
     let requests = 0
     server.use(
       http.get('http://localhost:3000/api/helper-profiles/:id', () => {
@@ -32,6 +33,14 @@ describe('ResponsesDrawer', () => {
       />
     )
 
+    const viewProfile = await screen.findByRole('button', { name: /view profile/i })
+    await waitFor(() => {
+      expect(viewProfile).toBeEnabled()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(requests).toBe(1)
+
+    await userEvent.click(viewProfile)
     await waitFor(() => {
       expect(requests).toBe(2)
     })

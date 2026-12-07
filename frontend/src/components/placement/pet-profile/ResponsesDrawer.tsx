@@ -75,8 +75,8 @@ export function ResponsesDrawer({
   const helperProfileId = currentResponse?.helper_profile_id
   const hasMultiple = responses.length > 1
 
-  // A fresh object per request, so the effect reruns even when the same profile is asked
-  // for again (after a failure the reset and the next request land in one commit).
+  // The profile the drawer last loaded on its own. It stays set after the load settles, so a
+  // failed load is not retried in a loop; the reader can still press View profile.
   const [autoLoadRequest, setAutoLoadRequest] = useState<{ profileId: number } | null>(null)
 
   // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
@@ -97,7 +97,6 @@ export function ResponsesDrawer({
         )
         .finally(() => {
           setLoadingProfile(false)
-          setAutoLoadRequest(null)
         }),
     []
   )
@@ -117,12 +116,16 @@ export function ResponsesDrawer({
     }
   }
 
-  // Optionally auto-open the helper profile view when the drawer opens. The loading
-  // state is set here, during render; the effect below only fetches.
+  // Optionally auto-open the helper profile view when the drawer opens, once per profile
+  // per opening. The loading state is set here, during render; the effect below only fetches.
+  if (!open && autoLoadRequest != null) {
+    setAutoLoadRequest(null)
+  }
   if (
     open &&
     openProfileOnOpen &&
     helperProfileId &&
+    autoLoadRequest?.profileId !== helperProfileId &&
     !viewingProfile &&
     !loadingProfile &&
     !profileData

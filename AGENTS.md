@@ -152,7 +152,7 @@ Supported locales: `en`, `ru`, `uk`, `vi`
 
 ## Branches And Finishing Work
 
-`dev` deploys the public demo; `main` is production, released from `dev` through the `meo-mai-moi-release` agent skill. Every push to either one deploys.
+`dev` deploys the public demo; `main` is production, released from `dev`. Every push to either one deploys.
 
 Pull requests target `dev`: GitHub's default branch is `main`, which is production, so pass the base explicitly. `main` only takes pull requests. A one-liner, a docs edit, or a copy fix may go straight to `dev`, knowingly rather than by habit.
 

@@ -9,6 +9,7 @@ vi.mock('@/pwa', () => ({
 }))
 
 import { onlineManager } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 const inFlight = vi.hoisted(() => ({ writes: 0 }))
 
@@ -121,7 +122,10 @@ describe('AppUpdateProvider', () => {
     const { Wrapper, navigate } = createAppUpdateHarness()
 
     function Controller() {
-      requestAppUpdate = useAppUpdate().requestAppUpdate
+      const { requestAppUpdate: request } = useAppUpdate()
+      useEffect(() => {
+        requestAppUpdate = request
+      }, [request])
       return null
     }
 

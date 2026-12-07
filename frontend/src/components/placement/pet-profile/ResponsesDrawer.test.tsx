@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from 'vite-plus/test'
+import { afterEach, describe, it, expect, vi } from 'vite-plus/test'
 import type { ReactNode } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
-import { server } from '@/testing/mocks/server'
-import { AllTheProviders, renderWithRouter } from '@/testing'
+import { api } from '@/api/axios'
+import { toast } from '@/lib/i18n-toast'
+import { AllTheProviders } from '@/testing'
 import { mockHelperProfile } from '@/testing/mocks/data/helper-profiles'
 import { ResponsesDrawer } from './ResponsesDrawer'
 
@@ -27,59 +27,94 @@ function drawer(open: boolean) {
   )
 }
 
-/** Serves helper-profile requests one at a time, each settled by the test. */
+// rerender keeps a wrapper but not renderWithRouter's router, so build the wrapper here.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <MemoryRouter>
+    <AllTheProviders>{children}</AllTheProviders>
+  </MemoryRouter>
+)
+
+interface ProfileRequest {
+  promise: Promise<unknown>
+  resolve: (profile: unknown) => void
+  reject: (error: unknown) => void
+}
+
+/** Holds every helper-profile request open until the test settles it. */
 function controlProfileRequests() {
-  const pending: ((response: Response) => void)[] = []
-  server.use(
-    http.get(
-      'http://localhost:3000/api/helper-profiles/:id',
-      () => new Promise<Response>((resolve) => pending.push(resolve))
-    )
-  )
-  return pending
+  const requests: ProfileRequest[] = []
+  vi.spyOn(api, 'get').mockImplementation(() => {
+    let resolve!: ProfileRequest['resolve']
+    let reject!: ProfileRequest['reject']
+    const promise = new Promise<unknown>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    requests.push({ promise, resolve, reject })
+    return promise
+  })
+  return requests
+}
+
+/** Settles a request and lets React process everything the drawer chains onto it. */
+async function settle(request: ProfileRequest | undefined, outcome: 'resolve' | 'reject') {
+  if (!request) throw new Error('no such request')
+  await act(async () => {
+    if (outcome === 'resolve') request.resolve(mockHelperProfile)
+    else request.reject(new Error('boom'))
+    await request.promise.catch(() => undefined)
+  })
 }
 
 describe('ResponsesDrawer', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('loads the helper profile on its own once, and leaves a retry to the reader', async () => {
-    const pending = controlProfileRequests()
-    renderWithRouter(drawer(true))
+    const requests = controlProfileRequests()
+    render(drawer(true), { wrapper })
 
     await waitFor(() => {
-      expect(pending).toHaveLength(1)
+      expect(requests).toHaveLength(1)
     })
-    pending[0]?.(HttpResponse.json({ message: 'boom' }, { status: 500 }))
+    await settle(requests[0], 'reject')
 
     // The old loop set loading again in the same render, so this button never settled.
     const viewProfile = await screen.findByRole('button', { name: /view profile/i })
-    expect(pending).toHaveLength(1)
+    expect(requests).toHaveLength(1)
 
     await userEvent.click(viewProfile)
-    await waitFor(() => {
-      expect(pending).toHaveLength(2)
-    })
+    expect(requests).toHaveLength(2)
   })
 
   it('loads the profile again after reopening, even when the last load settled while closed', async () => {
-    const pending = controlProfileRequests()
-    // rerender keeps a wrapper but not renderWithRouter's router, so build the wrapper here.
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <MemoryRouter>
-        <AllTheProviders>{children}</AllTheProviders>
-      </MemoryRouter>
-    )
+    const requests = controlProfileRequests()
     const { rerender } = render(drawer(true), { wrapper })
 
     await waitFor(() => {
-      expect(pending).toHaveLength(1)
+      expect(requests).toHaveLength(1)
     })
     rerender(drawer(false))
-    pending[0]?.(HttpResponse.json({ data: mockHelperProfile }))
-    // Give the late response time to land; too short a pause can only hide the bug, not fake it.
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await settle(requests[0], 'resolve')
 
     rerender(drawer(true))
     await waitFor(() => {
-      expect(pending).toHaveLength(2)
+      expect(requests).toHaveLength(2)
     })
+  })
+
+  it('shows no error for a load that fails after the drawer is gone', async () => {
+    const requests = controlProfileRequests()
+    const toastError = vi.spyOn(toast, 'error')
+    const { unmount } = render(drawer(true), { wrapper })
+
+    await waitFor(() => {
+      expect(requests).toHaveLength(1)
+    })
+    unmount()
+    await settle(requests[0], 'reject')
+
+    expect(toastError).not.toHaveBeenCalled()
   })
 })

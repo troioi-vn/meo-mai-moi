@@ -79,11 +79,15 @@ export function ResponsesDrawer({
   // failed load is not retried in a loop; the reader can still press View profile.
   const [autoLoadRequest, setAutoLoadRequest] = useState<{ profileId: number } | null>(null)
 
-  // Bumped on every close, so a load started in an earlier opening cannot fill this one.
+  // Bumped whenever the drawer closes or unmounts (the cleanup runs on both), so a load
+  // started in an earlier opening can neither fill this one nor toast after the drawer is gone.
   const openingRef = useRef(0)
-  useEffect(() => {
-    if (!open) openingRef.current += 1
-  }, [open])
+  useEffect(
+    () => () => {
+      openingRef.current += 1
+    },
+    [open]
+  )
 
   // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
   // after `await` as synchronous when the callback is called from an effect.

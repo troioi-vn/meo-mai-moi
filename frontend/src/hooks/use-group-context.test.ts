@@ -7,6 +7,8 @@ import { useGroupContext } from './use-group-context'
 const state = vi.hoisted(() => ({
   isOnline: true,
   groups: undefined as GroupSummary[] | undefined,
+  // Whether `groups` came from a fetch since mount that is not running or failed again.
+  fresh: true,
 }))
 
 vi.mock('@/hooks/use-auth', () => ({
@@ -18,7 +20,13 @@ vi.mock('@/hooks/use-network-status', () => ({
 }))
 
 vi.mock('@/api/groups', () => ({
-  useGroups: () => ({ data: state.groups, isLoading: state.groups === undefined }),
+  useGroups: () => ({
+    data: state.groups,
+    isLoading: state.groups === undefined,
+    isFetchedAfterMount: state.groups !== undefined && state.fresh,
+    isFetching: state.groups === undefined || !state.fresh,
+    isError: false,
+  }),
 }))
 
 const group = (id: number) => ({ id, name: `Group ${String(id)}` }) as GroupSummary
@@ -28,6 +36,7 @@ describe('useGroupContext', () => {
     localStorage.clear()
     state.isOnline = true
     state.groups = undefined
+    state.fresh = true
     writeGroupContextSelection(7)
   })
 
@@ -50,6 +59,19 @@ describe('useGroupContext', () => {
     expect(readGroupContextSelection()).toBe(7)
 
     state.isOnline = true
+    rerender()
+    expect(result.current.selection).toBe(7)
+  })
+
+  it('keeps the remembered group while a cached list is refetching', () => {
+    state.groups = [group(3)]
+    state.fresh = false
+    const { result, rerender } = renderHook(() => useGroupContext())
+    expect(result.current.selection).toBe('all')
+    expect(readGroupContextSelection()).toBe(7)
+
+    state.groups = [group(3), group(7)]
+    state.fresh = true
     rerender()
     expect(result.current.selection).toBe(7)
   })

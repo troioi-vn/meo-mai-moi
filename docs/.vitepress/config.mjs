@@ -1,5 +1,7 @@
 import { defineConfig } from "vitepress";
 
+const base = "/docs/";
+
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: "Meo Mai Moi",
@@ -7,9 +9,10 @@ export default defineConfig({
     "Documentation for the pet care, rescue, and rehoming platform born from a cat rescue in Vietnam.",
   // Serve docs under /docs when hosted behind the main app
   // This ensures generated links and assets resolve correctly
-  base: "/docs/",
+  base,
   sitemap: {
-    hostname: "https://meo-mai-moi.com",
+    // VitePress leaves `base` out of sitemap URLs, so the hostname carries it.
+    hostname: `https://meo-mai-moi.com${base}`,
   },
   ignoreDeadLinks: [
     // Localhost URLs are expected to be dead during build

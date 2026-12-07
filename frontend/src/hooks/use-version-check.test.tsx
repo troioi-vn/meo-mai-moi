@@ -1,7 +1,5 @@
-import { renderHook, act } from '@testing-library/react'
-import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
-import { toast } from 'sonner'
-import type { ReactNode } from 'react'
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 vi.mock('@/api/axios', () => ({
   setVersionMismatchHandler: vi.fn(),
@@ -14,17 +12,12 @@ vi.mock('@/pwa', () => ({
 import { useVersionCheck } from './use-version-check'
 import { setVersionMismatchHandler } from '@/api/axios'
 import { triggerAppUpdate } from '@/pwa'
-import { AppUpdateProvider } from '@/contexts/app-update-context'
+import { createAppUpdateHarness } from '@/testing/app-update-harness'
 
-function TestWrapper({ children }: { children: ReactNode }) {
-  return <AppUpdateProvider>{children}</AppUpdateProvider>
-}
-
-function appendBlockingDialogOverlay() {
-  const overlay = document.createElement('div')
-  overlay.setAttribute('data-slot', 'dialog-overlay')
-  document.body.appendChild(overlay)
-  return overlay
+function registeredHandler() {
+  const handler = vi.mocked(setVersionMismatchHandler).mock.calls[0]?.[0]
+  if (typeof handler !== 'function') throw new Error('Mismatch handler not registered')
+  return handler
 }
 
 describe('useVersionCheck', () => {
@@ -33,11 +26,12 @@ describe('useVersionCheck', () => {
   })
 
   it('registers and unregisters the mismatch handler', () => {
+    const { Wrapper } = createAppUpdateHarness()
     const { unmount } = renderHook(
       () => {
         useVersionCheck()
       },
-      { wrapper: TestWrapper }
+      { wrapper: Wrapper }
     )
 
     expect(setVersionMismatchHandler).toHaveBeenCalledWith(expect.any(Function))
@@ -47,58 +41,25 @@ describe('useVersionCheck', () => {
     expect(setVersionMismatchHandler).toHaveBeenCalledWith(null)
   })
 
-  it('offers a non-blocking update when a version mismatch fires', async () => {
+  it('applies a version mismatch on the next navigation, not at once', () => {
+    const { Wrapper, navigate } = createAppUpdateHarness()
     renderHook(
       () => {
         useVersionCheck()
       },
-      { wrapper: TestWrapper }
+      { wrapper: Wrapper }
     )
 
-    const handler = vi.mocked(setVersionMismatchHandler).mock.calls[0]?.[0]
-    expect(handler).toBeTypeOf('function')
-    if (typeof handler !== 'function') throw new Error('Version mismatch handler not registered')
-
     act(() => {
-      handler()
-    })
-
-    await vi.waitFor(() => {
-      expect(toast).toHaveBeenCalledTimes(1)
+      registeredHandler()()
     })
 
     expect(triggerAppUpdate).not.toHaveBeenCalled()
-  })
-
-  it('waits until dialogs close before offering the pending update', async () => {
-    renderHook(
-      () => {
-        useVersionCheck()
-      },
-      { wrapper: TestWrapper }
-    )
-
-    const handler = vi.mocked(setVersionMismatchHandler).mock.calls[0]?.[0]
-    expect(handler).toBeTypeOf('function')
-    if (typeof handler !== 'function') throw new Error('Version mismatch handler not registered')
-
-    const overlay = appendBlockingDialogOverlay()
 
     act(() => {
-      handler()
+      navigate('/pets')
     })
 
-    expect(triggerAppUpdate).not.toHaveBeenCalled()
-    expect(toast).not.toHaveBeenCalled()
-
-    act(() => {
-      overlay.remove()
-    })
-
-    await vi.waitFor(() => {
-      expect(toast).toHaveBeenCalledTimes(1)
-    })
-
-    expect(triggerAppUpdate).not.toHaveBeenCalled()
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
   })
 })

@@ -6,6 +6,12 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 
+// The update screen recovers on its own; keep it from reloading jsdom.
+vi.mock('@/pwa', () => ({
+  recoverFromStaleApp: vi.fn().mockResolvedValue(undefined),
+  claimAutomaticStaleAppRecovery: vi.fn(() => true),
+}))
+
 function ThrowError({ error }: { error: Error }): React.ReactNode {
   throw error
 }

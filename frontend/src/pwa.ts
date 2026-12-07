@@ -16,6 +16,32 @@ const LEGACY_BUILD_SCOPE_PATHNAME = '/build/'
 // Workbox names its precache `workbox-precache-v2-<origin>`; `cleanupOutdatedCaches`
 // leaves earlier revisions behind under the same prefix.
 const PRECACHE_CACHE_NAME_PREFIX = 'workbox-precache'
+// Each cache or service worker call in the recovery gets this long. Some
+// webviews (Telegram's Android one among them) leave these promises pending,
+// and a recovery that waits on them never reaches the reload.
+const RECOVERY_STEP_TIMEOUT_MS = 2000
+// If the page is still here this long after the reload, navigate to a fresh URL.
+const FRESH_LOAD_FALLBACK_MS = 5000
+const FRESH_LOAD_PARAM = '_fresh'
+const AUTO_RECOVERY_STORAGE_KEY = 'meo:stale-app-auto-recovery-at'
+const AUTO_RECOVERY_INTERVAL_MS = 5 * 60 * 1000
+
+/** Resolves with the promise, or with undefined once `ms` passes. Never rejects. */
+async function settleWithin<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise.catch(() => undefined),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => {
+          resolve(undefined)
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 export function setNeedsRefreshCallback(callback: (() => void) | null) {
   needsRefreshCallback = callback
@@ -118,12 +144,15 @@ async function dropPrecachedAppShell() {
   }
 
   try {
-    const cacheNames = await caches.keys()
+    const cacheNames = (await settleWithin(caches.keys(), RECOVERY_STEP_TIMEOUT_MS)) ?? []
 
-    await Promise.allSettled(
-      cacheNames
-        .filter((cacheName) => cacheName.startsWith(PRECACHE_CACHE_NAME_PREFIX))
-        .map((cacheName) => caches.delete(cacheName))
+    await settleWithin(
+      Promise.allSettled(
+        cacheNames
+          .filter((cacheName) => cacheName.startsWith(PRECACHE_CACHE_NAME_PREFIX))
+          .map((cacheName) => caches.delete(cacheName))
+      ),
+      RECOVERY_STEP_TIMEOUT_MS
     )
   } catch (error: unknown) {
     console.warn('[PWA] Could not drop the precached app shell', error)
@@ -131,9 +160,43 @@ async function dropPrecachedAppShell() {
 }
 
 /**
+ * Navigates to the current URL with a throwaway query parameter. Used when a
+ * plain reload did not replace the page: a different URL is a new navigation
+ * that no in-memory or HTTP cache entry can answer. `stripFreshLoadMarker`
+ * removes the parameter again on the next boot.
+ */
+function forceFreshLoad() {
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set(FRESH_LOAD_PARAM, Date.now().toString(36))
+    window.location.replace(url.toString())
+  } catch {
+    window.location.reload()
+  }
+}
+
+/** Removes the parameter `forceFreshLoad` adds, before the router reads the URL. */
+export function stripFreshLoadMarker() {
+  if (typeof window === 'undefined') return
+
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has(FRESH_LOAD_PARAM)) return
+
+    url.searchParams.delete(FRESH_LOAD_PARAM)
+    window.history.replaceState(window.history.state, '', url.toString())
+  } catch {
+    // The marker is cosmetic; leaving it in the URL breaks nothing.
+  }
+}
+
+/**
  * Escapes a worker that keeps serving an obsolete app shell after a deploy.
  * This is reserved for failed update activation and chunk-load errors, where
  * the current page cannot recover without a network navigation.
+ *
+ * Every step is time-limited and the reload always happens. If the page is
+ * still here after that, a fresh-URL navigation follows.
  */
 export async function recoverFromStaleApp() {
   if (staleAppRecoveryInProgress || typeof window === 'undefined') {
@@ -143,18 +206,50 @@ export async function recoverFromStaleApp() {
   staleAppRecoveryInProgress = true
   clearUpdateReloadFallback()
 
-  await dropPrecachedAppShell()
+  try {
+    await dropPrecachedAppShell()
 
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    try {
-      const registrations = await navigator.serviceWorker.getRegistrations()
-      await Promise.allSettled(registrations.map((registration) => registration.unregister()))
-    } catch (error: unknown) {
-      console.warn('[PWA] Could not unregister the stale service worker', error)
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const registrations =
+        (await settleWithin(
+          navigator.serviceWorker.getRegistrations(),
+          RECOVERY_STEP_TIMEOUT_MS
+        )) ?? []
+      await settleWithin(
+        Promise.allSettled(registrations.map((registration) => registration.unregister())),
+        RECOVERY_STEP_TIMEOUT_MS
+      )
     }
+  } catch (error: unknown) {
+    console.warn('[PWA] Stale app cleanup failed; reloading anyway', error)
+  } finally {
+    // A page that reloads takes this flag with it. One that does not must
+    // let the next attempt run instead of returning early.
+    staleAppRecoveryInProgress = false
+    window.setTimeout(forceFreshLoad, FRESH_LOAD_FALLBACK_MS)
+    reloadPageForUpdate()
   }
+}
 
-  reloadPageForUpdate()
+/**
+ * Claims the one automatic recovery allowed per AUTO_RECOVERY_INTERVAL_MS in
+ * this tab. A build that is broken on the server would otherwise reload,
+ * fail the same way, and reload again forever. Returns false when the last
+ * automatic recovery was too recent, so the caller shows a button instead.
+ */
+export function claimAutomaticStaleAppRecovery(now = Date.now()): boolean {
+  try {
+    const last = Number(window.sessionStorage.getItem(AUTO_RECOVERY_STORAGE_KEY))
+    if (Number.isFinite(last) && last > 0 && now - last < AUTO_RECOVERY_INTERVAL_MS) {
+      return false
+    }
+
+    window.sessionStorage.setItem(AUTO_RECOVERY_STORAGE_KEY, String(now))
+    return true
+  } catch {
+    // Without storage there is no way to tell a loop from a first failure.
+    return false
+  }
 }
 
 export function isStandalonePwa(): boolean {

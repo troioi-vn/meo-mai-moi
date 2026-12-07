@@ -8,6 +8,7 @@ import { registerSW } from 'virtual:pwa-register'
 const mocks = vi.hoisted(() => {
   const mockUpdateSw = vi.fn().mockResolvedValue(undefined)
   const reloadMock = vi.fn()
+  const replaceMock = vi.fn()
   const mockRegistrationUpdate = vi.fn().mockResolvedValue(undefined)
   const mockGetRegistrations = vi.fn().mockResolvedValue([])
   const mockCacheKeys = vi.fn().mockResolvedValue([])
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => {
   return {
     mockUpdateSw,
     reloadMock,
+    replaceMock,
     mockRegistrationUpdate,
     mockGetRegistrations,
     mockCacheKeys,
@@ -72,6 +74,10 @@ async function initRegisteredPwa(forceReload = false) {
 describe('pwa service worker update flow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // recoverFromStaleApp leaves a fresh-load fallback timer behind; keep it
+    // from firing into a later test.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    window.sessionStorage.clear()
     mocks.captureRegisterOptions(undefined)
     mocks.focusListeners.clear()
 
@@ -89,6 +95,7 @@ describe('pwa service worker update flow', () => {
       value: {
         href: window.location.href,
         reload: mocks.reloadMock,
+        replace: mocks.replaceMock,
       },
     })
 
@@ -105,6 +112,7 @@ describe('pwa service worker update flow', () => {
       configurable: true,
     })
 
+    mocks.mockGetRegistrations.mockResolvedValue([])
     mocks.mockCacheKeys.mockResolvedValue([])
     mocks.mockCacheDelete.mockResolvedValue(true)
     Object.defineProperty(globalThis, 'caches', {
@@ -121,6 +129,7 @@ describe('pwa service worker update flow', () => {
       window.removeEventListener('focus', listener)
     }
     mocks.focusListeners.clear()
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
     vi.resetModules()
@@ -280,6 +289,52 @@ describe('pwa service worker update flow', () => {
 
     expect(unregister).toHaveBeenCalledOnce()
     expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('reloads even when the service worker API never answers', async () => {
+    // Seen in Telegram's Android webview: the button spun forever because the
+    // recovery waited on a promise that never settled.
+    const pwa = await loadPwaModule(false)
+    mocks.mockGetRegistrations.mockReturnValue(new Promise(() => undefined))
+    mocks.mockCacheKeys.mockReturnValue(new Promise(() => undefined))
+
+    const recovery = pwa.recoverFromStaleApp()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await recovery
+
+    expect(mocks.reloadMock).toHaveBeenCalledOnce()
+  })
+
+  it('navigates to a fresh URL when the reload does not replace the page', async () => {
+    const pwa = await loadPwaModule(false)
+
+    await pwa.recoverFromStaleApp()
+    expect(mocks.replaceMock).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(mocks.replaceMock).toHaveBeenCalledOnce()
+    expect(new URL(mocks.replaceMock.mock.calls[0]?.[0] as string).searchParams.has('_fresh')).toBe(
+      true
+    )
+  })
+
+  it('lets a later attempt run when the page survived the previous one', async () => {
+    const pwa = await loadPwaModule(false)
+
+    await pwa.recoverFromStaleApp()
+    await pwa.recoverFromStaleApp()
+
+    expect(mocks.reloadMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('allows one automatic recovery per five minutes in a tab', async () => {
+    const pwa = await loadPwaModule(false)
+    const start = 1_000_000
+
+    expect(pwa.claimAutomaticStaleAppRecovery(start)).toBe(true)
+    expect(pwa.claimAutomaticStaleAppRecovery(start + 60_000)).toBe(false)
+    expect(pwa.claimAutomaticStaleAppRecovery(start + 5 * 60_000)).toBe(true)
   })
 
   it('pairs navigation fallback with the installed PWA start URL', () => {

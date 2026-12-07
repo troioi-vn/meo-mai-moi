@@ -62,6 +62,23 @@ mkdir -p /var/www/public
 # Avoid recursively chmod'ing mounted subpaths like /var/www/public/docs which may be read-only
 chmod 777 /var/www/public || true
 
+# Content-hashed assets outlive their build. A deploy replaces the image, and
+# with it every route chunk the previous build named, but a client still
+# running that build keeps asking for them. nginx falls back to this archive
+# for /build/assets/ misses. Copying refreshes the mtime of every file the
+# current build still uses, so pruning by age only drops files no build has
+# shipped for BUILD_ASSET_ARCHIVE_DAYS days.
+BUILD_ASSET_ARCHIVE_ROOT=/var/www/build-archive
+BUILD_ASSET_ARCHIVE_DAYS=${BUILD_ASSET_ARCHIVE_DAYS:-30}
+if [ -d "$BUILD_ASSET_ARCHIVE_ROOT" ] && [ -d /var/www/public/build/assets ]; then
+    echo "[Step 3.2] Archiving this build's assets for clients still on an older build..."
+    mkdir -p "$BUILD_ASSET_ARCHIVE_ROOT/build/assets"
+    cp -R /var/www/public/build/assets/. "$BUILD_ASSET_ARCHIVE_ROOT/build/assets/" \
+        || echo "Warning: could not archive build assets"
+    find "$BUILD_ASSET_ARCHIVE_ROOT/build/assets" -type f -mtime "+$BUILD_ASSET_ARCHIVE_DAYS" -delete \
+        || echo "Warning: could not prune archived build assets"
+fi
+
 # HTTPS for local development is handled by the dedicated https-proxy service in docker-compose.
 # The backend container serves HTTP on port 80 only to avoid duplication and confusion.
 

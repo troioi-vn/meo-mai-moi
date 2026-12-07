@@ -1,33 +1,23 @@
-import { act, render, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi, beforeEach } from 'vite-plus/test'
-import type { ReactNode } from 'react'
+import { act, render, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-interface UpdateToastOptions {
-  action?: { onClick?: () => void }
-}
-
-const toast = vi.hoisted(() =>
-  Object.assign(
-    vi.fn((_message: string, _options?: UpdateToastOptions) => 'app-update'),
-    {
-      dismiss: vi.fn(),
-    }
-  )
-)
-
-vi.mock('sonner', () => ({ toast }))
+const syncSnapshot = vi.hoisted(() => ({ hasActiveWork: false }))
 
 vi.mock('@/pwa', () => ({
   triggerAppUpdate: vi.fn(),
 }))
 
-import { AppUpdateProvider } from '@/contexts/app-update-context'
+vi.mock('@/lib/sync-snapshot', () => ({
+  buildSyncSnapshot: () => ({ hasActiveWork: syncSnapshot.hasActiveWork }),
+}))
+
 import { useAppUpdate, useDirtyFormState } from '@/hooks/use-app-update'
 import { triggerAppUpdate } from '@/pwa'
-
-function TestWrapper({ children }: { children: ReactNode }) {
-  return <AppUpdateProvider>{children}</AppUpdateProvider>
-}
+import {
+  appendBlockingDialogOverlay,
+  createAppUpdateHarness,
+  setVisibility,
+} from '@/testing/app-update-harness'
 
 function DirtyFormProbe({ isDirty }: { isDirty: boolean }) {
   useDirtyFormState(isDirty)
@@ -37,107 +27,149 @@ function DirtyFormProbe({ isDirty }: { isDirty: boolean }) {
 describe('AppUpdateProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    syncSnapshot.hasActiveWork = false
   })
 
-  it('offers a pending update without interrupting the current page', async () => {
-    const { result } = renderHook(() => useAppUpdate(), { wrapper: TestWrapper })
+  afterEach(() => {
+    setVisibility('visible')
+  })
+
+  it('does not reload the page the user is looking at', () => {
+    const { Wrapper } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
 
     act(() => {
       result.current.requestAppUpdate()
     })
 
-    await waitFor(() => {
-      expect(toast).toHaveBeenCalledTimes(1)
+    expect(result.current.isUpdatePending).toBe(true)
+    expect(triggerAppUpdate).not.toHaveBeenCalled()
+  })
+
+  it('applies a pending update on the next in-app navigation', () => {
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    act(() => {
+      navigate('/pets')
+    })
+
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('applies a pending update when the app goes to the background', () => {
+    const { Wrapper } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      result.current.requestAppUpdate()
+    })
+    act(() => {
+      setVisibility('hidden')
+    })
+
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('does nothing on navigation when no update is pending', () => {
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      navigate('/pets')
     })
 
     expect(triggerAppUpdate).not.toHaveBeenCalled()
-
-    const options = toast.mock.calls[0]?.[1]
-    expect(options).toBeDefined()
-    act(() => options?.action?.onClick?.())
-
-    expect(triggerAppUpdate).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the prompt hidden while a form is dirty, then offers the update', async () => {
-    const { result, rerender } = renderHook(
-      ({ isDirty }) => {
-        useDirtyFormState(isDirty)
+  it('holds the update while a form on the current page has unsaved input', () => {
+    const { Wrapper } = createAppUpdateHarness()
+    const { result } = renderHook(
+      () => {
+        useDirtyFormState(true)
         return useAppUpdate()
       },
-      {
-        initialProps: { isDirty: true },
-        wrapper: TestWrapper,
-      }
+      { wrapper: Wrapper }
     )
 
     act(() => {
       result.current.requestAppUpdate()
     })
-
-    expect(triggerAppUpdate).not.toHaveBeenCalled()
-    expect(toast).not.toHaveBeenCalled()
-
-    rerender({ isDirty: false })
-
-    await waitFor(() => {
-      expect(toast).toHaveBeenCalledTimes(1)
+    act(() => {
+      setVisibility('hidden')
     })
 
     expect(triggerAppUpdate).not.toHaveBeenCalled()
   })
 
-  it('offers a pending update after the last dirty form unmounts', async () => {
+  it('applies the update when navigating away discards the dirty form', () => {
     let requestAppUpdate: (() => void) | null = null
+    const { Wrapper, navigate } = createAppUpdateHarness()
 
     function Controller() {
       requestAppUpdate = useAppUpdate().requestAppUpdate
       return null
     }
 
-    function Harness({ showDirtyForm }: { showDirtyForm: boolean }) {
+    function Page({ showForm }: { showForm: boolean }) {
       return (
-        <AppUpdateProvider>
+        <Wrapper>
           <Controller />
-          {showDirtyForm ? <DirtyFormProbe isDirty={true} /> : null}
-        </AppUpdateProvider>
+          {showForm ? <DirtyFormProbe isDirty={true} /> : null}
+        </Wrapper>
       )
     }
 
-    const { rerender } = render(<Harness showDirtyForm={true} />)
+    const { rerender } = render(<Page showForm={true} />)
 
     act(() => {
       requestAppUpdate?.()
     })
-
-    expect(triggerAppUpdate).not.toHaveBeenCalled()
-
-    rerender(<Harness showDirtyForm={false} />)
-
-    await waitFor(() => {
-      expect(toast).toHaveBeenCalledTimes(1)
+    act(() => {
+      rerender(<Page showForm={false} />)
+      navigate('/pets')
     })
+
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
   })
 
-  it('waits for blocking dialogs to close before offering a pending update', async () => {
-    const overlay = document.createElement('div')
-    overlay.setAttribute('data-slot', 'dialog-overlay')
-    document.body.appendChild(overlay)
-
-    const { result } = renderHook(() => useAppUpdate(), { wrapper: TestWrapper })
+  it('holds the update while a dialog is open', () => {
+    const overlay = appendBlockingDialogOverlay()
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
 
     act(() => {
       result.current.requestAppUpdate()
     })
+    act(() => {
+      navigate('/pets')
+    })
 
     expect(triggerAppUpdate).not.toHaveBeenCalled()
 
+    overlay.remove()
     act(() => {
-      overlay.remove()
+      navigate('/habits')
     })
 
-    await waitFor(() => {
-      expect(toast).toHaveBeenCalledTimes(1)
+    expect(triggerAppUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('holds the update while offline work is waiting to sync', () => {
+    syncSnapshot.hasActiveWork = true
+    const { Wrapper, navigate } = createAppUpdateHarness()
+    const { result } = renderHook(() => useAppUpdate(), { wrapper: Wrapper })
+
+    act(() => {
+      result.current.requestAppUpdate()
     })
+    act(() => {
+      navigate('/pets')
+    })
+
+    expect(triggerAppUpdate).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useAuth } from '@/hooks/use-auth'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { getEcho } from '@/lib/echo'
 import type { Channel } from 'laravel-echo'
 import {
@@ -40,30 +41,40 @@ export function useChatList() {
   const { isAuthenticated, user } = useAuth()
   const refreshRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
+  // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
+  // after `await` as synchronous when the callback is called from an effect.
   const refresh = useCallback(async () => {
     if (!isAuthenticated) return
-    try {
-      const data = await getChats()
-      setChats(data)
-      setError(null)
-    } catch (err) {
-      console.error('Failed to fetch chats:', err)
-      setError('Failed to load chats')
-    } finally {
-      setLoading(false)
-    }
+    await getChats()
+      .then(
+        (data) => {
+          setChats(data)
+          setError(null)
+        },
+        (err: unknown) => {
+          console.error('Failed to fetch chats:', err)
+          setError('Failed to load chats')
+        }
+      )
+      .finally(() => {
+        setLoading(false)
+      })
   }, [isAuthenticated])
 
   useEffect(() => {
     refreshRef.current = refresh
   }, [refresh])
 
+  // Signed out: clear during render. Signed in: the effect fetches.
+  const authChanged = useInputsChanged([isAuthenticated])
+  if (authChanged && !isAuthenticated) {
+    setChats([])
+    setLoading(false)
+  }
+
   useEffect(() => {
     if (isAuthenticated) {
       void refresh()
-    } else {
-      setChats([])
-      setLoading(false)
     }
   }, [isAuthenticated, refresh])
 

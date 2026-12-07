@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { AxiosError } from 'axios'
 import { Download, Pencil, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -75,32 +76,36 @@ export default function ApiTokensSettingsPage() {
     return payload.message ?? payload.error ?? error.message
   }
 
-  const loadData = useCallback(async () => {
+  // Loading starts during render; the effect below only fetches.
+  const loadInputsChanged = useInputsChanged([t])
+  if (loadInputsChanged) {
     setIsLoading(true)
-
-    try {
-      const data = await listApiTokens()
-      setTokens(data.tokens)
-      setAvailablePermissions(data.available_permissions)
-      setDefaultPermissions(data.default_permissions)
-      setSelectedPermissions(data.default_permissions)
-    } catch (error: unknown) {
-      const message =
-        error instanceof AxiosError
-          ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-          : t('developer.tokens.messages.loadErrorFallback')
-
-      toast.error(t('developer.tokens.messages.loadErrorTitle'), {
-        description: message,
-      })
-    } finally {
-      setIsLoading(false)
-    }
-  }, [t])
+  }
 
   useEffect(() => {
-    void loadData()
-  }, [loadData])
+    void listApiTokens()
+      .then(
+        (data) => {
+          setTokens(data.tokens)
+          setAvailablePermissions(data.available_permissions)
+          setDefaultPermissions(data.default_permissions)
+          setSelectedPermissions(data.default_permissions)
+        },
+        (error: unknown) => {
+          const message =
+            error instanceof AxiosError
+              ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
+              : t('developer.tokens.messages.loadErrorFallback')
+
+          toast.error(t('developer.tokens.messages.loadErrorTitle'), {
+            description: message,
+          })
+        }
+      )
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }, [t])
 
   const canCreate = useMemo(
     () => newTokenName.trim().length > 0 && !isSubmitting,

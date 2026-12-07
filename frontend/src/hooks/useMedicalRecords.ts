@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useGetPetsPetMedicalRecords,
@@ -278,13 +279,16 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
     query: { enabled: petId > 0 },
   })
 
+  // No pet: clear during render. Otherwise the effect follows the offline queue.
+  const petIdChanged = useInputsChanged([petId])
+  if (petIdChanged && petId <= 0) {
+    setPendingCreates([])
+    setPendingUpdates([])
+    setPendingDeletes([])
+  }
+
   useEffect(() => {
-    if (petId <= 0) {
-      setPendingCreates([])
-      setPendingUpdates([])
-      setPendingDeletes([])
-      return
-    }
+    if (petId <= 0) return
 
     let cancelled = false
 

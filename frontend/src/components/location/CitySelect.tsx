@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState, useId } from 'react'
+import React, { useEffect, useMemo, useState, useId } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { CheckIcon, Loader2, PlusIcon, CircleHelp } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import {
@@ -64,26 +65,27 @@ export const CitySelect: React.FC<Props> = (props) => {
   const generatedId = useId()
   const inputId = id ?? generatedId
 
-  const loadCities = useCallback(async () => {
-    if (!country) {
+  // Reset or start loading during render; the effect below only fetches.
+  const cityInputsChanged = useInputsChanged([country, locale])
+  if (cityInputsChanged) {
+    if (country) {
+      setLoading(true)
+    } else {
       setCities([])
-      return
     }
-    setLoading(true)
-    try {
-      const result = await getCities({ country })
-      setCities(result)
-    } catch (err: unknown) {
-      console.error('Failed to load cities:', err)
-      toast.error('common:errors.generic')
-    } finally {
-      setLoading(false)
-    }
-  }, [country])
+  }
 
   useEffect(() => {
-    void loadCities()
-  }, [loadCities, locale])
+    if (!country) return
+    void getCities({ country })
+      .then(setCities, (err: unknown) => {
+        console.error('Failed to load cities:', err)
+        toast.error('common:errors.generic')
+      })
+      .finally(() => {
+        setLoading(false)
+      })
+  }, [country, locale])
 
   // Clear selected city if country changes
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageContainer } from '@/components/layout/PageLayout'
@@ -166,8 +167,17 @@ function AccountTabContent() {
   useDirtyFormState(isEditingName && nameForm.formState.isDirty)
   useDirtyFormState(isEditingEmail && emailForm.formState.isDirty)
 
-  useEffect(() => {
+  const emailInputsChanged = useInputsChanged([
+    emailForm,
+    hasTelegramPlaceholderEmail,
+    t,
+    user?.email,
+  ])
+  if (emailInputsChanged) {
     setEmailDisplay(hasTelegramPlaceholderEmail ? t('profile.emailNotSet') : (user?.email ?? ''))
+  }
+
+  useEffect(() => {
     emailForm.reset({
       email: hasTelegramPlaceholderEmail ? '' : (user?.email ?? ''),
     })

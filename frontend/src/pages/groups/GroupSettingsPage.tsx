@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Copy, Clock, QrCode, ShieldCheck, User } from 'lucide-react'
@@ -96,9 +96,11 @@ export default function GroupSettingsPage() {
   const [removePetId, setRemovePetId] = useState<number | null>(null)
   const [removeMemberId, setRemoveMemberId] = useState<number | null>(null)
 
-  useEffect(() => {
+  const [syncedGroupName, setSyncedGroupName] = useState<string>()
+  if (group?.name !== syncedGroupName) {
+    setSyncedGroupName(group?.name)
     if (group?.name) setName(group.name)
-  }, [group?.name])
+  }
 
   const isAdmin = group?.viewer_role === 'admin'
   const removePetTarget = group?.pets.find((p) => p.id === removePetId)

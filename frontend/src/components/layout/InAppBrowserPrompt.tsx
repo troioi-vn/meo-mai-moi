@@ -71,6 +71,8 @@ export function InAppBrowserPrompt() {
     // picked. Neither wants an escape hatch.
     if (isAppInstalled() || environment.isTelegramMiniApp) return
 
+    // Opens once, right after consuming the URL marker above, which has to happen in an effect.
+    // oxlint-disable-next-line react/set-state-in-effect
     setOpen(true)
   }, [environment, user])
 

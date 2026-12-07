@@ -69,12 +69,12 @@ export function PetPhotoCarouselModal({
   const [isSettingPrimary, setIsSettingPrimary] = useState<number | null>(null)
   const [isDeleting, setIsDeleting] = useState<number | null>(null)
 
-  // Update selected index when initialIndex changes or modal opens
-  useEffect(() => {
-    if (open) {
-      setSelectedPhotoIndex(initialIndex)
-    }
-  }, [open, initialIndex])
+  // Jump to initialIndex whenever the modal opens or the requested index changes.
+  const [openedAt, setOpenedAt] = useState({ open, initialIndex })
+  if (openedAt.open !== open || openedAt.initialIndex !== initialIndex) {
+    setOpenedAt({ open, initialIndex })
+    if (open) setSelectedPhotoIndex(initialIndex)
+  }
 
   const handleSetPrimary = async (photo: PetPhoto) => {
     if (!petId || !onPetUpdate) return

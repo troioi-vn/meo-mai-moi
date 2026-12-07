@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -74,50 +75,64 @@ export function ResponsesDrawer({
   const helperProfileId = currentResponse?.helper_profile_id
   const hasMultiple = responses.length > 1
 
+  const [autoLoadProfileId, setAutoLoadProfileId] = useState<number | null>(null)
+
+  // A promise chain rather than async/await: the set-state-in-effect lint reads a setState
+  // after `await` as synchronous when the callback is called from an effect.
+  const loadProfile = useCallback(
+    (profileId: number) =>
+      api
+        .get<HelperProfile>(`helper-profiles/${String(profileId)}`)
+        .then(
+          (res) => {
+            setProfileData(res)
+            setViewingProfile(true)
+          },
+          (error: unknown) => {
+            console.error('Failed to load helper profile', error)
+            toast.error('common:errors.generic')
+          }
+        )
+        .finally(() => {
+          setLoadingProfile(false)
+          setAutoLoadProfileId(null)
+        }),
+    []
+  )
+
   const handleViewProfile = useCallback(async () => {
     if (!helperProfileId) return
     setLoadingProfile(true)
-    try {
-      const res = await api.get<HelperProfile>(`helper-profiles/${String(helperProfileId)}`)
-      setProfileData(res)
-      setViewingProfile(true)
-    } catch (error) {
-      console.error('Failed to load helper profile', error)
-      toast.error('common:errors.generic')
-    } finally {
-      setLoadingProfile(false)
-    }
-  }, [helperProfileId])
+    await loadProfile(helperProfileId)
+  }, [helperProfileId, loadProfile])
 
   // When opening, jump to a specific response if requested.
-  useEffect(() => {
-    if (!open) return
-    if (!initialResponseId) return
+  const jumpInputsChanged = useInputsChanged([open, initialResponseId])
+  if (jumpInputsChanged && open && initialResponseId) {
     const idx = responses.findIndex((r) => r.id === initialResponseId)
     if (idx >= 0) {
       setCurrentIndex(idx)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialResponseId])
+  }
 
-  // Optionally auto-open the helper profile view when the drawer opens.
+  // Optionally auto-open the helper profile view when the drawer opens. The loading
+  // state is set here, during render; the effect below only fetches.
+  if (
+    open &&
+    openProfileOnOpen &&
+    helperProfileId &&
+    !viewingProfile &&
+    !loadingProfile &&
+    !profileData
+  ) {
+    setLoadingProfile(true)
+    setAutoLoadProfileId(helperProfileId)
+  }
+
   useEffect(() => {
-    if (!open) return
-    if (!openProfileOnOpen) return
-    if (!currentResponse?.helper_profile_id) return
-    if (viewingProfile) return
-    if (loadingProfile) return
-    if (profileData) return
-    void handleViewProfile()
-  }, [
-    open,
-    openProfileOnOpen,
-    currentResponse?.helper_profile_id,
-    viewingProfile,
-    loadingProfile,
-    profileData,
-    handleViewProfile,
-  ])
+    if (autoLoadProfileId == null) return
+    void loadProfile(autoLoadProfileId)
+  }, [autoLoadProfileId, loadProfile])
 
   const goToPrevious = () => {
     setCurrentIndex((prev) => (prev > 0 ? prev - 1 : responses.length - 1))

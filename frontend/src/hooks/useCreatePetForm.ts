@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -265,6 +266,41 @@ export const buildPetPayload = (formData: CreatePetFormData): CreatePetPayload =
   return payload
 }
 
+type ExistingPet = NonNullable<ReturnType<typeof useProjectedPet>['pet']>
+
+const petToFormData = (pet: ExistingPet): CreatePetFormData => {
+  const formatDate = (dateStr: string | undefined | null): string => {
+    if (!dateStr) return ''
+    const iso: string = new Date(dateStr).toISOString()
+    const [ymd] = iso.split('T')
+    return ymd ?? ''
+  }
+  return {
+    name: pet.name,
+    sex: pet.sex ?? 'not_specified',
+    // oxlint-disable-next-line @typescript-eslint/no-deprecated
+    birthday: pet.birthday ? formatDate(pet.birthday) : '',
+    birthday_year: pet.birthday_year ? String(pet.birthday_year) : '',
+    birthday_month: pet.birthday_month ? String(pet.birthday_month) : '',
+    birthday_day: pet.birthday_day ? String(pet.birthday_day) : '',
+    birthday_precision: pet.birthday_precision ?? 'unknown',
+    country: pet.country,
+    state: pet.state ?? '',
+    city: cityName(pet.city) ?? '',
+    city_id: typeof pet.city === 'object' && pet.city ? pet.city.id : null,
+    city_selected: typeof pet.city === 'object' ? pet.city : null,
+    address: pet.address ?? '',
+    description: pet.description,
+    pet_type_id: pet.pet_type?.id ?? null,
+    categories: (pet.categories ?? []).map((cat) => ({
+      ...cat,
+      usage_count: cat.usage_count ?? 0,
+      created_at: cat.created_at ?? new Date().toISOString(),
+      updated_at: cat.updated_at ?? new Date().toISOString(),
+    })),
+  }
+}
+
 export const useCreatePetForm = (
   petId?: string,
   onAfterCreate?: (petId: number) => Promise<boolean>,
@@ -313,12 +349,10 @@ export const useCreatePetForm = (
 
   useDirtyFormState(isDirty)
 
-  // Set default pet type when pet types load
-  useEffect(() => {
-    if (!petTypesRaw || petTypesRaw.length === 0) return
-    // Only set default if no pet type is already selected (non-edit mode)
-    if (isEditMode) return
-
+  // Set default pet type when pet types load (non-edit mode). Done during render so the
+  // form never paints without it.
+  const petTypeInputsChanged = useInputsChanged([petTypesRaw, isEditMode])
+  if (petTypeInputsChanged && petTypesRaw && petTypesRaw.length > 0 && !isEditMode) {
     const prefs = getStoredPreferences()
     const savedTypeId = prefs?.pet_type_id
     const savedType = savedTypeId ? petTypes.find((t) => t.id === savedTypeId) : null
@@ -331,51 +365,18 @@ export const useCreatePetForm = (
         applyPristineFormData({ ...formData, pet_type_id: catType.id })
       }
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [petTypesRaw, isEditMode])
+  }
 
   // Load existing pet data in edit mode via React Query (with offline projections)
   const { pet: existingPet, isLoading: isLoadingPet } = useProjectedPet(numericPetId)
 
-  // Populate form data when existing pet loads
-  useEffect(() => {
-    if (!isEditMode || !existingPet) return
-    // The editor can open on cached data; a refetch landing after the user
-    // starts typing must not reset their edits to the server values.
-    if (isDirty) return
-    const pet = existingPet
-    const formatDate = (dateStr: string | undefined | null): string => {
-      if (!dateStr) return ''
-      const iso: string = new Date(dateStr).toISOString()
-      const [ymd] = iso.split('T')
-      return ymd ?? ''
-    }
-    applyPristineFormData({
-      name: pet.name,
-      sex: pet.sex ?? 'not_specified',
-      // oxlint-disable-next-line @typescript-eslint/no-deprecated
-      birthday: pet.birthday ? formatDate(pet.birthday) : '',
-      birthday_year: pet.birthday_year ? String(pet.birthday_year) : '',
-      birthday_month: pet.birthday_month ? String(pet.birthday_month) : '',
-      birthday_day: pet.birthday_day ? String(pet.birthday_day) : '',
-      birthday_precision: pet.birthday_precision ?? 'unknown',
-      country: pet.country,
-      state: pet.state ?? '',
-      city: cityName(pet.city) ?? '',
-      city_id: typeof pet.city === 'object' && pet.city ? pet.city.id : null,
-      city_selected: typeof pet.city === 'object' ? pet.city : null,
-      address: pet.address ?? '',
-      description: pet.description,
-      pet_type_id: pet.pet_type?.id ?? null,
-      categories: (pet.categories ?? []).map((cat) => ({
-        ...cat,
-        usage_count: cat.usage_count ?? 0,
-        created_at: cat.created_at ?? new Date().toISOString(),
-        updated_at: cat.updated_at ?? new Date().toISOString(),
-      })),
-    })
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditMode, existingPet])
+  // Populate form data when existing pet loads, during render so the empty form never paints
+  const existingPetChanged = useInputsChanged([isEditMode, existingPet])
+  // The editor can open on cached data; a refetch landing after the user
+  // starts typing must not reset their edits to the server values.
+  if (existingPetChanged && isEditMode && existingPet && !isDirty) {
+    applyPristineFormData(petToFormData(existingPet))
+  }
 
   const updateField = (field: keyof CreatePetFormData) => (valueOrEvent: unknown) => {
     let value: unknown

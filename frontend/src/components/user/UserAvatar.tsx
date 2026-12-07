@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
@@ -60,7 +61,13 @@ export function UserAvatar({ size = 'lg', showUploadControls = false }: UserAvat
     disabled: !showUploadControls || isUploading,
   })
 
-  // Preload avatar image to ensure it's available
+  // Preload avatar image to ensure it's available. Without one, fall back during render.
+  const hasAvatarUrl = Boolean(user?.avatar_url && user.avatar_url.trim() !== '')
+  const avatarUrlChanged = useInputsChanged([user?.avatar_url])
+  if (avatarUrlChanged && !hasAvatarUrl) {
+    setAvatarSrc(defaultAvatar)
+  }
+
   useEffect(() => {
     if (user?.avatar_url && user.avatar_url.trim() !== '') {
       const img = new Image()
@@ -72,8 +79,6 @@ export function UserAvatar({ size = 'lg', showUploadControls = false }: UserAvat
         setAvatarSrc(defaultAvatar)
       }
       img.src = avatarUrl
-    } else {
-      setAvatarSrc(defaultAvatar)
     }
   }, [user?.avatar_url])
 

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { FormField } from '@/components/ui/FormField'
 import { CheckboxField } from '@/components/ui/CheckboxField'
 import { Button } from '@/components/ui/button'
@@ -153,11 +154,12 @@ export const HelperProfileFormFields: React.FC<Props> = ({
     }
   }, [])
 
-  React.useEffect(() => {
+  const phoneInputsChanged = useInputsChanged([formData.phone_number, parsePhoneNumber])
+  if (phoneInputsChanged) {
     const parsed = parsePhoneNumber(formData.phone_number)
     setPhonePrefix(parsed.prefix)
     setPhoneDigits(parsed.digits)
-  }, [formData.phone_number, parsePhoneNumber])
+  }
 
   const syncPhoneNumber = React.useCallback(
     (nextPrefix: string, nextDigits: string) => {

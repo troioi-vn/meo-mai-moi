@@ -64,12 +64,12 @@ export function HealthRecordPhotoModal({
   const [carouselApi, setCarouselApi] = useState<CarouselApi>()
   const thumbRefs = useRef<(HTMLButtonElement | null)[]>([])
 
-  // Update selected index when initialIndex changes or modal opens
-  useEffect(() => {
-    if (open) {
-      setSelectedPhotoIndex(initialIndex)
-    }
-  }, [open, initialIndex])
+  // Jump to initialIndex whenever the modal opens or the requested index changes.
+  const [openedAt, setOpenedAt] = useState({ open, initialIndex })
+  if (openedAt.open !== open || openedAt.initialIndex !== initialIndex) {
+    setOpenedAt({ open, initialIndex })
+    if (open) setSelectedPhotoIndex(initialIndex)
+  }
 
   const handleDelete = async (photo: HealthRecordPhoto) => {
     if (!onDelete) return

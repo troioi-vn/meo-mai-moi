@@ -11,6 +11,7 @@ import { AuthContext } from '@/contexts/auth-context'
 import { getServiceWorkerRegistration } from '@/lib/web-push'
 import type { Channel } from 'laravel-echo'
 import { getEcho } from '@/lib/echo'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 
 interface NotificationContextValue {
   bellNotifications: AppNotification[]
@@ -81,6 +82,8 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   // will already display OS notifications. Suppress in-page native notifications to avoid doubles.
   useEffect(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
+      // Mirrors Notification.permission and the push subscription, which live outside React.
+      // oxlint-disable-next-line react/set-state-in-effect
       setSuppressNativeNotifications(false)
       return
     }
@@ -318,13 +321,16 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     user,
   ])
 
-  // Reset and refetch when the authenticated user changes
-  // This effect handles both initial load and user changes
-  useEffect(() => {
-    // Clear local state to avoid showing previous user's notifications
+  // Reset and refetch when the authenticated user changes, including the initial load.
+  // The state is cleared during render so the previous user's notifications never paint.
+  const viewerChanged = useInputsChanged([isAuthenticated, isVerified, userId])
+  if (viewerChanged) {
     setBellNotifications([])
     setUnreadBellCount(0)
     setUnreadMessageCount(0)
+  }
+
+  useEffect(() => {
     seenIdsRef.current.clear()
     if (isAuthenticated && userId && isVerified) {
       void refreshRef.current?.()

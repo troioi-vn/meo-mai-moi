@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -22,13 +23,14 @@ export default function ForgotPasswordPage() {
   const [initialEmail, setInitialEmail] = useState('')
 
   // Prefill email from URL parameter if available
-  useEffect(() => {
+  const searchParamsChanged = useInputsChanged([searchParams])
+  if (searchParamsChanged) {
     const emailParam = searchParams.get('email')
     if (emailParam) {
       setEmail(emailParam)
       setInitialEmail(emailParam)
     }
-  }, [searchParams])
+  }
 
   useDirtyFormState(!emailSent && email !== initialEmail)
 

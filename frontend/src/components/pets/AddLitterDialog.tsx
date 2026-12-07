@@ -140,18 +140,16 @@ export function AddLitterDialog({ open, onOpenChange, groupId }: AddLitterDialog
     setErrors({})
   }, [initialMemberCount])
 
-  React.useEffect(() => {
-    const nextCount = Math.min(maxMembers, Math.max(minMembers, memberCount))
-    if (nextCount === memberCount) return
-
-    setMemberCount(nextCount)
+  const clampedMemberCount = Math.min(maxMembers, Math.max(minMembers, memberCount))
+  if (clampedMemberCount !== memberCount) {
+    setMemberCount(clampedMemberCount)
     setMembers((prev) => {
-      if (prev.length < nextCount) {
-        return [...prev, ...createMembers(nextCount - prev.length)]
+      if (prev.length < clampedMemberCount) {
+        return [...prev, ...createMembers(clampedMemberCount - prev.length)]
       }
-      return prev.slice(0, nextCount)
+      return prev.slice(0, clampedMemberCount)
     })
-  }, [maxMembers, memberCount, minMembers])
+  }
 
   React.useEffect(() => {
     if (!open) {

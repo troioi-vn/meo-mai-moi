@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowDownCircle,
@@ -456,9 +456,7 @@ export function TransactionDialog({
     [categories, type]
   )
 
-  useEffect(() => {
-    if (accountId == null && activeAccounts[0]) setAccountId(activeAccounts[0].id)
-  }, [accountId, activeAccounts])
+  if (accountId == null && activeAccounts[0]) setAccountId(activeAccounts[0].id)
 
   const submit = async () => {
     if (accountId == null) return

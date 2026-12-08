@@ -8,11 +8,14 @@ use App\Models\Settings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 class GoogleAuthTest extends TestCase
@@ -267,6 +270,38 @@ class GoogleAuthTest extends TestCase
         $this->get('/auth/google/callback');
 
         $this->assertNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_callback_with_invalid_state_redirects_without_reporting(): void
+    {
+        Exceptions::fake();
+        $this->mockProviderThrowing(new InvalidStateException);
+
+        $this->get('/auth/google/callback')
+            ->assertRedirect('https://frontend.test/login?error=oauth_failed');
+
+        Exceptions::assertNothingReported();
+        $this->assertGuest();
+    }
+
+    public function test_callback_reports_other_provider_failures(): void
+    {
+        Exceptions::fake();
+        $this->mockProviderThrowing(new RuntimeException('token exchange failed'));
+
+        $this->get('/auth/google/callback')
+            ->assertRedirect('https://frontend.test/login?error=oauth_failed');
+
+        Exceptions::assertReported(RuntimeException::class);
+        $this->assertGuest();
+    }
+
+    private function mockProviderThrowing(\Throwable $exception): void
+    {
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('user')->andThrow($exception);
+
+        Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
     }
 
     private function mockGoogleUser(array $overrides = []): void

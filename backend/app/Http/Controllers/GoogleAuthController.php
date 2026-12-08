@@ -15,9 +15,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Contracts\User as GoogleUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
+use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as SocialiteUser;
 
 class GoogleAuthController extends Controller
@@ -51,6 +53,12 @@ class GoogleAuthController extends Controller
     {
         try {
             $googleUser = Socialite::driver('google')->user();
+        } catch (InvalidStateException) {
+            // Session expired or was lost between redirect and callback, or the
+            // callback was replayed. The user just has to start again.
+            Log::info('Google OAuth callback with stale or missing state');
+
+            return $this->redirectToFrontend('/login?error=oauth_failed');
         } catch (Exception $exception) {
             report($exception);
 

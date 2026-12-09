@@ -163,7 +163,7 @@ A feature or a substantial fix gets a branch in its own worktree:
 ./utils/worktree.sh --remove pet-notes        # after the merge; refuses while anything still runs there
 ```
 
-- **Done means the gate passes.** `.woodpecker/test.yml` runs Pint, phpstan, deptrac, the backend suite, `i18n:ci`, `vp check`, `vp test`, and the `@smoke` Playwright tests on every PR and every push to `dev` and `main`, and GitHub requires it before a merge. A feature branch with no PR runs nothing. Run the parts your change touches locally first. The full browser suite runs after the dev deploy (`docs/e2e-ci.md`).
+- **Done means the gate passes.** `.woodpecker/test.yml` runs Pint, phpstan, deptrac, the backend suite, `i18n:ci`, `vp check`, `vp test`, and the `@smoke` Playwright tests. PRs into `dev` that only add or modify frontend TypeScript files can run affected Vitest tests. Changes to shared setup or inputs, such as translations and the Laravel source for the generated API client, trigger the full suite. Release PRs and checks on `dev` and `main` require the full suite, with matching, previously tested release trees eligible for reuse. A feature branch with no PR runs nothing. Run the parts your change touches locally first. The full browser suite runs after the dev deploy (`docs/e2e-ci.md`).
 - **Worktrees share one local Docker stack.** `./utils/deploy.sh` in any of them replaces what `localhost:8000` serves, so deploy and run e2e from one worktree at a time. Backend suites can run side by side because `./utils/test-backend.sh` gives each checkout its own database; bare `php artisan test` in a worktree does not.
 
 ## Deployment And Ops

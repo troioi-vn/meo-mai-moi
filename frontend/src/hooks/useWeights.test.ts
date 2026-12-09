@@ -245,6 +245,27 @@ describe('useWeights', () => {
     })
   })
 
+  it('projects queued weights for the current pet when switching pets', async () => {
+    onlineManager.setOnline(false)
+    const { result, rerender } = renderHook(({ id }) => useWeights(id), {
+      wrapper,
+      initialProps: { id: petId },
+    })
+
+    const recordDate = new Date().toISOString().slice(0, 10)
+    await act(async () => {
+      await result.current.create({ weight_kg: 5.5, record_date: recordDate })
+    })
+    expect(result.current.pendingCreates).toHaveLength(1)
+
+    rerender({ id: petId + 1 })
+    expect(result.current.pendingCreates).toHaveLength(0)
+    expect(result.current.items.some((item) => item.record_date === recordDate)).toBe(false)
+
+    rerender({ id: petId })
+    expect(result.current.pendingCreates).toHaveLength(1)
+  })
+
   describe('offline update', () => {
     const existingItems: WeightHistory[] = [{ id: 1, weight_kg: 5.0, record_date: '2023-01-01' }]
 

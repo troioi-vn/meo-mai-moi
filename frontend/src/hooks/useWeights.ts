@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useInputsChanged } from '@/hooks/use-inputs-changed'
+import { useCallback, useMemo, useState } from 'react'
+import { isProjectableOperation, useOfflineOperations } from '@/hooks/use-offline-operations'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useGetPetsPetWeights,
@@ -20,14 +20,12 @@ import {
   isWeightUpdatePayload,
   listOperations,
   removeOperation,
-  subscribe,
   updateOperation,
   type OfflineOperation,
   type WeightCreatePayload,
   type WeightDeletePayload,
   type WeightUpdatePayload,
 } from '@/offline/operations'
-import type { OfflineOperationStatus } from '@/offline/operations/types'
 import {
   pendingWeightNumericId,
   pendingWeightToHistory,
@@ -40,12 +38,6 @@ import { generateQueueId } from '@/offline/queue-core'
 import { entityVersionFromRecord } from '@/offline/entity-version'
 
 const EMPTY_WEIGHT_HISTORY: WeightHistory[] = []
-const PROJECTABLE_OPERATION_STATUSES = new Set<OfflineOperationStatus>([
-  'pending',
-  'syncing',
-  'failed',
-  'conflicted',
-])
 
 export type { WeightCreatePayload, WeightDeletePayload, WeightUpdatePayload }
 
@@ -113,7 +105,7 @@ function isProjectableWeightCreateOperation(operation: OfflineOperation, petId: 
   return (
     operation.entityType === 'weight' &&
     operation.operation === 'create' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     String(operation.entityId) === String(petId)
   )
 }
@@ -122,7 +114,7 @@ function isProjectableWeightUpdateOperation(operation: OfflineOperation, petId: 
   return (
     operation.entityType === 'weight' &&
     operation.operation === 'update' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isWeightUpdatePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
@@ -132,28 +124,10 @@ function isProjectableWeightDeleteOperation(operation: OfflineOperation, petId: 
   return (
     operation.entityType === 'weight' &&
     operation.operation === 'delete' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isWeightDeletePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
-}
-
-async function loadPendingWeightCreates(petId: number): Promise<PendingWeightCreate[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableWeightCreateOperation(operation, petId))
-    .map((operation) => operationToPendingWeight(operation))
-    .filter((pending): pending is PendingWeightCreate => pending !== null)
-}
-
-async function loadPendingWeightUpdates(petId: number): Promise<PendingWeightUpdate[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableWeightUpdateOperation(operation, petId))
-    .map((operation) => operationToPendingWeightUpdate(operation))
-    .filter((pending): pending is PendingWeightUpdate => pending !== null)
 }
 
 function operationToPendingWeightDelete(operation: OfflineOperation): PendingWeightDelete | null {
@@ -164,23 +138,11 @@ function operationToPendingWeightDelete(operation: OfflineOperation): PendingWei
   return { weightId, status: operation.status }
 }
 
-async function loadPendingWeightDeletes(petId: number): Promise<PendingWeightDelete[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableWeightDeleteOperation(operation, petId))
-    .map((operation) => operationToPendingWeightDelete(operation))
-    .filter((pending): pending is PendingWeightDelete => pending !== null)
-}
-
 export const useWeights = (petId: number): UseWeightsResult => {
   const queryClient = useQueryClient()
   const { loadUser } = useAuth()
   const isOnline = useNetworkStatus()
   const [page, setPage] = useState(1)
-  const [pendingCreates, setPendingCreates] = useState<PendingWeightCreate[]>([])
-  const [pendingUpdates, setPendingUpdates] = useState<PendingWeightUpdate[]>([])
-  const [pendingDeletes, setPendingDeletes] = useState<PendingWeightDelete[]>([])
 
   const params = { page }
   const {
@@ -191,43 +153,24 @@ export const useWeights = (petId: number): UseWeightsResult => {
     query: { enabled: petId > 0 },
   })
 
-  // No pet: clear during render. Otherwise the effect follows the offline queue.
-  const petIdChanged = useInputsChanged([petId])
-  if (petIdChanged && petId <= 0) {
-    setPendingCreates([])
-    setPendingUpdates([])
-    setPendingDeletes([])
-  }
-
-  useEffect(() => {
-    if (petId <= 0) return
-
-    let cancelled = false
-
-    const refreshPendingOperations = async () => {
-      const [nextPendingCreates, nextPendingUpdates, nextPendingDeletes] = await Promise.all([
-        loadPendingWeightCreates(petId),
-        loadPendingWeightUpdates(petId),
-        loadPendingWeightDeletes(petId),
-      ])
-      if (!cancelled) {
-        setPendingCreates(nextPendingCreates)
-        setPendingUpdates(nextPendingUpdates)
-        setPendingDeletes(nextPendingDeletes)
-      }
-    }
-
-    void refreshPendingOperations()
-
-    const unsubscribe = subscribe(() => {
-      void refreshPendingOperations()
-    })
-
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [petId])
+  const operations = useOfflineOperations(petId > 0)
+  const { pendingCreates, pendingUpdates, pendingDeletes } = useMemo(
+    () => ({
+      pendingCreates: operations
+        .filter((operation) => isProjectableWeightCreateOperation(operation, petId))
+        .map(operationToPendingWeight)
+        .filter((pending) => pending !== null),
+      pendingUpdates: operations
+        .filter((operation) => isProjectableWeightUpdateOperation(operation, petId))
+        .map(operationToPendingWeightUpdate)
+        .filter((pending) => pending !== null),
+      pendingDeletes: operations
+        .filter((operation) => isProjectableWeightDeleteOperation(operation, petId))
+        .map(operationToPendingWeightDelete)
+        .filter((pending) => pending !== null),
+    }),
+    [operations, petId]
+  )
 
   const serverItems = useMemo(() => queryData?.data ?? EMPTY_WEIGHT_HISTORY, [queryData])
   const items = useMemo(

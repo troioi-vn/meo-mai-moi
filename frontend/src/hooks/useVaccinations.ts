@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
-import { useInputsChanged } from '@/hooks/use-inputs-changed'
+import { useState, useCallback, useMemo } from 'react'
+import { isProjectableOperation, useOfflineOperations } from '@/hooks/use-offline-operations'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useGetPetsPetVaccinations,
@@ -24,11 +24,9 @@ import {
   isVaccinationUpdatePayload,
   listOperations,
   removeOperation,
-  subscribe,
   updateOperation,
   type OfflineOperation,
 } from '@/offline/operations'
-import type { OfflineOperationStatus } from '@/offline/operations/types'
 import {
   pendingVaccinationNumericId,
   pendingVaccinationToRecord,
@@ -43,12 +41,6 @@ import type { FinanceExpenseInput } from '@/components/finance/FinanceExpenseFie
 import i18n from '@/i18n'
 
 const EMPTY_VACCINATION_RECORDS: VaccinationRecord[] = []
-const PROJECTABLE_OPERATION_STATUSES = new Set<OfflineOperationStatus>([
-  'pending',
-  'syncing',
-  'failed',
-  'conflicted',
-])
 
 export const VACCINATION_ONLINE_ONLY_ERROR = 'This action requires an internet connection'
 
@@ -150,7 +142,7 @@ function isProjectableVaccinationCreateOperation(
   return (
     operation.entityType === 'vaccination' &&
     operation.operation === 'create' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isVaccinationCreatePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
@@ -163,7 +155,7 @@ function isProjectableVaccinationUpdateOperation(
   return (
     operation.entityType === 'vaccination' &&
     operation.operation === 'update' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isVaccinationUpdatePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
@@ -176,37 +168,10 @@ function isProjectableVaccinationDeleteOperation(
   return (
     operation.entityType === 'vaccination' &&
     operation.operation === 'delete' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isVaccinationDeletePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
-}
-
-async function loadPendingVaccinationCreates(petId: number): Promise<PendingVaccinationCreate[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableVaccinationCreateOperation(operation, petId))
-    .map((operation) => operationToPendingVaccination(operation))
-    .filter((pending): pending is PendingVaccinationCreate => pending !== null)
-}
-
-async function loadPendingVaccinationUpdates(petId: number): Promise<PendingVaccinationUpdate[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableVaccinationUpdateOperation(operation, petId))
-    .map((operation) => operationToPendingVaccinationUpdate(operation))
-    .filter((pending): pending is PendingVaccinationUpdate => pending !== null)
-}
-
-async function loadPendingVaccinationDeletes(petId: number): Promise<PendingVaccinationDelete[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableVaccinationDeleteOperation(operation, petId))
-    .map((operation) => operationToPendingVaccinationDelete(operation))
-    .filter((pending): pending is PendingVaccinationDelete => pending !== null)
 }
 
 export const useVaccinations = (
@@ -216,9 +181,6 @@ export const useVaccinations = (
   const queryClient = useQueryClient()
   const isOnline = useNetworkStatus()
   const [status, setStatus] = useState<VaccinationStatus>(initialStatus)
-  const [pendingCreates, setPendingCreates] = useState<PendingVaccinationCreate[]>([])
-  const [pendingUpdates, setPendingUpdates] = useState<PendingVaccinationUpdate[]>([])
-  const [pendingDeletes, setPendingDeletes] = useState<PendingVaccinationDelete[]>([])
 
   const params = { page: 1, status }
   const {
@@ -229,43 +191,24 @@ export const useVaccinations = (
     query: { enabled: petId > 0 },
   })
 
-  // No pet: clear during render. Otherwise the effect follows the offline queue.
-  const petIdChanged = useInputsChanged([petId])
-  if (petIdChanged && petId <= 0) {
-    setPendingCreates([])
-    setPendingUpdates([])
-    setPendingDeletes([])
-  }
-
-  useEffect(() => {
-    if (petId <= 0) return
-
-    let cancelled = false
-
-    const refreshPendingOperations = async () => {
-      const [nextPendingCreates, nextPendingUpdates, nextPendingDeletes] = await Promise.all([
-        loadPendingVaccinationCreates(petId),
-        loadPendingVaccinationUpdates(petId),
-        loadPendingVaccinationDeletes(petId),
-      ])
-      if (!cancelled) {
-        setPendingCreates(nextPendingCreates)
-        setPendingUpdates(nextPendingUpdates)
-        setPendingDeletes(nextPendingDeletes)
-      }
-    }
-
-    void refreshPendingOperations()
-
-    const unsubscribe = subscribe(() => {
-      void refreshPendingOperations()
-    })
-
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [petId])
+  const operations = useOfflineOperations(petId > 0)
+  const { pendingCreates, pendingUpdates, pendingDeletes } = useMemo(
+    () => ({
+      pendingCreates: operations
+        .filter((operation) => isProjectableVaccinationCreateOperation(operation, petId))
+        .map(operationToPendingVaccination)
+        .filter((pending) => pending !== null),
+      pendingUpdates: operations
+        .filter((operation) => isProjectableVaccinationUpdateOperation(operation, petId))
+        .map(operationToPendingVaccinationUpdate)
+        .filter((pending) => pending !== null),
+      pendingDeletes: operations
+        .filter((operation) => isProjectableVaccinationDeleteOperation(operation, petId))
+        .map(operationToPendingVaccinationDelete)
+        .filter((pending) => pending !== null),
+    }),
+    [operations, petId]
+  )
 
   const serverItems = useMemo(() => queryData?.data ?? EMPTY_VACCINATION_RECORDS, [queryData])
   const items = useMemo(() => {

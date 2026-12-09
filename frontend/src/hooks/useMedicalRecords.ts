@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useInputsChanged } from '@/hooks/use-inputs-changed'
+import { useCallback, useMemo, useState } from 'react'
+import { isProjectableOperation, useOfflineOperations } from '@/hooks/use-offline-operations'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useGetPetsPetMedicalRecords,
@@ -20,12 +20,10 @@ import {
   isMedicalRecordUpdatePayload,
   isPendingMedicalRecordUpdateOperation,
   listOperations,
-  subscribe,
   removeOperation,
   updateOperation,
   type OfflineOperation,
 } from '@/offline/operations'
-import type { OfflineOperationStatus } from '@/offline/operations/types'
 import {
   pendingMedicalRecordNumericId,
   pendingMedicalRecordToRecord,
@@ -42,12 +40,6 @@ import i18n from '@/i18n'
 import { isOfflineWriteNetworkError, markOfflineForWriteReplay } from '@/lib/offline-mutations'
 
 const EMPTY_MEDICAL_RECORDS: MedicalRecord[] = []
-const PROJECTABLE_OPERATION_STATUSES = new Set<OfflineOperationStatus>([
-  'pending',
-  'syncing',
-  'failed',
-  'conflicted',
-])
 
 export type PendingMedicalRecordCreate = ProjectedMedicalRecordCreate
 export type PendingMedicalRecordUpdate = ProjectedMedicalRecordUpdate & {
@@ -112,7 +104,7 @@ function isProjectableMedicalRecordCreateOperation(
   return (
     operation.entityType === 'medical_record' &&
     operation.operation === 'create' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isMedicalRecordCreatePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
@@ -125,7 +117,7 @@ function isProjectableMedicalRecordUpdateOperation(
   return (
     operation.entityType === 'medical_record' &&
     operation.operation === 'update' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isMedicalRecordUpdatePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
@@ -138,21 +130,10 @@ function isProjectableMedicalRecordDeleteOperation(
   return (
     operation.entityType === 'medical_record' &&
     operation.operation === 'delete' &&
-    PROJECTABLE_OPERATION_STATUSES.has(operation.status) &&
+    isProjectableOperation(operation) &&
     isMedicalRecordDeletePayload(operation.payload) &&
     String(operation.payload.petId) === String(petId)
   )
-}
-
-async function loadPendingMedicalRecordCreates(
-  petId: number
-): Promise<PendingMedicalRecordCreate[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableMedicalRecordCreateOperation(operation, petId))
-    .map((operation) => operationToPendingMedicalRecord(operation))
-    .filter((pending): pending is PendingMedicalRecordCreate => pending !== null)
 }
 
 function operationToPendingMedicalRecordUpdate(
@@ -170,17 +151,6 @@ function operationToPendingMedicalRecordUpdate(
   }
 }
 
-async function loadPendingMedicalRecordUpdates(
-  petId: number
-): Promise<PendingMedicalRecordUpdate[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableMedicalRecordUpdateOperation(operation, petId))
-    .map((operation) => operationToPendingMedicalRecordUpdate(operation))
-    .filter((pending): pending is PendingMedicalRecordUpdate => pending !== null)
-}
-
 function operationToPendingMedicalRecordDelete(
   operation: OfflineOperation
 ): PendingMedicalRecordDelete | null {
@@ -189,17 +159,6 @@ function operationToPendingMedicalRecordDelete(
   const { petId: _petId, recordId } = operation.payload
 
   return { recordId, status: operation.status }
-}
-
-async function loadPendingMedicalRecordDeletes(
-  petId: number
-): Promise<PendingMedicalRecordDelete[]> {
-  const operations = await listOperations()
-
-  return operations
-    .filter((operation) => isProjectableMedicalRecordDeleteOperation(operation, petId))
-    .map((operation) => operationToPendingMedicalRecordDelete(operation))
-    .filter((pending): pending is PendingMedicalRecordDelete => pending !== null)
 }
 
 async function findPendingMedicalRecordLocalId(
@@ -266,9 +225,6 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
   const isOnline = useNetworkStatus()
   const [page, setPage] = useState(1)
   const [recordTypeFilter, setRecordTypeFilter] = useState<string | undefined>(undefined)
-  const [pendingCreates, setPendingCreates] = useState<PendingMedicalRecordCreate[]>([])
-  const [pendingUpdates, setPendingUpdates] = useState<PendingMedicalRecordUpdate[]>([])
-  const [pendingDeletes, setPendingDeletes] = useState<PendingMedicalRecordDelete[]>([])
 
   const params = { page, record_type: recordTypeFilter }
   const {
@@ -279,43 +235,24 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
     query: { enabled: petId > 0 },
   })
 
-  // No pet: clear during render. Otherwise the effect follows the offline queue.
-  const petIdChanged = useInputsChanged([petId])
-  if (petIdChanged && petId <= 0) {
-    setPendingCreates([])
-    setPendingUpdates([])
-    setPendingDeletes([])
-  }
-
-  useEffect(() => {
-    if (petId <= 0) return
-
-    let cancelled = false
-
-    const refreshPendingOperations = async () => {
-      const [nextPendingCreates, nextPendingUpdates, nextPendingDeletes] = await Promise.all([
-        loadPendingMedicalRecordCreates(petId),
-        loadPendingMedicalRecordUpdates(petId),
-        loadPendingMedicalRecordDeletes(petId),
-      ])
-      if (!cancelled) {
-        setPendingCreates(nextPendingCreates)
-        setPendingUpdates(nextPendingUpdates)
-        setPendingDeletes(nextPendingDeletes)
-      }
-    }
-
-    void refreshPendingOperations()
-
-    const unsubscribe = subscribe(() => {
-      void refreshPendingOperations()
-    })
-
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [petId])
+  const operations = useOfflineOperations(petId > 0)
+  const { pendingCreates, pendingUpdates, pendingDeletes } = useMemo(
+    () => ({
+      pendingCreates: operations
+        .filter((operation) => isProjectableMedicalRecordCreateOperation(operation, petId))
+        .map(operationToPendingMedicalRecord)
+        .filter((pending) => pending !== null),
+      pendingUpdates: operations
+        .filter((operation) => isProjectableMedicalRecordUpdateOperation(operation, petId))
+        .map(operationToPendingMedicalRecordUpdate)
+        .filter((pending) => pending !== null),
+      pendingDeletes: operations
+        .filter((operation) => isProjectableMedicalRecordDeleteOperation(operation, petId))
+        .map(operationToPendingMedicalRecordDelete)
+        .filter((pending) => pending !== null),
+    }),
+    [operations, petId]
+  )
 
   const serverItems = useMemo(() => queryData?.data ?? EMPTY_MEDICAL_RECORDS, [queryData])
   const pendingCreateIds = useMemo(

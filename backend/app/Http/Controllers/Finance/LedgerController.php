@@ -211,36 +211,30 @@ class LedgerController extends Controller
         }
     }
 
-    public function pets(Request $request, Ledger $ledger): JsonResponse
+    public function pets(Request $request, Ledger $ledger, LedgerPetService $service): JsonResponse
     {
         $viewer = $this->user($request);
         if (! $viewer->can('view', $ledger)) {
             return $this->sendError(__('messages.forbidden'), 403);
         }
         $assignments = $ledger->activePetAssignments()->with('pet.media')->get()->groupBy('pet_id');
-        $allocations = DB::table('ledger_transaction_pets')
-            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
-            ->where('ledger_transactions.ledger_id', $ledger->id)
-            ->whereNull('ledger_transactions.deleted_at')
-            ->select(['ledger_transaction_pets.pet_id', 'ledger_transactions.type', 'ledger_transactions.amount_minor'])
-            ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY ledger_transaction_pets.pet_id) AS pet_position');
-        $totals = DB::query()->fromSub($allocations, 'pet_allocations')
-            ->whereIn('pet_id', $assignments->keys())
-            ->groupBy('pet_id')
-            ->selectRaw('pet_id')
-            ->selectRaw("COALESCE(SUM((amount_minor / pet_count) + CASE WHEN pet_position <= (amount_minor % pet_count) THEN 1 ELSE 0 END) FILTER (WHERE type = 'income'), 0) AS income_minor")
-            ->selectRaw("COALESCE(SUM((amount_minor / pet_count) + CASE WHEN pet_position <= (amount_minor % pet_count) THEN 1 ELSE 0 END) FILTER (WHERE type = 'expense'), 0) AS expense_minor")
-            ->get()
-            ->keyBy('pet_id');
+        $totals = $service->allocatedTotalsByPet($ledger, $assignments->keys()->all());
 
         return $this->sendSuccess($assignments->map(function ($rows, $petId) use ($viewer, $totals) {
             $pet = $rows->first()?->pet;
-            $petTotals = $totals->get($petId);
-            $income = (int) data_get($petTotals, 'income_minor', 0);
-            $expense = (int) data_get($petTotals, 'expense_minor', 0);
+            $income = $totals[$petId]['income_minor'] ?? 0;
+            $expense = $totals[$petId]['expense_minor'] ?? 0;
 
-            return ['id' => $pet?->id, 'name' => $pet?->name, 'photo_url' => $pet?->photo_url, 'can_view_profile' => $pet !== null && $viewer->can('view', $pet), 'sources' => $rows->pluck('source')->map(fn ($s) => $s->value)->unique()->values(), 'income_minor' => $income, 'expense_minor' => $expense, 'net_activity_minor' => $income - $expense];
+            return [
+                'id' => $pet?->id,
+                'name' => $pet?->name,
+                'photo_url' => $pet?->photo_url,
+                'can_view_profile' => $pet !== null && $viewer->can('view', $pet),
+                'sources' => $rows->pluck('source')->map(fn ($s) => $s->value)->unique()->values(),
+                'income_minor' => $income,
+                'expense_minor' => $expense,
+                'net_activity_minor' => $income - $expense,
+            ];
         })->values());
     }
 

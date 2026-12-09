@@ -15,6 +15,47 @@ use Illuminate\Support\Facades\DB;
 
 class LedgerPetService
 {
+    /**
+     * @param  list<int>  $petIds
+     * @return array<int, array{income_minor: int, expense_minor: int}>
+     */
+    public function allocatedTotalsByPet(Ledger $ledger, array $petIds): array
+    {
+        if ($petIds === []) {
+            return [];
+        }
+
+        // Ending an assignment leaves its transaction links intact. Count and rank
+        // all linked pets before filtering so the remaining pets keep their shares.
+        $transactionPets = DB::table('ledger_transaction_pets')
+            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
+            ->where('ledger_transactions.ledger_id', $ledger->id)
+            ->whereNull('ledger_transactions.deleted_at')
+            ->select(['ledger_transaction_pets.pet_id', 'ledger_transactions.type', 'ledger_transactions.amount_minor'])
+            ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY ledger_transaction_pets.pet_id) AS pet_position');
+
+        // Split in minor units and distribute the remainder in ascending pet ID order.
+        $allocations = DB::query()->fromSub($transactionPets, 'transaction_pets')
+            ->whereIn('pet_id', $petIds)
+            ->select(['pet_id', 'type'])
+            ->selectRaw('amount_minor / pet_count + CASE WHEN pet_position <= amount_minor % pet_count THEN 1 ELSE 0 END AS allocated_minor');
+
+        return DB::query()->fromSub($allocations, 'pet_allocations')
+            ->groupBy('pet_id')
+            ->select('pet_id')
+            ->selectRaw("COALESCE(SUM(allocated_minor) FILTER (WHERE type = 'income'), 0) AS income_minor")
+            ->selectRaw("COALESCE(SUM(allocated_minor) FILTER (WHERE type = 'expense'), 0) AS expense_minor")
+            ->get()
+            ->mapWithKeys(static fn ($row): array => [
+                (int) $row->pet_id => [
+                    'income_minor' => (int) $row->income_minor,
+                    'expense_minor' => (int) $row->expense_minor,
+                ],
+            ])
+            ->all();
+    }
+
     public function addManual(Ledger $ledger, Pet $pet, User $actor): void
     {
         if (! $actor->can('view', $pet)) {

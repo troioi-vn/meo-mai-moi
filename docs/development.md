@@ -246,8 +246,9 @@ vp run test:coverage
 ```
 
 In Woodpecker, look for `Frontend CI metrics` in the frontend step log. The
-JSON line records whether the selector ran the full or affected suite, how many
-test files Vitest selected, and how long the Vitest process ran. Use Woodpecker's
+JSON line records the full or affected mode, elapsed time, and exit status of
+the test command. When Vitest reaches its reporting hook, the line also gives
+the number of files selected and summed environment and setup times. Use Woodpecker's
 workflow duration for the full check and add queue time to measure PR feedback.
 The queue time is for the pipeline as a whole and is reported only when
 Woodpecker supplies both timestamps. Environment and setup times are summed

@@ -1,15 +1,5 @@
+import { writeFileSync } from 'node:fs'
 import type { Reporter, TestModule, TestRunEndReason, TestSpecification } from 'vitest/node'
-
-function pipelineQueueSeconds() {
-  const created = Number(process.env.CI_PIPELINE_CREATED)
-  const started = Number(process.env.CI_PIPELINE_STARTED)
-  return Number.isSafeInteger(created) &&
-    Number.isSafeInteger(started) &&
-    created > 0 &&
-    started >= created
-    ? started - created
-    : null
-}
 
 export default class FrontendCiReporter implements Reporter {
   private selectedFiles = 0
@@ -19,6 +9,9 @@ export default class FrontendCiReporter implements Reporter {
   }
 
   onTestRunEnd(modules: readonly TestModule[], _errors: unknown, result: TestRunEndReason) {
+    const report = process.env.CI_FRONTEND_TEST_REPORT
+    if (!report) return
+
     let environmentMs = 0
     let setupMs = 0
     for (const module of modules) {
@@ -27,17 +20,14 @@ export default class FrontendCiReporter implements Reporter {
       setupMs += diagnostic.setupDuration
     }
 
-    console.log(
-      'Frontend CI metrics ' +
-        JSON.stringify({
-          mode: process.env.CI_FRONTEND_TEST_MODE,
-          result,
-          selectedFiles: this.selectedFiles,
-          pipelineQueueSeconds: pipelineQueueSeconds(),
-          vitestSeconds: Math.round(process.uptime() * 1000) / 1000,
-          environmentWorkerMs: Math.round(environmentMs),
-          setupWorkerMs: Math.round(setupMs),
-        })
+    writeFileSync(
+      report,
+      JSON.stringify({
+        result,
+        selectedFiles: this.selectedFiles,
+        environmentWorkerMs: Math.round(environmentMs),
+        setupWorkerMs: Math.round(setupMs),
+      })
     )
   }
 }

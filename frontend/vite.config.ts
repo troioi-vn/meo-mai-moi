@@ -657,7 +657,7 @@ export default defineConfig({
           summary: false,
         },
       ],
-      ...(process.env.CI_FRONTEND_TEST_MODE ? ['./src/testing/ci-reporter.ts'] : []),
+      ...(process.env.CI_FRONTEND_TEST_REPORT ? ['./src/testing/ci-reporter.ts'] : []),
     ],
     silent: false,
     // Reduce DOM output in test failures

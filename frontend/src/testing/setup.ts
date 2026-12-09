@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeAll, afterAll, vi, beforeEach } from 'vite-plus/test'
 import { cleanup, configure } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
-import { server } from './mocks/server'
+import { resetMockServer, server } from './mocks/server'
 import { testQueryClient } from './query-client'
 import i18n from '../i18n' // Initialize i18n for tests
 
@@ -255,8 +255,8 @@ afterAll(() => {
   server.close()
 })
 afterEach(() => {
-  server.resetHandlers()
   cleanup()
   void testQueryClient.cancelQueries()
   testQueryClient.clear()
+  resetMockServer()
 })

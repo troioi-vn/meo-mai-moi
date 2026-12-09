@@ -3,16 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import { renderWithRouter } from '@/testing'
 import MyPetsPage from './MyPetsPage'
 import type { Pet, PetType } from '@/types/pet'
+import type { PetSectionsResponse } from '@/offline/projections/pets'
 
 // Mutable state for the hook mock
-let mockSectionsData:
-  | {
-      owned: Pet[]
-      fostering_active: Pet[]
-      shared: Pet[]
-      fostering_past: Pet[]
-    }
-  | undefined = undefined
+let mockSectionsData: PetSectionsResponse | undefined
 let mockSectionsLoading = true
 let mockSectionsError: Error | null = null
 let mockIsOnline = true
@@ -224,12 +218,7 @@ const getCreatePetButton = (): HTMLButtonElement => {
 
 describe('MyPetsPage', () => {
   /** Helper to set mock data for a "loaded" state */
-  const setMockSections = (sections: {
-    owned: Pet[]
-    fostering_active: Pet[]
-    shared: Pet[]
-    fostering_past: Pet[]
-  }) => {
+  const setMockSections = (sections: PetSectionsResponse) => {
     mockSectionsData = sections
     mockSectionsLoading = false
     mockSectionsError = null
@@ -300,6 +289,39 @@ describe('MyPetsPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('group-context-selector')).toHaveTextContent('All pets')
     })
+  })
+
+  it('keeps group history visible without an empty result when filters hide current pets', async () => {
+    mockGroups = [
+      {
+        id: 7,
+        name: 'Catarchy Rescue',
+        viewer_role: 'admin',
+        member_count: 2,
+        pet_count: 1,
+      },
+    ]
+    localStorage.setItem('my-pets-group-context', '7')
+    setMockSections({
+      owned: [createMockPet(1, 'Current Cat')],
+      fostering_active: [],
+      shared: [],
+      fostering_past: [],
+      group_past: [createMockPet(2, 'Rehomed Dog', 'active', mockDogType)],
+    })
+
+    renderAuthenticatedPage()
+
+    expect(await screen.findByRole('heading', { name: 'Current Cat' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rehomed by this group' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Foster' }))
+
+    expect(screen.queryByRole('heading', { name: 'Current Cat' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rehomed Dog' })).toBeInTheDocument()
+    expect(screen.queryByText('No pets match your filter.')).not.toBeInTheDocument()
   })
 
   it('falls back to All pets and disables group switching when offline', async () => {

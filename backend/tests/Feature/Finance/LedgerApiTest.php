@@ -224,6 +224,38 @@ class LedgerApiTest extends TestCase
         $this->assertSame(501, $pets->sum('expense_minor'));
     }
 
+    public function test_removing_a_pet_does_not_redistribute_transaction_totals(): void
+    {
+        $catTypeId = PetType::query()->where('slug', 'cat')->value('id');
+        $firstPet = $this->createPetWithOwner($this->user, ['pet_type_id' => $catTypeId]);
+        $secondPet = $this->createPetWithOwner($this->user, ['pet_type_id' => $catTypeId]);
+        $ledgerId = $this->actingAs($this->user)
+            ->postJson('/api/ledgers', ['title' => 'Shared care', 'currency_code' => 'USD'])
+            ->assertCreated()->json('data.id');
+        $ledgerUrl = "/api/ledgers/{$ledgerId}";
+        $accountId = $this->getJson("{$ledgerUrl}/accounts")->assertOk()->json('data.0.id');
+        foreach ([$firstPet, $secondPet] as $pet) {
+            $this->postJson("{$ledgerUrl}/pets/{$pet->id}")->assertCreated();
+        }
+        $this->postJson("{$ledgerUrl}/transactions", [
+            'type' => 'income',
+            'amount' => '5.01',
+            'occurred_on' => now()->toDateString(),
+            'account_id' => $accountId,
+            'pet_ids' => [$firstPet->id, $secondPet->id],
+        ])->assertCreated();
+
+        $this->deleteJson("{$ledgerUrl}/pets/{$firstPet->id}")->assertNoContent();
+
+        $this->getJson("{$ledgerUrl}/pets")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $secondPet->id)
+            ->assertJsonPath('data.0.income_minor', 250)
+            ->assertJsonPath('data.0.expense_minor', 0)
+            ->assertJsonPath('data.0.net_activity_minor', 250);
+    }
+
     public function test_receipts_are_single_file_private_and_uploader_attributed(): void
     {
         Storage::fake('private');

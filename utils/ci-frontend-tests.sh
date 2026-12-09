@@ -17,8 +17,8 @@ if [ "${CI_PIPELINE_EVENT:-}" = pull_request ] &&
     '
 then
     echo "Running affected frontend tests since $base."
-    exec ./node_modules/.bin/vp test run --changed "$base"
+    CI_FRONTEND_TEST_MODE=affected exec ./node_modules/.bin/vp test run --changed "$base"
 fi
 
 echo "Running the full frontend test suite."
-exec ./node_modules/.bin/vp test run
+CI_FRONTEND_TEST_MODE=full exec ./node_modules/.bin/vp test run

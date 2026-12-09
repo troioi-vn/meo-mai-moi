@@ -245,6 +245,19 @@ vp test run src/pages/messages/MessagesPage.test.tsx
 vp run test:coverage
 ```
 
+In Woodpecker, look for `Frontend CI metrics` in the frontend step log. The
+JSON line records the full or affected mode, elapsed time, and exit status of
+the test command. When Vitest reaches its reporting hook, the line also gives
+the number of files selected and summed environment and setup times. Use Woodpecker's
+workflow duration for the full check and add queue time to measure PR feedback.
+The queue time is for the pipeline as a whole and is reported only when
+Woodpecker supplies both timestamps. Environment and setup times are summed
+across workers, so they can exceed elapsed time.
+
+To profile the full suite locally with the CI worker limit and the same log
+summary, run `CI=true sh ../utils/ci-frontend-tests.sh` from `frontend/`.
+Pure tests named `*.node.test.ts` run without jsdom or the shared browser setup.
+
 ### End-to-End (Playwright)
 
 Playwright E2E tests live under `frontend/e2e/`.

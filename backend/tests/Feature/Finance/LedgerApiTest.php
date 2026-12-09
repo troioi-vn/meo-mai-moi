@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\CurrencySeeder;
 use Database\Seeders\PetTypeSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
@@ -212,16 +213,44 @@ class LedgerApiTest extends TestCase
         $accountId = $this->getJson("/api/ledgers/{$ledger['id']}/accounts")->json('data.0.id');
         $this->postJson("/api/ledgers/{$ledger['id']}/pets/{$firstPet->id}")->assertCreated();
         $this->postJson("/api/ledgers/{$ledger['id']}/pets/{$secondPet->id}")->assertCreated();
-        $this->postJson("/api/ledgers/{$ledger['id']}/transactions", [
-            'type' => 'expense', 'amount' => '5.01', 'occurred_on' => '2026-07-15',
+        $transactionId = $this->postJson("/api/ledgers/{$ledger['id']}/transactions", [
+            'type' => 'expense', 'amount' => '5.01', 'occurred_on' => now()->toDateString(),
             'account_id' => $accountId, 'pet_ids' => [$firstPet->id, $secondPet->id],
-        ])->assertCreated();
+        ])->assertCreated()->json('data.id');
 
         $pets = collect($this->getJson("/api/ledgers/{$ledger['id']}/pets")->assertOk()->json('data'))->keyBy('id');
 
         $this->assertSame(251, $pets->get($firstPet->id)['expense_minor']);
         $this->assertSame(250, $pets->get($secondPet->id)['expense_minor']);
         $this->assertSame(501, $pets->sum('expense_minor'));
+
+        $this->postJson("/api/ledgers/{$ledger['id']}/transactions", [
+            'type' => 'expense', 'amount' => '8.00', 'occurred_on' => now()->startOfMonth()->subDay()->toDateString(),
+            'account_id' => $accountId, 'pet_ids' => [$firstPet->id],
+        ])->assertCreated();
+
+        $dashboard = $this->getJson("/api/ledgers/{$ledger['id']}/dashboard")
+            ->assertOk()
+            ->assertJsonPath('data.current_month.expense', 501)
+            ->json('data.spending_by_pet');
+        $this->assertEqualsCanonicalizing([
+            ['id' => $firstPet->id, 'name' => 'Miso', 'total' => 251],
+            ['id' => $secondPet->id, 'name' => 'Nori', 'total' => 250],
+        ], $dashboard);
+
+        // The foreign key preserves the snapshot and clears the ID when a pet is hard deleted.
+        DB::table('ledger_transaction_pets')
+            ->where('ledger_transaction_id', $transactionId)
+            ->where('pet_id', $firstPet->id)
+            ->update(['pet_id' => null]);
+
+        $dashboard = $this->getJson("/api/ledgers/{$ledger['id']}/dashboard")
+            ->assertOk()
+            ->json('data.spending_by_pet');
+        $this->assertEqualsCanonicalizing([
+            ['id' => $secondPet->id, 'name' => 'Nori', 'total' => 251],
+            ['id' => null, 'name' => 'Miso', 'total' => 250],
+        ], $dashboard);
     }
 
     public function test_removing_a_pet_does_not_redistribute_transaction_totals(): void

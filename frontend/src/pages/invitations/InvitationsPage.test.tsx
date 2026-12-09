@@ -183,6 +183,55 @@ describe('InvitationsPage', () => {
     })
   })
 
+  it('keeps a newly generated invitation when an older refresh finishes', async () => {
+    const intervals = vi.spyOn(window, 'setInterval')
+    const getInvitations = vi.spyOn(inviteSystemApi, 'getInvitations')
+    let releaseRefresh!: (invitations: typeof mockInvitations) => void
+    const staleRefresh = new Promise<typeof mockInvitations>((resolve) => {
+      releaseRefresh = resolve
+    })
+    getInvitations.mockResolvedValueOnce(mockInvitations).mockReturnValueOnce(staleRefresh)
+
+    server.use(
+      http.post('http://localhost:3000/api/invitations', () =>
+        HttpResponse.json(
+          { success: true, data: { id: 4, code: 'newpending', status: 'pending' } },
+          { status: 201 }
+        )
+      )
+    )
+
+    try {
+      renderInvitationsPage()
+      const user = userEvent.setup()
+      await screen.findByText(/abc123xy/)
+
+      const refresh = intervals.mock.calls.filter(([, delay]) => delay === 30_000).at(-1)?.[0]
+      if (typeof refresh !== 'function') throw new Error('Invitation polling did not start')
+
+      act(() => {
+        refresh()
+      })
+      await waitFor(() => {
+        expect(getInvitations).toHaveBeenCalledTimes(2)
+      })
+
+      await user.click(screen.getByRole('button', { name: /generate invitation/i }))
+      expect(await screen.findByText(/newpendi/)).toBeInTheDocument()
+
+      await act(async () => {
+        releaseRefresh(mockInvitations)
+        await staleRefresh
+      })
+
+      expect(screen.getByText(/newpendi/)).toBeInTheDocument()
+    } finally {
+      releaseRefresh(mockInvitations)
+      intervals.mockRestore()
+      getInvitations.mockRestore()
+    }
+  })
+
   it('handles invitation generation rate limit', async () => {
     server.use(
       http.post('http://localhost:3000/api/invitations', () => {

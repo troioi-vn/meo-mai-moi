@@ -144,7 +144,7 @@ class MyPetsSectionsService
         /** @var Collection<int, Pet> $pets */
         $pets = $petIds === [] ? collect() : Pet::query()
             ->whereIn('id', $petIds)
-            ->with(['petType', 'litter:id,name'])
+            ->with(['petType', 'litter:id,name', 'media'])
             ->withCardHealthSummary()
             ->get()
             ->keyBy('id');

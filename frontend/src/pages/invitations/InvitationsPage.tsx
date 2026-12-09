@@ -1,14 +1,16 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/hooks/use-auth'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/lib/i18n-toast'
 import {
-  getInvitations as getUserInvitations,
+  getInvitations,
   postInvitations as generateInvitation,
   deleteInvitationsId as revokeInvitation,
-  getInvitationsStats as getInvitationStats,
+  getInvitationsStats,
 } from '@/api/generated/invitations/invitations'
 import type {
   GetInvitations200Item as Invitation,
@@ -34,86 +36,99 @@ const InvitationQRCode = lazy(() => import('@/components/invitations/InvitationQ
 
 const REFRESH_INTERVAL_MS = 30_000
 
+interface InvitationOverview {
+  invitations: Invitation[]
+  stats: InvitationStats
+}
+
 export default function InvitationsPage() {
   const { t } = useTranslation('common')
-  const [invitations, setInvitations] = useState<Invitation[]>([])
-  const [stats, setStats] = useState<InvitationStats | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const isRefreshingRef = useRef(false)
-  const showRevoked = (stats?.revoked ?? 0) > 0
-
-  const loadData = useCallback(
-    async (params?: { showLoading?: boolean }) => {
-      const { showLoading = true } = params ?? {}
-      if (isRefreshingRef.current) {
-        return
-      }
-
-      if (showLoading) {
-        setIsLoading(true)
-        setError(null)
-      }
-
-      isRefreshingRef.current = true
-
-      try {
-        const [invitationsData, statsData] = await Promise.all([
-          getUserInvitations(),
-          getInvitationStats(),
-        ])
-        setInvitations(invitationsData)
-        setStats(statsData)
-        setError(null)
-      } catch (err: unknown) {
-        console.error('Failed to load invitations:', err)
-        if (showLoading) {
-          setError(t('invitations.loadError'))
-        }
-      } finally {
-        isRefreshingRef.current = false
-        if (showLoading) {
-          setIsLoading(false)
-        }
-      }
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const queryKey = ['personal-invitations', user?.id] as const
+  const overview = useQuery({
+    queryKey,
+    enabled: user?.id !== undefined,
+    queryFn: async ({ signal }) => {
+      const [invitations, stats] = await Promise.all([
+        getInvitations(signal),
+        getInvitationsStats(signal),
+      ])
+      return { invitations, stats }
     },
-    [t]
-  )
+    refetchInterval: REFRESH_INTERVAL_MS,
+    refetchIntervalInBackground: true,
+    staleTime: 0,
+    retry: false,
+    networkMode: 'always',
+  })
+  const invitations = overview.data?.invitations ?? []
+  const stats = overview.data?.stats
+  const showRevoked = (stats?.revoked ?? 0) > 0
+  const isLoading = overview.isPending || (!overview.data && overview.isFetching)
+  const error = overview.isError && !overview.data ? t('invitations.loadError') : null
 
-  useEffect(() => {
-    void loadData()
+  const { mutate: generate, isPending: isGenerating } = useMutation({
+    mutationFn: (_key: typeof queryKey) => generateInvitation(),
+    networkMode: 'always',
+    onSuccess: async (invitation, key) => {
+      // A poll started before creation can still return the old list and counts.
+      await queryClient.cancelQueries({ queryKey: key, exact: true })
+      queryClient.setQueryData<InvitationOverview>(key, (current) => {
+        if (!current || current.invitations.some(({ id }) => id === invitation.id)) return current
 
-    const intervalId = window.setInterval(() => {
-      void loadData({ showLoading: false })
-    }, REFRESH_INTERVAL_MS)
-
-    return () => {
-      window.clearInterval(intervalId)
-    }
-  }, [loadData])
-
-  const handleGenerateInvitation = async () => {
-    try {
-      setIsGenerating(true)
-      const newInvitation = await generateInvitation()
-      setInvitations((prev) => [newInvitation, ...prev])
-      setStats((prev) =>
-        prev
-          ? {
-              ...prev,
-              total: (prev.total ?? 0) + 1,
-              pending: (prev.pending ?? 0) + 1,
-            }
-          : null
-      )
+        return {
+          invitations: [invitation, ...current.invitations],
+          stats: {
+            ...current.stats,
+            total: (current.stats.total ?? 0) + 1,
+            pending: (current.stats.pending ?? 0) + 1,
+          },
+        }
+      })
       toast.success('common:messages.invitationGenerated')
-    } catch (err: unknown) {
+    },
+    onError: (err) => {
       console.error('Failed to generate invitation:', err)
       toast.error('common:messages.invitationLimitReached')
-    } finally {
-      setIsGenerating(false)
-    }
+    },
+  })
+
+  const { mutate: revoke } = useMutation({
+    mutationFn: ({ id }: { id: number; key: typeof queryKey }) => revokeInvitation(id),
+    networkMode: 'always',
+    onSuccess: async (_result, { id, key }) => {
+      await queryClient.cancelQueries({ queryKey: key, exact: true })
+      queryClient.setQueryData<InvitationOverview>(key, (current) => {
+        if (
+          !current?.invitations.some(
+            (invitation) => invitation.id === id && invitation.status === 'pending'
+          )
+        ) {
+          return current
+        }
+
+        return {
+          invitations: current.invitations.map((invitation) =>
+            invitation.id === id ? { ...invitation, status: 'revoked' } : invitation
+          ),
+          stats: {
+            ...current.stats,
+            pending: Math.max(0, (current.stats.pending ?? 0) - 1),
+            revoked: (current.stats.revoked ?? 0) + 1,
+          },
+        }
+      })
+      toast.success('common:messages.invitationRevoked')
+    },
+    onError: (err) => {
+      console.error('Failed to revoke invitation:', err)
+      toast.error('common:messages.invitationRevokeFailed')
+    },
+  })
+
+  const handleGenerateInvitation = () => {
+    generate(queryKey)
   }
 
   const handleCopyInvitation = async (invitation: Invitation) => {
@@ -126,27 +141,8 @@ export default function InvitationsPage() {
     }
   }
 
-  const handleRevokeInvitation = async (invitation: Invitation) => {
-    try {
-      if (!invitation.id) return
-      await revokeInvitation(invitation.id)
-      setInvitations((prev) =>
-        prev.map((inv) => (inv.id === invitation.id ? { ...inv, status: 'revoked' as const } : inv))
-      )
-      setStats((prev) =>
-        prev
-          ? {
-              ...prev,
-              pending: (prev.pending ?? 0) - 1,
-              revoked: (prev.revoked ?? 0) + 1,
-            }
-          : null
-      )
-      toast.success('common:messages.invitationRevoked')
-    } catch (err: unknown) {
-      console.error('Failed to revoke invitation:', err)
-      toast.error('common:messages.invitationRevokeFailed')
-    }
+  const handleRevokeInvitation = (invitation: Invitation) => {
+    if (invitation.id) revoke({ id: invitation.id, key: queryKey })
   }
 
   const getStatusBadge = (status: string | undefined) => {
@@ -194,7 +190,7 @@ export default function InvitationsPage() {
           <div className="rounded-lg border border-destructive/50 bg-destructive/5 p-4">
             <p className="text-destructive">{error}</p>
           </div>
-          <Button onClick={() => void loadData()} variant="outline">
+          <Button onClick={() => void overview.refetch()} variant="outline">
             <RefreshCw className="h-4 w-4 mr-2" />
             {t('actions.tryAgain')}
           </Button>
@@ -208,7 +204,7 @@ export default function InvitationsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">{t('invitations.title')}</h1>
-        <Button onClick={() => void handleGenerateInvitation()} disabled={isGenerating}>
+        <Button onClick={handleGenerateInvitation} disabled={isGenerating}>
           {isGenerating ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
@@ -317,7 +313,7 @@ export default function InvitationsPage() {
                 <p className="text-lg font-medium">{t('invitations.list.noInvitations')}</p>
                 <p className="text-muted-foreground">{t('invitations.list.noInvitationsHint')}</p>
               </div>
-              <Button onClick={() => void handleGenerateInvitation()} disabled={isGenerating}>
+              <Button onClick={handleGenerateInvitation} disabled={isGenerating}>
                 <Plus className="h-4 w-4 mr-2" />
                 {t('invitations.list.generateFirst')}
               </Button>
@@ -402,7 +398,9 @@ export default function InvitationsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => void handleRevokeInvitation(invitation)}
+                          onClick={() => {
+                            handleRevokeInvitation(invitation)
+                          }}
                           title={t('invitations.item.revoke')}
                         >
                           <Trash2 className="h-4 w-4" />

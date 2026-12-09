@@ -13,6 +13,7 @@ use App\Models\PetRelationship;
 use App\Models\User;
 use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -195,5 +196,45 @@ class ListMyPetsSectionsTest extends TestCase
             ->assertJsonPath('data.group_past.0.viewer_permissions.can_edit', false)
             ->assertJsonPath('data.group_past.0.viewer_permissions.can_view_contact', false)
             ->assertJsonPath('data.group_past.0.viewer_permissions.access_sources', []);
+    }
+
+    #[Test]
+    public function it_loads_media_for_group_pet_cards_in_one_query(): void
+    {
+        $member = User::factory()->create();
+        $group = Group::factory()->create(['created_by_user_id' => $member->id]);
+        GroupMembership::factory()->admin()->active()->create([
+            'group_id' => $group->id,
+            'user_id' => $member->id,
+        ]);
+
+        for ($index = 0; $index < 6; $index++) {
+            $pet = $this->createPetWithOwner($member);
+            GroupPet::factory()->active()->create([
+                'group_id' => $group->id,
+                'pet_id' => $pet->id,
+                'added_by_user_id' => $member->id,
+            ]);
+        }
+
+        Sanctum::actingAs($member);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->getJson("/api/my-pets/sections?group_id={$group->id}")
+                ->assertOk()
+                ->assertJsonCount(6, 'data.owned')
+                ->assertJsonPath('data.owned.0.photos', []);
+
+            $mediaQueries = array_filter(
+                DB::getQueryLog(),
+                static fn (array $entry): bool => str_contains($entry['query'], 'from "media"'),
+            );
+            $this->assertCount(1, $mediaQueries);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 }

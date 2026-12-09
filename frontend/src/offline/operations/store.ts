@@ -91,6 +91,7 @@ export function listOperationsSnapshot(): readonly OfflineOperation[] {
 }
 
 export async function listOperations(): Promise<OfflineOperation[]> {
+  await pendingWrite
   await ensureInitialized()
   return [...listOperationsSnapshot()]
 }
@@ -102,6 +103,21 @@ export function initializeOperationsStore(): Promise<void> {
 export async function getOperation(id: string): Promise<OfflineOperation | undefined> {
   await ensureInitialized()
   return operations.get(id)
+}
+
+export function claimPendingOperation(
+  id: string,
+  matches: (operation: OfflineOperation) => boolean
+): Promise<OfflineOperation | undefined> {
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    const existing = operations.get(id)
+    if (existing?.status !== 'pending' || !matches(existing)) return undefined
+
+    const claimed: OfflineOperation = { ...existing, status: 'syncing', updatedAt: Date.now() }
+    await persistOperation(claimed)
+    return claimed
+  })
 }
 
 export function updateOperation(

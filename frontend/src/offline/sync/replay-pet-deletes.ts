@@ -2,6 +2,7 @@ import { onlineManager, type QueryClient } from '@tanstack/react-query'
 import { invalidatePetCollectionQueries, invalidatePetProfileQueries } from '@/lib/pet-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isPendingPetDeleteOperation,
   isPetDeletePayload,
   listOperations,
@@ -26,11 +27,10 @@ async function deletePet(petId: number, idempotencyKey: string): Promise<void> {
 
 export async function replayPetDeleteOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingPetDeleteOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingPetDeleteOperation)
+  if (!operation) return
 
   if (!isPetDeletePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -43,10 +43,9 @@ export async function replayPetDeleteOperation(
 
   const { petId } = operation.payload
   if (!Number.isFinite(petId) || petId <= 0) {
+    await updateOperation(operation.id, { status: 'pending' })
     return
   }
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await deletePet(petId, operation.idempotencyKey)

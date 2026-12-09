@@ -1,4 +1,5 @@
 export {
+  claimPendingOperation,
   clearOperations,
   discardOperation,
   enqueueOperation,

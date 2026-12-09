@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/use-auth'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -7,15 +7,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/lib/i18n-toast'
 import {
-  getInvitations,
+  getGetInvitationsQueryKey,
+  useGetInvitations,
   postInvitations as generateInvitation,
   deleteInvitationsId as revokeInvitation,
-  getInvitationsStats,
 } from '@/api/generated/invitations/invitations'
-import type {
-  GetInvitations200Item as Invitation,
-  GetInvitationsStats200 as InvitationStats,
-} from '@/api/generated/model'
+import type { GetInvitations200Item as Invitation } from '@/api/generated/model'
 import {
   Plus,
   Copy,
@@ -36,35 +33,35 @@ const InvitationQRCode = lazy(() => import('@/components/invitations/InvitationQ
 
 const REFRESH_INTERVAL_MS = 30_000
 
-interface InvitationOverview {
-  invitations: Invitation[]
-  stats: InvitationStats
-}
-
 export default function InvitationsPage() {
   const { t } = useTranslation('common')
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const queryKey = ['personal-invitations', user?.id] as const
-  const overview = useQuery({
-    queryKey,
-    enabled: user?.id !== undefined,
-    queryFn: async ({ signal }) => {
-      const [invitations, stats] = await Promise.all([
-        getInvitations(signal),
-        getInvitationsStats(signal),
-      ])
-      return { invitations, stats }
+  const queryKey = [...getGetInvitationsQueryKey(), user?.id] as const
+  const overview = useGetInvitations({
+    query: {
+      queryKey,
+      enabled: user?.id !== undefined,
+      refetchInterval: REFRESH_INTERVAL_MS,
+      refetchIntervalInBackground: true,
+      staleTime: 0,
+      retry: false,
+      networkMode: 'always',
     },
-    refetchInterval: REFRESH_INTERVAL_MS,
-    refetchIntervalInBackground: true,
-    staleTime: 0,
-    retry: false,
-    networkMode: 'always',
   })
-  const invitations = overview.data?.invitations ?? []
-  const stats = overview.data?.stats
-  const showRevoked = (stats?.revoked ?? 0) > 0
+  const invitations = overview.data ?? []
+  const stats = { total: invitations.length, pending: 0, accepted: 0, expired: 0, revoked: 0 }
+  for (const { status } of invitations) {
+    if (
+      status === 'pending' ||
+      status === 'accepted' ||
+      status === 'expired' ||
+      status === 'revoked'
+    ) {
+      stats[status]++
+    }
+  }
+  const showRevoked = stats.revoked > 0
   const isLoading = overview.isPending || (!overview.data && overview.isFetching)
   const error = overview.isError && !overview.data ? t('invitations.loadError') : null
 
@@ -72,20 +69,11 @@ export default function InvitationsPage() {
     mutationFn: (_key: typeof queryKey) => generateInvitation(),
     networkMode: 'always',
     onSuccess: async (invitation, key) => {
-      // A poll started before creation can still return the old list and counts.
+      // Discard a poll that started before the invitation was created.
       await queryClient.cancelQueries({ queryKey: key, exact: true })
-      queryClient.setQueryData<InvitationOverview>(key, (current) => {
-        if (!current || current.invitations.some(({ id }) => id === invitation.id)) return current
-
-        return {
-          invitations: [invitation, ...current.invitations],
-          stats: {
-            ...current.stats,
-            total: (current.stats.total ?? 0) + 1,
-            pending: (current.stats.pending ?? 0) + 1,
-          },
-        }
-      })
+      queryClient.setQueryData<Invitation[]>(key, (current = []) =>
+        current.some(({ id }) => id === invitation.id) ? current : [invitation, ...current]
+      )
       toast.success('common:messages.invitationGenerated')
     },
     onError: (err) => {
@@ -99,26 +87,11 @@ export default function InvitationsPage() {
     networkMode: 'always',
     onSuccess: async (_result, { id, key }) => {
       await queryClient.cancelQueries({ queryKey: key, exact: true })
-      queryClient.setQueryData<InvitationOverview>(key, (current) => {
-        if (
-          !current?.invitations.some(
-            (invitation) => invitation.id === id && invitation.status === 'pending'
-          )
-        ) {
-          return current
-        }
-
-        return {
-          invitations: current.invitations.map((invitation) =>
-            invitation.id === id ? { ...invitation, status: 'revoked' } : invitation
-          ),
-          stats: {
-            ...current.stats,
-            pending: Math.max(0, (current.stats.pending ?? 0) - 1),
-            revoked: (current.stats.revoked ?? 0) + 1,
-          },
-        }
-      })
+      queryClient.setQueryData<Invitation[]>(key, (current) =>
+        current?.map((invitation) =>
+          invitation.id === id ? { ...invitation, status: 'revoked' } : invitation
+        )
+      )
       toast.success('common:messages.invitationRevoked')
     },
     onError: (err) => {
@@ -215,7 +188,7 @@ export default function InvitationsPage() {
       </div>
 
       {/* Stats Cards */}
-      {stats && (
+      {overview.data && (
         <div
           className={
             showRevoked
@@ -230,7 +203,7 @@ export default function InvitationsPage() {
             </CardHeader>
             <CardContent className="pt-1">
               <div className="text-left text-xl font-semibold leading-none tabular-nums">
-                {stats.total ?? 0}
+                {stats.total}
               </div>
             </CardContent>
           </Card>
@@ -244,7 +217,7 @@ export default function InvitationsPage() {
             </CardHeader>
             <CardContent className="pt-1">
               <div className="text-left text-xl font-semibold leading-none tabular-nums">
-                {stats.pending ?? 0}
+                {stats.pending}
               </div>
             </CardContent>
           </Card>
@@ -258,7 +231,7 @@ export default function InvitationsPage() {
             </CardHeader>
             <CardContent className="pt-1">
               <div className="text-left text-xl font-semibold leading-none tabular-nums">
-                {stats.accepted ?? 0}
+                {stats.accepted}
               </div>
             </CardContent>
           </Card>
@@ -272,7 +245,7 @@ export default function InvitationsPage() {
             </CardHeader>
             <CardContent className="pt-1">
               <div className="text-left text-xl font-semibold leading-none tabular-nums">
-                {stats.expired ?? 0}
+                {stats.expired}
               </div>
             </CardContent>
           </Card>
@@ -287,7 +260,7 @@ export default function InvitationsPage() {
               </CardHeader>
               <CardContent className="pt-1">
                 <div className="text-left text-xl font-semibold leading-none tabular-nums">
-                  {stats.revoked ?? 0}
+                  {stats.revoked}
                 </div>
               </CardContent>
             </Card>

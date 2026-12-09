@@ -13,7 +13,9 @@ use App\Models\PetRelationship;
 use App\Models\User;
 use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -201,6 +203,8 @@ class ListMyPetsSectionsTest extends TestCase
     #[Test]
     public function it_loads_media_for_group_pet_cards_in_one_query(): void
     {
+        Storage::fake('public');
+        Storage::fake('private');
         $member = User::factory()->create();
         $group = Group::factory()->create(['created_by_user_id' => $member->id]);
         GroupMembership::factory()->admin()->active()->create([
@@ -217,15 +221,25 @@ class ListMyPetsSectionsTest extends TestCase
             ]);
         }
 
+        $pet->addMedia(UploadedFile::fake()->image('active-card-photo.png'))->toMediaCollection('photos');
+        $pet->addMedia(UploadedFile::fake()->image('removed-card-photo.png'))->toMediaCollection('deleted_photos');
         Sanctum::actingAs($member);
         DB::flushQueryLog();
         DB::enableQueryLog();
 
         try {
-            $this->getJson("/api/my-pets/sections?group_id={$group->id}")
+            $response = $this->getJson("/api/my-pets/sections?group_id={$group->id}")
                 ->assertOk()
                 ->assertJsonCount(6, 'data.owned')
-                ->assertJsonPath('data.owned.0.photos', []);
+                ->assertSee('active-card-photo')
+                ->assertDontSee('removed-card-photo');
+
+            foreach ($response->json('data.owned') as $card) {
+                $this->assertArrayNotHasKey('media', $card);
+                if ($card['id'] === $pet->id) {
+                    $this->assertCount(1, $card['photos']);
+                }
+            }
 
             $mediaQueries = array_filter(
                 DB::getQueryLog(),

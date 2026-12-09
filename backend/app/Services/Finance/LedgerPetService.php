@@ -64,6 +64,7 @@ class LedgerPetService
     {
         // Ending an assignment leaves its transaction links intact. Count and rank
         // all linked pets before filtering so the remaining pets keep their shares.
+        // Links deleted before IDs were recorded fall back to their name snapshot.
         $transactionPets = DB::table('ledger_transaction_pets')
             ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
             ->where('ledger_transactions.ledger_id', $ledger->id)
@@ -75,7 +76,7 @@ class LedgerPetService
                 'ledger_transactions.amount_minor',
             ])
             ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY ledger_transaction_pets.pet_id, ledger_transaction_pets.pet_name_snapshot) AS pet_position');
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY COALESCE(ledger_transaction_pets.pet_id_snapshot, ledger_transaction_pets.pet_id) NULLS LAST, ledger_transaction_pets.pet_name_snapshot) AS pet_position');
 
         if ($month !== null) {
             $transactionPets

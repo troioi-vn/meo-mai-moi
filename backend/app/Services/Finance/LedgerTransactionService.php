@@ -123,7 +123,11 @@ class LedgerTransactionService
             if ($pet === null) {
                 throw new FinanceException(__('finance.errors.pet_unavailable'));
             }
-            $transaction->petLinks()->create(['pet_id' => $pet->id, 'pet_name_snapshot' => $pet->name]);
+            $transaction->petLinks()->create([
+                'pet_id' => $pet->id,
+                'pet_id_snapshot' => $pet->id,
+                'pet_name_snapshot' => $pet->name,
+            ]);
         }
     }
 

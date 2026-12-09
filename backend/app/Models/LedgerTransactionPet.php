@@ -11,7 +11,7 @@ class LedgerTransactionPet extends Model
 {
     public $incrementing = false;
 
-    protected $fillable = ['ledger_transaction_id', 'pet_id', 'pet_name_snapshot'];
+    protected $fillable = ['ledger_transaction_id', 'pet_id', 'pet_id_snapshot', 'pet_name_snapshot'];
 
     public function transaction(): BelongsTo
     {

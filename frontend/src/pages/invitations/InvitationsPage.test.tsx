@@ -20,7 +20,6 @@ import { HttpResponse, http } from 'msw'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
 import type { User } from '@/types/user'
-import * as inviteSystemApi from '@/api/generated/invitations/invitations'
 
 const mockInvitations = [
   {
@@ -79,11 +78,6 @@ describe('InvitationsPage', () => {
     server.use(
       http.get('http://localhost:3000/api/invitations', () => {
         return HttpResponse.json({ data: mockInvitations })
-      }),
-      http.get('http://localhost:3000/api/invitations/stats', () => {
-        return HttpResponse.json({
-          data: { total: 3, pending: 1, accepted: 1, expired: 1, revoked: 0 },
-        })
       })
     )
   })
@@ -126,11 +120,16 @@ describe('InvitationsPage', () => {
 
   it('shows the revoked stats card when revoked is greater than 0', async () => {
     server.use(
-      http.get('http://localhost:3000/api/invitations/stats', () => {
-        return HttpResponse.json({
-          data: { total: 3, pending: 1, accepted: 1, expired: 1, revoked: 2 },
+      http.get('http://localhost:3000/api/invitations', () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            ...mockInvitations,
+            { id: 4, code: 'revoked-one', status: 'revoked' },
+            { id: 5, code: 'revoked-two', status: 'revoked' },
+          ],
         })
-      })
+      )
     )
 
     renderInvitationsPage()
@@ -139,7 +138,7 @@ describe('InvitationsPage', () => {
       expect(screen.getByText(/abc123xy/)).toBeInTheDocument()
     })
 
-    const revokedTitle = screen.getByText('Revoked')
+    const revokedTitle = screen.getByText('Revoked', { selector: '[data-slot=card-title]' })
     expect(revokedTitle).toBeInTheDocument()
 
     const revokedCard = revokedTitle.closest('[data-slot="card"]')
@@ -185,14 +184,17 @@ describe('InvitationsPage', () => {
 
   it('keeps a newly generated invitation when an older refresh finishes', async () => {
     const intervals = vi.spyOn(window, 'setInterval')
-    const getInvitations = vi.spyOn(inviteSystemApi, 'getInvitations')
-    let releaseRefresh!: (invitations: typeof mockInvitations) => void
-    const staleRefresh = new Promise<typeof mockInvitations>((resolve) => {
+    let listRequests = 0
+    let releaseRefresh!: () => void
+    const staleRefresh = new Promise<void>((resolve) => {
       releaseRefresh = resolve
     })
-    getInvitations.mockResolvedValueOnce(mockInvitations).mockReturnValueOnce(staleRefresh)
 
     server.use(
+      http.get('http://localhost:3000/api/invitations', async () => {
+        if (++listRequests === 2) await staleRefresh
+        return HttpResponse.json({ success: true, data: mockInvitations })
+      }),
       http.post('http://localhost:3000/api/invitations', () =>
         HttpResponse.json(
           { success: true, data: { id: 4, code: 'newpending', status: 'pending' } },
@@ -213,22 +215,21 @@ describe('InvitationsPage', () => {
         refresh()
       })
       await waitFor(() => {
-        expect(getInvitations).toHaveBeenCalledTimes(2)
+        expect(listRequests).toBe(2)
       })
 
       await user.click(screen.getByRole('button', { name: /generate invitation/i }))
       expect(await screen.findByText(/newpendi/)).toBeInTheDocument()
 
       await act(async () => {
-        releaseRefresh(mockInvitations)
+        releaseRefresh()
         await staleRefresh
       })
 
       expect(screen.getByText(/newpendi/)).toBeInTheDocument()
     } finally {
-      releaseRefresh(mockInvitations)
+      releaseRefresh()
       intervals.mockRestore()
-      getInvitations.mockRestore()
     }
   })
 
@@ -275,6 +276,10 @@ describe('InvitationsPage', () => {
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(i18n.t('messages.invitationRevoked'), undefined)
+      const revokedTitle = screen.getByText('Revoked', { selector: '[data-slot=card-title]' })
+      const revokedCard = revokedTitle.closest('[data-slot=card]')
+      expect(revokedCard).toBeInTheDocument()
+      expect(within(revokedCard as HTMLElement).getByText('1')).toBeInTheDocument()
     })
   })
 
@@ -354,8 +359,7 @@ describe('InvitationsPage', () => {
 
   it('refreshes invitations data periodically', async () => {
     const intervalSpy = vi.spyOn(window, 'setInterval')
-    const getUserInvitationsMock = vi.spyOn(inviteSystemApi, 'getInvitations')
-    const getInvitationStatsMock = vi.spyOn(inviteSystemApi, 'getInvitationsStats')
+    let listRequests = 0
 
     const refreshedInvitations = [
       ...mockInvitations,
@@ -370,18 +374,14 @@ describe('InvitationsPage', () => {
       },
     ]
 
-    const refreshedStats = { total: 4, pending: 2, accepted: 1, expired: 1, revoked: 0 }
-
-    getUserInvitationsMock.mockResolvedValueOnce(mockInvitations)
-    getUserInvitationsMock.mockResolvedValue(refreshedInvitations)
-    getInvitationStatsMock.mockResolvedValueOnce({
-      total: 3,
-      pending: 1,
-      accepted: 1,
-      expired: 1,
-      revoked: 0,
-    })
-    getInvitationStatsMock.mockResolvedValue(refreshedStats)
+    server.use(
+      http.get('http://localhost:3000/api/invitations', () =>
+        HttpResponse.json({
+          success: true,
+          data: ++listRequests === 1 ? mockInvitations : refreshedInvitations,
+        })
+      )
+    )
 
     try {
       renderInvitationsPage()
@@ -403,8 +403,7 @@ describe('InvitationsPage', () => {
       })
 
       await waitFor(() => {
-        expect(getUserInvitationsMock).toHaveBeenCalledTimes(2)
-        expect(getInvitationStatsMock).toHaveBeenCalledTimes(2)
+        expect(listRequests).toBe(2)
       })
 
       await waitFor(() => {
@@ -412,8 +411,6 @@ describe('InvitationsPage', () => {
       })
     } finally {
       intervalSpy.mockRestore()
-      getUserInvitationsMock.mockRestore()
-      getInvitationStatsMock.mockRestore()
     }
   })
 

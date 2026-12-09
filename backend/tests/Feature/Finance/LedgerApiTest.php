@@ -248,8 +248,8 @@ class LedgerApiTest extends TestCase
             ->assertOk()
             ->json('data.spending_by_pet');
         $this->assertEqualsCanonicalizing([
-            ['id' => $secondPet->id, 'name' => 'Nori', 'total' => 251],
-            ['id' => null, 'name' => 'Miso', 'total' => 250],
+            ['id' => $secondPet->id, 'name' => 'Nori', 'total' => 250],
+            ['id' => null, 'name' => 'Miso', 'total' => 251],
         ], $dashboard);
     }
 

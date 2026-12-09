@@ -189,12 +189,13 @@ export default function MyPetsPage() {
     setGroupSelection('all')
   }
 
-  const titledSections = [
-    ['fostering_active', t('pets:sections.fostering_active')],
-    ['shared', t('pets:sections.shared')],
-    ['fostering_past', t('pets:sections.fostering_past')],
-    ['group_past', t('pets:sections.group_past')],
-  ] as const
+  const sectionTitles = {
+    fostering_active: t('pets:sections.fostering_active'),
+    shared: t('pets:sections.shared'),
+    fostering_past: t('pets:sections.fostering_past'),
+    group_past: t('pets:sections.group_past'),
+  } satisfies Record<Exclude<keyof typeof visibleSections, 'owned'>, string>
+  const titledSections = Object.keys(sectionTitles) as (keyof typeof sectionTitles)[]
 
   const sectionGridProps = {
     compact: selectionMode || compact,
@@ -347,13 +348,13 @@ export default function MyPetsPage() {
             </section>
           )}
 
-          {titledSections.map(([section, title]) => {
+          {titledSections.map((section) => {
             const pets = visibleSections[section]
             if (pets.length === 0) return null
 
             return (
               <section key={section}>
-                <h2 className="text-2xl font-semibold mb-3">{title}</h2>
+                <h2 className="text-2xl font-semibold mb-3">{sectionTitles[section]}</h2>
                 <SectionGrid pets={pets} {...sectionGridProps} />
               </section>
             )

@@ -11,6 +11,7 @@ use App\Models\GroupMembership;
 use App\Models\GroupPet;
 use App\Models\PetRelationship;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
@@ -19,6 +20,12 @@ use Tests\TestCase;
 class ListMyPetsSectionsTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PetTypeSeeder::class);
+    }
 
     #[Test]
     public function it_returns_deduplicated_sections_with_viewer_permissions_and_shared(): void

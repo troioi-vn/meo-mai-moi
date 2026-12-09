@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Enums\PetRelationshipType;
 use App\Models\Group;
-use App\Models\GroupMembership;
 use App\Models\GroupPet;
 use App\Models\Pet;
 use App\Models\PetRelationship;
@@ -71,13 +70,7 @@ class MyPetsSectionsService
     private function sectionsForGroupContext(User $user, int $groupId): array
     {
         $group = Group::query()->findOrFail($groupId);
-        $isMember = GroupMembership::query()
-            ->where('group_id', $group->id)
-            ->where('user_id', $user->id)
-            ->active()
-            ->exists();
-
-        if (! $isMember) {
+        if (! $user->can('view', $group)) {
             throw new AuthorizationException(__('messages.forbidden'));
         }
 

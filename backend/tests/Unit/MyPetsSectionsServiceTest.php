@@ -11,6 +11,7 @@ use App\Models\PetRelationship;
 use App\Models\User;
 use App\Services\MyPetsSectionsService;
 use App\Services\PetAccessService;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -25,6 +26,7 @@ class MyPetsSectionsServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(PetTypeSeeder::class);
         $this->sections = new MyPetsSectionsService(new PetAccessService);
     }
 

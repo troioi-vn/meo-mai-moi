@@ -67,8 +67,9 @@ export function usePlacementResponse({
 
   useDirtyFormState(responseMessage.trim() !== '')
 
-  const effectiveProfileId =
-    selectedProfileId || (defaultProfileId === undefined ? '' : String(defaultProfileId))
+  const resolveProfileId = (profileId: string) =>
+    profileId || (defaultProfileId === undefined ? '' : String(defaultProfileId))
+  const effectiveProfileId = resolveProfileId(selectedProfileId)
   const returnPath = request ? `/requests/${String(request.id)}?resume=respond` : null
   const signInHref = returnPath ? `/login?redirect=${encodeURIComponent(returnPath)}` : '/login'
 
@@ -163,7 +164,7 @@ export function usePlacementResponse({
   }
 
   const submitProfileResponse = handleSubmit(({ profileId, message }) => {
-    const submittedProfileId = profileId || defaultProfileId
+    const submittedProfileId = resolveProfileId(profileId)
     if (!request || !submittedProfileId) return
     submitResponse({
       kind: 'profile',

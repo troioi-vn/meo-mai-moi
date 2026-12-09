@@ -19,10 +19,30 @@ return new class extends Migration
         DB::table('ledger_transaction_pets')
             ->whereNotNull('pet_id')
             ->update(['pet_id_snapshot' => DB::raw('pet_id')]);
+
+        // Both app versions can insert links while traffic switches between slots.
+        DB::unprepared(<<<'SQL'
+            CREATE FUNCTION capture_ledger_transaction_pet_id() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                NEW.pet_id_snapshot := NEW.pet_id;
+                RETURN NEW;
+            END;
+            $$;
+
+            CREATE TRIGGER capture_ledger_transaction_pet_id
+                BEFORE INSERT ON ledger_transaction_pets
+                FOR EACH ROW EXECUTE FUNCTION capture_ledger_transaction_pet_id();
+            SQL);
     }
 
     public function down(): void
     {
+        DB::unprepared(<<<'SQL'
+            DROP TRIGGER capture_ledger_transaction_pet_id ON ledger_transaction_pets;
+            DROP FUNCTION capture_ledger_transaction_pet_id();
+            SQL);
+
         Schema::table('ledger_transaction_pets', function (Blueprint $table): void {
             $table->dropColumn('pet_id_snapshot');
         });

@@ -238,11 +238,16 @@ class LedgerApiTest extends TestCase
             ['id' => $secondPet->id, 'name' => 'Nori', 'total' => 250],
         ], $dashboard);
 
-        // The foreign key preserves the snapshot and clears the ID when a pet is hard deleted.
+        // The app inserts only pet_id. The snapshot must survive the foreign key being cleared.
         DB::table('ledger_transaction_pets')
             ->where('ledger_transaction_id', $transactionId)
             ->where('pet_id', $firstPet->id)
             ->update(['pet_id' => null]);
+        $this->assertDatabaseHas('ledger_transaction_pets', [
+            'ledger_transaction_id' => $transactionId,
+            'pet_id' => null,
+            'pet_id_snapshot' => $firstPet->id,
+        ]);
 
         $dashboard = $this->getJson("/api/ledgers/{$ledger['id']}/dashboard")
             ->assertOk()

@@ -11,6 +11,7 @@ use App\Models\GroupMembership;
 use App\Models\GroupPet;
 use App\Models\PetRelationship;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
@@ -19,6 +20,12 @@ use Tests\TestCase;
 class ListMyPetsSectionsTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PetTypeSeeder::class);
+    }
 
     #[Test]
     public function it_returns_deduplicated_sections_with_viewer_permissions_and_shared(): void
@@ -149,5 +156,44 @@ class ListMyPetsSectionsTest extends TestCase
                 'data' => null,
                 'message' => __('messages.forbidden'),
             ]);
+    }
+
+    #[Test]
+    public function it_returns_group_history_with_no_viewer_permissions(): void
+    {
+        $member = User::factory()->create();
+        $group = Group::factory()->create(['created_by_user_id' => $member->id]);
+        GroupMembership::factory()->admin()->active()->create([
+            'group_id' => $group->id,
+            'user_id' => $member->id,
+        ]);
+
+        $pastPet = $this->createPetWithOwner($member);
+        $returnedPet = $this->createPetWithOwner($member);
+        foreach ([$pastPet, $returnedPet] as $pet) {
+            GroupPet::factory()->ended()->create([
+                'group_id' => $group->id,
+                'pet_id' => $pet->id,
+                'added_by_user_id' => $member->id,
+            ]);
+        }
+        GroupPet::factory()->active()->create([
+            'group_id' => $group->id,
+            'pet_id' => $returnedPet->id,
+            'added_by_user_id' => $member->id,
+        ]);
+
+        Sanctum::actingAs($member);
+
+        $this->getJson("/api/my-pets/sections?group_id={$group->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.owned')
+            ->assertJsonPath('data.owned.0.id', $returnedPet->id)
+            ->assertJsonPath('data.owned.0.viewer_permissions.can_edit', true)
+            ->assertJsonCount(1, 'data.group_past')
+            ->assertJsonPath('data.group_past.0.id', $pastPet->id)
+            ->assertJsonPath('data.group_past.0.viewer_permissions.can_edit', false)
+            ->assertJsonPath('data.group_past.0.viewer_permissions.can_view_contact', false)
+            ->assertJsonPath('data.group_past.0.viewer_permissions.access_sources', []);
     }
 }

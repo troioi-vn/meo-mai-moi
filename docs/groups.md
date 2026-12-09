@@ -23,7 +23,7 @@ Authenticated routes under `/api/groups` cover CRUD, members, pets, leave, and i
 
 `GET /api/my-pets/sections?group_id=` filters the pets page to a Group context. Without it, All pets is the deduplicated union of direct and Group-accessible pets.
 
-Sections always include `group_past`: pets this Group once held and no longer does, such as those it rehomed. It is empty outside Group context, and its entries carry no `viewer_permissions` — the Group keeps the record, not access to the pet.
+Sections always include `group_past`: pets this Group once held and no longer does, such as those it rehomed. It is empty outside Group context. Each historical entry has a `viewer_permissions` object with every flag set to `false` and an empty `access_sources` list.
 
 Authenticated pet responses may include Group entries in `viewer_permissions.access_sources`. Public pet responses never expose Group names or access sources.
 

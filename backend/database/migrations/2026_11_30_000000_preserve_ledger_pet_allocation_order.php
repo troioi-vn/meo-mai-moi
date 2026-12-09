@@ -21,8 +21,9 @@ return new class extends Migration
             ->update(['pet_id_snapshot' => DB::raw('pet_id')]);
 
         // Both app versions can insert links while traffic switches between slots.
+        // migrate:fresh drops the table and trigger, but PostgreSQL keeps the function.
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION capture_ledger_transaction_pet_id() RETURNS trigger
+            CREATE OR REPLACE FUNCTION capture_ledger_transaction_pet_id() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 NEW.pet_id_snapshot := NEW.pet_id;

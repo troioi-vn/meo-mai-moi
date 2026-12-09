@@ -17,6 +17,14 @@ when:
 labels:
   hostname: caterver
 
+clone:
+  git:
+    image: woodpeckerci/plugin-git:2.10.0
+    settings:
+      depth: 0
+      partial: false
+      fetch-target-branch: true
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -114,11 +122,13 @@ steps:
       - npm install --global bun@1.3.10
       - cd frontend
       - bun install --frozen-lockfile
+      # The build step shares node_modules but starts in a fresh container.
+      - install -m 755 "$$(command -v bun)" node_modules/.bin/bun
       - bun run api:generate
       - bun run i18n:ci
       - bun run icons:test
       - ./node_modules/.bin/vp check
-      - ./node_modules/.bin/vp test run
+      - sh ../utils/ci-frontend-tests.sh
 
   # The SPA the smoke app serves: into backend/public/build, plus the real
   # welcome view in place of the template copy deps made. It waits for backend
@@ -130,8 +140,8 @@ steps:
       - frontend
     commands:
       - *skip-if-reused
-      - npm install --global bun@1.3.10
       - cd frontend
+      - export PATH="$$PWD/node_modules/.bin:$$PATH"
       - bun run build:docker
 
   # Detached, so it keeps serving while e2e_smoke runs; other steps reach it by

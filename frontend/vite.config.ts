@@ -8,6 +8,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { visualizer } from 'rollup-plugin-visualizer'
 import type { ManifestTransform } from 'workbox-build'
 
+const nodeTestFiles = 'src/**/*.node.test.ts'
+
 const manualChunkGroups = [
   ['vendor-react', ['react', 'react-dom', 'react-router-dom']],
   [
@@ -624,15 +626,29 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/testing/setup.ts',
     css: false,
     testTimeout: 30000,
     // The shared CI runner also runs the backend suite. Bound jsdom worker
     // memory so swapping does not turn unrelated tests into timeout failures.
     maxWorkers: process.env.CI ? 2 : undefined,
-    // E2E tests use Playwright, while script tests use Node's built-in test runner.
-    exclude: ['**/node_modules/**', '**/e2e/**', '**/scripts/**'],
+    projects: [
+      {
+        test: {
+          name: 'dom',
+          environment: 'jsdom',
+          setupFiles: './src/testing/setup.ts',
+          // Playwright owns e2e and the Node test runner owns scripts.
+          exclude: ['**/node_modules/**', '**/e2e/**', '**/scripts/**', nodeTestFiles],
+        },
+      },
+      {
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: [nodeTestFiles],
+        },
+      },
+    ],
     // Make test output much more concise
     reporters: [
       [

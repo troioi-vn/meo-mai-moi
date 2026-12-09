@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Pet;
 
 use App\Http\Controllers\Controller;
-use App\Services\PetAccessService;
+use App\Services\MyPetsSectionsService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesAuthentication;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -50,7 +50,7 @@ class ListMyPetsSectionsController extends Controller
     use HandlesAuthentication;
 
     public function __construct(
-        private readonly PetAccessService $petAccess,
+        private readonly MyPetsSectionsService $myPetsSections,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -69,18 +69,11 @@ class ListMyPetsSectionsController extends Controller
         $groupId = isset($validated['group_id']) ? (int) $validated['group_id'] : null;
 
         try {
-            $sections = $this->petAccess->sectionsForUser($user, $groupId);
+            $sections = $this->myPetsSections->sectionsForUser($user, $groupId);
         } catch (AuthorizationException $exception) {
             return $this->sendError($exception->getMessage(), 403);
         }
 
-        return $this->sendSuccess([
-            'owned' => $sections['owned'],
-            'fostering_active' => $sections['fostering_active'],
-            'shared' => $sections['shared'],
-            'fostering_past' => $sections['fostering_past'],
-            'group_past' => $sections['group_past'],
-            'context' => $sections['context'],
-        ]);
+        return $this->sendSuccess($sections);
     }
 }

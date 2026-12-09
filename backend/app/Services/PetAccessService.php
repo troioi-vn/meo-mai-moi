@@ -9,14 +9,11 @@ use App\Enums\PetRelationshipType;
 use App\Enums\PetStatus;
 use App\Enums\PlacementRequestStatus;
 use App\Enums\TransferRequestStatus;
-use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\GroupPet;
 use App\Models\Pet;
 use App\Models\PetRelationship;
 use App\Models\User;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Collection;
 
 class PetAccessService
 {
@@ -146,7 +143,7 @@ class PetAccessService
         $types = $this->activeRelationshipTypesFor($user, $pet);
         $groupSources = $this->groupAccessSourcesFor($user, $pet);
 
-        return $this->buildViewerPermissions($types, $groupSources);
+        return $this->viewerPermissionsFromSources($types, $groupSources);
     }
 
     /**
@@ -221,367 +218,6 @@ class PetAccessService
     }
 
     /**
-     * Build pet sections for All pets or a specific Group context.
-     *
-     * @return array{
-     *     owned: Collection<int, Pet>,
-     *     fostering_active: Collection<int, Pet>,
-     *     shared: Collection<int, Pet>,
-     *     fostering_past: Collection<int, Pet>,
-     *     group_past: Collection<int, Pet>,
-     *     context: array{type: string, group_id?: int, group_name?: string}
-     * }
-     */
-    public function sectionsForUser(User $user, ?int $groupId = null): array
-    {
-        if ($groupId !== null) {
-            return $this->sectionsForGroupContext($user, $groupId);
-        }
-
-        return $this->sectionsForAllContext($user);
-    }
-
-    /**
-     * @param  Collection<int, Pet>  $pets
-     */
-    public function attachViewerPermissions(Collection $pets, User $user): void
-    {
-        if ($pets->isEmpty()) {
-            return;
-        }
-
-        $petIds = $pets->pluck('id')->map(static fn ($id): int => (int) $id)->all();
-        $typesByPetId = $this->activeRelationshipTypesByPetIds($user, $petIds);
-        $groupSourcesByPetId = $this->groupAccessSourcesByPetIds($user, $petIds);
-
-        foreach ($pets as $pet) {
-            $petId = (int) $pet->id;
-            $pet->setAttribute(
-                'viewer_permissions',
-                $this->buildViewerPermissions(
-                    $typesByPetId[$petId] ?? [],
-                    $groupSourcesByPetId[$petId] ?? []
-                )
-            );
-        }
-    }
-
-    /**
-     * @return array{
-     *     owned: Collection<int, Pet>,
-     *     fostering_active: Collection<int, Pet>,
-     *     shared: Collection<int, Pet>,
-     *     fostering_past: Collection<int, Pet>,
-     *     group_past: Collection<int, Pet>,
-     *     context: array{type: string}
-     * }
-     */
-    private function sectionsForAllContext(User $user): array
-    {
-        $activeRelationships = PetRelationship::query()
-            ->where('user_id', $user->id)
-            ->whereNull('end_at')
-            ->get(['pet_id', 'relationship_type']);
-
-        /** @var array<int, list<PetRelationshipType>> $activeTypesByPetId */
-        $activeTypesByPetId = [];
-        foreach ($activeRelationships as $relationship) {
-            $petId = (int) $relationship->pet_id;
-            $type = $relationship->relationship_type;
-            if (! $type instanceof PetRelationshipType) {
-                continue;
-            }
-            $activeTypesByPetId[$petId][] = $type;
-        }
-
-        $groupPetIds = $this->activeGroupPetIdsForUser($user);
-        $groupSourcesByPetId = $this->groupAccessSourcesByPetIds($user, $groupPetIds);
-
-        $ownedIds = [];
-        $fosteringActiveIds = [];
-        $sharedIds = [];
-
-        foreach ($activeTypesByPetId as $petId => $types) {
-            $values = array_map(static fn (PetRelationshipType $type): string => $type->value, $types);
-
-            if (in_array(PetRelationshipType::OWNER->value, $values, true)) {
-                $ownedIds[] = $petId;
-            } elseif (in_array(PetRelationshipType::FOSTER->value, $values, true)) {
-                $fosteringActiveIds[] = $petId;
-            } else {
-                $sharedIds[] = $petId;
-            }
-        }
-
-        foreach ($groupPetIds as $petId) {
-            if (isset($activeTypesByPetId[$petId])) {
-                continue;
-            }
-            $sharedIds[] = $petId;
-        }
-
-        $sharedIds = array_values(array_unique($sharedIds));
-        $currentAccessIds = array_unique([...$ownedIds, ...$fosteringActiveIds, ...$sharedIds]);
-
-        $pastFosterIds = PetRelationship::query()
-            ->where('user_id', $user->id)
-            ->where('relationship_type', PetRelationshipType::FOSTER)
-            ->whereNotNull('end_at')
-            ->pluck('pet_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->reject(static fn (int $petId): bool => in_array($petId, $currentAccessIds, true))
-            ->values()
-            ->all();
-
-        $allPetIds = array_values(array_unique([...$currentAccessIds, ...$pastFosterIds]));
-
-        $sections = $this->hydrateSections(
-            $user,
-            $allPetIds,
-            $ownedIds,
-            $fosteringActiveIds,
-            $sharedIds,
-            $pastFosterIds,
-            [],
-            $activeTypesByPetId,
-            $groupSourcesByPetId
-        );
-
-        $sections['context'] = ['type' => 'all'];
-
-        return $sections;
-    }
-
-    /**
-     * @return array{
-     *     owned: Collection<int, Pet>,
-     *     fostering_active: Collection<int, Pet>,
-     *     shared: Collection<int, Pet>,
-     *     fostering_past: Collection<int, Pet>,
-     *     group_past: Collection<int, Pet>,
-     *     context: array{type: string, group_id: int, group_name: string}
-     * }
-     */
-    private function sectionsForGroupContext(User $user, int $groupId): array
-    {
-        /** @var Group $group */
-        $group = Group::query()->findOrFail($groupId);
-
-        $isMember = GroupMembership::query()
-            ->where('group_id', $group->id)
-            ->where('user_id', $user->id)
-            ->active()
-            ->exists();
-
-        if (! $isMember) {
-            throw new AuthorizationException(__('messages.forbidden'));
-        }
-
-        $groupPetIds = GroupPet::query()
-            ->where('group_id', $group->id)
-            ->active()
-            ->pluck('pet_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        // Pets this group once held and no longer does - adopted out, or detached
-        // by hand. Excludes anything still actively assigned, so a pet that left
-        // and came back shows only once, in the active list.
-        $groupPastIds = GroupPet::query()
-            ->where('group_id', $group->id)
-            ->whereNotNull('end_at')
-            ->whereNotIn('pet_id', $groupPetIds === [] ? [0] : $groupPetIds)
-            ->pluck('pet_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        $activeTypesByPetId = $this->activeRelationshipTypesByPetIds($user, $groupPetIds);
-        $groupSourcesByPetId = $this->groupAccessSourcesByPetIds($user, $groupPetIds);
-
-        $ownedIds = [];
-        $fosteringActiveIds = [];
-        $sharedIds = [];
-
-        foreach ($groupPetIds as $petId) {
-            $types = $activeTypesByPetId[$petId] ?? [];
-            $values = array_map(static fn (PetRelationshipType $type): string => $type->value, $types);
-
-            if (in_array(PetRelationshipType::OWNER->value, $values, true)) {
-                $ownedIds[] = $petId;
-            } elseif (in_array(PetRelationshipType::FOSTER->value, $values, true)) {
-                $fosteringActiveIds[] = $petId;
-            } else {
-                $sharedIds[] = $petId;
-            }
-        }
-
-        $sections = $this->hydrateSections(
-            $user,
-            [...$groupPetIds, ...$groupPastIds],
-            $ownedIds,
-            $fosteringActiveIds,
-            $sharedIds,
-            [],
-            $groupPastIds,
-            $activeTypesByPetId,
-            $groupSourcesByPetId
-        );
-
-        $sections['context'] = [
-            'type' => 'group',
-            'group_id' => $group->id,
-            'group_name' => $group->name,
-        ];
-
-        return $sections;
-    }
-
-    /**
-     * @param  list<int>  $allPetIds
-     * @param  list<int>  $ownedIds
-     * @param  list<int>  $fosteringActiveIds
-     * @param  list<int>  $sharedIds
-     * @param  list<int>  $pastFosterIds
-     * @param  list<int>  $groupPastIds
-     * @param  array<int, list<PetRelationshipType>>  $activeTypesByPetId
-     * @param  array<int, list<array{type: string, role: string, id: int, name: string}>>  $groupSourcesByPetId
-     * @return array{
-     *     owned: Collection<int, Pet>,
-     *     fostering_active: Collection<int, Pet>,
-     *     shared: Collection<int, Pet>,
-     *     fostering_past: Collection<int, Pet>,
-     *     group_past: Collection<int, Pet>
-     * }
-     */
-    private function hydrateSections(
-        User $user,
-        array $allPetIds,
-        array $ownedIds,
-        array $fosteringActiveIds,
-        array $sharedIds,
-        array $pastFosterIds,
-        array $groupPastIds,
-        array $activeTypesByPetId,
-        array $groupSourcesByPetId,
-    ): array {
-        if ($allPetIds === []) {
-            return [
-                'owned' => collect(),
-                'fostering_active' => collect(),
-                'shared' => collect(),
-                'fostering_past' => collect(),
-                'group_past' => collect(),
-            ];
-        }
-
-        /** @var Collection<int, Pet> $pets */
-        $pets = Pet::query()
-            ->whereIn('id', $allPetIds)
-            ->with(['petType', 'litter:id,name'])
-            ->withCardHealthSummary()
-            ->get()
-            ->keyBy('id');
-
-        $owned = collect();
-        $fosteringActive = collect();
-        $shared = collect();
-        $fosteringPast = collect();
-        $groupPast = collect();
-
-        foreach ($ownedIds as $petId) {
-            $pet = $pets->get($petId);
-            if ($pet instanceof Pet) {
-                $this->attachViewerPermissionsFromSources(
-                    $pet,
-                    $activeTypesByPetId[$petId] ?? [],
-                    $groupSourcesByPetId[$petId] ?? []
-                );
-                $pet->append('health_summary');
-                $owned->push($pet);
-            }
-        }
-
-        foreach ($fosteringActiveIds as $petId) {
-            $pet = $pets->get($petId);
-            if ($pet instanceof Pet) {
-                $this->attachViewerPermissionsFromSources(
-                    $pet,
-                    $activeTypesByPetId[$petId] ?? [],
-                    $groupSourcesByPetId[$petId] ?? []
-                );
-                $pet->append('health_summary');
-                $fosteringActive->push($pet);
-            }
-        }
-
-        foreach ($sharedIds as $petId) {
-            $pet = $pets->get($petId);
-            if ($pet instanceof Pet) {
-                $this->attachViewerPermissionsFromSources(
-                    $pet,
-                    $activeTypesByPetId[$petId] ?? [],
-                    $groupSourcesByPetId[$petId] ?? []
-                );
-                $pet->append('health_summary');
-                $shared->push($pet);
-            }
-        }
-
-        foreach ($pastFosterIds as $petId) {
-            $pet = $pets->get($petId);
-            if ($pet instanceof Pet) {
-                $pet->setAttribute('viewer_permissions', $this->emptyViewerPermissions());
-                $pet->append('health_summary');
-                $fosteringPast->push($pet);
-            }
-        }
-
-        foreach ($groupPastIds as $petId) {
-            $pet = $pets->get($petId);
-            if ($pet instanceof Pet) {
-                // No viewer_permissions: the group's record of a pet it rehomed is
-                // history, not standing access to someone else's animal.
-                $pet->setAttribute('viewer_permissions', $this->emptyViewerPermissions());
-                $pet->append('health_summary');
-                $groupPast->push($pet);
-            }
-        }
-
-        return [
-            'owned' => $owned->values(),
-            'fostering_active' => $fosteringActive->values(),
-            'shared' => $shared->values(),
-            'fostering_past' => $fosteringPast->values(),
-            'group_past' => $groupPast->values(),
-        ];
-    }
-
-    /**
-     * @return list<int>
-     */
-    private function activeGroupPetIdsForUser(User $user): array
-    {
-        return GroupPet::query()
-            ->active()
-            ->whereHas('group', function ($groupQuery) use ($user): void {
-                $groupQuery->whereNull('deleted_at')
-                    ->whereHas('activeMemberships', function ($membershipQuery) use ($user): void {
-                        $membershipQuery->where('user_id', $user->id);
-                    });
-            })
-            ->pluck('pet_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    /**
      * @param  list<PetRelationshipType>  $types
      * @param  list<array{type: string, role: string, id?: int, name?: string}>  $groupSources
      * @return array{
@@ -599,7 +235,7 @@ class PetAccessService
      *     access_sources: list<array{type: string, role: string, id?: int, name?: string}>
      * }
      */
-    private function buildViewerPermissions(array $types, array $groupSources): array
+    public function viewerPermissionsFromSources(array $types, array $groupSources): array
     {
         $typeValues = array_map(static fn (PetRelationshipType $type): string => $type->value, $types);
         $isOwner = in_array(PetRelationshipType::OWNER->value, $typeValues, true);
@@ -626,15 +262,6 @@ class PetAccessService
     }
 
     /**
-     * @param  list<PetRelationshipType>  $types
-     * @param  list<array{type: string, role: string, id?: int, name?: string}>  $groupSources
-     */
-    private function attachViewerPermissionsFromSources(Pet $pet, array $types, array $groupSources): void
-    {
-        $pet->setAttribute('viewer_permissions', $this->buildViewerPermissions($types, $groupSources));
-    }
-
-    /**
      * @return array{
      *     can_edit: bool,
      *     can_delete: bool,
@@ -650,7 +277,7 @@ class PetAccessService
      *     access_sources: list<array{type: string, role: string}>
      * }
      */
-    private function emptyViewerPermissions(): array
+    public function emptyViewerPermissions(): array
     {
         return [
             'can_edit' => false,
@@ -699,7 +326,7 @@ class PetAccessService
      * @param  list<int>  $petIds
      * @return array<int, list<array{type: string, role: string, id: int, name: string}>>
      */
-    private function groupAccessSourcesByPetIds(User $user, array $petIds): array
+    public function groupAccessSourcesByPetIds(User $user, array $petIds): array
     {
         if ($petIds === []) {
             return [];
@@ -746,10 +373,10 @@ class PetAccessService
     }
 
     /**
-     * @param  list<int>  $petIds
+     * @param  list<int>|null  $petIds
      * @return array<int, list<PetRelationshipType>>
      */
-    private function activeRelationshipTypesByPetIds(User $user, array $petIds): array
+    public function activeRelationshipTypesByPet(User $user, ?array $petIds = null): array
     {
         if ($petIds === []) {
             return [];
@@ -757,7 +384,7 @@ class PetAccessService
 
         $relationships = PetRelationship::query()
             ->where('user_id', $user->id)
-            ->whereIn('pet_id', $petIds)
+            ->when($petIds !== null, fn ($query) => $query->whereIn('pet_id', $petIds))
             ->whereNull('end_at')
             ->get(['pet_id', 'relationship_type']);
 

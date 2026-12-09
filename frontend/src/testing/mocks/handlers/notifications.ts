@@ -40,9 +40,12 @@ export const notificationHandlers = [
     const unreadBell = notifications.filter((n) => !n.read_at).length
 
     return HttpResponse.json({
-      bell_notifications: bell,
-      unread_bell_count: unreadBell,
-      unread_message_count: 0,
+      success: true,
+      data: {
+        bell_notifications: bell,
+        unread_bell_count: unreadBell,
+        unread_message_count: 0,
+      },
     })
   }),
   http.post('http://localhost:3000/api/notifications/mark-all-read', async () => {

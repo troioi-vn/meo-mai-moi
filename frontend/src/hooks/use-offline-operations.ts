@@ -1,20 +1,16 @@
+import { useSyncExternalStore } from 'react'
 import { listOperationsSnapshot, subscribe, type OfflineOperation } from '@/offline/operations'
-import { useListSnapshot } from './use-list-snapshot'
 
-const emptyOperations = (): OfflineOperation[] => []
+const empty: readonly OfflineOperation[] = []
+const emptyOperations = () => empty
 const skipSubscription = () => () => {
   // A disabled snapshot has no listener to remove.
 }
 
-export function useOfflineOperations(enabled: boolean): OfflineOperation[] {
-  return useListSnapshot(
+export function useOfflineOperations(enabled: boolean): readonly OfflineOperation[] {
+  return useSyncExternalStore(
     enabled ? subscribe : skipSubscription,
-    enabled ? listOperationsSnapshot : emptyOperations
-  )
-}
-
-export function isProjectableOperation({ status }: OfflineOperation): boolean {
-  return (
-    status === 'pending' || status === 'syncing' || status === 'failed' || status === 'conflicted'
+    enabled ? listOperationsSnapshot : emptyOperations,
+    emptyOperations
   )
 }

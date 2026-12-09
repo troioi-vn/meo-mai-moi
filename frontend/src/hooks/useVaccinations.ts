@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react'
-import { isProjectableOperation, useOfflineOperations } from '@/hooks/use-offline-operations'
+import { isProjectableOperation } from '@/offline/projections/operation-status'
+import { useOfflineOperations } from '@/hooks/use-offline-operations'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useGetPetsPetVaccinations,

@@ -15,8 +15,24 @@ const ISSUE_OPERATION_STATUSES = new Set<OfflineOperationStatus>(['failed', 'con
 const store = createStore('meo-offline-operations', 'items')
 const operations = new Map<string, OfflineOperation>()
 const listenerHub = createListenerHub()
+let snapshot: readonly OfflineOperation[] | undefined
+let pendingWrite = Promise.resolve()
 let initialized = false
 let initializing: Promise<void> | null = null
+
+function publishOperations() {
+  snapshot = undefined
+  listenerHub.notify()
+}
+
+function serializeWrite<T>(write: () => Promise<T>): Promise<T> {
+  const result = pendingWrite.then(write)
+  pendingWrite = result.then(
+    () => undefined,
+    () => undefined
+  )
+  return result
+}
 
 async function ensureInitialized() {
   if (initialized) return
@@ -32,21 +48,19 @@ async function ensureInitialized() {
       )
     }
     initialized = true
-    listenerHub.notify()
+    publishOperations()
   })()
 
   return initializing
 }
 
 const persistOperation = async (operation: OfflineOperation) => {
-  operations.set(operation.id, operation)
   await set(operation.id, operation, store)
-  listenerHub.notify()
+  operations.set(operation.id, operation)
+  publishOperations()
 }
 
 export async function enqueueOperation(input: EnqueueOperationInput): Promise<string> {
-  await ensureInitialized()
-
   const now = Date.now()
   const operation: OfflineOperation = {
     id: generateQueueId(),
@@ -63,18 +77,22 @@ export async function enqueueOperation(input: EnqueueOperationInput): Promise<st
     updatedAt: now,
   }
 
-  await persistOperation(operation)
+  await serializeWrite(async () => {
+    await ensureInitialized()
+    await persistOperation(operation)
+  })
 
   return operation.id
 }
 
-export function listOperationsSnapshot(): OfflineOperation[] {
-  return [...operations.values()].sort((left, right) => left.createdAt - right.createdAt)
+export function listOperationsSnapshot(): readonly OfflineOperation[] {
+  snapshot ??= [...operations.values()].sort((left, right) => left.createdAt - right.createdAt)
+  return snapshot
 }
 
 export async function listOperations(): Promise<OfflineOperation[]> {
   await ensureInitialized()
-  return listOperationsSnapshot()
+  return [...listOperationsSnapshot()]
 }
 
 export function initializeOperationsStore(): Promise<void> {
@@ -86,75 +104,77 @@ export async function getOperation(id: string): Promise<OfflineOperation | undef
   return operations.get(id)
 }
 
-export async function updateOperation(
+export function updateOperation(
   id: string,
   patch: OfflineOperationPatch
 ): Promise<OfflineOperation | undefined> {
-  await ensureInitialized()
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    const existing = operations.get(id)
+    if (!existing) return undefined
 
-  const existing = operations.get(id)
-  if (!existing) return undefined
+    const updated = {
+      ...existing,
+      ...patch,
+      updatedAt: Date.now(),
+    }
 
-  const updated: OfflineOperation = {
-    ...existing,
-    ...patch,
-    updatedAt: Date.now(),
-  }
-
-  await persistOperation(updated)
-
-  return updated
+    await persistOperation(updated)
+    return updated
+  })
 }
 
-export async function removeOperation(id: string): Promise<void> {
-  await ensureInitialized()
-  if (!operations.has(id)) return
-
-  operations.delete(id)
+async function deleteOperation(id: string): Promise<void> {
   await del(id, store)
-  listenerHub.notify()
+  operations.delete(id)
+  publishOperations()
 }
 
-export async function retryFailedOperation(id: string): Promise<OfflineOperation | undefined> {
-  await ensureInitialized()
-
-  const existing = operations.get(id)
-  if (existing?.status !== 'failed') {
-    return undefined
-  }
-
-  const updated: OfflineOperation = {
-    ...existing,
-    status: 'pending',
-    lastError: undefined,
-    updatedAt: Date.now(),
-  }
-
-  await persistOperation(updated)
-
-  return updated
+export function removeOperation(id: string): Promise<void> {
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    if (operations.has(id)) await deleteOperation(id)
+  })
 }
 
-export async function discardOperation(id: string): Promise<boolean> {
-  await ensureInitialized()
+export function retryFailedOperation(id: string): Promise<OfflineOperation | undefined> {
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    const existing = operations.get(id)
+    if (existing?.status !== 'failed') return undefined
 
-  const existing = operations.get(id)
-  if (!existing || !ISSUE_OPERATION_STATUSES.has(existing.status)) {
-    return false
-  }
+    const updated: OfflineOperation = {
+      ...existing,
+      status: 'pending',
+      lastError: undefined,
+      updatedAt: Date.now(),
+    }
 
-  await removeOperation(id)
-
-  return true
+    await persistOperation(updated)
+    return updated
+  })
 }
 
-export async function clearOperations(): Promise<void> {
-  await awaitStoreInitialization()
-  operations.clear()
-  initialized = false
-  initializing = null
-  await clear(store)
-  listenerHub.notify()
+export function discardOperation(id: string): Promise<boolean> {
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    const existing = operations.get(id)
+    if (!existing || !ISSUE_OPERATION_STATUSES.has(existing.status)) return false
+
+    await deleteOperation(id)
+    return true
+  })
+}
+
+export function clearOperations(): Promise<void> {
+  return serializeWrite(async () => {
+    await awaitStoreInitialization()
+    await clear(store)
+    operations.clear()
+    initialized = false
+    initializing = null
+    publishOperations()
+  })
 }
 
 export function subscribe(listener: () => void) {
@@ -219,26 +239,17 @@ async function awaitStoreInitialization() {
   }
 }
 
-async function resetStoreState(options: { clearListeners: boolean }) {
-  await awaitStoreInitialization()
-  operations.clear()
-  if (options.clearListeners) {
-    listenerHub.clear()
-  }
-  initialized = false
-  initializing = null
-  await clear(store)
-  listenerHub.notify()
-}
-
 export async function resetOperationsStoreForTests(): Promise<void> {
-  await resetStoreState({ clearListeners: true })
+  listenerHub.clear()
+  await clearOperations()
 }
 
 /** Clears in-memory state only; IndexedDB data remains for persistence tests. */
 export async function resetOperationsStoreMemoryForTests(): Promise<void> {
+  await pendingWrite
   await awaitStoreInitialization()
   operations.clear()
+  snapshot = undefined
   listenerHub.clear()
   initialized = false
   initializing = null

@@ -39,7 +39,7 @@ import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
 import { placementListingTitle } from '@/lib/seo-titles'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
-import { usePlacementResponse } from './request-detail/use-placement-response'
+import { usePlacementResponse } from '@/hooks/use-placement-response'
 
 export default function RequestDetailPage() {
   const { t, i18n } = useTranslation('common')
@@ -239,9 +239,7 @@ export default function RequestDetailPage() {
 
   const {
     effectiveProfileId,
-    setSelectedProfileId,
-    responseMessage,
-    setResponseMessage,
+    responseForm,
     submittingResponse,
     signInHref,
     quickRespond,
@@ -252,7 +250,7 @@ export default function RequestDetailPage() {
     isAuthenticated: Boolean(user),
     defaultProfileId: helperProfiles.length === 1 ? helperProfiles[0]?.id : undefined,
     refreshRequest: fetchRequest,
-    chatWithOwner: handleChat,
+    chatWithListingCreator: handleChat,
   })
 
   // Get selected helper profile for validation warnings
@@ -388,9 +386,7 @@ export default function RequestDetailPage() {
       helperProfiles={helperProfiles}
       profilesPending={profilesPending}
       selectedProfileId={effectiveProfileId}
-      onSelectedProfileIdChange={setSelectedProfileId}
-      responseMessage={responseMessage}
-      onResponseMessageChange={setResponseMessage}
+      responseForm={responseForm}
       requestTypeWarning={requestTypeWarning}
       cityWarning={cityWarning}
       countryWarning={countryWarning}

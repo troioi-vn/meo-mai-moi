@@ -830,6 +830,14 @@ describe('RequestDetailPage', () => {
               id: 42,
               user_id: signedInVisitor.id,
               status: 'active',
+              city: 'Nha Trang',
+              request_types: ['permanent'],
+            },
+            {
+              id: 43,
+              user_id: signedInVisitor.id,
+              status: 'active',
+              city: 'Da Nang',
               request_types: ['permanent'],
             },
           ],
@@ -839,7 +847,13 @@ describe('RequestDetailPage', () => {
         submissions.push(await request.json())
         if (submissions.length === 1) {
           return HttpResponse.json(
-            { success: false, errors: { message: [validationMessage] } },
+            {
+              success: false,
+              data: null,
+              message: validationMessage,
+              error: validationMessage,
+              errors: { message: [validationMessage] },
+            },
             { status: 422 }
           )
         }
@@ -851,22 +865,29 @@ describe('RequestDetailPage', () => {
     const user = userEvent.setup()
     const draft = await screen.findByRole('textbox')
     const submit = screen.getByRole('button', { name: /send response/i })
+    const profile = screen.getByRole('combobox')
 
+    expect(submit).toBeDisabled()
+    await user.click(profile)
+    await user.click(await screen.findByRole('option', { name: 'Da Nang' }))
     await user.type(draft, message)
     await user.click(submit)
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(validationMessage)
       expect(submit).toBeEnabled()
     })
+    expect(profile).toHaveTextContent('Da Nang')
     expect(draft).toHaveValue(message)
 
     await user.click(submit)
     await waitFor(() => {
+      expect(profile).toHaveTextContent('Select a profile...')
       expect(draft).toHaveValue('')
+      expect(submit).toBeDisabled()
     })
     expect(submissions).toEqual([
-      { helper_profile_id: 42, message },
-      { helper_profile_id: 42, message },
+      { helper_profile_id: 43, message },
+      { helper_profile_id: 43, message },
     ])
   })
 

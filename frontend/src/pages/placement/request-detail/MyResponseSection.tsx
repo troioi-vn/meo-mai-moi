@@ -1,3 +1,5 @@
+import { Controller, type UseFormReturn } from 'react-hook-form'
+import type { SubmitEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   MessageCircle,
@@ -10,6 +12,7 @@ import {
   Home,
   Loader2,
 } from 'lucide-react'
+import type { PlacementResponseDraft } from '@/hooks/use-placement-response'
 import type { HelperProfile } from '@/types/helper-profile'
 import type { PlacementRequestDetail, PlacementRequestResponse } from '@/types/placement'
 import { isTemporaryType } from '@/types/placement'
@@ -54,17 +57,14 @@ interface MyResponseSectionProps {
   /** True only before any profile list has been cached, never on a background refetch. */
   profilesPending: boolean
   selectedProfileId: string
-  onSelectedProfileIdChange: (id: string) => void
-
-  responseMessage: string
-  onResponseMessageChange: (value: string) => void
+  responseForm: UseFormReturn<PlacementResponseDraft>
 
   requestTypeWarning?: string
   cityWarning?: string
   countryWarning?: string
   canSubmitResponse: boolean
   submittingResponse: boolean
-  onSubmitResponse: () => void
+  onSubmitResponse: (event: SubmitEvent<HTMLFormElement>) => Promise<void>
 
   actionLoading: string | null
   onCancelMyResponse: (responseId: number) => Promise<void>
@@ -87,9 +87,7 @@ export function MyResponseSection({
   helperProfiles,
   profilesPending,
   selectedProfileId,
-  onSelectedProfileIdChange,
-  responseMessage,
-  onResponseMessageChange,
+  responseForm,
   requestTypeWarning,
   cityWarning,
   countryWarning,
@@ -233,24 +231,39 @@ export function MyResponseSection({
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : helperProfiles.length === 0 ? null : ( // met the animal rather than at a missing record. // RespondCta covers this now, with copy aimed at someone who just
-              <div className="space-y-4">
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  if (!canSubmitResponse || submittingResponse) {
+                    event.preventDefault()
+                    return
+                  }
+                  void onSubmitResponse(event)
+                }}
+              >
                 <div className="space-y-2">
                   <label className="text-sm font-medium">
                     {t('requestDetail.selectHelperProfile')}
                   </label>
-                  <Select value={selectedProfileId} onValueChange={onSelectedProfileIdChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('requestDetail.choosePlaceholder')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {helperProfiles.map((profile) => (
-                        <SelectItem key={profile.id} value={String(profile.id)}>
-                          {cityName(profile.city)}
-                          {profile.state ? `, ${profile.state}` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Controller
+                    control={responseForm.control}
+                    name="profileId"
+                    render={({ field }) => (
+                      <Select value={selectedProfileId} onValueChange={field.onChange}>
+                        <SelectTrigger>
+                          <SelectValue placeholder={t('requestDetail.choosePlaceholder')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {helperProfiles.map((profile) => (
+                            <SelectItem key={profile.id} value={String(profile.id)}>
+                              {cityName(profile.city)}
+                              {profile.state ? `, ${profile.state}` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
                 </div>
 
                 {requestTypeWarning && (
@@ -281,16 +294,13 @@ export function MyResponseSection({
                   </label>
                   <Textarea
                     placeholder={t('requestDetail.messagePlaceholder')}
-                    value={responseMessage}
-                    onChange={(e) => {
-                      onResponseMessageChange(e.target.value)
-                    }}
+                    {...responseForm.register('message')}
                     rows={4}
                   />
                 </div>
 
                 <Button
-                  onClick={onSubmitResponse}
+                  type="submit"
                   disabled={!canSubmitResponse || submittingResponse}
                   className="w-full"
                 >
@@ -301,7 +311,7 @@ export function MyResponseSection({
                   )}
                   {t('requestDetail.sendResponse')}
                 </Button>
-              </div>
+              </form>
             )}
           </div>
         ) : (

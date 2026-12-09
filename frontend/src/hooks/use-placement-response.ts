@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { getGetHelperProfilesQueryKey } from '@/api/generated/helper-profiles/helper-profiles'
@@ -15,11 +16,16 @@ interface PlacementResponseOptions {
   isAuthenticated: boolean
   defaultProfileId: number | undefined
   refreshRequest: () => void
-  chatWithOwner: (ownerId: number, requestId: number) => Promise<void>
+  chatWithListingCreator: (listingCreatorId: number, requestId: number) => Promise<void>
+}
+
+export interface PlacementResponseDraft {
+  profileId: string
+  message: string
 }
 
 type ResponseSubmission = { requestId: number } & (
-  | { kind: 'quick'; ownerId: PlacementRequestDetail['user_id']; petName: string }
+  | { kind: 'quick'; listingCreatorId: PlacementRequestDetail['user_id']; petName: string }
   | { kind: 'profile'; profileId: number; message: string }
 )
 
@@ -27,7 +33,7 @@ function quickSubmission(request: PlacementRequestDetail): ResponseSubmission {
   return {
     kind: 'quick',
     requestId: request.id,
-    ownerId: request.user_id,
+    listingCreatorId: request.user_id,
     petName: request.pet.name,
   }
 }
@@ -42,15 +48,21 @@ export function usePlacementResponse({
   isAuthenticated,
   defaultProfileId,
   refreshRequest,
-  chatWithOwner,
+  chatWithListingCreator,
 }: PlacementResponseOptions) {
   const { t } = useTranslation('common')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const { read: readIntent, save: saveIntent, clear: clearIntent } = usePendingResponseIntent()
-  const [selectedProfileId, setSelectedProfileId] = useState('')
-  const [responseMessage, setResponseMessage] = useState('')
+  const responseForm = useForm<PlacementResponseDraft>({
+    defaultValues: { profileId: '', message: '' },
+  })
+  const { control, handleSubmit, reset } = responseForm
+  const [selectedProfileId, responseMessage] = useWatch({
+    control,
+    name: ['profileId', 'message'],
+  })
   const resumedRequestId = useRef<number | null>(null)
 
   useDirtyFormState(responseMessage.trim() !== '')
@@ -74,7 +86,7 @@ export function usePlacementResponse({
       ),
     onSuccess: async (_result, submission) => {
       if (submission.kind === 'quick') {
-        const { ownerId, petName, requestId } = submission
+        const { listingCreatorId, petName, requestId } = submission
         clearIntent()
         await queryClient.invalidateQueries({ queryKey: getGetHelperProfilesQueryKey() })
 
@@ -82,14 +94,13 @@ export function usePlacementResponse({
           action: {
             label: t('placement:respondCta.sentMessageAction'),
             onClick: () => {
-              if (ownerId) void chatWithOwner(ownerId, requestId)
+              if (listingCreatorId) void chatWithListingCreator(listingCreatorId, requestId)
             },
           },
         })
       } else {
         toast.success('common:messages.success')
-        setSelectedProfileId('')
-        setResponseMessage('')
+        reset()
       }
       refreshRequest()
     },
@@ -151,15 +162,16 @@ export function usePlacementResponse({
     submitResponse(quickSubmission(request))
   }
 
-  const submitProfileResponse = () => {
-    if (!request || !effectiveProfileId) return
+  const submitProfileResponse = handleSubmit(({ profileId, message }) => {
+    const submittedProfileId = profileId || defaultProfileId
+    if (!request || !submittedProfileId) return
     submitResponse({
       kind: 'profile',
       requestId: request.id,
-      profileId: Number(effectiveProfileId),
-      message: responseMessage,
+      profileId: Number(submittedProfileId),
+      message,
     })
-  }
+  })
 
   const createHelperProfile = () => {
     if (returnPath) {
@@ -169,9 +181,7 @@ export function usePlacementResponse({
 
   return {
     effectiveProfileId,
-    setSelectedProfileId,
-    responseMessage,
-    setResponseMessage,
+    responseForm,
     submittingResponse,
     signInHref,
     quickRespond,

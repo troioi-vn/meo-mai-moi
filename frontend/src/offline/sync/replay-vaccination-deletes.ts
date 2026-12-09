@@ -2,6 +2,7 @@ import { onlineManager, type QueryClient } from '@tanstack/react-query'
 import { invalidatePetVaccinations } from '@/lib/health-record-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isPendingVaccinationDeleteOperation,
   isVaccinationDeletePayload,
   listOperations,
@@ -30,11 +31,10 @@ async function deletePetVaccination(
 
 export async function replayVaccinationDeleteOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingVaccinationDeleteOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingVaccinationDeleteOperation)
+  if (!operation) return
 
   if (!isVaccinationDeletePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -46,8 +46,6 @@ export async function replayVaccinationDeleteOperation(
   }
 
   const { petId, recordId } = operation.payload
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await deletePetVaccination(petId, recordId, operation.idempotencyKey)

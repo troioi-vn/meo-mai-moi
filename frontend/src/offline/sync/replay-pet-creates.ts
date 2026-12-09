@@ -4,6 +4,7 @@ import { invalidatePetCollectionQueries } from '@/lib/pet-cache'
 import { customInstance } from '@/api/orval-mutator'
 import { promotePendingPetPhoto } from '@/lib/media-upload-queue'
 import {
+  claimPendingOperation,
   isPendingPetCreateOperation,
   isPetCreatePayload,
   listOperations,
@@ -30,11 +31,10 @@ async function createPet(payload: Pet, idempotencyKey: string): Promise<Pet> {
 
 export async function replayPetCreateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingPetCreateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingPetCreateOperation)
+  if (!operation) return
 
   if (!isPetCreatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -46,8 +46,6 @@ export async function replayPetCreateOperation(
   }
 
   const localEntityId = operation.localEntityId ?? operation.id
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     const createdPet = await createPet(operation.payload as Pet, operation.idempotencyKey)

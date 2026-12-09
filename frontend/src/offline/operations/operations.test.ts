@@ -10,6 +10,7 @@ import {
   getPendingOperationCountSnapshot,
   initializeOperationsStore,
   listOperations,
+  listOperationsSnapshot,
   removeOperation,
   resetOperationsStoreForTests,
   resetOperationsStoreMemoryForTests,
@@ -68,6 +69,63 @@ describe('offline operations store', () => {
 
     expect(listed.map((operation) => operation.id)).toEqual([firstId, secondId])
     expect(listed[0]?.createdAt).toBeLessThan(listed[1]?.createdAt ?? 0)
+  })
+
+  it('keeps the snapshot stable until a durable change', async () => {
+    await initializeOperationsStore()
+    const empty = listOperationsSnapshot()
+    const id = await enqueueOperation(makeEnqueueInput())
+
+    const queued = listOperationsSnapshot()
+    expect(queued).not.toBe(empty)
+    expect(queued).toBe(listOperationsSnapshot())
+    expect(queued.map((operation) => operation.id)).toEqual([id])
+
+    await clearOperations()
+    expect(listOperationsSnapshot()).not.toBe(queued)
+    expect(listOperationsSnapshot()).toEqual([])
+  })
+
+  it('leaves rejected writes out of the queue snapshot and accepts later writes', async () => {
+    await initializeOperationsStore()
+    const empty = listOperationsSnapshot()
+    const unsubscribe = subscribe(() => {
+      expect(listOperationsSnapshot()).toHaveLength(1)
+    })
+
+    try {
+      // IndexedDB cannot clone a function.
+      const invalidPayload = { grams: () => 4500 }
+      await expect(
+        enqueueOperation({ ...makeEnqueueInput(), payload: invalidPayload })
+      ).rejects.toMatchObject({ name: 'DataCloneError' })
+      expect(listOperationsSnapshot()).toBe(empty)
+
+      const id = await enqueueOperation(makeEnqueueInput())
+      expect(listOperationsSnapshot().map((operation) => operation.id)).toEqual([id])
+
+      const queued = listOperationsSnapshot()
+      await expect(updateOperation(id, { payload: invalidPayload })).rejects.toMatchObject({
+        name: 'DataCloneError',
+      })
+      expect(listOperationsSnapshot()).toBe(queued)
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('applies overlapping patches to the same queued operation in order', async () => {
+    const id = await enqueueOperation(makeEnqueueInput())
+
+    await Promise.all([
+      updateOperation(id, { payload: { grams: 4800 } }),
+      updateOperation(id, { status: 'conflicted' }),
+    ])
+
+    expect(await getOperation(id)).toMatchObject({
+      payload: { grams: 4800 },
+      status: 'conflicted',
+    })
   })
 
   it('updates an operation and bumps updatedAt', async () => {

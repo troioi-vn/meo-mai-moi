@@ -1,9 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
-import { renderWithRouter, testQueryClient } from '@/testing'
+import { renderWithRouter, testQueryClient, userEvent } from '@/testing'
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import RequestDetailPage from '@/pages/placement/RequestDetailPage'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
+import { toast } from 'sonner'
 import type { User } from '@/types/user'
 import { getGetHelperProfilesQueryKey } from '@/api/generated/helper-profiles/helper-profiles'
 
@@ -805,6 +806,68 @@ describe('RequestDetailPage', () => {
     await waitFor(() => {
       expect(testQueryClient.getQueryData(getGetHelperProfilesQueryKey())).toEqual([createdProfile])
     })
+  })
+
+  it('keeps a profile response draft after validation fails and clears it after retry', async () => {
+    const message = 'I can bring Minnie home this weekend.'
+    const validationMessage = 'Please include your availability.'
+    const submissions: unknown[] = []
+    server.use(
+      http.get('http://localhost:3000/api/placement-requests/1', () =>
+        HttpResponse.json({
+          data: quickRequestPayload({
+            available_actions: {
+              ...quickRequestPayload().available_actions,
+              can_respond: true,
+            },
+          }),
+        })
+      ),
+      http.get('http://localhost:3000/api/helper-profiles', () =>
+        HttpResponse.json({
+          data: [
+            {
+              id: 42,
+              user_id: signedInVisitor.id,
+              status: 'active',
+              request_types: ['permanent'],
+            },
+          ],
+        })
+      ),
+      http.post('http://localhost:3000/api/placement-requests/1/responses', async ({ request }) => {
+        submissions.push(await request.json())
+        if (submissions.length === 1) {
+          return HttpResponse.json(
+            { success: false, errors: { message: [validationMessage] } },
+            { status: 422 }
+          )
+        }
+        return HttpResponse.json({ success: true, data: { id: 5 } }, { status: 201 })
+      })
+    )
+
+    renderWithProviders(<RequestDetailPage />, signedInVisitor)
+    const user = userEvent.setup()
+    const draft = await screen.findByRole('textbox')
+    const submit = screen.getByRole('button', { name: /send response/i })
+
+    await user.type(draft, message)
+    await user.click(submit)
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(validationMessage)
+      expect(submit).toBeEnabled()
+    })
+    expect(draft).toHaveValue(message)
+
+    await user.click(submit)
+    await waitFor(() => {
+      expect(draft).toHaveValue('')
+    })
+    expect(submissions).toEqual([
+      { helper_profile_id: 42, message },
+      { helper_profile_id: 42, message },
+    ])
   })
 
   it('explains that cancelling a response permanently prevents responding again', async () => {

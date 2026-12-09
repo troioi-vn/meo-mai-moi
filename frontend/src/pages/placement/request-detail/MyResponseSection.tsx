@@ -64,7 +64,7 @@ interface MyResponseSectionProps {
   countryWarning?: string
   canSubmitResponse: boolean
   submittingResponse: boolean
-  onSubmitResponse: () => Promise<void>
+  onSubmitResponse: () => void
 
   actionLoading: string | null
   onCancelMyResponse: (responseId: number) => Promise<void>
@@ -290,7 +290,7 @@ export function MyResponseSection({
                 </div>
 
                 <Button
-                  onClick={() => void onSubmitResponse()}
+                  onClick={onSubmitResponse}
                   disabled={!canSubmitResponse || submittingResponse}
                   className="w-full"
                 >

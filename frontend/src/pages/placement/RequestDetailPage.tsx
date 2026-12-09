@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { toast } from '@/lib/i18n-toast'
 import {
@@ -13,13 +12,9 @@ import {
   postPlacementResponsesIdAccept as acceptPlacementResponse,
   postPlacementResponsesIdReject as rejectPlacementResponse,
   postPlacementResponsesIdCancel as cancelPlacementResponse,
-  postPlacementRequestsIdResponses,
 } from '@/api/generated/placement-request-responses/placement-request-responses'
 import { postTransferRequestsIdConfirm as confirmTransfer } from '@/api/generated/transfer-requests/transfer-requests'
-import {
-  getGetHelperProfilesQueryKey,
-  useGetHelperProfiles,
-} from '@/api/generated/helper-profiles/helper-profiles'
+import { useGetHelperProfiles } from '@/api/generated/helper-profiles/helper-profiles'
 import type { PlacementRequestDetail } from '@/types/placement'
 import type { PlacementRequestType } from '@/types/helper-profile'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -28,7 +23,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ArrowLeft } from 'lucide-react'
 import { useCreateChat } from '@/hooks/useMessaging'
-import { usePendingResponseIntent } from '@/hooks/use-pending-response-intent'
 import { isHelperProfileActiveStatus, type HelperProfile } from '@/types/helper-profile'
 import { RequestDetailHeader } from './request-detail/RequestDetailHeader'
 import { MyResponseSection } from './request-detail/MyResponseSection'
@@ -45,31 +39,15 @@ import { PageContainer } from '@/components/layout/PageLayout'
 import { cityName } from '@/lib/city-name'
 import { placementListingTitle } from '@/lib/seo-titles'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
-import { useDirtyFormState } from '@/hooks/use-app-update'
+import { usePlacementResponse } from './request-detail/use-placement-response'
 
 export default function RequestDetailPage() {
   const { t, i18n } = useTranslation('common')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { user } = useAuth()
   const { create: createChat, creating: creatingChat } = useCreateChat()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const {
-    save: savePendingIntent,
-    read: readPendingIntent,
-    clear: clearPendingIntent,
-  } = usePendingResponseIntent()
-
   const [actionLoading, setActionLoading] = useState<string | null>(null)
-
-  // For respond form
-  const [selectedProfileId, setSelectedProfileId] = useState('')
-  const [responseMessage, setResponseMessage] = useState('')
-  const [submittingResponse, setSubmittingResponse] = useState(false)
-  // Hold a background app update until the response is saved; a successful
-  // submit clears the message.
-  useDirtyFormState(responseMessage.trim() !== '')
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -137,12 +115,6 @@ export default function RequestDetailPage() {
       ),
     [helperProfilesData, user?.id]
   )
-
-  // Derived, not stored: writing this into state during the fetch caused a
-  // second render cascade right after the list arrived.
-  const effectiveProfileId =
-    selectedProfileId ||
-    (helperProfiles.length === 1 && helperProfiles[0] ? String(helperProfiles[0].id) : '')
 
   // The generated hook types its error as `void` (the spec declares no error
   // body), so the status has to be read off the real Axios error behind it.
@@ -255,151 +227,33 @@ export default function RequestDetailPage() {
   }, [request, navigate])
 
   const handleChat = useCallback(
-    async (counterpartyId: number) => {
-      if (!request) return
-      const chat = await createChat(counterpartyId, 'PlacementRequest', request.id)
+    async (counterpartyId: number, requestId = request?.id) => {
+      if (requestId === undefined) return
+      const chat = await createChat(counterpartyId, 'PlacementRequest', requestId)
       if (chat) {
         void navigate(`/messages/${String(chat.id)}`)
       }
     },
-    [request, createChat, navigate]
+    [request?.id, createChat, navigate]
   )
 
-  // Coming back from sign-in. Auto-completing here is not a surprise: they
-  // tapped "Adopt now" before being sent to auth, so the intent is explicit and
-  // recorded. The stored intent is cleared first so a refresh cannot double-post,
-  // and the backend 409s on a second response regardless.
-  const resumeAttempted = useRef(false)
-  const handleQuickRespondRef = useRef<() => Promise<void>>(() => Promise.resolve())
-
-  useEffect(() => {
-    if (searchParams.get('resume') !== 'respond') return
-    if (!request || !user || numericId === undefined) return
-    if (resumeAttempted.current) return
-
-    resumeAttempted.current = true
-
-    const intent = readPendingIntent(numericId)
-    const shouldSend = intent !== null && request.available_actions.can_quick_respond
-
-    // Strip the param so a refresh does not retry.
-    const next = new URLSearchParams(searchParams)
-    next.delete('resume')
-    setSearchParams(next, { replace: true })
-
-    if (shouldSend) {
-      clearPendingIntent()
-      void handleQuickRespondRef.current()
-    }
-  }, [
-    searchParams,
-    setSearchParams,
+  const {
+    effectiveProfileId,
+    setSelectedProfileId,
+    responseMessage,
+    setResponseMessage,
+    submittingResponse,
+    signInHref,
+    quickRespond,
+    submitProfileResponse,
+    createHelperProfile,
+  } = usePlacementResponse({
     request,
-    user,
-    numericId,
-    readPendingIntent,
-    clearPendingIntent,
-  ])
-
-  const handleQuickRespond = useCallback(async () => {
-    if (!request) return
-
-    // Not signed in: record the intent and send them to auth. No form first —
-    // filling one in only to hit a login wall is worse than being asked to sign
-    // in up front, and Google or Telegram is a single verified tap.
-    if (!user) {
-      savePendingIntent({ requestId: request.id, message: '', phone: '' })
-      void navigate(
-        `/login?redirect=${encodeURIComponent(`/requests/${String(request.id)}?resume=respond`)}`
-      )
-      return
-    }
-
-    setSubmittingResponse(true)
-    try {
-      await postPlacementRequestsIdResponses(request.id, {})
-      clearPendingIntent()
-      await queryClient.invalidateQueries({ queryKey: getGetHelperProfilesQueryKey() })
-
-      // toast.raw because the i18n-toast wrapper takes a key with no
-      // interpolation values, which rendered "{{name}}" literally. Short on
-      // purpose: the durable version of this is the bell notification, so the
-      // toast only has to confirm the click.
-      toast.raw.success(t('placement:respondCta.sentTitle', { name: request.pet.name }), {
-        action: {
-          label: t('placement:respondCta.sentMessageAction'),
-          onClick: () => {
-            if (request.user_id) void handleChat(request.user_id)
-          },
-        },
-      })
-      fetchRequest()
-    } catch (err) {
-      console.error('Failed to submit quick response', err)
-      const status = (err as { response?: { status?: number } }).response?.status
-      if (status === 409) {
-        toast.info('common:requestDetail.warnings.alreadyResponded')
-        clearPendingIntent()
-        fetchRequest()
-      } else {
-        toast.error('common:errors.generic')
-      }
-    } finally {
-      setSubmittingResponse(false)
-    }
-  }, [
-    request,
-    user,
-    navigate,
-    fetchRequest,
-    savePendingIntent,
-    clearPendingIntent,
-    handleChat,
-    queryClient,
-    t,
-  ])
-
-  // A layout effect, so the ref is current before the resume effect above runs.
-  useLayoutEffect(() => {
-    handleQuickRespondRef.current = handleQuickRespond
-  }, [handleQuickRespond])
-
-  const handleSubmitResponse = useCallback(async () => {
-    if (!request || !effectiveProfileId) return
-    setSubmittingResponse(true)
-    try {
-      await postPlacementRequestsIdResponses(request.id, {
-        helper_profile_id: Number(effectiveProfileId),
-        message: responseMessage || undefined,
-      })
-      toast.success('common:messages.success')
-      setSelectedProfileId('')
-      setResponseMessage('')
-      fetchRequest()
-    } catch (err) {
-      console.error('Failed to submit response', err)
-      const anyErr = err as {
-        response?: {
-          status?: number
-          data?: { message?: string; errors?: Record<string, string[]> }
-        }
-      }
-      if (anyErr.response?.status === 409) {
-        toast.info('common:requestDetail.warnings.alreadyResponded')
-        fetchRequest()
-      } else if (anyErr.response?.status === 422) {
-        const errs = anyErr.response.data?.errors ?? {}
-        const joined = Object.values(errs).flat().join('\n')
-        const msg =
-          joined !== '' ? joined : (anyErr.response.data?.message ?? t('errors.validation'))
-        toast.raw.error(msg)
-      } else {
-        toast.error('common:errors.generic')
-      }
-    } finally {
-      setSubmittingResponse(false)
-    }
-  }, [request, effectiveProfileId, responseMessage, fetchRequest, t])
+    isAuthenticated: Boolean(user),
+    defaultProfileId: helperProfiles.length === 1 ? helperProfiles[0]?.id : undefined,
+    refreshRequest: fetchRequest,
+    chatWithOwner: handleChat,
+  })
 
   // Get selected helper profile for validation warnings
   const selectedHelperProfile = helperProfiles.find((p) => String(p.id) === effectiveProfileId)
@@ -503,11 +357,6 @@ export default function RequestDetailPage() {
   const canShowRespondSection =
     isHelper || !!myResponse || (isPotentialHelper && hasAnyProfile) || actions.can_respond
 
-  // Sign-in destinations carry the intent, so the visitor lands back here with
-  // the sheet open instead of on a dashboard wondering what happened.
-  const returnPath = `/requests/${String(request.id)}?resume=respond`
-  const signInHref = `/login?redirect=${encodeURIComponent(returnPath)}`
-
   // The CTA only speaks to people who have not answered yet. Owners, helpers
   // mid-handover and anyone already committed keep the existing sections.
   const showRespondCta =
@@ -522,10 +371,6 @@ export default function RequestDetailPage() {
       : actions.can_quick_respond
         ? 'quick'
         : 'profileRequired'
-
-  const handleCreateHelperProfile = () => {
-    void navigate(`/helper/create?redirect=${encodeURIComponent(returnPath)}`)
-  }
 
   const petCity = cityName(request.pet.city)
 
@@ -551,7 +396,7 @@ export default function RequestDetailPage() {
       countryWarning={countryWarning}
       canSubmitResponse={canSubmitResponse}
       submittingResponse={submittingResponse}
-      onSubmitResponse={handleSubmitResponse}
+      onSubmitResponse={submitProfileResponse}
       actionLoading={actionLoading}
       onCancelMyResponse={handleCancelMyResponse}
       onConfirmHandover={handleConfirmHandover}
@@ -560,7 +405,7 @@ export default function RequestDetailPage() {
       presentation={layout === 'discovery' ? 'embedded' : 'card'}
       onChatOwner={async () => {
         if (request.user_id) {
-          await handleChat(request.user_id)
+          await handleChat(request.user_id, request.id)
         }
       }}
     />
@@ -573,11 +418,9 @@ export default function RequestDetailPage() {
       requestType={request.request_type}
       email={user?.email}
       signInHref={signInHref}
-      onQuickRespond={() => {
-        void handleQuickRespond()
-      }}
+      onQuickRespond={quickRespond}
       submitting={submittingResponse}
-      onCreateHelperProfile={handleCreateHelperProfile}
+      onCreateHelperProfile={createHelperProfile}
     />
   ) : null
 

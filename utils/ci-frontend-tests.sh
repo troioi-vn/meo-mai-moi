@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run from frontend/. Only ordinary TypeScript changes on PRs to dev can
-# use Vitest's import graph. The release gate must still run the full suite.
+# use Vitest's import graph. Changes to shared setup, including locale-url.ts
+# which that setup reads via i18n, and release PRs run the full suite.
 set -eu
 
 if [ "${CI_PIPELINE_EVENT:-}" = pull_request ] &&
@@ -11,6 +12,7 @@ if [ "${CI_PIPELINE_EVENT:-}" = pull_request ] &&
         NF != 2 || $1 !~ /^[AM]$/ ||
         $2 !~ /^frontend\/src\/[[:alnum:]_./-]+\.tsx?$/ ||
         $2 ~ /^frontend\/src\/(i18n|testing)\// ||
+        $2 == "frontend/src/lib/locale-url.ts" ||
         $2 ~ /\.d\.ts$/ { exit 1 }
     '
 then

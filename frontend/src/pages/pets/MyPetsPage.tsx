@@ -35,8 +35,6 @@ import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
 import {
   usePetFilter,
-  applyPetFilter,
-  applyRelationshipFilter,
   type PetFilterState,
   type SortBy,
   type RelationshipFilter,
@@ -49,18 +47,12 @@ import { PetSelectionToolbar } from '@/components/groups/PetSelectionToolbar'
 import { AddPetSplitButton, AddFirstPetSplitButton } from '@/components/pets/AddPetSplitButton'
 import type { GroupSummary } from '@/api/groups'
 import type { GroupContextSelection } from '@/lib/group-context'
+import { deriveMyPetsView } from './my-pets-view'
 
 const RELATIONSHIP_TYPES: RelationshipFilter[] = ['owner', 'foster', 'editor', 'viewer']
 
 const VIEW_CHOICE_KEY = 'my-pets-view-choice'
 type ViewChoice = 'compact' | 'expanded'
-
-const normalizeSectionPets = (pets: (Pet | null | undefined)[] | undefined): Pet[] =>
-  (pets ?? []).filter((pet): pet is Pet => Boolean(pet))
-
-// Behind the "Show all" switch: pets no longer part of everyday care
-const isHiddenByDefault = (pet: Pet): boolean =>
-  pet.status === 'deceased' || pet.status === 'archived'
 
 function isOwnedPet(pet: Pet, userId?: number): boolean {
   if (pet.viewer_permissions?.is_owner) return true
@@ -91,22 +83,6 @@ export default function MyPetsPage() {
     isLoading: loading,
     isError,
   } = useOfflinePetSession(activeGroupId)
-  const sectionsData = rawSectionsData as
-    | {
-        owned?: (Pet | null | undefined)[]
-        fostering_active?: (Pet | null | undefined)[]
-        shared?: (Pet | null | undefined)[]
-        fostering_past?: (Pet | null | undefined)[]
-        group_past?: (Pet | null | undefined)[]
-      }
-    | undefined
-  const sections = {
-    owned: normalizeSectionPets(sectionsData?.owned),
-    fostering_active: normalizeSectionPets(sectionsData?.fostering_active),
-    shared: normalizeSectionPets(sectionsData?.shared),
-    fostering_past: normalizeSectionPets(sectionsData?.fostering_past),
-    group_past: normalizeSectionPets(sectionsData?.group_past),
-  }
   const error = isError ? t('pets:messages.fetchError') : null
   const [showAll, setShowAll] = useState(false)
   const [filterOpen, setFilterOpen] = useState<boolean>(() => {
@@ -184,19 +160,18 @@ export default function MyPetsPage() {
     return <LoadingState message={t('pets:messages.loginRequired')} />
   }
 
-  const allPets = [
-    ...sections.owned,
-    ...sections.fostering_active,
-    ...sections.shared,
-    ...sections.fostering_past,
-    ...sections.group_past,
-  ]
-  const totalPetCount = allPets.length
-  const activePetCount = [
-    ...sections.owned,
-    ...sections.fostering_active,
-    ...sections.shared,
-  ].filter((pet) => !isHiddenByDefault(pet)).length
+  const hasActiveFilters = isActive || groupSelection !== 'all'
+  const {
+    visibleSections,
+    totalPetCount,
+    activePetCount,
+    uniquePetTypes,
+    hasHiddenOwned,
+    allFilteredOut,
+  } = deriveMyPetsView({ data: rawSectionsData, filter, showAll, hasActiveFilters })
+  const hasAnyPets = totalPetCount > 0
+  const isEmptyGroupContext = activeGroupId != null && !hasAnyPets
+  const canOpenFilters = totalPetCount > 1 || hasGroups
   const compact = viewChoice == null ? activePetCount > 1 : viewChoice === 'compact'
 
   const toggleView = () => {
@@ -209,55 +184,18 @@ export default function MyPetsPage() {
     }
   }
 
-  const uniquePetTypes: PetType[] = Array.from(
-    new Map<number, PetType>(
-      allPets.flatMap((pet) =>
-        pet.pet_type && typeof pet.pet_type_id === 'number'
-          ? [[pet.pet_type_id, pet.pet_type] as const]
-          : []
-      )
-    ).values()
-  ).sort((a, b) => a.display_order - b.display_order)
-
-  const ownedPetsBase = showAll
-    ? sections.owned
-    : sections.owned.filter((p) => !isHiddenByDefault(p))
-
-  // Apply relationship filter first (section-level), then type+sort filter
-  const filteredOwned = applyPetFilter(
-    applyRelationshipFilter(ownedPetsBase, filter, 'owned'),
-    filter
-  )
-  const filteredFosteringActive = applyPetFilter(
-    applyRelationshipFilter(sections.fostering_active, filter, 'fostering'),
-    filter
-  )
-  const filteredShared = applyPetFilter(
-    applyRelationshipFilter(sections.shared, filter, 'shared'),
-    filter
-  )
-  const filteredFosteringPast = applyPetFilter(
-    applyRelationshipFilter(sections.fostering_past, filter, 'fostering'),
-    filter
-  )
-
-  const hasHiddenOwned = sections.owned.some(isHiddenByDefault)
-  const hasAnyPets = totalPetCount > 0
-  const hasVisiblePets =
-    filteredOwned.length > 0 ||
-    filteredFosteringActive.length > 0 ||
-    filteredShared.length > 0 ||
-    filteredFosteringPast.length > 0
-  const hasActiveFilters = isActive || groupSelection !== 'all'
-  // Without a filter, an empty page only means every pet waits behind Show all
-  const allFilteredOut = hasAnyPets && !hasVisiblePets && hasActiveFilters
-  const isEmptyGroupContext = activeGroupId != null && !loading && !error && !hasAnyPets
-  const canOpenFilters = totalPetCount > 1 || hasGroups
-
   const resetAllFilters = () => {
     resetFilter()
     setGroupSelection('all')
   }
+
+  const sectionTitles = {
+    fostering_active: t('pets:sections.fostering_active'),
+    shared: t('pets:sections.shared'),
+    fostering_past: t('pets:sections.fostering_past'),
+    group_past: t('pets:sections.group_past'),
+  } satisfies Record<Exclude<keyof typeof visibleSections, 'owned'>, string>
+  const titledSections = Object.keys(sectionTitles) as (keyof typeof sectionTitles)[]
 
   const sectionGridProps = {
     compact: selectionMode || compact,
@@ -373,13 +311,18 @@ export default function MyPetsPage() {
 
       {!loading && !error && (
         <div className="space-y-10">
-          {(filteredOwned.length > 0 || hasHiddenOwned) && (
+          {(visibleSections.owned.length > 0 || hasHiddenOwned) && (
             <section>
-              {filteredOwned.length > 0 && (
-                <SectionGrid pets={filteredOwned} {...sectionGridProps} />
+              {visibleSections.owned.length > 0 && (
+                <SectionGrid pets={visibleSections.owned} {...sectionGridProps} />
               )}
               {hasHiddenOwned && (
-                <div className={cn('flex items-center gap-2', filteredOwned.length > 0 && 'mt-4')}>
+                <div
+                  className={cn(
+                    'flex items-center gap-2',
+                    visibleSections.owned.length > 0 && 'mt-4'
+                  )}
+                >
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -405,33 +348,17 @@ export default function MyPetsPage() {
             </section>
           )}
 
-          {filteredFosteringActive.length > 0 && (
-            <section>
-              <h2 className="text-2xl font-semibold mb-3">{t('pets:sections.fostering_active')}</h2>
-              <SectionGrid pets={filteredFosteringActive} {...sectionGridProps} />
-            </section>
-          )}
+          {titledSections.map((section) => {
+            const pets = visibleSections[section]
+            if (pets.length === 0) return null
 
-          {filteredShared.length > 0 && (
-            <section>
-              <h2 className="text-2xl font-semibold mb-3">{t('pets:sections.shared')}</h2>
-              <SectionGrid pets={filteredShared} {...sectionGridProps} />
-            </section>
-          )}
-
-          {filteredFosteringPast.length > 0 && (
-            <section>
-              <h2 className="text-2xl font-semibold mb-3">{t('pets:sections.fostering_past')}</h2>
-              <SectionGrid pets={filteredFosteringPast} {...sectionGridProps} />
-            </section>
-          )}
-
-          {sections.group_past.length > 0 && (
-            <section>
-              <h2 className="text-2xl font-semibold mb-3">{t('pets:sections.group_past')}</h2>
-              <SectionGrid pets={sections.group_past} {...sectionGridProps} />
-            </section>
-          )}
+            return (
+              <section key={section}>
+                <h2 className="text-2xl font-semibold mb-3">{sectionTitles[section]}</h2>
+                <SectionGrid pets={pets} {...sectionGridProps} />
+              </section>
+            )
+          })}
 
           {allFilteredOut && (
             <p className="text-center text-muted-foreground py-8">{t('pets:filter.noResults')}</p>

@@ -133,15 +133,16 @@ export function useProjectedPetSections(sectionsQuery: ReturnType<typeof useGetM
   }, [])
 
   const projectedData = useMemo(() => {
-    if (!sectionsQuery.data && operations.length === 0) {
-      return sectionsQuery.data
+    const serverSections = sectionsQuery.data as PetSectionsResponse | undefined
+    if (!serverSections && operations.length === 0) {
+      return serverSections
     }
 
     const { pendingCreates, pendingUpdates, pendingStatusUpdates, pendingDeletes } =
       splitPetOperations(operations)
 
     return projectPetSections(
-      sectionsQuery.data as PetSectionsResponse | undefined,
+      serverSections,
       pendingCreates,
       pendingUpdates,
       pendingStatusUpdates,

@@ -6,8 +6,10 @@ import {
   enqueueOperation,
   getOperation,
   listOperations,
+  removeOperation,
   resetOperationsStoreForTests,
   retryFailedOperation,
+  updateOperation,
 } from '@/offline/operations'
 import { server } from '@/testing/mocks/server'
 import {
@@ -68,6 +70,56 @@ describe('replay-weight-creates', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: getGetPetsPetWeightsQueryKey(petId),
     })
+  })
+
+  it('skips a scanned weight when its cancellation is still committing', async () => {
+    const id = await enqueueWeightCreate()
+    const [candidate] = await listOperations()
+    if (!candidate) throw new Error('Expected a queued weight')
+
+    const postWeight = vi.fn(() => HttpResponse.json({ data: { id: 99 } }))
+    server.use(http.post(`http://localhost:3000/api/pets/${petId}/weights`, postWeight))
+
+    await Promise.all([
+      removeOperation(id),
+      replayWeightCreateOperation(new QueryClient(), candidate),
+    ])
+
+    expect(postWeight).not.toHaveBeenCalled()
+    expect(await listOperations()).toEqual([])
+  })
+
+  it('replays the edited payload when an edit commits before the operation is claimed', async () => {
+    const id = await enqueueWeightCreate()
+    const [candidate] = await listOperations()
+    if (!candidate) throw new Error('Expected a queued weight')
+
+    const recordDate = new Date().toISOString().slice(0, 10)
+    let posted: unknown
+    server.use(
+      http.post(`http://localhost:3000/api/pets/${petId}/weights`, async ({ request }) => {
+        posted = await request.json()
+        return HttpResponse.json({ data: { id: 99 } })
+      })
+    )
+
+    await Promise.all([
+      updateOperation(id, { payload: { weight_kg: 6, record_date: recordDate } }),
+      replayWeightCreateOperation(new QueryClient(), candidate),
+    ])
+
+    expect(posted).toMatchObject({ weight_kg: 6, record_date: recordDate })
+    expect(await listOperations()).toEqual([])
+  })
+
+  it('waits for queued creates to commit before scanning on reconnect', async () => {
+    const postWeight = vi.fn(() => HttpResponse.json({ data: { id: 99 } }))
+    server.use(http.post(`http://localhost:3000/api/pets/${petId}/weights`, postWeight))
+
+    await Promise.all([enqueueWeightCreate(), replayPendingWeightCreates(new QueryClient())])
+
+    expect(postWeight).toHaveBeenCalledTimes(1)
+    expect(await listOperations()).toEqual([])
   })
 
   it('returns retryable network errors to pending with attempts and lastError', async () => {

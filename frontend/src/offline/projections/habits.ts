@@ -1,14 +1,8 @@
 import type { Habit, HabitDaySummary } from '@/api/generated/model'
+import { isProjectableOperation } from '@/offline/projections/operation-status'
 import type { HabitDayEntriesPayload } from '@/offline/operations'
 import type { OfflineOperation } from '@/offline/operations/types'
 import { isHabitDayEntriesPayload } from '@/offline/operations/habit-predicates'
-
-const PROJECTABLE_OPERATION_STATUSES = new Set<OfflineOperation['status']>([
-  'pending',
-  'syncing',
-  'failed',
-  'conflicted',
-])
 
 export interface ProjectedHabitUpdate {
   habitId: number
@@ -69,7 +63,7 @@ export function projectHabitHeatmapDays(
     if (
       operation.entityType !== 'habit' ||
       operation.operation !== 'update' ||
-      !PROJECTABLE_OPERATION_STATUSES.has(operation.status)
+      !isProjectableOperation(operation)
     ) {
       continue
     }

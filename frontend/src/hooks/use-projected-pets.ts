@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isProjectableOperation } from '@/offline/projections/operation-status'
 import { useGetMyPetsSections, useGetPetsId } from '@/api/generated/pets/pets'
 import type { Pet } from '@/types/pet'
 import {
@@ -10,7 +11,6 @@ import {
   subscribe,
   type OfflineOperation,
 } from '@/offline/operations'
-import type { OfflineOperationStatus } from '@/offline/operations/types'
 import {
   findProjectedPetInSections,
   pendingPetNumericId,
@@ -23,15 +23,8 @@ import {
   type ProjectedPetUpdate,
 } from '@/offline/projections/pets'
 
-const PROJECTABLE_OPERATION_STATUSES = new Set<OfflineOperationStatus>([
-  'pending',
-  'syncing',
-  'failed',
-  'conflicted',
-])
-
 function isProjectablePetOperation(operation: OfflineOperation): boolean {
-  return operation.entityType === 'pet' && PROJECTABLE_OPERATION_STATUSES.has(operation.status)
+  return operation.entityType === 'pet' && isProjectableOperation(operation)
 }
 
 function operationToPendingPetCreate(operation: OfflineOperation): ProjectedPetCreate | null {

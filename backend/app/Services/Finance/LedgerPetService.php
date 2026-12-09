@@ -11,6 +11,8 @@ use App\Models\Ledger;
 use App\Models\LedgerPetAssignment;
 use App\Models\Pet;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class LedgerPetService
@@ -25,23 +27,8 @@ class LedgerPetService
             return [];
         }
 
-        // Ending an assignment leaves its transaction links intact. Count and rank
-        // all linked pets before filtering so the remaining pets keep their shares.
-        $transactionPets = DB::table('ledger_transaction_pets')
-            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
-            ->where('ledger_transactions.ledger_id', $ledger->id)
-            ->whereNull('ledger_transactions.deleted_at')
-            ->select(['ledger_transaction_pets.pet_id', 'ledger_transactions.type', 'ledger_transactions.amount_minor'])
-            ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY ledger_transaction_pets.pet_id) AS pet_position');
-
-        // Split in minor units and distribute the remainder in ascending pet ID order.
-        $allocations = DB::query()->fromSub($transactionPets, 'transaction_pets')
+        return $this->allocatedTransactions($ledger)
             ->whereIn('pet_id', $petIds)
-            ->select(['pet_id', 'type'])
-            ->selectRaw('amount_minor / pet_count + CASE WHEN pet_position <= amount_minor % pet_count THEN 1 ELSE 0 END AS allocated_minor');
-
-        return DB::query()->fromSub($allocations, 'pet_allocations')
             ->groupBy('pet_id')
             ->select('pet_id')
             ->selectRaw("COALESCE(SUM(allocated_minor) FILTER (WHERE type = 'income'), 0) AS income_minor")
@@ -54,6 +41,58 @@ class LedgerPetService
                 ],
             ])
             ->all();
+    }
+
+    /** @return list<array{id: int|null, name: string, total: int}> */
+    public function monthlySpendingByPet(Ledger $ledger, CarbonImmutable $month): array
+    {
+        return $this->allocatedTransactions($ledger, $month)
+            ->groupBy('pet_id', 'pet_name_snapshot')
+            ->select(['pet_id', 'pet_name_snapshot'])
+            ->selectRaw('SUM(allocated_minor) AS total')
+            ->get()
+            ->map(static fn ($row): array => [
+                'id' => $row->pet_id === null ? null : (int) $row->pet_id,
+                'name' => (string) $row->pet_name_snapshot,
+                'total' => (int) $row->total,
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function allocatedTransactions(Ledger $ledger, ?CarbonImmutable $month = null): Builder
+    {
+        // Ending an assignment leaves its transaction links intact. Count and rank
+        // all linked pets before filtering so the remaining pets keep their shares.
+        // Links deleted before IDs were recorded fall back to their name snapshot.
+        $transactionPets = DB::table('ledger_transaction_pets')
+            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
+            ->where('ledger_transactions.ledger_id', $ledger->id)
+            ->whereNull('ledger_transactions.deleted_at')
+            ->select([
+                'ledger_transaction_pets.pet_id',
+                'ledger_transaction_pets.pet_name_snapshot',
+                'ledger_transactions.type',
+                'ledger_transactions.amount_minor',
+            ])
+            ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY COALESCE(ledger_transaction_pets.pet_id_snapshot, ledger_transaction_pets.pet_id) NULLS LAST, ledger_transaction_pets.pet_name_snapshot) AS pet_position');
+
+        if ($month !== null) {
+            $transactionPets
+                ->where('ledger_transactions.type', 'expense')
+                ->whereBetween('ledger_transactions.occurred_on', [
+                    $month->startOfMonth()->toDateString(),
+                    $month->endOfMonth()->toDateString(),
+                ]);
+        }
+
+        // Split in minor units and distribute the remainder in ascending pet ID order.
+        $allocations = DB::query()->fromSub($transactionPets, 'transaction_pets')
+            ->select(['pet_id', 'pet_name_snapshot', 'type'])
+            ->selectRaw('amount_minor / pet_count + CASE WHEN pet_position <= amount_minor % pet_count THEN 1 ELSE 0 END AS allocated_minor');
+
+        return DB::query()->fromSub($allocations, 'pet_allocations');
     }
 
     public function addManual(Ledger $ledger, Pet $pet, User $actor): void

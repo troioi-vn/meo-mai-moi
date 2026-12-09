@@ -144,7 +144,11 @@ class MyPetsSectionsService
         /** @var Collection<int, Pet> $pets */
         $pets = $petIds === [] ? collect() : Pet::query()
             ->whereIn('id', $petIds)
-            ->with(['petType', 'litter:id,name'])
+            ->with([
+                'petType',
+                'litter:id,name',
+                'media' => static fn ($media) => $media->where('collection_name', 'photos'),
+            ])
             ->withCardHealthSummary()
             ->get()
             ->keyBy('id');
@@ -173,6 +177,7 @@ class MyPetsSectionsService
                         $typesByPet[$petId] ?? [],
                         $groupSourcesByPet[$petId] ?? [],
                     ));
+                $pet->makeHidden('media');
                 $pet->append('health_summary');
                 $sections[$section]->push($pet);
             }

@@ -25,7 +25,8 @@ class LedgerPetService
             return [];
         }
 
-        // Count every pet linked to each transaction before narrowing the result to the requested pets.
+        // Ending an assignment leaves its transaction links intact. Count and rank
+        // all linked pets before filtering so the remaining pets keep their shares.
         $transactionPets = DB::table('ledger_transaction_pets')
             ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
             ->where('ledger_transactions.ledger_id', $ledger->id)

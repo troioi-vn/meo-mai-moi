@@ -120,6 +120,47 @@ export function claimPendingOperation(
   })
 }
 
+function editableQueuedCreate(matches: (operation: OfflineOperation) => boolean): OfflineOperation {
+  const existing = [...operations.values()].find(
+    (operation) => operation.operation === 'create' && matches(operation)
+  )
+
+  if (!existing || existing.status === 'syncing' || existing.status === 'synced') {
+    throw new Error('The queued record is no longer available to edit or cancel')
+  }
+
+  return existing
+}
+
+export function editQueuedCreate<Payload>(
+  matches: (operation: OfflineOperation) => boolean,
+  edit: (payload: unknown) => Payload
+): Promise<OfflineOperation & { payload: Payload }> {
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    const existing = editableQueuedCreate(matches)
+    const updated = {
+      ...existing,
+      status: 'pending' as const,
+      lastError: undefined,
+      payload: edit(existing.payload),
+      updatedAt: Date.now(),
+    }
+
+    await persistOperation(updated)
+    return updated
+  })
+}
+
+export function cancelQueuedCreate(
+  matches: (operation: OfflineOperation) => boolean
+): Promise<void> {
+  return serializeWrite(async () => {
+    await ensureInitialized()
+    await deleteOperation(editableQueuedCreate(matches).id)
+  })
+}
+
 export function updateOperation(
   id: string,
   patch: OfflineOperationPatch

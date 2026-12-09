@@ -13,6 +13,8 @@ import { useAuth } from '@/hooks/use-auth'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { invalidatePetWeights } from '@/lib/health-record-cache'
 import {
+  cancelQueuedCreate,
+  editQueuedCreate,
   enqueueOperation,
   isActiveWeightDeleteOperation,
   isPendingWeightUpdateOperation,
@@ -21,7 +23,6 @@ import {
   isWeightUpdatePayload,
   listOperations,
   removeOperation,
-  updateOperation,
   type OfflineOperation,
   type WeightCreatePayload,
   type WeightDeletePayload,
@@ -254,58 +255,33 @@ export const useWeights = (petId: number): UseWeightsResult => {
         tare_weight_kg: number | null
       }>
     ) => {
-      if (!isOnline) {
-        if (isPendingCreate(id)) {
-          const operations = await listOperations()
-          const createOperation = operations.find(
-            (operation) =>
-              isProjectableWeightCreateOperation(operation, petId) &&
-              pendingWeightNumericId(operation.localEntityId ?? operation.id) === id
-          )
-
-          if (createOperation && isWeightCreatePayload(createOperation.payload)) {
-            const mergedPayload: WeightCreatePayload = {
-              ...createOperation.payload,
-              weight_kg: payload.weight_kg ?? createOperation.payload.weight_kg,
-              record_date: payload.record_date ?? createOperation.payload.record_date,
+      if (id < 0) {
+        const updated = await editQueuedCreate(
+          (operation) =>
+            isProjectableWeightCreateOperation(operation, petId) &&
+            pendingWeightNumericId(operation.localEntityId ?? operation.id) === id,
+          (current) => {
+            if (!isWeightCreatePayload(current)) throw new Error('Invalid queued weight payload')
+            return {
+              ...current,
+              weight_kg: payload.weight_kg ?? current.weight_kg,
+              record_date: payload.record_date ?? current.record_date,
               tare_weight_kg:
                 payload.tare_weight_kg !== undefined
                   ? payload.tare_weight_kg
-                  : createOperation.payload.tare_weight_kg,
-            }
-
-            await updateOperation(createOperation.id, {
-              status: 'pending',
-              lastError: undefined,
-              payload: mergedPayload,
-            })
-
-            return {
-              id,
-              pet_id: petId,
-              weight_kg: mergedPayload.weight_kg,
-              record_date: mergedPayload.record_date,
+                  : current.tare_weight_kg,
             }
           }
-
-          const existingPending = pendingCreates.find(
-            (pending) => pendingWeightNumericId(pending.localEntityId) === id
-          )
-
-          return pendingWeightToHistory(
-            {
-              localEntityId: existingPending?.localEntityId ?? String(id),
-              weight_kg: payload.weight_kg ?? existingPending?.weight_kg ?? 0,
-              record_date: payload.record_date ?? existingPending?.record_date ?? '',
-              tare_weight_kg:
-                payload.tare_weight_kg !== undefined
-                  ? payload.tare_weight_kg
-                  : existingPending?.tare_weight_kg,
-            },
-            petId
-          )
+        )
+        return {
+          id,
+          pet_id: petId,
+          weight_kg: updated.payload.weight_kg,
+          record_date: updated.payload.record_date,
         }
+      }
 
+      if (!isOnline) {
         const idempotencyKey = generateQueueId()
         const existingItem = serverItems.find((item) => item.id === id)
 
@@ -343,36 +319,21 @@ export const useWeights = (petId: number): UseWeightsResult => {
       }
       return item
     },
-    [
-      updateMutation,
-      petId,
-      invalidate,
-      loadUser,
-      isOnline,
-      serverItems,
-      isPendingCreate,
-      pendingCreates,
-    ]
+    [updateMutation, petId, invalidate, loadUser, isOnline, serverItems]
   )
 
   const remove = useCallback(
     async (id: number) => {
+      if (id < 0) {
+        await cancelQueuedCreate(
+          (operation) =>
+            isProjectableWeightCreateOperation(operation, petId) &&
+            pendingWeightNumericId(operation.localEntityId ?? operation.id) === id
+        )
+        return true
+      }
+
       if (!isOnline) {
-        if (isPendingCreate(id)) {
-          const operations = await listOperations()
-          const createOperation = operations.find(
-            (operation) =>
-              isProjectableWeightCreateOperation(operation, petId) &&
-              pendingWeightNumericId(operation.localEntityId ?? operation.id) === id
-          )
-
-          if (createOperation) {
-            await removeOperation(createOperation.id)
-          }
-
-          return true
-        }
-
         const operations = await listOperations()
         for (const operation of operations) {
           if (
@@ -415,7 +376,7 @@ export const useWeights = (petId: number): UseWeightsResult => {
       await invalidate()
       return true
     },
-    [deleteMutation, petId, invalidate, isOnline, isPendingCreate]
+    [deleteMutation, petId, invalidate, isOnline]
   )
 
   return useMemo(

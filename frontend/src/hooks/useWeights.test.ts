@@ -6,7 +6,12 @@ import { server } from '@/testing/mocks/server'
 import { HttpResponse, http } from 'msw'
 import type { WeightHistory } from '@/api/generated/model'
 import { AllTheProviders } from '@/testing/providers'
-import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
+import {
+  claimPendingOperation,
+  listOperations,
+  resetOperationsStoreForTests,
+  updateOperation,
+} from '@/offline/operations'
 import { testQueryClient } from '@/testing/query-client'
 import { getGetPetsPetWeightsQueryKey } from '@/api/generated/pets/pets'
 
@@ -264,6 +269,62 @@ describe('useWeights', () => {
 
     rerender({ id: petId })
     expect(result.current.pendingCreates).toHaveLength(1)
+  })
+
+  it('rejects edits and cancellation after replay claims a queued weight', async () => {
+    onlineManager.setOnline(false)
+    const { result } = renderHook(() => useWeights(petId), { wrapper })
+    const recordDate = new Date().toISOString().slice(0, 10)
+
+    await act(async () => {
+      await result.current.create({ weight_kg: 5.5, record_date: recordDate })
+    })
+    const [operation] = await listOperations()
+    const [weight] = result.current.items
+    if (!operation || !weight?.id) throw new Error('Expected a queued weight')
+    const weightId = weight.id
+
+    await act(async () => {
+      // Replay queues its claim first. The store serializes the claim and the edit.
+      const claim = claimPendingOperation(operation.id, () => true)
+      await expect(result.current.update(weightId, { weight_kg: 6 })).rejects.toThrow(
+        'no longer available'
+      )
+      await claim
+      await expect(result.current.remove(weightId)).rejects.toThrow('no longer available')
+    })
+
+    expect(await listOperations()).toMatchObject([
+      { status: 'syncing', payload: { weight_kg: 5.5 } },
+    ])
+  })
+
+  it('still edits and cancels a failed queued weight', async () => {
+    onlineManager.setOnline(false)
+    const { result } = renderHook(() => useWeights(petId), { wrapper })
+    const recordDate = new Date().toISOString().slice(0, 10)
+
+    await act(async () => {
+      await result.current.create({ weight_kg: 5.5, record_date: recordDate })
+    })
+    const [operation] = await listOperations()
+    const [weight] = result.current.items
+    if (!operation || !weight?.id) throw new Error('Expected a queued weight')
+    const weightId = weight.id
+
+    await act(async () => {
+      await updateOperation(operation.id, { status: 'failed', lastError: 'Try again' })
+      await result.current.update(weightId, { weight_kg: 6 })
+    })
+    expect(await listOperations()).toMatchObject([
+      { status: 'pending', payload: { weight_kg: 6 }, lastError: undefined },
+    ])
+
+    await act(async () => {
+      await updateOperation(operation.id, { status: 'failed' })
+      await result.current.remove(weightId)
+    })
+    expect(await listOperations()).toEqual([])
   })
 
   describe('offline update', () => {

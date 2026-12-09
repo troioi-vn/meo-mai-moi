@@ -17,6 +17,8 @@ import type { GetPetsPetVaccinationsStatus as VaccinationStatus } from '@/api/ge
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { invalidatePetVaccinations } from '@/lib/health-record-cache'
 import {
+  cancelQueuedCreate,
+  editQueuedCreate,
   enqueueOperation,
   isActiveVaccinationDeleteOperation,
   isPendingVaccinationUpdateOperation,
@@ -25,7 +27,6 @@ import {
   isVaccinationUpdatePayload,
   listOperations,
   removeOperation,
-  updateOperation,
   type OfflineOperation,
 } from '@/offline/operations'
 import {
@@ -306,33 +307,27 @@ export const useVaccinations = (
         finance_expense?: FinanceExpenseInput | null
       }>
     ) => {
-      if (!isOnline) {
-        if (isPendingCreate(id)) {
-          const operations = await listOperations()
-          const createOperation = operations.find(
-            (operation) =>
-              isProjectableVaccinationCreateOperation(operation, petId) &&
-              pendingVaccinationNumericId(operation.localEntityId ?? operation.id) === id
-          )
-
-          if (createOperation && isVaccinationCreatePayload(createOperation.payload)) {
-            await updateOperation(createOperation.id, {
-              status: 'pending',
-              lastError: undefined,
-              payload: {
-                ...createOperation.payload,
-                vaccine_name: payload.vaccine_name ?? createOperation.payload.vaccine_name,
-                administered_at: payload.administered_at ?? createOperation.payload.administered_at,
-                due_at:
-                  payload.due_at !== undefined ? payload.due_at : createOperation.payload.due_at,
-                notes: payload.notes !== undefined ? payload.notes : createOperation.payload.notes,
-              },
-            })
+      if (id < 0) {
+        await editQueuedCreate(
+          (operation) =>
+            isProjectableVaccinationCreateOperation(operation, petId) &&
+            pendingVaccinationNumericId(operation.localEntityId ?? operation.id) === id,
+          (current) => {
+            if (!isVaccinationCreatePayload(current))
+              throw new Error('Invalid queued vaccination payload')
+            return {
+              ...current,
+              vaccine_name: payload.vaccine_name ?? current.vaccine_name,
+              administered_at: payload.administered_at ?? current.administered_at,
+              due_at: payload.due_at !== undefined ? payload.due_at : current.due_at,
+              notes: payload.notes !== undefined ? payload.notes : current.notes,
+            }
           }
+        )
+        return
+      }
 
-          return
-        }
-
+      if (!isOnline) {
         const idempotencyKey = generateQueueId()
         const existingItem = serverItems.find((item) => item.id === id)
 
@@ -364,27 +359,21 @@ export const useVaccinations = (
       })
       await invalidate()
     },
-    [updateMutation, petId, invalidate, isOnline, isPendingCreate, serverItems]
+    [updateMutation, petId, invalidate, isOnline, serverItems]
   )
 
   const remove = useCallback(
     async (id: number) => {
+      if (id < 0) {
+        await cancelQueuedCreate(
+          (operation) =>
+            isProjectableVaccinationCreateOperation(operation, petId) &&
+            pendingVaccinationNumericId(operation.localEntityId ?? operation.id) === id
+        )
+        return
+      }
+
       if (!isOnline) {
-        if (isPendingCreate(id)) {
-          const operations = await listOperations()
-          const createOperation = operations.find(
-            (operation) =>
-              isProjectableVaccinationCreateOperation(operation, petId) &&
-              pendingVaccinationNumericId(operation.localEntityId ?? operation.id) === id
-          )
-
-          if (createOperation) {
-            await removeOperation(createOperation.id)
-          }
-
-          return
-        }
-
         const operations = await listOperations()
         for (const operation of operations) {
           if (
@@ -436,7 +425,7 @@ export const useVaccinations = (
       }
       await invalidate()
     },
-    [deleteMutation, petId, invalidate, isOnline, isPendingCreate]
+    [deleteMutation, petId, invalidate, isOnline]
   )
 
   const renew = useCallback(

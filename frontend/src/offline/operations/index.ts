@@ -1,7 +1,9 @@
 export {
+  cancelQueuedCreate,
   claimPendingOperation,
   clearOperations,
   discardOperation,
+  editQueuedCreate,
   enqueueOperation,
   getConflictedOperationCountSnapshot,
   getFailedOperationCountSnapshot,

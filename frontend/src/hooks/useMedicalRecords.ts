@@ -14,6 +14,8 @@ import type { MedicalRecord } from '@/api/generated/model'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { invalidatePetMedicalRecords } from '@/lib/health-record-cache'
 import {
+  cancelQueuedCreate,
+  editQueuedCreate,
   enqueueOperation,
   isActiveMedicalRecordDeleteOperation,
   isMedicalRecordCreatePayload,
@@ -22,7 +24,6 @@ import {
   isPendingMedicalRecordUpdateOperation,
   listOperations,
   removeOperation,
-  updateOperation,
   type OfflineOperation,
 } from '@/offline/operations'
 import {
@@ -354,59 +355,30 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
         vet_name?: string | null
       }>
     ) => {
-      if (!isOnline) {
-        if (isPendingCreate(id)) {
-          const operations = await listOperations()
-          const createOperation = operations.find(
-            (operation) =>
-              isProjectableMedicalRecordCreateOperation(operation, petId) &&
-              pendingMedicalRecordNumericId(operation.localEntityId ?? operation.id) === id
-          )
-
-          if (createOperation && isMedicalRecordCreatePayload(createOperation.payload)) {
-            const mergedPayload = {
-              ...createOperation.payload,
-              record_type: payload.record_type ?? createOperation.payload.record_type,
-              description: payload.description ?? createOperation.payload.description,
-              record_date: payload.record_date ?? createOperation.payload.record_date,
-              vet_name:
-                payload.vet_name !== undefined
-                  ? payload.vet_name
-                  : createOperation.payload.vet_name,
+      if (id < 0) {
+        const updated = await editQueuedCreate(
+          (operation) =>
+            isProjectableMedicalRecordCreateOperation(operation, petId) &&
+            pendingMedicalRecordNumericId(operation.localEntityId ?? operation.id) === id,
+          (current) => {
+            if (!isMedicalRecordCreatePayload(current))
+              throw new Error('Invalid queued medicalrecord payload')
+            return {
+              ...current,
+              record_type: payload.record_type ?? current.record_type,
+              description: payload.description ?? current.description,
+              record_date: payload.record_date ?? current.record_date,
+              vet_name: payload.vet_name !== undefined ? payload.vet_name : current.vet_name,
             }
-
-            await updateOperation(createOperation.id, {
-              status: 'pending',
-              lastError: undefined,
-              payload: mergedPayload,
-            })
-
-            return pendingMedicalRecordToRecord(
-              {
-                localEntityId: createOperation.localEntityId ?? createOperation.id,
-                ...mergedPayload,
-              },
-              petId
-            )
           }
+        )
+        return pendingMedicalRecordToRecord(
+          { localEntityId: updated.localEntityId ?? updated.id, ...updated.payload },
+          petId
+        )
+      }
 
-          const existingPending = pendingCreates.find(
-            (pending) => pendingMedicalRecordNumericId(pending.localEntityId) === id
-          )
-
-          return pendingMedicalRecordToRecord(
-            {
-              localEntityId: existingPending?.localEntityId ?? String(id),
-              record_type: payload.record_type ?? existingPending?.record_type ?? '',
-              description: payload.description ?? existingPending?.description ?? '',
-              record_date: payload.record_date ?? existingPending?.record_date ?? '',
-              vet_name:
-                payload.vet_name !== undefined ? payload.vet_name : existingPending?.vet_name,
-            },
-            petId
-          )
-        }
-
+      if (!isOnline) {
         const idempotencyKey = generateQueueId()
         const existingItem = serverItems.find((item) => item.id === id)
 
@@ -447,27 +419,21 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
       await invalidate()
       return item
     },
-    [updateMutation, petId, invalidate, isOnline, serverItems, isPendingCreate, pendingCreates]
+    [updateMutation, petId, invalidate, isOnline, serverItems]
   )
 
   const remove = useCallback(
     async (id: number) => {
+      if (id < 0) {
+        await cancelQueuedCreate(
+          (operation) =>
+            isProjectableMedicalRecordCreateOperation(operation, petId) &&
+            pendingMedicalRecordNumericId(operation.localEntityId ?? operation.id) === id
+        )
+        return true
+      }
+
       if (!isOnline) {
-        if (isPendingCreate(id)) {
-          const operations = await listOperations()
-          const createOperation = operations.find(
-            (operation) =>
-              isProjectableMedicalRecordCreateOperation(operation, petId) &&
-              pendingMedicalRecordNumericId(operation.localEntityId ?? operation.id) === id
-          )
-
-          if (createOperation) {
-            await removeOperation(createOperation.id)
-          }
-
-          return true
-        }
-
         const operations = await listOperations()
         for (const operation of operations) {
           if (
@@ -520,7 +486,7 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
       await invalidate()
       return true
     },
-    [deleteMutation, petId, invalidate, isOnline, isPendingCreate]
+    [deleteMutation, petId, invalidate, isOnline]
   )
 
   const uploadPhoto = useCallback(

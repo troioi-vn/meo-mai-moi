@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vite-plus/test'
+import { describe, it, expect } from 'vite-plus/test'
 import { HttpResponse, http } from 'msw'
 import { useLocation } from 'react-router-dom'
 import { renderWithRouter, screen, waitFor } from '@/testing'
 import { server } from '@/testing/mocks/server'
-import { resetMockGroupsStore } from '@/testing/mocks/handlers'
 import GroupsListPage from './GroupsListPage'
 import GroupDetailPage from './GroupDetailPage'
 
@@ -33,10 +32,6 @@ const groupRoutes = [
 ]
 
 describe('GroupsListPage', () => {
-  beforeEach(() => {
-    resetMockGroupsStore()
-  })
-
   it('shows the empty state when the user has no groups', async () => {
     server.use(
       http.get('http://localhost:3000/api/groups', () => {

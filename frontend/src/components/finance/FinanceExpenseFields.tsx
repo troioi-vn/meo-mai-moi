@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccounts, useCategories, useLedgers } from '@/api/finance'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import {
   Select,
   SelectContent,
@@ -28,13 +31,22 @@ export function FinanceExpenseFields({
   value: FinanceExpenseInput | null
   onChange: (value: FinanceExpenseInput | null) => void
 }) {
-  const { t } = useTranslation('finance')
-  const { data: ledgers } = useLedgers()
+  const { t } = useTranslation(['finance', 'common'])
+  const isOnline = useNetworkStatus()
+  const { data: ledgers, isPending: loadingLedgers, isError: ledgersError } = useLedgers()
   const [enabled, setEnabled] = useState(value !== null)
   const [ledgerId, setLedgerId] = useState<number | null>(value?.ledger_id ?? null)
   const selected = ledgers?.find((ledger) => ledger.id === ledgerId) ?? null
-  const { data: accounts } = useAccounts(ledgerId)
-  const { data: categories } = useCategories(ledgerId)
+  const {
+    data: accounts,
+    isLoading: loadingAccounts,
+    isError: accountsError,
+  } = useAccounts(ledgerId)
+  const {
+    data: categories,
+    isLoading: loadingCategories,
+    isError: categoriesError,
+  } = useCategories(ledgerId)
   const activeAccounts = useMemo(
     () => accounts?.filter((item) => !item.archived_at) ?? [],
     [accounts]
@@ -82,6 +94,7 @@ export function FinanceExpenseFields({
       <Label className="flex items-center gap-2">
         <Checkbox
           checked={enabled}
+          disabled={!isOnline && !enabled}
           onCheckedChange={(checked) => {
             const next = Boolean(checked)
             setEnabled(next)
@@ -90,7 +103,23 @@ export function FinanceExpenseFields({
         />
         {t('health.addExpense')}
       </Label>
-      {enabled && (!ledgers || ledgers.length === 0) && (
+      {!isOnline && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {t(value ? 'health.offlineWithExpense' : 'health.offline')}
+        </p>
+      )}
+      {isOnline && enabled && loadingLedgers && (
+        <SkeletonRegion className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label>{t('health.ledger')}</Label>
+            <Skeleton className="h-9 w-full" />
+          </div>
+        </SkeletonRegion>
+      )}
+      {isOnline && enabled && ledgersError && !ledgers && (
+        <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+      )}
+      {isOnline && enabled && ledgers?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t('health.noLedgers')}{' '}
           <Link className="text-primary underline" to="/finance">
@@ -98,7 +127,7 @@ export function FinanceExpenseFields({
           </Link>
         </p>
       )}
-      {enabled && (ledgers?.length ?? 0) > 0 && (
+      {isOnline && enabled && (ledgers?.length ?? 0) > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label>{t('health.ledger')}</Label>
@@ -135,13 +164,16 @@ export function FinanceExpenseFields({
           <div>
             <Label>{t('transactions.account')}</Label>
             <Select
-              value={value?.account_id == null ? undefined : String(value.account_id)}
+              disabled={loadingAccounts || (accountsError && !accounts)}
+              value={value?.account_id == null ? '' : String(value.account_id)}
               onValueChange={(nextValue) => {
                 update({ account_id: Number(nextValue) })
               }}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue />
+              <SelectTrigger className="w-full" aria-busy={loadingAccounts}>
+                <SelectValue
+                  placeholder={loadingAccounts ? t('common:messages.loading') : undefined}
+                />
               </SelectTrigger>
               <SelectContent>
                 {activeAccounts.map((account) => (
@@ -155,13 +187,16 @@ export function FinanceExpenseFields({
           <div>
             <Label>{t('transactions.category')}</Label>
             <Select
+              disabled={loadingCategories || (categoriesError && !categories)}
               value={value?.category_id == null ? 'none' : String(value.category_id)}
               onValueChange={(nextValue) => {
                 update({ category_id: nextValue === 'none' ? null : Number(nextValue) })
               }}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue />
+              <SelectTrigger className="w-full" aria-busy={loadingCategories}>
+                <SelectValue>
+                  {loadingCategories ? t('common:messages.loading') : undefined}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">—</SelectItem>
@@ -173,6 +208,9 @@ export function FinanceExpenseFields({
               </SelectContent>
             </Select>
           </div>
+          {((accountsError && !accounts) || (categoriesError && !categories)) && (
+            <p className="text-sm text-destructive sm:col-span-2">{t('common:errors.generic')}</p>
+          )}
         </div>
       )}
     </fieldset>

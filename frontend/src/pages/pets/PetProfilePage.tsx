@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { PetProfileSkeleton } from '@/components/pets/PetProfileSkeleton'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { PetInfoCard } from '@/components/pets/PetInfoCard'
 import { WeightHistoryCard } from '@/components/pet-health/weights/WeightHistoryCard'
@@ -195,7 +195,7 @@ const PetProfilePage: React.FC = () => {
   }
 
   if (loading || accessUnresolved) {
-    return <LoadingState message={t('pets:messages.loadingInfo')} />
+    return <PetProfileSkeleton label={t('pets:messages.loadingInfo')} />
   }
 
   if (error) {

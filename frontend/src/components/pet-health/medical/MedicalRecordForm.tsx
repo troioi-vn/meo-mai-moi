@@ -1,3 +1,4 @@
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import React, { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -93,6 +94,8 @@ export const MedicalRecordForm: React.FC<{
   const [vetName, setVetName] = useState(initial?.vet_name ?? '')
   const [photos, setPhotos] = useState<File[]>([])
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
+  const isOnline = useNetworkStatus()
+  const expenseUnavailable = !isOnline && financeExpense !== null
   const photoInputRef = useRef<HTMLInputElement>(null)
   // Hold a background app update once the user has changed anything.
   const draftSnapshot = JSON.stringify([
@@ -123,6 +126,7 @@ export const MedicalRecordForm: React.FC<{
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
+    if (expenseUnavailable) return
     const newErrors: typeof errors = {}
     const finalRecordType = selectedOption === '__other__' ? customType.trim() : selectedOption
     if (!finalRecordType || finalRecordType.length === 0) {
@@ -303,7 +307,10 @@ export const MedicalRecordForm: React.FC<{
       </div>
       {serverError && <p className="text-sm text-destructive">{serverError}</p>}
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={Boolean(submitting) || Boolean(deleting)}>
+        <Button
+          type="submit"
+          disabled={Boolean(submitting) || Boolean(deleting) || expenseUnavailable}
+        >
           {submitting ? t('medical.form.saving') : t('medical.form.save')}
         </Button>
         <Button

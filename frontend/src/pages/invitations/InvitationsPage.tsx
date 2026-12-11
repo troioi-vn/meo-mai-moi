@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/use-auth'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/lib/i18n-toast'
@@ -357,7 +359,11 @@ export default function InvitationsPage() {
                             invitationCode={invitation.code ?? ''}
                           />
                           <Suspense
-                            fallback={<div className="h-10 w-10 animate-pulse bg-muted rounded" />}
+                            fallback={
+                              <SkeletonRegion>
+                                <Skeleton className="h-8 w-9" />
+                              </SkeletonRegion>
+                            }
                           >
                             <InvitationQRCode
                               invitationUrl={invitation.invitation_url ?? ''}

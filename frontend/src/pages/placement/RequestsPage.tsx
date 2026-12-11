@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isAxiosError } from 'axios'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -25,18 +26,22 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { DatePicker } from '@/components/ui/date-picker'
 import { DiscoverPageSwitch } from '@/components/navigation/DiscoverPageSwitch'
-import { getPetsPlacementRequests as getPlacementRequests } from '@/api/generated/pets/pets'
+import {
+  getGetPetsPlacementRequestsQueryKey,
+  useGetPetsPlacementRequests,
+} from '@/api/generated/pets/pets'
 import {
   getGetPlacementCitiesCountryCityQueryKey,
   getGetPlacementCitiesQueryKey,
   useGetPlacementCities,
-  useGetPlacementCitiesCountryCity,
+  getPlacementCitiesCountryCity,
 } from '@/api/generated/placement-cities/placement-cities'
-import { getPetTypes } from '@/api/generated/pet-types/pet-types'
+import { getGetPetTypesQueryKey, useGetPetTypes } from '@/api/generated/pet-types/pet-types'
 import type { Pet, PetType } from '@/types/pet'
 import { getPlacementRequestHref } from '@/types/pet'
 import { getCountryName } from '@/components/ui/CountrySelect'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { PetCardGrid, PetCardGridSkeleton } from '@/components/pets/PetCardGrid'
+import { Skeleton } from '@/components/ui/skeleton'
 import { FilterChip, ToggleButton } from '@/components/ui/filter-controls'
 import { setStoredDiscoverPage } from '@/lib/discover-page'
 import { cn } from '@/lib/utils'
@@ -66,11 +71,19 @@ const RequestsPage = () => {
   const { country = '', city = '' } = useParams<{ country?: string; city?: string }>()
   const isCityPage = Boolean(country && city)
   const locale = i18n.resolvedLanguage ?? i18n.language
-  const cityPage = useGetPlacementCitiesCountryCity(country, city, {
-    query: {
-      enabled: isCityPage,
-      queryKey: [...getGetPlacementCitiesCountryCityQueryKey(country, city), locale],
-      retry: false,
+  const cityPage = useQuery({
+    enabled: isCityPage,
+    queryKey: [...getGetPlacementCitiesCountryCityQueryKey(country, city), locale],
+    retry: false,
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      try {
+        return await getPlacementCitiesCountryCity(country, city, signal)
+      } catch (error) {
+        // Cache an unavailable city until a successful lookup replaces it.
+        if (isAxiosError(error) && error.response?.status === 404) return null
+        throw error
+      }
     },
   })
   const { data: cityLinks } = useGetPlacementCities({
@@ -79,10 +92,33 @@ const RequestsPage = () => {
       queryKey: [...getGetPlacementCitiesQueryKey(), locale],
     },
   })
-  const [pets, setPets] = useState<Pet[]>([])
-  const [petTypes, setPetTypes] = useState<PetType[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const listings = useGetPetsPlacementRequests({
+    query: {
+      queryKey: [...getGetPetsPlacementRequestsQueryKey(), locale],
+      retry: false,
+      staleTime: 0,
+    },
+  })
+  const taxonomy = useGetPetTypes({
+    query: { queryKey: [...getGetPetTypesQueryKey(), locale], retry: false },
+  })
+  const pets = listings.data as Pet[] | undefined
+  const petTypes = useMemo<PetType[]>(
+    () =>
+      (taxonomy.data ?? []).map((item) => ({
+        id: item.id ?? 0,
+        name: item.name ?? '',
+        slug: item.slug ?? '',
+        description: item.description,
+        is_active: true,
+        is_system: false,
+        display_order: 0,
+        placement_requests_allowed: false,
+      })),
+    [taxonomy.data]
+  )
+  const loadingResults = listings.isPending || (isCityPage && cityPage.isPending)
+  const loadError = (listings.isError && !pets) || (taxonomy.isError && !taxonomy.data)
   const [requestTypeFilter, setRequestTypeFilter] = useState<PlacementRequestType>('all')
   const [petTypeFilter, setPetTypeFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')
@@ -108,39 +144,6 @@ const RequestsPage = () => {
   }, [])
 
   useEffect(() => {
-    const fetchInitialData = async () => {
-      try {
-        setLoading(true)
-        const [petsResponse, petTypesResponse] = await Promise.all([
-          getPlacementRequests(),
-          getPetTypes(),
-        ])
-        setPets(petsResponse as unknown as Pet[])
-        setPetTypes(
-          petTypesResponse.map((item) => ({
-            id: item.id ?? 0,
-            name: item.name ?? '',
-            slug: item.slug ?? '',
-            description: item.description,
-            is_active: true,
-            is_system: false,
-            display_order: 0,
-            placement_requests_allowed: false,
-          }))
-        )
-        setError(null)
-      } catch (err: unknown) {
-        setError(t('requests.loadError'))
-        console.error(err)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    void fetchInitialData()
-  }, [t, locale])
-
-  useEffect(() => {
     const sortParam = searchParams.get('sort')
     if (sortParam === 'newest' || sortParam === 'oldest') return
 
@@ -155,24 +158,23 @@ const RequestsPage = () => {
   }, [searchParams, setSearchParams])
 
   useEffect(() => {
-    if (loading) return
+    if (loadingResults) return
     const savedY = consumeListScrollPosition('/requests')
     if (savedY === null) return
     requestAnimationFrame(() => {
       window.scrollTo(0, savedY)
     })
-  }, [loading])
+  }, [loadingResults])
 
+  const cityNotFound = isCityPage && cityPage.data === null
   const pageTitle = isCityPage
-    ? cityPage.isError
-      ? BRAND_TITLE
-      : cityPage.data?.title
+    ? (cityPage.data?.title ?? (cityNotFound || cityPage.isError ? BRAND_TITLE : undefined))
     : t('seo.placements')
   usePageTitle(pageTitle)
 
   const availableCountries = useMemo(() => {
     const countryCodes = new Set<string>()
-    pets.forEach((pet) => {
+    pets?.forEach((pet) => {
       if (pet.country) countryCodes.add(pet.country)
     })
     return Array.from(countryCodes).sort((a, b) =>
@@ -182,7 +184,7 @@ const RequestsPage = () => {
 
   const cityId = cityPage.data?.city_id
   const filteredPets = useMemo(() => {
-    if (pets.length === 0) return [] as Pet[]
+    if (!pets?.length) return [] as Pet[]
     const visibleStatuses = ['open', 'fulfilled', 'pending_transfer', 'active', 'finalized']
 
     const eligiblePets = isCityPage
@@ -317,17 +319,13 @@ const RequestsPage = () => {
     setPetTypeFilter((prev) => (prev === slug ? 'all' : slug))
   }
 
-  if (isCityPage && cityPage.isPending) {
-    return <LoadingState message={t('requests.loading')} />
-  }
+  const loadingCity = isCityPage && cityPage.isPending
 
-  if (isCityPage && cityPage.isError) {
-    const notFound = isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
-
+  if (cityNotFound || (isCityPage && cityPage.isError && !cityPage.data)) {
     return (
       <PageContainer width="wide">
         <h1 className="text-2xl font-bold">
-          {t(notFound ? 'notFound.title' : 'requests.loadError')}
+          {t(cityNotFound ? 'notFound.title' : 'requests.loadError')}
         </h1>
         <Link to="/requests" className="text-primary underline">
           {t('requests.title')}
@@ -340,7 +338,11 @@ const RequestsPage = () => {
     <PageContainer width="wide">
       {/* Header */}
       <div className="mb-6 flex items-center gap-3">
-        <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
+        {loadingCity ? (
+          <Skeleton className="h-8 w-48" />
+        ) : (
+          <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
+        )}
         <DiscoverPageSwitch
           target="helpers"
           label={t('nav.helpers')}
@@ -564,18 +566,11 @@ const RequestsPage = () => {
       )}
 
       {/* Results */}
-      {loading && <LoadingState message={t('requests.loading')} />}
-      {error && <p className="text-center text-destructive">{error}</p>}
+      {loadingResults && <PetCardGridSkeleton compact={compact} label={t('requests.loading')} />}
+      {loadError && <p className="text-center text-destructive">{t('requests.loadError')}</p>}
 
-      {!loading && !error && (
-        <div
-          className={cn(
-            'grid',
-            compact
-              ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2'
-              : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6'
-          )}
-        >
+      {!loadingResults && pets && (
+        <PetCardGrid compact={compact}>
           {filteredPets.map((pet, index) =>
             compact ? (
               <PetCardCompact
@@ -598,7 +593,7 @@ const RequestsPage = () => {
               {t('requests.noResults')}
             </p>
           )}
-        </div>
+        </PetCardGrid>
       )}
     </PageContainer>
   )

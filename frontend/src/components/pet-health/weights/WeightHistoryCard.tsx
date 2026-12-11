@@ -1,5 +1,7 @@
 import { useMemo, useState, lazy, Suspense } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SkeletonRegion, SkeletonRows } from '@/components/ui/skeleton-layout'
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format-date'
@@ -162,7 +164,14 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
           <CardTitle className="text-lg font-semibold">{t('weight.title')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">{t('common:messages.loading')}</p>
+          {isEditing ? (
+            <SkeletonRows />
+          ) : (
+            <SkeletonRegion className="space-y-4">
+              <Skeleton className="h-9 w-52 max-w-full" />
+              <Skeleton className="h-50 w-full" />
+            </SkeletonRegion>
+          )}
         </CardContent>
       </Card>
     )
@@ -225,7 +234,11 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
                   }
                 >
                   <Suspense
-                    fallback={<div className="h-62.5 w-full animate-pulse rounded bg-muted" />}
+                    fallback={
+                      <SkeletonRegion>
+                        <Skeleton className="h-50 w-full" />
+                      </SkeletonRegion>
+                    }
                   >
                     <WeightChart
                       weights={chartItems}

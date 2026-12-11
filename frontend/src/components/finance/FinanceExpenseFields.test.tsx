@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { beforeEach, describe, expect, it } from 'vite-plus/test'
-import { fireEvent, renderWithRouter, screen, waitFor } from '@/testing'
-import { HttpResponse, http } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { act, fireEvent, renderWithRouter, screen, waitFor } from '@/testing'
+import { HttpResponse, delay, http } from 'msw'
+import { onlineManager } from '@tanstack/react-query'
 import { server } from '@/testing/mocks/server'
 import { FinanceExpenseFields, type FinanceExpenseInput } from './FinanceExpenseFields'
+import { MedicalRecordForm } from '@/components/pet-health/medical/MedicalRecordForm'
 
 function Harness() {
   const [value, setValue] = useState<FinanceExpenseInput | null>(null)
@@ -50,6 +52,66 @@ describe('FinanceExpenseFields', () => {
         })
       )
     )
+  })
+
+  it('explains why adding an expense is unavailable offline', () => {
+    onlineManager.setOnline(false)
+    const { unmount } = renderWithRouter(<Harness />)
+    try {
+      expect(screen.getByRole('checkbox')).toBeDisabled()
+      expect(screen.getByText('Connect to the internet to add an expense.')).toBeInTheDocument()
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    } finally {
+      unmount()
+      onlineManager.setOnline(true)
+    }
+  })
+
+  it('lets a medical record be saved offline after detaching an expense', async () => {
+    const submit = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    const { unmount } = renderWithRouter(
+      <MedicalRecordForm allowFinanceExpense onSubmit={submit} onCancel={vi.fn()} />
+    )
+    const checkbox = screen.getByRole('checkbox', { name: /finance expense/i })
+    fireEvent.click(checkbox)
+    await screen.findByText('Cash', { selector: '[data-slot="select-value"]' })
+    const save = screen.getByRole('button', { name: 'Save' })
+    const form = save.closest('form')
+    if (!form) throw new Error('Missing medical record form')
+
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    try {
+      expect(save).toBeDisabled()
+      expect(screen.getByText(/uncheck the finance expense option/i)).toBeInTheDocument()
+      fireEvent.submit(form)
+      expect(submit).not.toHaveBeenCalled()
+
+      fireEvent.click(checkbox)
+      expect(save).toBeEnabled()
+      fireEvent.click(save)
+      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ finance_expense: null }))
+    } finally {
+      unmount()
+      onlineManager.setOnline(true)
+    }
+  })
+
+  it('waits for ledgers before showing the setup link', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', async () => {
+        await delay(80)
+        return HttpResponse.json({ data: [] })
+      })
+    )
+
+    renderWithRouter(<Harness />)
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.getByRole('group', { name: 'Loading...', busy: true })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start using finances' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Start using finances' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
   })
 
   it('preselects the only Ledger and its starter account and category', async () => {

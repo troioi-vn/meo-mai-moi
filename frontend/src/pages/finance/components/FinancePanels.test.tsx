@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
-import { HttpResponse, http } from 'msw'
+import { HttpResponse, delay, http } from 'msw'
+import { onlineManager } from '@tanstack/react-query'
 import { renderWithRouter, screen, waitFor, within } from '@/testing'
 import { server } from '@/testing/mocks/server'
 import {
@@ -12,6 +13,7 @@ import {
 import { AccountsPanel } from './AccountsPanel'
 import { CategoriesPanel } from './CategoriesPanel'
 import { TransactionsPanel } from './TransactionsPanel'
+import { PetFinanceSection } from '@/components/finance/PetFinanceSection'
 
 const api = 'http://localhost:3000/api/ledgers/7'
 
@@ -83,6 +85,53 @@ describe('TransactionsPanel', () => {
     renderWithRouter(<TransactionsPanel ledger={financeLedger} />)
     expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
   })
+})
+
+describe('Initial transaction loading', () => {
+  it('shows that uncached pet finances are unavailable offline', () => {
+    onlineManager.setOnline(false)
+    try {
+      renderWithRouter(<PetFinanceSection petId={41} />)
+
+      expect(screen.getByText(/this page is not available offline/i)).toBeInTheDocument()
+      expect(screen.queryByText('No transactions yet.')).not.toBeInTheDocument()
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    } finally {
+      onlineManager.setOnline(true)
+    }
+  })
+
+  it.each(['ledger', 'pet'] as const)(
+    'waits for the %s results before showing the empty state',
+    async (scope) => {
+      const url =
+        scope === 'ledger'
+          ? `${api}/transactions`
+          : 'http://localhost:3000/api/pets/41/finance-transactions'
+      server.use(
+        ...transactionDependencies(),
+        http.get('http://localhost:3000/api/ledgers', () =>
+          HttpResponse.json({ data: [financeLedger] })
+        ),
+        http.get(url, async () => {
+          await delay(80)
+          return HttpResponse.json({ data: transactionPage([]) })
+        })
+      )
+
+      renderWithRouter(
+        scope === 'ledger' ? (
+          <TransactionsPanel ledger={financeLedger} />
+        ) : (
+          <PetFinanceSection petId={41} />
+        )
+      )
+      expect(screen.getByRole('group', { name: 'Loading...', busy: true })).toBeInTheDocument()
+      expect(screen.queryByText('No transactions yet.')).not.toBeInTheDocument()
+      expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    }
+  )
 })
 
 describe('AccountsPanel', () => {

@@ -14,6 +14,7 @@ import {
 } from '@/api/finance'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item'
 import {
@@ -34,11 +35,20 @@ import {
 } from '@/components/ui/alert-dialog'
 
 export function MembersPanel({ ledger }: { ledger: Ledger }) {
-  const { t } = useTranslation('finance')
+  const { t } = useTranslation(['finance', 'common'])
   const { user } = useAuth()
-  const { data, refetch: refetchMembers } = useMembers(ledger.id)
+  const {
+    data,
+    isPending: loadingMembers,
+    isError: membersError,
+    refetch: refetchMembers,
+  } = useMembers(ledger.id)
   const invitation = useCreateLedgerInvitation(ledger.id)
-  const { data: invitations } = useLedgerInvitations(ledger.id)
+  const {
+    data: invitations,
+    isPending: loadingInvitations,
+    isError: invitationsError,
+  } = useLedgerInvitations(ledger.id)
   const revoke = useRevokeLedgerInvitation(ledger.id)
   const remove = useRemoveLedgerMember(ledger.id)
   const addMember = useAddLedgerMember(ledger.id)
@@ -66,6 +76,10 @@ export function MembersPanel({ ledger }: { ledger: Ledger }) {
             <Plus />
             {t('members.invite')}
           </Button>
+          {(loadingMembers || loadingInvitations) && <SkeletonRows count={2} />}
+          {((membersError && !data) || (invitationsError && !invitations)) && (
+            <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+          )}
           <ItemGroup className="gap-2">
             {invitations
               ?.filter((item) => item.status === 'pending')

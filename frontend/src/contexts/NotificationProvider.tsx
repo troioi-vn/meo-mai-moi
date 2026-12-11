@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react'
 import { toast } from '@/lib/i18n-toast'
+import type { ToastT } from 'sonner'
 import {
   getNotificationsUnified,
   postNotificationsMarkAllRead,
@@ -34,28 +35,12 @@ interface NotificationContextValue {
   markBellRead: (id: string) => Promise<void>
   applyBellUpdate: (payload: { notification: AppNotification; unreadBellCount?: number }) => void
   markAllBellReadNow: () => Promise<void>
+  notifyViewer: (level: NotificationLevel, message: string, description?: string) => void
 }
 
 export const NotificationContext = createContext<NotificationContextValue | undefined>(undefined)
 
 const DEFAULT_BELL_LIMIT = 20
-
-const LEVEL_TO_TOAST: Record<
-  NotificationLevel,
-  (
-    message: string,
-    options?: { description?: string; action?: { label: string; onClick: () => void } }
-  ) => void
-> = {
-  info: (message, opts) =>
-    toast.raw.info(message, { description: opts?.description, action: opts?.action }),
-  success: (message, opts) =>
-    toast.raw.success(message, { description: opts?.description, action: opts?.action }),
-  warning: (message, opts) =>
-    toast.raw.warning(message, { description: opts?.description, action: opts?.action }),
-  error: (message, opts) =>
-    toast.raw.error(message, { description: opts?.description, action: opts?.action }),
-}
 
 function useVisibility(): boolean {
   const [visible, setVisible] = useState(() =>
@@ -94,6 +79,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   )
   const activeViewer = useRef<typeof viewer | null>(null)
   const latestBellRequest = useRef(0)
+  const viewerToastIds = useRef(new Set<string | number>())
   const isCurrentViewer = useCallback(
     () => viewer.userId !== null && activeViewer.current === viewer,
     [viewer]
@@ -105,8 +91,11 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   useLayoutEffect(() => {
     activeViewer.current = viewer
     seenIdsRef.current.clear()
+    const toastIds = viewerToastIds.current
     return () => {
       activeViewer.current = null
+      for (const id of toastIds) toast.raw.dismiss(id)
+      toastIds.clear()
     }
   }, [viewer])
 
@@ -196,18 +185,36 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     [isCurrentViewer, suppressNativeNotifications]
   )
 
+  const notifyViewer = useCallback(
+    (level: NotificationLevel, message: string, description?: string) => {
+      if (!isCurrentViewer()) return
+
+      const toastIds = viewerToastIds.current
+      const forgetToast = ({ id }: ToastT) => {
+        toastIds.delete(id)
+      }
+      toastIds.add(
+        toast.raw[level](message, {
+          description,
+          onDismiss: forgetToast,
+          onAutoClose: forgetToast,
+        })
+      )
+    },
+    [isCurrentViewer]
+  )
+
   const emitToastsForNew = useCallback(
     (incoming: AppNotification[]) => {
       for (const n of incoming) {
         if (!n.read_at && !seenIdsRef.current.has(n.id)) {
           seenIdsRef.current.add(n.id)
-          const fn = LEVEL_TO_TOAST[n.level]
-          fn(n.title, { description: n.body ?? undefined })
+          notifyViewer(n.level, n.title, n.body ?? undefined)
           showNativeNotification(n)
         }
       }
     },
-    [showNativeNotification]
+    [notifyViewer, showNativeNotification]
   )
 
   const refresh = useCallback(
@@ -438,6 +445,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       markBellRead,
       applyBellUpdate,
       markAllBellReadNow,
+      notifyViewer,
     }),
     [
       bellNotifications,
@@ -446,6 +454,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       initialBellError,
       markAllBellReadNow,
       markBellRead,
+      notifyViewer,
       refresh,
       unreadBellCount,
       unreadMessageCount,

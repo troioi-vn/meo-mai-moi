@@ -114,6 +114,40 @@ describe('NotificationsProvider', () => {
     }
   )
 
+  it('dismisses the previous viewer’s displayed notification toast at sign-out', async () => {
+    const response: UnifiedNotificationsResponse = {
+      ...noNotifications,
+      bell_notifications: [
+        {
+          id: 'notice-2',
+          title: 'Private notification',
+          body: 'Private details',
+          level: 'info',
+          created_at: new Date().toISOString(),
+          read_at: null,
+        },
+      ],
+    }
+    vi.spyOn(notificationsApi, 'getNotificationsUnified').mockImplementation((params) =>
+      Promise.resolve(params?.include_bell_notifications ? response : noNotifications)
+    )
+    const notificationToast = vi.spyOn(toast.raw, 'info').mockReturnValue(41)
+    const dismiss = vi.spyOn(toast.raw, 'dismiss')
+    const trackRequest = vi.fn()
+    const { rerender } = render(view(verifiedUser(1), trackRequest))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('Private notification')).toBeInTheDocument()
+    expect(notificationToast).toHaveBeenCalledWith(
+      'Private notification',
+      expect.objectContaining({ description: 'Private details' })
+    )
+
+    rerender(view(null, trackRequest))
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith(41)
+    expect(screen.queryByText('Private notification')).not.toBeInTheDocument()
+  })
+
   it('keeps the newer list request pending when an older one fails', async () => {
     const oldResponse = deferred<UnifiedNotificationsResponse>()
     const newResponse = deferred<UnifiedNotificationsResponse>()

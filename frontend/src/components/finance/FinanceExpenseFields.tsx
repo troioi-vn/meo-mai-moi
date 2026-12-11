@@ -105,7 +105,7 @@ export function FinanceExpenseFields({
       </Label>
       {!isOnline && (
         <p className="text-sm text-muted-foreground" role="status">
-          {t('health.offline')}
+          {t(value ? 'health.offlineWithExpense' : 'health.offline')}
         </p>
       )}
       {isOnline && enabled && loadingLedgers && (

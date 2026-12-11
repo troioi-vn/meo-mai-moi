@@ -62,11 +62,12 @@ describe('RequestsPage', () => {
   ])('handles city status $status after loading the city', async ({ status, shutsListing }) => {
     const title = 'Pets looking for a home in Nha Trang'
     const path = '/requests/in/vn/nha-trang'
-    let shouldFail = false
+    const queryKey = getGetPlacementCitiesCountryCityQueryKey('vn', 'nha-trang')
+    let failedStatus: number | null = null
     server.use(
       http.get('http://localhost:3000/api/placement-cities/vn/nha-trang', () =>
-        shouldFail
-          ? new HttpResponse(null, { status })
+        failedStatus
+          ? new HttpResponse(null, { status: failedStatus })
           : HttpResponse.json({ data: { city_id: 19, path, title } })
       ),
       http.get('http://localhost:3000/api/pets/placement-requests', () =>
@@ -81,15 +82,20 @@ describe('RequestsPage', () => {
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
-    shouldFail = true
-    await act(() =>
-      testQueryClient.invalidateQueries({
-        queryKey: getGetPlacementCitiesCountryCityQueryKey('vn', 'nha-trang'),
-      })
-    )
+    failedStatus = status
+    await act(() => testQueryClient.invalidateQueries({ queryKey }))
     if (shutsListing) {
       expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
       expect(screen.queryByText('No results match your filters.')).not.toBeInTheDocument()
+
+      failedStatus = 500
+      await act(() => testQueryClient.invalidateQueries({ queryKey }))
+      expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument()
+
+      failedStatus = null
+      await act(() => testQueryClient.invalidateQueries({ queryKey }))
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     } else {
       expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
       expect(screen.getByText('No results match your filters.')).toBeInTheDocument()

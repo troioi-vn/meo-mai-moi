@@ -142,11 +142,14 @@ window.HTMLElement.prototype.scrollIntoView = () => {
 
 vi.mock('sonner', () => {
   const Toaster = () => null
-  const toast = Object.assign(vi.fn(), {
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
+  let nextToastId = 0
+  const newToastId = () => ++nextToastId
+  const toast = Object.assign(vi.fn(newToastId), {
+    success: vi.fn(newToastId),
+    error: vi.fn(newToastId),
+    info: vi.fn(newToastId),
+    warning: vi.fn(newToastId),
+    dismiss: vi.fn(),
   })
   return {
     __esModule: true,

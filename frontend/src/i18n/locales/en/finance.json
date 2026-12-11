@@ -124,6 +124,7 @@
     "next": "Next"
   },
   "health": {
+    "offlineWithExpense": "Uncheck the finance expense option to save this health record offline.",
     "offline": "Connect to the internet to add an expense.",
     "addExpense": "Also record this as a finance expense",
     "noLedgers": "Set up finances first; the health record can still be saved without an expense.",

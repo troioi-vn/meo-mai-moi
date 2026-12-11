@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Info, AlertTriangle, XCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { toast } from '@/lib/i18n-toast'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { SkeletonRows } from '@/components/ui/skeleton-layout'
@@ -65,6 +64,7 @@ function NotificationActionButton({
   onDone: (result: ExecuteNotificationActionData) => void
 }) {
   const { t } = useTranslation('common')
+  const { notifyViewer } = useNotifications()
   const [open, setOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -124,12 +124,12 @@ function NotificationActionButton({
               setSubmitting(true)
               executeNotificationAction(notificationId, action.key)
                 .then((res) => {
-                  if (res.message) toast.raw.success(res.message)
+                  if (res.message) notifyViewer('success', res.message)
                   onDone(res)
                 })
                 .catch((err: unknown) => {
                   console.error('Failed to execute notification action:', err)
-                  toast.error('common:messages.error')
+                  notifyViewer('error', t('messages.error'))
                 })
                 .finally(() => {
                   setSubmitting(false)

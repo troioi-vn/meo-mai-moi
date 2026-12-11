@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isAxiosError } from 'axios'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -33,7 +34,7 @@ import {
   getGetPlacementCitiesCountryCityQueryKey,
   getGetPlacementCitiesQueryKey,
   useGetPlacementCities,
-  useGetPlacementCitiesCountryCity,
+  getPlacementCitiesCountryCity,
 } from '@/api/generated/placement-cities/placement-cities'
 import { getGetPetTypesQueryKey, useGetPetTypes } from '@/api/generated/pet-types/pet-types'
 import type { Pet, PetType } from '@/types/pet'
@@ -70,11 +71,19 @@ const RequestsPage = () => {
   const { country = '', city = '' } = useParams<{ country?: string; city?: string }>()
   const isCityPage = Boolean(country && city)
   const locale = i18n.resolvedLanguage ?? i18n.language
-  const cityPage = useGetPlacementCitiesCountryCity(country, city, {
-    query: {
-      enabled: isCityPage,
-      queryKey: [...getGetPlacementCitiesCountryCityQueryKey(country, city), locale],
-      retry: false,
+  const cityPage = useQuery({
+    enabled: isCityPage,
+    queryKey: [...getGetPlacementCitiesCountryCityQueryKey(country, city), locale],
+    retry: false,
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      try {
+        return await getPlacementCitiesCountryCity(country, city, signal)
+      } catch (error) {
+        // Cache an unavailable city until a successful lookup replaces it.
+        if (isAxiosError(error) && error.response?.status === 404) return null
+        throw error
+      }
     },
   })
   const { data: cityLinks } = useGetPlacementCities({
@@ -157,11 +166,9 @@ const RequestsPage = () => {
     })
   }, [loadingResults])
 
-  const cityNotFound =
-    isCityPage && isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
-  const cityTitle = cityNotFound ? undefined : cityPage.data?.title
+  const cityNotFound = isCityPage && cityPage.data === null
   const pageTitle = isCityPage
-    ? (cityTitle ?? (cityPage.isError ? BRAND_TITLE : undefined))
+    ? (cityPage.data?.title ?? (cityNotFound || cityPage.isError ? BRAND_TITLE : undefined))
     : t('seo.placements')
   usePageTitle(pageTitle)
 

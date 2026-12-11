@@ -56,14 +56,17 @@ describe('RequestsPage', () => {
     expect(document.title).toBe(title)
   })
 
-  it('keeps the cached city heading when a refresh fails', async () => {
+  it.each([
+    { status: 500, shutsListing: false },
+    { status: 404, shutsListing: true },
+  ])('handles city status $status after loading the city', async ({ status, shutsListing }) => {
     const title = 'Pets looking for a home in Nha Trang'
     const path = '/requests/in/vn/nha-trang'
     let shouldFail = false
     server.use(
       http.get('http://localhost:3000/api/placement-cities/vn/nha-trang', () =>
         shouldFail
-          ? new HttpResponse(null, { status: 500 })
+          ? new HttpResponse(null, { status })
           : HttpResponse.json({ data: { city_id: 19, path, title } })
       ),
       http.get('http://localhost:3000/api/pets/placement-requests', () =>
@@ -84,9 +87,14 @@ describe('RequestsPage', () => {
         queryKey: getGetPlacementCitiesCountryCityQueryKey('vn', 'nha-trang'),
       })
     )
-    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
-    expect(screen.getByText('No results match your filters.')).toBeInTheDocument()
-    expect(document.title).toBe(title)
+    if (shutsListing) {
+      expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+      expect(screen.queryByText('No results match your filters.')).not.toBeInTheDocument()
+    } else {
+      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
+      expect(screen.getByText('No results match your filters.')).toBeInTheDocument()
+      expect(document.title).toBe(title)
+    }
   })
 
   it('keeps listings out of a city page when the city lookup returns 404', async () => {

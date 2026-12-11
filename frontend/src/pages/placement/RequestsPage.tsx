@@ -157,8 +157,11 @@ const RequestsPage = () => {
     })
   }, [loadingResults])
 
+  const cityNotFound =
+    isCityPage && isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
+  const cityTitle = cityNotFound ? undefined : cityPage.data?.title
   const pageTitle = isCityPage
-    ? (cityPage.data?.title ?? (cityPage.isError ? BRAND_TITLE : undefined))
+    ? (cityTitle ?? (cityPage.isError ? BRAND_TITLE : undefined))
     : t('seo.placements')
   usePageTitle(pageTitle)
 
@@ -311,13 +314,11 @@ const RequestsPage = () => {
 
   const loadingCity = isCityPage && cityPage.isPending
 
-  if (isCityPage && cityPage.isError && !cityPage.data) {
-    const notFound = isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
-
+  if (cityNotFound || (isCityPage && cityPage.isError && !cityPage.data)) {
     return (
       <PageContainer width="wide">
         <h1 className="text-2xl font-bold">
-          {t(notFound ? 'notFound.title' : 'requests.loadError')}
+          {t(cityNotFound ? 'notFound.title' : 'requests.loadError')}
         </h1>
         <Link to="/requests" className="text-primary underline">
           {t('requests.title')}

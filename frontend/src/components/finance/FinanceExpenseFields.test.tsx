@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { fireEvent, renderWithRouter, screen, waitFor } from '@/testing'
 import { HttpResponse, delay, http } from 'msw'
+import { onlineManager } from '@tanstack/react-query'
 import { server } from '@/testing/mocks/server'
 import { FinanceExpenseFields, type FinanceExpenseInput } from './FinanceExpenseFields'
 
@@ -50,6 +51,19 @@ describe('FinanceExpenseFields', () => {
         })
       )
     )
+  })
+
+  it('explains why adding an expense is unavailable offline', () => {
+    onlineManager.setOnline(false)
+    const { unmount } = renderWithRouter(<Harness />)
+    try {
+      expect(screen.getByRole('checkbox')).toBeDisabled()
+      expect(screen.getByText('Connect to the internet to add an expense.')).toBeInTheDocument()
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    } finally {
+      unmount()
+      onlineManager.setOnline(true)
+    }
   })
 
   it('waits for ledgers before showing the setup link', async () => {

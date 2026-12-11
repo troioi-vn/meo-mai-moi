@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccounts, useCategories, useLedgers } from '@/api/finance'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -31,6 +32,7 @@ export function FinanceExpenseFields({
   onChange: (value: FinanceExpenseInput | null) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
+  const isOnline = useNetworkStatus()
   const { data: ledgers, isPending: loadingLedgers, isError: ledgersError } = useLedgers()
   const [enabled, setEnabled] = useState(value !== null)
   const [ledgerId, setLedgerId] = useState<number | null>(value?.ledger_id ?? null)
@@ -92,6 +94,7 @@ export function FinanceExpenseFields({
       <Label className="flex items-center gap-2">
         <Checkbox
           checked={enabled}
+          disabled={!isOnline && !enabled}
           onCheckedChange={(checked) => {
             const next = Boolean(checked)
             setEnabled(next)
@@ -100,7 +103,12 @@ export function FinanceExpenseFields({
         />
         {t('health.addExpense')}
       </Label>
-      {enabled && loadingLedgers && (
+      {!isOnline && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {t('health.offline')}
+        </p>
+      )}
+      {isOnline && enabled && loadingLedgers && (
         <SkeletonRegion className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label>{t('health.ledger')}</Label>
@@ -108,10 +116,10 @@ export function FinanceExpenseFields({
           </div>
         </SkeletonRegion>
       )}
-      {enabled && ledgersError && !ledgers && (
+      {isOnline && enabled && ledgersError && !ledgers && (
         <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
       )}
-      {enabled && ledgers?.length === 0 && (
+      {isOnline && enabled && ledgers?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t('health.noLedgers')}{' '}
           <Link className="text-primary underline" to="/finance">
@@ -119,7 +127,7 @@ export function FinanceExpenseFields({
           </Link>
         </p>
       )}
-      {enabled && (ledgers?.length ?? 0) > 0 && (
+      {isOnline && enabled && (ledgers?.length ?? 0) > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label>{t('health.ledger')}</Label>

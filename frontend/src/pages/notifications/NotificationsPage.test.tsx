@@ -58,9 +58,12 @@ describe('NotificationsPage', () => {
           await delay(150)
         }
         return HttpResponse.json({
-          bell_notifications: [],
-          unread_bell_count: 0,
-          unread_message_count: 0,
+          success: true,
+          data: {
+            bell_notifications: [],
+            unread_bell_count: 0,
+            unread_message_count: 0,
+          },
         })
       })
     )

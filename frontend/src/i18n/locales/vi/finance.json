@@ -124,6 +124,7 @@
     "next": "Sau"
   },
   "health": {
+    "offline": "Kết nối Internet để thêm khoản chi.",
     "addExpense": "Đồng thời ghi nhận là chi phí tài chính",
     "noLedgers": "Hãy thiết lập tài chính trước; hồ sơ sức khỏe vẫn có thể lưu mà không có chi phí.",
     "ledger": "Tài chính",

@@ -1,5 +1,14 @@
 /* oxlint-disable react-refresh/only-export-components */
-import React, { createContext, useCallback, use, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from '@/lib/i18n-toast'
 import {
   getNotificationsUnified,
@@ -79,16 +88,27 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const isAuthenticated = auth?.isAuthenticated ?? false
   const userId = user?.id ?? null
   const isVerified = Boolean(user?.email_verified_at)
-  const [bellListLoad, setBellListLoad] = useState<{
-    userId: number | null
-    status: BellListStatus
-  }>({
-    userId,
-    status: 'pending',
-  })
-  const canLoadBell = isAuthenticated && isVerified && Boolean(userId)
-  const initialBellLoading = canLoadBell && bellListLoad.status === 'pending'
-  const initialBellError = canLoadBell && bellListLoad.status === 'error'
+  const viewer = useMemo(
+    () => ({ userId: isAuthenticated && isVerified ? userId : null }),
+    [isAuthenticated, isVerified, userId]
+  )
+  const activeViewer = useRef<typeof viewer | null>(null)
+  const latestBellRequest = useRef(0)
+  const isCurrentViewer = useCallback(
+    () => viewer.userId !== null && activeViewer.current === viewer,
+    [viewer]
+  )
+  const [bellListStatus, setBellListStatus] = useState<BellListStatus>('pending')
+  const initialBellLoading = viewer.userId !== null && bellListStatus === 'pending'
+  const initialBellError = viewer.userId !== null && bellListStatus === 'error'
+
+  useLayoutEffect(() => {
+    activeViewer.current = viewer
+    seenIdsRef.current.clear()
+    return () => {
+      activeViewer.current = null
+    }
+  }, [viewer])
 
   // If the user has device push enabled (service worker + push subscription), the service worker
   // will already display OS notifications. Suppress in-page native notifications to avoid doubles.
@@ -142,9 +162,10 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       const showWithWindowContext = () => {
+        if (!isCurrentViewer()) return
         const fallback = new Notification(notification.title, options)
         fallback.onclick = () => {
-          if (typeof window !== 'undefined') {
+          if (isCurrentViewer() && typeof window !== 'undefined') {
             window.focus()
             if (notification.url) {
               window.location.assign(notification.url)
@@ -157,6 +178,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         navigator.serviceWorker
           .getRegistration()
           .then((registration) => {
+            if (!isCurrentViewer()) return
             if (registration) {
               return registration.showNotification(notification.title, options)
             }
@@ -171,7 +193,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         showWithWindowContext()
       }
     },
-    [suppressNativeNotifications]
+    [isCurrentViewer, suppressNativeNotifications]
   )
 
   const emitToastsForNew = useCallback(
@@ -190,21 +212,17 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const refresh = useCallback(
     async (opts?: { includeBellNotifications?: boolean }) => {
-      if (!isAuthenticated || !userId || !isVerified) {
-        setBellNotifications([])
-        setUnreadBellCount(0)
-        setUnreadMessageCount(0)
-        return
-      }
+      if (!isCurrentViewer()) return
 
       const includeBellNotifications = opts?.includeBellNotifications ?? false
+      const bellRequest = includeBellNotifications ? ++latestBellRequest.current : null
+      const isCurrentRequest = () =>
+        isCurrentViewer() && (bellRequest === null || bellRequest === latestBellRequest.current)
+
       const setBellStatus = (status: BellListStatus) => {
-        if (!includeBellNotifications) return
-        setBellListLoad((current) =>
-          current.userId === userId && current.status !== 'ready' && current.status !== status
-            ? { userId, status }
-            : current
-        )
+        if (includeBellNotifications) {
+          setBellListStatus((current) => (current === 'ready' ? current : status))
+        }
       }
 
       setBellStatus('pending')
@@ -214,6 +232,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
           include_bell_notifications: includeBellNotifications,
         })
 
+        if (!isCurrentRequest()) return
         setUnreadBellCount(data.unread_bell_count ?? 0)
         setUnreadMessageCount(data.unread_message_count ?? 0)
 
@@ -227,11 +246,12 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         setBellStatus('ready')
       } catch (error) {
+        if (!isCurrentRequest()) return
         setBellStatus('error')
         console.error('Error fetching unified notifications:', error)
       }
     },
-    [emitToastsForNew, isAuthenticated, isVerified, userId]
+    [emitToastsForNew, isCurrentViewer]
   )
 
   const upsertBellNotification = useCallback((incoming: AppNotification) => {
@@ -261,7 +281,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const onNotificationCreated = (data: unknown) => {
       const event = data as { notification?: AppNotification; unread_bell_count?: number }
-      if (!active) return
+      if (!active || !isCurrentViewer()) return
       if (typeof event.unread_bell_count === 'number') {
         setUnreadBellCount(event.unread_bell_count)
       } else {
@@ -289,7 +309,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         all?: boolean
         unread_bell_count?: number
       }
-      if (!active) return
+      if (!active || !isCurrentViewer()) return
       if (typeof event.unread_bell_count === 'number') {
         setUnreadBellCount(event.unread_bell_count)
       }
@@ -311,7 +331,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const setupEcho = async () => {
       const echoInstance = await getEcho()
-      if (!echoInstance || !active) return
+      if (!echoInstance || !active || !isCurrentViewer()) return
 
       channel = echoInstance.private(`App.Models.User.${user.id.toString()}`)
       channel.listen('.App\\Events\\MessageSent', onMessageSent)
@@ -335,6 +355,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     emitToastsForNew,
     hasBellListLoaded,
     isAuthenticated,
+    isCurrentViewer,
     isVerified,
     refresh,
     upsertBellNotification,
@@ -343,23 +364,20 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Reset and refetch when the authenticated user changes, including the initial load.
   // The state is cleared during render so the previous user's notifications never paint.
-  const viewerChanged = useInputsChanged([isAuthenticated, isVerified, userId])
+  const viewerChanged = useInputsChanged([viewer])
   if (viewerChanged) {
-    setBellListLoad({ userId, status: 'pending' })
+    setBellListStatus('pending')
     setBellNotifications([])
     setUnreadBellCount(0)
     setUnreadMessageCount(0)
   }
 
   useEffect(() => {
-    seenIdsRef.current.clear()
-    if (isAuthenticated && userId && isVerified) {
-      void refreshRef.current?.()
-    }
-  }, [isAuthenticated, isVerified, userId])
+    if (viewer.userId !== null) void refreshRef.current?.()
+  }, [viewer])
 
   const markAllBellReadNow = useCallback(async () => {
-    if (unreadBellCount === 0) return
+    if (!isCurrentViewer() || unreadBellCount === 0) return
     setUnreadBellCount(0)
     setBellNotifications((prev) =>
       prev.map((n) => (n.read_at ? n : { ...n, read_at: new Date().toISOString() }))
@@ -369,10 +387,11 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       await refresh({ includeBellNotifications: true })
     }
-  }, [refresh, unreadBellCount])
+  }, [isCurrentViewer, refresh, unreadBellCount])
 
   const markBellRead = useCallback(
     async (id: string) => {
+      if (!isCurrentViewer()) return
       setBellNotifications((prev) => {
         const wasUnread = prev.some((n) => n.id === id && !n.read_at)
         if (wasUnread) {
@@ -389,11 +408,12 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         await refresh({ includeBellNotifications: true })
       }
     },
-    [refresh]
+    [isCurrentViewer, refresh]
   )
 
   const applyBellUpdate = useCallback(
     (payload: { notification: AppNotification; unreadBellCount?: number }) => {
+      if (!isCurrentViewer()) return
       const incoming = payload.notification
       setBellNotifications((prev) => {
         const next = [incoming, ...prev.filter((n) => n.id !== incoming.id)]
@@ -404,7 +424,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         setUnreadBellCount(payload.unreadBellCount)
       }
     },
-    []
+    [isCurrentViewer]
   )
 
   const value = useMemo<NotificationContextValue>(

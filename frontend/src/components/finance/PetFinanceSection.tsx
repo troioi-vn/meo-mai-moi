@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -24,8 +25,8 @@ import {
 } from '@/components/ui/select'
 
 export function PetFinanceSection({ petId }: { petId: number }) {
-  const { t, i18n } = useTranslation('finance')
-  const { data: page } = usePetFinanceTransactions(petId)
+  const { t, i18n } = useTranslation(['finance', 'common'])
+  const { data: page, isLoading, isError } = usePetFinanceTransactions(petId)
   const { data: ledgers } = useLedgers()
   const [adding, setAdding] = useState(false)
   const [ledgerId, setLedgerId] = useState<number | null>(null)
@@ -159,7 +160,13 @@ export function PetFinanceSection({ petId }: { petId: number }) {
             </Button>
           </div>
         )}
-        {!page?.items.length && (
+        {isLoading && (
+          <SkeletonRows className="rounded-none border-x-0 border-b-0" rowClassName="px-0" />
+        )}
+        {isError && !page && (
+          <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+        )}
+        {page?.items.length === 0 && (
           <p className="text-sm text-muted-foreground">{t('transactions.empty')}</p>
         )}
         {page?.items.map((transaction) => {

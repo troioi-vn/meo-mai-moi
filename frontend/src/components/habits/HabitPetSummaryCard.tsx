@@ -8,6 +8,8 @@ import { PetAvatar } from './PetAvatar'
 import { RangeToggle, ToggleButton } from '@/components/ui/filter-controls'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 import { LazyChunkBoundary } from '@/components/shared/LazyChunkBoundary'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 
 const HabitPetChart = lazy(() =>
   import('./HabitPetChart').then((m) => ({ default: m.HabitPetChart }))
@@ -153,7 +155,13 @@ export function HabitPetSummaryCard({ habit }: { habit: Habit }) {
                   </p>
                 }
               >
-                <Suspense fallback={<div className="h-40 w-full animate-pulse rounded bg-muted" />}>
+                <Suspense
+                  fallback={
+                    <SkeletonRegion>
+                      <Skeleton className="h-40 w-full" />
+                    </SkeletonRegion>
+                  }
+                >
                   <HabitPetChart
                     series={row.series ?? []}
                     scaleMin={habit.scale_min ?? 0}

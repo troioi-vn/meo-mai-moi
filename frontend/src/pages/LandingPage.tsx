@@ -8,7 +8,7 @@ import { PetCard } from '@/components/pets/PetCard'
 import { getPetsPlacementRequests } from '@/api/generated/pets/pets'
 import type { Pet } from '@/types/pet'
 import { getPlacementRequestHref } from '@/types/pet'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { PetCardGrid, PetCardGridSkeleton } from '@/components/pets/PetCardGrid'
 import { usePwaInstall } from '@/hooks/use-pwa-install'
 import { PwaInstallBanner } from '@/components/layout/PwaInstallBanner'
 
@@ -130,13 +130,7 @@ const LandingPage = () => {
       </section>
 
       {/* Recent Placement Requests */}
-      {loading && (
-        <section className="container mx-auto px-4 pb-16">
-          <LoadingState message={t('requests.loading')} />
-        </section>
-      )}
-
-      {!loading && pets.length > 0 && (
+      {(loading || pets.length > 0) && (
         <section className="container mx-auto px-4 pb-16 pt-2">
           <div className="mb-6 flex flex-col items-center gap-3 sm:flex-row sm:items-end sm:justify-between">
             <h2 className="text-center text-2xl font-bold tracking-tight sm:text-left md:text-3xl">
@@ -146,16 +140,20 @@ const LandingPage = () => {
               <Link to="/requests">{t('landing.viewAllRequests')}</Link>
             </Button>
           </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {pets.map((pet, index) => (
-              <PetCard
-                key={pet.id}
-                pet={pet}
-                placementRequestHref={getPlacementRequestHref(pet)}
-                imageLoading={index < 4 ? 'eager' : 'lazy'}
-              />
-            ))}
-          </div>
+          {loading ? (
+            <PetCardGridSkeleton label={t('requests.loading')} />
+          ) : (
+            <PetCardGrid>
+              {pets.map((pet, index) => (
+                <PetCard
+                  key={pet.id}
+                  pet={pet}
+                  placementRequestHref={getPlacementRequestHref(pet)}
+                  imageLoading={index < 4 ? 'eager' : 'lazy'}
+                />
+              ))}
+            </PetCardGrid>
+          )}
         </section>
       )}
 

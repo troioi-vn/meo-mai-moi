@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAddLedgerPet, useLedgerPets, useRemoveLedgerPet, type Ledger } from '@/api/finance'
 import { useMyPetsSections } from '@/api/groups'
 import { Button } from '@/components/ui/button'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatLedgerMoney } from '../finance-format'
 import {
@@ -16,7 +17,7 @@ import {
 
 export function PetsPanel({ ledger }: { ledger: Ledger }) {
   const { t, i18n } = useTranslation('finance')
-  const { data: ledgerPets } = useLedgerPets(ledger.id)
+  const { data: ledgerPets, isPending } = useLedgerPets(ledger.id)
   const { data: sections } = useMyPetsSections()
   const add = useAddLedgerPet(ledger.id)
   const remove = useRemoveLedgerPet(ledger.id)
@@ -41,7 +42,7 @@ export function PetsPanel({ ledger }: { ledger: Ledger }) {
         <CardDescription>{t('pets.privacy')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {candidates.length > 0 && (
+        {!isPending && candidates.length > 0 && (
           <div className="flex gap-2">
             <Select
               value={candidateId == null ? undefined : String(candidateId)}
@@ -73,6 +74,7 @@ export function PetsPanel({ ledger }: { ledger: Ledger }) {
             </Button>
           </div>
         )}
+        {isPending && <SkeletonRows />}
         {ledgerPets?.map((pet) => (
           <div
             key={pet.id}

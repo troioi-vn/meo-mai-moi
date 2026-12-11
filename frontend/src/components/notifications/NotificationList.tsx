@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { toast } from '@/lib/i18n-toast'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -163,7 +164,8 @@ function useNow(intervalMs = 60_000) {
 
 export function NotificationList() {
   const { t } = useTranslation('common')
-  const { bellNotifications, loading, markBellRead, applyBellUpdate } = useNotifications()
+  const { bellNotifications, initialBellLoading, markBellRead, applyBellUpdate } =
+    useNotifications()
 
   const now = useNow()
 
@@ -180,12 +182,8 @@ export function NotificationList() {
     return t('time.daysAgoShort', { count: d })
   }
 
-  if (loading && bellNotifications.length === 0) {
-    return (
-      <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
-        {t('messages.loading')}
-      </div>
-    )
+  if (initialBellLoading && bellNotifications.length === 0) {
+    return <SkeletonRows label={t('messages.loading')} leading count={4} />
   }
 
   if (bellNotifications.length === 0) {

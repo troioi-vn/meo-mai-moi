@@ -57,13 +57,14 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 
 export function TransactionsPanel({ ledger }: { ledger: Ledger }) {
   const { t } = useTranslation('finance')
   const [editing, setEditing] = useState<LedgerTransaction | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filters, setFilters] = useState<Record<string, string>>({})
-  const { data } = useTransactions(ledger.id, filters)
+  const { data, isPending, isError } = useTransactions(ledger.id, filters)
   const { data: accounts } = useAccounts(ledger.id)
   const { data: categories } = useCategories(ledger.id)
   const { data: pets } = useLedgerPets(ledger.id)
@@ -194,7 +195,9 @@ export function TransactionsPanel({ ledger }: { ledger: Ledger }) {
         </div>
       )}
       <TransactionRows
-        transactions={data?.items ?? []}
+        transactions={data?.items}
+        loading={isPending}
+        error={isError}
         ledger={ledger}
         editable
         onEdit={setEditing}
@@ -300,17 +303,25 @@ function FilterDate({
 
 export function TransactionRows({
   transactions,
+  loading = false,
+  error = false,
   ledger,
   editable = false,
   onEdit,
 }: {
-  transactions: LedgerTransaction[]
+  transactions?: LedgerTransaction[]
+  loading?: boolean
+  error?: boolean
   ledger: Ledger
   editable?: boolean
   onEdit?: (transaction: LedgerTransaction) => void
 }) {
-  const { t, i18n } = useTranslation('finance')
-  if (!transactions.length)
+  const { t, i18n } = useTranslation(['finance', 'common'])
+  if (loading) return <SkeletonRows leading rowClassName="p-4" />
+  if (error && !transactions) {
+    return <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+  }
+  if (!transactions?.length)
     return (
       <div className="rounded-xl border bg-card/60 px-4 py-10 text-center text-muted-foreground">
         {t('transactions.empty')}

@@ -3,6 +3,7 @@ import { formatDate } from '@/lib/format-date'
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { useMicrochips } from '@/hooks/useMicrochips'
 import { Button } from '@/components/ui/button'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
@@ -236,7 +237,20 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
     }
   }
 
-  if (loading) return <div>{t('pets:microchip.sections.loading')}</div>
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg font-semibold">
+            {t('pets:microchip.sections.title')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SkeletonRows label={t('pets:microchip.sections.loading')} />
+        </CardContent>
+      </Card>
+    )
+  }
   if (error) return <div className="text-destructive">{error}</div>
 
   return (

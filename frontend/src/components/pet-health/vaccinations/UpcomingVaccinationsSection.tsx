@@ -4,6 +4,7 @@ import { HealthRecordPhotoModal } from '@/components/pet-health/HealthRecordPhot
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -43,7 +44,7 @@ export function UpcomingVaccinationsSection({
           <CardTitle className="text-lg font-semibold">{t('vaccinations.title')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">{t('common:messages.loading')}</p>
+          <SkeletonRows />
         </CardContent>
       </Card>
     )

@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import {
   Dialog,
   DialogContent,
@@ -27,7 +28,7 @@ import {
 
 export function CategoriesPanel({ ledger }: { ledger: Ledger }) {
   const { t } = useTranslation('finance')
-  const { data } = useCategories(ledger.id)
+  const { data, isPending } = useCategories(ledger.id)
   const create = useCreateCategory(ledger.id)
   const update = useUpdateCategory(ledger.id)
   const archive = useArchiveCategory(ledger.id)
@@ -76,6 +77,7 @@ export function CategoriesPanel({ ledger }: { ledger: Ledger }) {
             {t('actions.add')}
           </Button>
         </div>
+        {isPending && <SkeletonRows />}
         <div className="space-y-2">
           {data?.map((category) => (
             <div

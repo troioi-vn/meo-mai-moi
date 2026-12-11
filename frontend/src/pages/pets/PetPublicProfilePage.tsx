@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { api } from '@/api/axios'
 import { toast } from '@/lib/i18n-toast'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { PetProfileSkeleton } from '@/components/pets/PetProfileSkeleton'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { PublicPlacementRequestSection } from '@/components/placement/public-profile/PublicPlacementRequestSection'
 import { PetPhotoCarouselModal } from '@/components/pets/PetPhotoGallery'
@@ -206,7 +206,7 @@ const PetPublicProfilePage: React.FC = () => {
   }
 
   if (loading) {
-    return <LoadingState message={t('common:petPublicProfile.loading')} />
+    return <PetProfileSkeleton label={t('common:petPublicProfile.loading')} publicView />
   }
 
   if (error) {

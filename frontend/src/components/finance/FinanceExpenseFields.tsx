@@ -5,6 +5,8 @@ import { useAccounts, useCategories, useLedgers } from '@/api/finance'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import {
   Select,
   SelectContent,
@@ -28,8 +30,8 @@ export function FinanceExpenseFields({
   value: FinanceExpenseInput | null
   onChange: (value: FinanceExpenseInput | null) => void
 }) {
-  const { t } = useTranslation('finance')
-  const { data: ledgers } = useLedgers()
+  const { t } = useTranslation(['finance', 'common'])
+  const { data: ledgers, isPending: loadingLedgers, isError: ledgersError } = useLedgers()
   const [enabled, setEnabled] = useState(value !== null)
   const [ledgerId, setLedgerId] = useState<number | null>(value?.ledger_id ?? null)
   const selected = ledgers?.find((ledger) => ledger.id === ledgerId) ?? null
@@ -90,7 +92,18 @@ export function FinanceExpenseFields({
         />
         {t('health.addExpense')}
       </Label>
-      {enabled && (!ledgers || ledgers.length === 0) && (
+      {enabled && loadingLedgers && (
+        <SkeletonRegion className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label>{t('health.ledger')}</Label>
+            <Skeleton className="h-9 w-full" />
+          </div>
+        </SkeletonRegion>
+      )}
+      {enabled && ledgersError && !ledgers && (
+        <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+      )}
+      {enabled && ledgers?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t('health.noLedgers')}{' '}
           <Link className="text-primary underline" to="/finance">

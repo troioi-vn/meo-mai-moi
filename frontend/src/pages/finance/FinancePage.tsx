@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { FinanceWorkspaceSkeleton } from './components/FinanceLoading'
 import { FinanceWorkspace } from './components/FinanceWorkspace'
 import { LedgerSetupDialog } from './components/LedgerSetupDialog'
 import { OverviewPanel } from './components/OverviewPanel'
@@ -21,20 +21,33 @@ import { financePath, isFinanceArea } from './finance-route'
 import { PageContainer } from '@/components/layout/PageLayout'
 
 export default function FinancePage() {
-  const { t } = useTranslation('finance')
+  const { t } = useTranslation(['finance', 'common'])
   const navigate = useNavigate()
   const { ledgerId: ledgerIdParam, area: areaParam } = useParams<{
     ledgerId?: string
     area?: string
   }>()
-  const { data: ledgers, isLoading } = useLedgers()
+  const { data: ledgers, isPending, isError } = useLedgers()
   const { data: archived } = useLedgers(true)
   const [quickTransactionType, setQuickTransactionType] = useState<'income' | 'expense' | null>(
     null
   )
 
-  if (isLoading) return <LoadingState message={t('title')} />
-  if (!ledgers?.length) {
+  if (isPending) {
+    return (
+      <PageContainer width="wide" className="py-6 sm:py-8">
+        <FinanceWorkspaceSkeleton area={isFinanceArea(areaParam) ? areaParam : 'overview'} />
+      </PageContainer>
+    )
+  }
+  if (isError && !ledgers) {
+    return (
+      <PageContainer width="wide" className="py-6 sm:py-8">
+        <p className="text-destructive">{t('common:errors.generic')}</p>
+      </PageContainer>
+    )
+  }
+  if (ledgers.length === 0) {
     return (
       <Onboarding
         onCreated={(id) => {
@@ -220,7 +233,7 @@ function ArchivedLedger({ ledger }: { ledger: Ledger }) {
 
 function ArchivedTransactions({ ledger }: { ledger: Ledger }) {
   const { t } = useTranslation('finance')
-  const { data } = useTransactions(ledger.id)
+  const { data, isPending, isError } = useTransactions(ledger.id)
 
   return (
     <Card>
@@ -228,7 +241,12 @@ function ArchivedTransactions({ ledger }: { ledger: Ledger }) {
         <CardTitle>{t('areas.transactions')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <TransactionRows transactions={data?.items ?? []} ledger={ledger} />
+        <TransactionRows
+          transactions={data?.items}
+          loading={isPending}
+          error={isError}
+          ledger={ledger}
+        />
       </CardContent>
     </Card>
   )

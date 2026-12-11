@@ -36,7 +36,8 @@ import { getPetTypes } from '@/api/generated/pet-types/pet-types'
 import type { Pet, PetType } from '@/types/pet'
 import { getPlacementRequestHref } from '@/types/pet'
 import { getCountryName } from '@/components/ui/CountrySelect'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { PetCardGrid, PetCardGridSkeleton } from '@/components/pets/PetCardGrid'
+import { Skeleton } from '@/components/ui/skeleton'
 import { FilterChip, ToggleButton } from '@/components/ui/filter-controls'
 import { setStoredDiscoverPage } from '@/lib/discover-page'
 import { cn } from '@/lib/utils'
@@ -79,10 +80,10 @@ const RequestsPage = () => {
       queryKey: [...getGetPlacementCitiesQueryKey(), locale],
     },
   })
-  const [pets, setPets] = useState<Pet[]>([])
+  const [pets, setPets] = useState<Pet[] | null>(null)
   const [petTypes, setPetTypes] = useState<PetType[]>([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const loading = pets === null && error === null
   const [requestTypeFilter, setRequestTypeFilter] = useState<PlacementRequestType>('all')
   const [petTypeFilter, setPetTypeFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')
@@ -108,13 +109,14 @@ const RequestsPage = () => {
   }, [])
 
   useEffect(() => {
+    let cancelled = false
     const fetchInitialData = async () => {
       try {
-        setLoading(true)
         const [petsResponse, petTypesResponse] = await Promise.all([
           getPlacementRequests(),
           getPetTypes(),
         ])
+        if (cancelled) return
         setPets(petsResponse as unknown as Pet[])
         setPetTypes(
           petTypesResponse.map((item) => ({
@@ -130,14 +132,16 @@ const RequestsPage = () => {
         )
         setError(null)
       } catch (err: unknown) {
+        if (cancelled) return
         setError(t('requests.loadError'))
         console.error(err)
-      } finally {
-        setLoading(false)
       }
     }
 
     void fetchInitialData()
+    return () => {
+      cancelled = true
+    }
   }, [t, locale])
 
   useEffect(() => {
@@ -172,7 +176,7 @@ const RequestsPage = () => {
 
   const availableCountries = useMemo(() => {
     const countryCodes = new Set<string>()
-    pets.forEach((pet) => {
+    pets?.forEach((pet) => {
       if (pet.country) countryCodes.add(pet.country)
     })
     return Array.from(countryCodes).sort((a, b) =>
@@ -182,7 +186,7 @@ const RequestsPage = () => {
 
   const cityId = cityPage.data?.city_id
   const filteredPets = useMemo(() => {
-    if (pets.length === 0) return [] as Pet[]
+    if (!pets?.length) return [] as Pet[]
     const visibleStatuses = ['open', 'fulfilled', 'pending_transfer', 'active', 'finalized']
 
     const eligiblePets = isCityPage
@@ -317,11 +321,10 @@ const RequestsPage = () => {
     setPetTypeFilter((prev) => (prev === slug ? 'all' : slug))
   }
 
-  if (isCityPage && cityPage.isPending) {
-    return <LoadingState message={t('requests.loading')} />
-  }
+  const loadingCity = isCityPage && cityPage.isPending
+  const loadingResults = loading || loadingCity
 
-  if (isCityPage && cityPage.isError) {
+  if (isCityPage && cityPage.isError && !cityPage.data) {
     const notFound = isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
 
     return (
@@ -340,7 +343,11 @@ const RequestsPage = () => {
     <PageContainer width="wide">
       {/* Header */}
       <div className="mb-6 flex items-center gap-3">
-        <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
+        {loadingCity ? (
+          <Skeleton className="h-8 w-48" />
+        ) : (
+          <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
+        )}
         <DiscoverPageSwitch
           target="helpers"
           label={t('nav.helpers')}
@@ -564,18 +571,11 @@ const RequestsPage = () => {
       )}
 
       {/* Results */}
-      {loading && <LoadingState message={t('requests.loading')} />}
+      {loadingResults && <PetCardGridSkeleton compact={compact} label={t('requests.loading')} />}
       {error && <p className="text-center text-destructive">{error}</p>}
 
-      {!loading && !error && (
-        <div
-          className={cn(
-            'grid',
-            compact
-              ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2'
-              : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6'
-          )}
-        >
+      {!loadingResults && pets && (
+        <PetCardGrid compact={compact}>
           {filteredPets.map((pet, index) =>
             compact ? (
               <PetCardCompact
@@ -598,7 +598,7 @@ const RequestsPage = () => {
               {t('requests.noResults')}
             </p>
           )}
-        </div>
+        </PetCardGrid>
       )}
     </PageContainer>
   )

@@ -17,7 +17,7 @@ interface NotificationContextValue {
   bellNotifications: AppNotification[]
   unreadBellCount: number
   unreadMessageCount: number
-  loading: boolean
+  initialBellLoading: boolean
   refresh: (opts?: { includeBellNotifications?: boolean }) => Promise<void>
   markBellRead: (id: string) => Promise<void>
   applyBellUpdate: (payload: { notification: AppNotification; unreadBellCount?: number }) => void
@@ -65,7 +65,6 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [bellNotifications, setBellNotifications] = useState<AppNotification[]>([])
   const [unreadBellCount, setUnreadBellCount] = useState(0)
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
-  const [loading, setLoading] = useState(false)
   const [suppressNativeNotifications, setSuppressNativeNotifications] = useState(false)
   const seenIdsRef = useRef(new Set())
   const refreshRef = useRef<(() => Promise<void>) | null>(null)
@@ -77,6 +76,8 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const isAuthenticated = auth?.isAuthenticated ?? false
   const userId = user?.id ?? null
   const isVerified = Boolean(user?.email_verified_at)
+  const [bellListLoad, setBellListLoad] = useState({ userId, settled: false })
+  const initialBellLoading = isAuthenticated && isVerified && !bellListLoad.settled
 
   // If the user has device push enabled (service worker + push subscription), the service worker
   // will already display OS notifications. Suppress in-page native notifications to avoid doubles.
@@ -185,10 +186,8 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
         return
       }
 
-      setLoading(true)
+      const includeBellNotifications = opts?.includeBellNotifications ?? false
       try {
-        const includeBellNotifications = opts?.includeBellNotifications ?? false
-
         const data = await getNotificationsUnified({
           limit: DEFAULT_BELL_LIMIT,
           include_bell_notifications: includeBellNotifications,
@@ -208,7 +207,11 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (error) {
         console.error('Error fetching unified notifications:', error)
       } finally {
-        setLoading(false)
+        if (includeBellNotifications) {
+          setBellListLoad((current) =>
+            current.userId === userId && !current.settled ? { userId, settled: true } : current
+          )
+        }
       }
     },
     [emitToastsForNew, isAuthenticated, isVerified, userId]
@@ -325,6 +328,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   // The state is cleared during render so the previous user's notifications never paint.
   const viewerChanged = useInputsChanged([isAuthenticated, isVerified, userId])
   if (viewerChanged) {
+    setBellListLoad({ userId, settled: false })
     setBellNotifications([])
     setUnreadBellCount(0)
     setUnreadMessageCount(0)
@@ -391,7 +395,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       bellNotifications,
       unreadBellCount,
       unreadMessageCount,
-      loading,
+      initialBellLoading,
       refresh,
       markBellRead,
       applyBellUpdate,
@@ -400,7 +404,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       bellNotifications,
       applyBellUpdate,
-      loading,
+      initialBellLoading,
       markAllBellReadNow,
       markBellRead,
       refresh,

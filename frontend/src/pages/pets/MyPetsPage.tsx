@@ -11,6 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { PetCard } from '@/components/pets/PetCard'
 import { PetCardCompact } from '@/components/pets/PetCardCompact'
+import { PetCardGrid, PetCardGridSkeleton } from '@/components/pets/PetCardGrid'
 import { LitterCard } from '@/components/pets/LitterCard'
 import { LitterCardCompact } from '@/components/pets/LitterCardCompact'
 import { groupPetsByLitter } from '@/components/pets/litterGrouping'
@@ -306,7 +307,14 @@ export default function MyPetsPage() {
         </div>
       )}
 
-      {loading && <LoadingState message={t('pets:messages.loadingPets')} />}
+      {loading && (
+        <PetCardGridSkeleton
+          compact={compact}
+          className={compact ? undefined : 'gap-8'}
+          label={t('pets:messages.loadingPets')}
+          labelTestId="loading-spinner"
+        />
+      )}
       {error && <p className="text-destructive">{error}</p>}
 
       {!loading && !error && (
@@ -628,7 +636,7 @@ function SectionGrid({
   if (selectionMode) {
     if (compact) {
       return (
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
+        <PetCardGrid compact>
           {pets.map((pet) => {
             const selectable = isOwnedPet(pet, userId)
             return (
@@ -647,11 +655,11 @@ function SectionGrid({
               />
             )
           })}
-        </div>
+        </PetCardGrid>
       )
     }
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+      <PetCardGrid className="gap-8">
         {pets.map((pet) => {
           const selectable = isOwnedPet(pet, userId)
           return (
@@ -671,7 +679,7 @@ function SectionGrid({
             />
           )
         })}
-      </div>
+      </PetCardGrid>
     )
   }
 
@@ -682,7 +690,7 @@ function SectionGrid({
 
   if (compact) {
     return (
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
+      <PetCardGrid compact>
         {items.map((item) => {
           if (item.type === 'litter') {
             return <LitterCardCompact key={`litter-${String(item.litterId)}`} group={item} />
@@ -705,11 +713,11 @@ function SectionGrid({
             />
           )
         })}
-      </div>
+      </PetCardGrid>
     )
   }
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+    <PetCardGrid className="gap-8">
       {items.map((item) => {
         if (item.type === 'litter') {
           return <LitterCard key={`litter-${String(item.litterId)}`} group={item} />
@@ -733,7 +741,7 @@ function SectionGrid({
           />
         )
       })}
-    </div>
+    </PetCardGrid>
   )
 }
 

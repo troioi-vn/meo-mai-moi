@@ -14,7 +14,8 @@ import { HabitFormDialog } from '@/components/habits/HabitFormDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { Skeleton } from '@/components/ui/skeleton'
+import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import { PageContainer, PageHeader } from '@/components/layout/PageLayout'
 import { getHabitDateKey } from '@/lib/habit-timezone'
 import { cn } from '@/lib/utils'
@@ -29,6 +30,13 @@ import { buildHabitDayMarkerMap, projectHabitHeatmapDays } from '@/offline/proje
 import type { OfflineEntityMarker } from '@/offline/projections'
 
 const RECENT_DAYS_COUNT = 4
+const HABIT_GRID_COLUMNS =
+  'grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] gap-2 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4'
+const HABIT_ROW = 'items-center border-b border-border/60 px-3 py-3 last:border-b-0 md:px-6 md:py-5'
+
+function HabitValueSkeleton() {
+  return <Skeleton className="mx-auto h-6 w-6 md:h-8 md:w-10" />
+}
 
 function formatDisplayValue(day: HabitDaySummary | undefined) {
   if (!day?.entry_count || day.display_value === null || day.display_value === undefined) {
@@ -127,10 +135,6 @@ export default function HabitsPage() {
     )
   }, [activeHabits, offlineOperations])
 
-  if (isLoading) {
-    return <LoadingState message={t('loading')} />
-  }
-
   return (
     <PageContainer className="space-y-8">
       <PageHeader
@@ -149,7 +153,7 @@ export default function HabitsPage() {
         }
       />
 
-      {activeHabits.length === 0 ? (
+      {!isLoading && activeHabits.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>{t('empty.title')}</EmptyTitle>
@@ -159,7 +163,7 @@ export default function HabitsPage() {
       ) : (
         <Card className="py-0">
           <CardHeader className="border-b border-border/60 py-3 md:py-5">
-            <div className="grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] items-end gap-2 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4">
+            <div className={cn(HABIT_GRID_COLUMNS, 'items-end')}>
               <div aria-hidden="true" />
               {recentDays.map((date) => (
                 <div key={date.toISOString()} className="text-center">
@@ -177,6 +181,26 @@ export default function HabitsPage() {
             </div>
           </CardHeader>
           <CardContent className="px-0">
+            {isLoading && (
+              <SkeletonRegion label={t('loading')}>
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div key={index} className={cn(HABIT_GRID_COLUMNS, HABIT_ROW)}>
+                    <div className="space-y-2">
+                      <Skeleton className="h-5 w-3/4 max-w-40 md:h-6" />
+                      <Skeleton className="hidden h-3 w-1/2 max-w-28 md:block" />
+                    </div>
+                    {recentDays.map((date) => (
+                      <div
+                        key={date.toISOString()}
+                        className="flex min-h-14 items-center md:min-h-20"
+                      >
+                        <HabitValueSkeleton />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </SkeletonRegion>
+            )}
             <div>
               {activeHabits.map((habit, index) => {
                 const habitId = habit.id ?? 0
@@ -190,7 +214,12 @@ export default function HabitsPage() {
                 return (
                   <div
                     key={habit.id}
-                    className="grid grid-cols-[minmax(112px,1fr)_repeat(4,minmax(0,44px))] items-center gap-2 border-b border-border/60 px-3 py-3 transition-colors hover:bg-muted/30 last:border-b-0 md:grid-cols-[minmax(240px,1fr)_repeat(4,88px)] md:gap-4 md:px-6 md:py-5"
+                    className={cn(
+                      HABIT_GRID_COLUMNS,
+                      HABIT_ROW,
+                      'transition-colors hover:bg-muted/30'
+                    )}
+                    aria-busy={activityLoading}
                   >
                     <div className="min-w-0">
                       <Link
@@ -210,6 +239,11 @@ export default function HabitsPage() {
                       </div>
                     </div>
 
+                    {activityLoading && (
+                      <span className="sr-only" role="status">
+                        {t('loading')}
+                      </span>
+                    )}
                     {recentDays.map((date) => {
                       const dateKey = getHabitDateKey(date, habit.timezone)
                       const day = activity.get(dateKey)
@@ -236,8 +270,8 @@ export default function HabitsPage() {
                               />
                             </span>
                           ) : null}
-                          {activityLoading ? (
-                            <div className="text-xs text-muted-foreground md:text-base">...</div>
+                          {activityLoading && !day?.entry_count ? (
+                            <HabitValueSkeleton />
                           ) : habit.value_type === 'yes_no' ? (
                             // "3/5" pets done; a bare "3" read like a score.
                             <div className="text-2xl font-semibold leading-none tabular-nums md:text-4xl">

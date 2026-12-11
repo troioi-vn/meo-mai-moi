@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { fireEvent, renderWithRouter, screen, waitFor } from '@/testing'
-import { HttpResponse, http } from 'msw'
+import { HttpResponse, delay, http } from 'msw'
 import { server } from '@/testing/mocks/server'
 import { FinanceExpenseFields, type FinanceExpenseInput } from './FinanceExpenseFields'
 
@@ -50,6 +50,22 @@ describe('FinanceExpenseFields', () => {
         })
       )
     )
+  })
+
+  it('waits for ledgers before showing the setup link', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', async () => {
+        await delay(80)
+        return HttpResponse.json({ data: [] })
+      })
+    )
+
+    renderWithRouter(<Harness />)
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.getByText('Loading...').closest('[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start using finances' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Start using finances' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
   })
 
   it('preselects the only Ledger and its starter account and category', async () => {

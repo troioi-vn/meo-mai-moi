@@ -14,6 +14,7 @@ import {
 } from '@/api/finance'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item'
 import {
@@ -36,9 +37,9 @@ import {
 export function MembersPanel({ ledger }: { ledger: Ledger }) {
   const { t } = useTranslation('finance')
   const { user } = useAuth()
-  const { data, refetch: refetchMembers } = useMembers(ledger.id)
+  const { data, isPending: loadingMembers, refetch: refetchMembers } = useMembers(ledger.id)
   const invitation = useCreateLedgerInvitation(ledger.id)
-  const { data: invitations } = useLedgerInvitations(ledger.id)
+  const { data: invitations, isPending: loadingInvitations } = useLedgerInvitations(ledger.id)
   const revoke = useRevokeLedgerInvitation(ledger.id)
   const remove = useRemoveLedgerMember(ledger.id)
   const addMember = useAddLedgerMember(ledger.id)
@@ -66,6 +67,7 @@ export function MembersPanel({ ledger }: { ledger: Ledger }) {
             <Plus />
             {t('members.invite')}
           </Button>
+          {(loadingMembers || loadingInvitations) && <SkeletonRows count={2} />}
           <ItemGroup className="gap-2">
             {invitations
               ?.filter((item) => item.status === 'pending')

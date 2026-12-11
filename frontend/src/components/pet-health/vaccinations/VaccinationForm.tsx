@@ -1,3 +1,4 @@
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import React, { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -155,6 +156,8 @@ export const VaccinationForm: React.FC<{
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [photo, setPhoto] = useState<File | null>(null)
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
+  const isOnline = useNetworkStatus()
+  const expenseUnavailable = !isOnline && financeExpense !== null
   const photoInputRef = useRef<HTMLInputElement>(null)
   // Hold a background app update once the user has changed anything.
   const draftSnapshot = JSON.stringify([
@@ -233,6 +236,7 @@ export const VaccinationForm: React.FC<{
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
+    if (expenseUnavailable) return
     const newErrors: typeof errors = {}
     if (!vaccineName || vaccineName.trim().length === 0)
       newErrors.vaccine_name = t('vaccinations.validation.vaccineNameRequired')
@@ -516,7 +520,10 @@ export const VaccinationForm: React.FC<{
         <FinanceExpenseFields value={financeExpense} onChange={setFinanceExpense} />
       )}
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={Boolean(submitting) || Boolean(deleting)}>
+        <Button
+          type="submit"
+          disabled={Boolean(submitting) || Boolean(deleting) || expenseUnavailable}
+        >
           {submitting ? t('vaccinations.form.saving') : t('vaccinations.form.save')}
         </Button>
         <Button

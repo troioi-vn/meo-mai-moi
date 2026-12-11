@@ -2,6 +2,7 @@ import { onlineManager, type QueryClient } from '@tanstack/react-query'
 import { invalidatePetWeights } from '@/lib/health-record-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isPendingWeightDeleteOperation,
   isWeightDeletePayload,
   listOperations,
@@ -30,11 +31,10 @@ async function deletePetWeight(
 
 export async function replayWeightDeleteOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingWeightDeleteOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingWeightDeleteOperation)
+  if (!operation) return
 
   if (!isWeightDeletePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -46,8 +46,6 @@ export async function replayWeightDeleteOperation(
   }
 
   const { petId, weightId } = operation.payload
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await deletePetWeight(petId, weightId, operation.idempotencyKey)

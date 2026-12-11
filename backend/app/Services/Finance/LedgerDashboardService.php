@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\DB;
 
 class LedgerDashboardService
 {
-    public function __construct(private readonly LedgerTransactionService $transactions) {}
+    public function __construct(
+        private readonly LedgerTransactionService $transactions,
+        private readonly LedgerPetService $pets,
+    ) {}
 
     /** @return array<string, mixed> */
     public function build(Ledger $ledger): array
@@ -48,12 +51,6 @@ class LedgerDashboardService
             ->groupBy('ledger_categories.id', 'ledger_categories.name', 'ledger_transactions.type')
             ->selectRaw("ledger_transactions.type, ledger_categories.id, COALESCE(ledger_categories.name, 'Uncategorized') AS name, SUM(amount_minor) AS total")
             ->get();
-        $petSpending = DB::table('ledger_transactions')
-            ->join('ledger_transaction_pets', 'ledger_transaction_pets.ledger_transaction_id', '=', 'ledger_transactions.id')
-            ->where('ledger_transactions.ledger_id', $ledger->id)->where('ledger_transactions.type', 'expense')
-            ->whereNull('ledger_transactions.deleted_at')->whereBetween('occurred_on', [$start->toDateString(), $start->endOfMonth()->toDateString()])
-            ->groupBy('ledger_transaction_pets.pet_id', 'ledger_transaction_pets.pet_name_snapshot')
-            ->selectRaw('ledger_transaction_pets.pet_id AS id, ledger_transaction_pets.pet_name_snapshot AS name, SUM(amount_minor) AS total')->get();
         $monthlyRows = LedgerTransaction::query()->where('ledger_id', $ledger->id)
             ->where('occurred_on', '>=', $start->subMonths(5)->toDateString())
             ->groupByRaw("date_trunc('month', occurred_on), type")
@@ -84,7 +81,7 @@ class LedgerDashboardService
             'accounts' => $accounts,
             'spending_by_category' => $expenseCategories,
             'income_by_category' => $incomeCategories,
-            'spending_by_pet' => $petSpending->map(fn ($row) => ['id' => $row->id, 'name' => $row->name, 'total' => (int) $row->total])->values(),
+            'spending_by_pet' => $this->pets->monthlySpendingByPet($ledger, $start),
             'monthly_trend' => $trend,
             'recent_transactions' => LedgerTransaction::query()->where('ledger_id', $ledger->id)->with(['account', 'category', 'ledger.currency', 'creator', 'petLinks.pet', 'media'])->orderByDesc('occurred_on')->orderByDesc('id')->limit(5)->get()->map(fn (LedgerTransaction $transaction) => $this->transactions->serialize($transaction))->values(),
         ];

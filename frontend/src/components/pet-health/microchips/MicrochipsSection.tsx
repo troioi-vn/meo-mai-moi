@@ -1,8 +1,10 @@
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import React, { useMemo, useState } from 'react'
 import { formatDate } from '@/lib/format-date'
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { useMicrochips } from '@/hooks/useMicrochips'
 import { Button } from '@/components/ui/button'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
@@ -62,11 +64,14 @@ const MicrochipForm: React.FC<{
   )
   const [errors, setErrors] = useState<{ chip_number?: string }>({})
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
+  const isOnline = useNetworkStatus()
+  const expenseUnavailable = !isOnline && financeExpense !== null
 
   const { t } = useTranslation(['common', 'pets'])
 
   const submit = async (e: React.SubmitEvent) => {
     e.preventDefault()
+    if (expenseUnavailable) return
     const errs: typeof errors = {}
     if (!chipNumber || chipNumber.trim().length < 10)
       errs.chip_number = t('pets:microchip.form.validation.chipNumberRequired')
@@ -138,7 +143,7 @@ const MicrochipForm: React.FC<{
         <FinanceExpenseFields value={financeExpense} onChange={setFinanceExpense} />
       )}
       <div className="flex gap-2">
-        <Button type="submit" disabled={Boolean(submitting)}>
+        <Button type="submit" disabled={Boolean(submitting) || expenseUnavailable}>
           {submitting ? t('pets:microchip.form.saving') : t('pets:microchip.form.save')}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel} disabled={Boolean(submitting)}>
@@ -236,7 +241,20 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
     }
   }
 
-  if (loading) return <div>{t('pets:microchip.sections.loading')}</div>
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg font-semibold">
+            {t('pets:microchip.sections.title')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SkeletonRows label={t('pets:microchip.sections.loading')} />
+        </CardContent>
+      </Card>
+    )
+  }
   if (error) return <div className="text-destructive">{error}</div>
 
   return (

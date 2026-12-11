@@ -3,6 +3,7 @@ import type { Habit } from '@/api/generated/model'
 import { invalidateHabitViews } from '@/lib/habit-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isHabitUpdatePayload,
   isPendingHabitUpdateOperation,
   listOperations,
@@ -34,11 +35,10 @@ async function updateHabit(
 
 export async function replayHabitUpdateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingHabitUpdateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingHabitUpdateOperation)
+  if (!operation) return
 
   if (!isHabitUpdatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -50,8 +50,6 @@ export async function replayHabitUpdateOperation(
   }
 
   const habitId = operation.payload.habitId
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await updateHabit(operation.payload, operation.idempotencyKey, operation.baseVersion)

@@ -3,6 +3,7 @@ import type { VaccinationRecord } from '@/api/generated/model'
 import { invalidatePetVaccinations } from '@/lib/health-record-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isPendingVaccinationUpdateOperation,
   isVaccinationUpdatePayload,
   listOperations,
@@ -54,11 +55,10 @@ async function updatePetVaccination(
 
 export async function replayVaccinationUpdateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingVaccinationUpdateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingVaccinationUpdateOperation)
+  if (!operation) return
 
   if (!isVaccinationUpdatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -79,8 +79,6 @@ export async function replayVaccinationUpdateOperation(
     })
     return
   }
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await updatePetVaccination(

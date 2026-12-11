@@ -3,6 +3,7 @@ import type { MedicalRecord } from '@/api/generated/model'
 import { invalidatePetMedicalRecords } from '@/lib/health-record-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isMedicalRecordUpdatePayload,
   isPendingMedicalRecordUpdateOperation,
   listOperations,
@@ -54,11 +55,10 @@ async function updatePetMedicalRecord(
 
 export async function replayMedicalRecordUpdateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingMedicalRecordUpdateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingMedicalRecordUpdateOperation)
+  if (!operation) return
 
   if (!isMedicalRecordUpdatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -79,8 +79,6 @@ export async function replayMedicalRecordUpdateOperation(
     })
     return
   }
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await updatePetMedicalRecord(

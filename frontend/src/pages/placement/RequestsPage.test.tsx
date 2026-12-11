@@ -1,4 +1,5 @@
-import { renderWithRouter, screen, userEvent, waitFor } from '@/testing'
+import { act, renderWithRouter, screen, testQueryClient, userEvent, waitFor } from '@/testing'
+import { getGetPlacementCitiesCountryCityQueryKey } from '@/api/generated/placement-cities/placement-cities'
 import { describe, it, expect } from 'vite-plus/test'
 import RequestsPage from '@/pages/placement/RequestsPage'
 import { delay, http, HttpResponse } from 'msw'
@@ -53,6 +54,53 @@ describe('RequestsPage', () => {
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
     expect(document.title).toBe(title)
+  })
+
+  it.each([
+    { status: 500, shutsListing: false },
+    { status: 404, shutsListing: true },
+  ])('handles city status $status after loading the city', async ({ status, shutsListing }) => {
+    const title = 'Pets looking for a home in Nha Trang'
+    const path = '/requests/in/vn/nha-trang'
+    const queryKey = getGetPlacementCitiesCountryCityQueryKey('vn', 'nha-trang')
+    let failedStatus: number | null = null
+    server.use(
+      http.get('http://localhost:3000/api/placement-cities/vn/nha-trang', () =>
+        failedStatus
+          ? new HttpResponse(null, { status: failedStatus })
+          : HttpResponse.json({ data: { city_id: 19, path, title } })
+      ),
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({ data: [] })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, {
+      route: path,
+      routes: [{ path: '/requests/in/:country/:city', element: <RequestsPage /> }],
+    })
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    failedStatus = status
+    await act(() => testQueryClient.invalidateQueries({ queryKey }))
+    if (shutsListing) {
+      expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+      expect(screen.queryByText('No results match your filters.')).not.toBeInTheDocument()
+
+      failedStatus = 500
+      await act(() => testQueryClient.invalidateQueries({ queryKey }))
+      expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument()
+
+      failedStatus = null
+      await act(() => testQueryClient.invalidateQueries({ queryKey }))
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    } else {
+      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
+      expect(screen.getByText('No results match your filters.')).toBeInTheDocument()
+      expect(document.title).toBe(title)
+    }
   })
 
   it('keeps listings out of a city page when the city lookup returns 404', async () => {

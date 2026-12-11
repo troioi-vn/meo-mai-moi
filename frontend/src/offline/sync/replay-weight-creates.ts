@@ -4,6 +4,7 @@ import { invalidatePetWeights } from '@/lib/health-record-cache'
 import { customInstance } from '@/api/orval-mutator'
 import type { WeightHistory } from '@/api/generated/model'
 import {
+  claimPendingOperation,
   isPendingWeightCreateOperation,
   isWeightCreatePayload,
   listOperations,
@@ -33,11 +34,10 @@ async function createPetWeight(
 
 export async function replayWeightCreateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingWeightCreateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingWeightCreateOperation)
+  if (!operation) return
 
   if (!isWeightCreatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -57,8 +57,6 @@ export async function replayWeightCreateOperation(
     })
     return
   }
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await createPetWeight(petId, operation.payload, operation.idempotencyKey)

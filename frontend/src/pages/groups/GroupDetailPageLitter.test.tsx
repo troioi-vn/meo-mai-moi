@@ -1,18 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vite-plus/test'
+import { describe, it, expect } from 'vite-plus/test'
 import { HttpResponse, http } from 'msw'
 import { renderWithRouter, screen, waitFor } from '@/testing'
 import { server } from '@/testing/mocks/server'
-import { resetMockGroupsStore } from '@/testing/mocks/handlers'
 import GroupDetailPage from './GroupDetailPage'
 import { mockUser } from '@/testing/mocks/data/user'
 
 const routes = [{ path: '/groups/:groupId', element: <GroupDetailPage /> }]
 
 describe('GroupDetailPage litter entry point', () => {
-  beforeEach(() => {
-    resetMockGroupsStore()
-  })
-
   it('shows create litter button for admin', async () => {
     renderWithRouter(<GroupDetailPage />, {
       route: '/groups/1',

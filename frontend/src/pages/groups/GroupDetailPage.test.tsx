@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vite-plus/test'
+import { describe, it, expect } from 'vite-plus/test'
 import { HttpResponse, http } from 'msw'
 import { useLocation } from 'react-router-dom'
 import { renderWithRouter, screen, waitFor } from '@/testing'
 import { server } from '@/testing/mocks/server'
-import { resetMockGroupsStore } from '@/testing/mocks/handlers'
 import GroupDetailPage from './GroupDetailPage'
 import GroupSettingsPage from './GroupSettingsPage'
 import { mockUser } from '@/testing/mocks/data/user'
@@ -38,10 +37,6 @@ const detailRoutes = [
 ]
 
 describe('GroupDetailPage', () => {
-  beforeEach(() => {
-    resetMockGroupsStore()
-  })
-
   it('loads group name, members, and pets summary', async () => {
     renderWithRouter(<GroupDetailPage />, {
       route: '/groups/1',

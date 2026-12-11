@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
 import { HttpResponse, http } from 'msw'
 import { renderWithRouter, screen, waitFor, within } from '@/testing'
 import { server } from '@/testing/mocks/server'
-import { resetMockGroupsStore } from '@/testing/mocks/handlers'
 import { mockUser } from '@/testing/mocks/data/user'
 import GroupSettingsPage from './GroupSettingsPage'
 
@@ -57,7 +56,6 @@ const settingsRoutes = [
 
 describe('GroupSettingsPage', () => {
   beforeEach(() => {
-    resetMockGroupsStore()
     vi.clearAllMocks()
   })
 

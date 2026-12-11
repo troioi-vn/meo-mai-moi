@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format-date'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { MedicalRecordForm, type MedicalRecordFormValues } from './MedicalRecordForm'
 import { HealthRecordPhotoModal } from '../HealthRecordPhotoModal'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
@@ -171,7 +172,7 @@ export const MedicalRecordsSection: React.FC<{
           <CardTitle className="text-lg font-semibold">{t('medical.title')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">{t('common:messages.loading')}</p>
+          <SkeletonRows />
         </CardContent>
       </Card>
     )

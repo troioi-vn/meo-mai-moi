@@ -3,6 +3,7 @@ import type { PutPetsIdStatusBody } from '@/api/generated/model/putPetsIdStatusB
 import { invalidatePetCollectionQueries, invalidatePetProfileQueries } from '@/lib/pet-cache'
 import { customInstance } from '@/api/orval-mutator'
 import {
+  claimPendingOperation,
   isPendingPetStatusUpdateOperation,
   isPetStatusUpdatePayload,
   listOperations,
@@ -32,11 +33,10 @@ async function updatePetStatus(
 
 export async function replayPetStatusUpdateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingPetStatusUpdateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingPetStatusUpdateOperation)
+  if (!operation) return
 
   if (!isPetStatusUpdatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -49,10 +49,9 @@ export async function replayPetStatusUpdateOperation(
 
   const { petId, status } = operation.payload
   if (!Number.isFinite(petId) || petId <= 0) {
+    await updateOperation(operation.id, { status: 'pending' })
     return
   }
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     await updatePetStatus(petId, { status }, operation.idempotencyKey)

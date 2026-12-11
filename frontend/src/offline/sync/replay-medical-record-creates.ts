@@ -5,6 +5,7 @@ import { customInstance } from '@/api/orval-mutator'
 import type { MedicalRecord } from '@/api/generated/model'
 import { promotePendingMedicalRecordPhotos } from '@/lib/media-upload-queue'
 import {
+  claimPendingOperation,
   isMedicalRecordCreatePayload,
   isPendingMedicalRecordCreateOperation,
   listOperations,
@@ -44,11 +45,10 @@ async function createPetMedicalRecord(
 
 export async function replayMedicalRecordCreateOperation(
   queryClient: QueryClient,
-  operation: OfflineOperation
+  candidate: OfflineOperation
 ): Promise<void> {
-  if (!isPendingMedicalRecordCreateOperation(operation)) {
-    return
-  }
+  const operation = await claimPendingOperation(candidate.id, isPendingMedicalRecordCreateOperation)
+  if (!operation) return
 
   if (!isMedicalRecordCreatePayload(operation.payload)) {
     await updateOperation(operation.id, {
@@ -68,8 +68,6 @@ export async function replayMedicalRecordCreateOperation(
     })
     return
   }
-
-  await updateOperation(operation.id, { status: 'syncing' })
 
   try {
     const record = await createPetMedicalRecord(

@@ -1,14 +1,24 @@
 import { useTranslation } from 'react-i18next'
 import { useDashboard, type Ledger } from '@/api/finance'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { LoadingState } from '@/components/ui/LoadingState'
+import { SkeletonRegion } from '@/components/ui/skeleton-layout'
+import { FinanceOverviewSkeleton } from './FinanceLoading'
 import { TransactionRows } from './TransactionsPanel'
 import { formatLedgerMoney } from '../finance-format'
 
 export function OverviewPanel({ ledger }: { ledger: Ledger }) {
-  const { t, i18n } = useTranslation('finance')
-  const { data, isLoading } = useDashboard(ledger.id)
-  if (isLoading || !data) return <LoadingState message={t('areas.overview')} />
+  const { t, i18n } = useTranslation(['finance', 'common'])
+  const { data, isPending } = useDashboard(ledger.id)
+  if (isPending) {
+    return (
+      <SkeletonRegion>
+        <FinanceOverviewSkeleton />
+      </SkeletonRegion>
+    )
+  }
+  if (!data) {
+    return <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+  }
   const cards = [
     ['income', data.current_month.income],
     ['expense', data.current_month.expense],

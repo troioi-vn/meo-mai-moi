@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
@@ -16,13 +16,17 @@ export function SkeletonRegion({
 }) {
   const { t } = useTranslation('common')
 
+  const statusId = useId()
+
   return (
-    <div aria-busy="true" className={className}>
-      <span className="sr-only" role="status" data-testid={labelTestId}>
+    <>
+      <span id={statusId} className="sr-only" role="status" data-testid={labelTestId}>
         {label ?? t('messages.loading')}
       </span>
-      {children}
-    </div>
+      <div role="group" aria-labelledby={statusId} aria-busy="true" className={className}>
+        {children}
+      </div>
+    </>
   )
 }
 

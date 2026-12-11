@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatDate } from '@/lib/format-date'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useTranslation } from 'react-i18next'
 import {
   formatMoneyMinor,
@@ -26,6 +27,7 @@ import {
 
 export function PetFinanceSection({ petId }: { petId: number }) {
   const { t, i18n } = useTranslation(['finance', 'common'])
+  const isOnline = useNetworkStatus()
   const { data: page, isLoading, isError } = usePetFinanceTransactions(petId)
   const { data: ledgers } = useLedgers()
   const [adding, setAdding] = useState(false)
@@ -59,7 +61,7 @@ export function PetFinanceSection({ petId }: { petId: number }) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-lg">{t('petProfile.title')}</CardTitle>
-        {(ledgers?.length ?? 0) > 0 && (
+        {isOnline && petId > 0 && (ledgers?.length ?? 0) > 0 && (
           <Button
             size="sm"
             onClick={() => {
@@ -71,7 +73,7 @@ export function PetFinanceSection({ petId }: { petId: number }) {
         )}
       </CardHeader>
       <CardContent className="space-y-3">
-        {adding && (
+        {isOnline && adding && (
           <div className="grid gap-3 rounded border p-3 sm:grid-cols-2">
             <div>
               <Label>{t('health.ledger')}</Label>
@@ -160,13 +162,18 @@ export function PetFinanceSection({ petId }: { petId: number }) {
             </Button>
           </div>
         )}
-        {isLoading && (
+        {isOnline && isLoading && (
           <SkeletonRows className="rounded-none border-x-0 border-b-0" rowClassName="px-0" />
         )}
-        {isError && !page && (
+        {!page && !isOnline && (
+          <p className="text-sm text-muted-foreground">
+            {t('common:status.pageUnavailableOffline')}
+          </p>
+        )}
+        {isOnline && isError && !page && (
           <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
         )}
-        {page?.items.length === 0 && (
+        {(page?.items.length === 0 || (isOnline && petId <= 0)) && (
           <p className="text-sm text-muted-foreground">{t('transactions.empty')}</p>
         )}
         {page?.items.map((transaction) => {

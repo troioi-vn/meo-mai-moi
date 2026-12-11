@@ -21,8 +21,8 @@ import {
 import { formatLedgerMoney } from '../finance-format'
 
 export function AccountsPanel({ ledger }: { ledger: Ledger }) {
-  const { t, i18n } = useTranslation('finance')
-  const { data, isPending } = useAccounts(ledger.id)
+  const { t, i18n } = useTranslation(['finance', 'common'])
+  const { data, isPending, isError } = useAccounts(ledger.id)
   const create = useCreateAccount(ledger.id)
   const update = useUpdateAccount(ledger.id)
   const archive = useArchiveAccount(ledger.id)
@@ -57,6 +57,9 @@ export function AccountsPanel({ ledger }: { ledger: Ledger }) {
           </Button>
         </div>
         {isPending && <SkeletonRows />}
+        {isError && !data && (
+          <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+        )}
         <div className="space-y-2">
           {data?.map((account) => (
             <div

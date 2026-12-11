@@ -1,4 +1,5 @@
-import { renderWithRouter, screen, userEvent, waitFor } from '@/testing'
+import { act, renderWithRouter, screen, testQueryClient, userEvent, waitFor } from '@/testing'
+import { getGetPlacementCitiesCountryCityQueryKey } from '@/api/generated/placement-cities/placement-cities'
 import { describe, it, expect } from 'vite-plus/test'
 import RequestsPage from '@/pages/placement/RequestsPage'
 import { delay, http, HttpResponse } from 'msw'
@@ -52,6 +53,39 @@ describe('RequestsPage', () => {
     expect(document.title).toBe(title)
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    expect(document.title).toBe(title)
+  })
+
+  it('keeps the cached city heading when a refresh fails', async () => {
+    const title = 'Pets looking for a home in Nha Trang'
+    const path = '/requests/in/vn/nha-trang'
+    let shouldFail = false
+    server.use(
+      http.get('http://localhost:3000/api/placement-cities/vn/nha-trang', () =>
+        shouldFail
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ data: { city_id: 19, path, title } })
+      ),
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({ data: [] })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, {
+      route: path,
+      routes: [{ path: '/requests/in/:country/:city', element: <RequestsPage /> }],
+    })
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    shouldFail = true
+    await act(() =>
+      testQueryClient.invalidateQueries({
+        queryKey: getGetPlacementCitiesCountryCityQueryKey('vn', 'nha-trang'),
+      })
+    )
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
+    expect(screen.getByText('No results match your filters.')).toBeInTheDocument()
     expect(document.title).toBe(title)
   })
 

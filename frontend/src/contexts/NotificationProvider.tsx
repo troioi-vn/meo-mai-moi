@@ -13,11 +13,14 @@ import type { Channel } from 'laravel-echo'
 import { getEcho } from '@/lib/echo'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 
+type BellListStatus = 'pending' | 'ready' | 'error'
+
 interface NotificationContextValue {
   bellNotifications: AppNotification[]
   unreadBellCount: number
   unreadMessageCount: number
   initialBellLoading: boolean
+  initialBellError: boolean
   refresh: (opts?: { includeBellNotifications?: boolean }) => Promise<void>
   markBellRead: (id: string) => Promise<void>
   applyBellUpdate: (payload: { notification: AppNotification; unreadBellCount?: number }) => void
@@ -76,8 +79,16 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   const isAuthenticated = auth?.isAuthenticated ?? false
   const userId = user?.id ?? null
   const isVerified = Boolean(user?.email_verified_at)
-  const [bellListLoad, setBellListLoad] = useState({ userId, settled: false })
-  const initialBellLoading = isAuthenticated && isVerified && !bellListLoad.settled
+  const [bellListLoad, setBellListLoad] = useState<{
+    userId: number | null
+    status: BellListStatus
+  }>({
+    userId,
+    status: 'pending',
+  })
+  const canLoadBell = isAuthenticated && isVerified && Boolean(userId)
+  const initialBellLoading = canLoadBell && bellListLoad.status === 'pending'
+  const initialBellError = canLoadBell && bellListLoad.status === 'error'
 
   // If the user has device push enabled (service worker + push subscription), the service worker
   // will already display OS notifications. Suppress in-page native notifications to avoid doubles.
@@ -187,6 +198,16 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       const includeBellNotifications = opts?.includeBellNotifications ?? false
+      const setBellStatus = (status: BellListStatus) => {
+        if (!includeBellNotifications) return
+        setBellListLoad((current) =>
+          current.userId === userId && current.status !== 'ready' && current.status !== status
+            ? { userId, status }
+            : current
+        )
+      }
+
+      setBellStatus('pending')
       try {
         const data = await getNotificationsUnified({
           limit: DEFAULT_BELL_LIMIT,
@@ -204,14 +225,10 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
           setBellNotifications(list)
           emitToastsForNew(list)
         }
+        setBellStatus('ready')
       } catch (error) {
+        setBellStatus('error')
         console.error('Error fetching unified notifications:', error)
-      } finally {
-        if (includeBellNotifications) {
-          setBellListLoad((current) =>
-            current.userId === userId && !current.settled ? { userId, settled: true } : current
-          )
-        }
       }
     },
     [emitToastsForNew, isAuthenticated, isVerified, userId]
@@ -328,7 +345,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
   // The state is cleared during render so the previous user's notifications never paint.
   const viewerChanged = useInputsChanged([isAuthenticated, isVerified, userId])
   if (viewerChanged) {
-    setBellListLoad({ userId, settled: false })
+    setBellListLoad({ userId, status: 'pending' })
     setBellNotifications([])
     setUnreadBellCount(0)
     setUnreadMessageCount(0)
@@ -396,6 +413,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       unreadBellCount,
       unreadMessageCount,
       initialBellLoading,
+      initialBellError,
       refresh,
       markBellRead,
       applyBellUpdate,
@@ -405,6 +423,7 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
       bellNotifications,
       applyBellUpdate,
       initialBellLoading,
+      initialBellError,
       markAllBellReadNow,
       markBellRead,
       refresh,

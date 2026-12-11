@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { BanknoteArrowDown, BanknoteArrowUp, ChevronDown, WalletCards } from 'lucide-react'
 import { useLedgers, useRestoreLedger, useTransactions, type Ledger } from '@/api/finance'
 import { Button } from '@/components/ui/button'
+import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   DropdownMenu,
@@ -28,7 +29,7 @@ export default function FinancePage() {
     area?: string
   }>()
   const { data: ledgers, isPending, isError } = useLedgers()
-  const { data: archived } = useLedgers(true)
+  const archived = useLedgers(true)
   const [quickTransactionType, setQuickTransactionType] = useState<'income' | 'expense' | null>(
     null
   )
@@ -53,7 +54,7 @@ export default function FinancePage() {
         onCreated={(id) => {
           void navigate(financePath(id))
         }}
-        archived={archived ?? []}
+        archived={archived}
       />
     )
   }
@@ -135,18 +136,7 @@ export default function FinancePage() {
           void navigate(financePath(id))
         }}
       />
-      {(archived?.length ?? 0) > 0 && (
-        <details className="mt-8">
-          <summary className="cursor-pointer text-sm text-muted-foreground">
-            {t('archived', { count: archived?.length })}
-          </summary>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {archived?.map((ledger) => (
-              <ArchivedLedger key={ledger.id} ledger={ledger} />
-            ))}
-          </div>
-        </details>
-      )}
+      <ArchivedLedgers query={archived} />
       {quickTransactionType && (
         <TransactionDialog
           ledger={selected}
@@ -163,10 +153,10 @@ export default function FinancePage() {
 
 function Onboarding({
   onCreated,
-  archived = [],
+  archived,
 }: {
   onCreated: (id: number) => void
-  archived?: Ledger[]
+  archived: ReturnType<typeof useLedgers>
 }) {
   const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
@@ -190,15 +180,39 @@ function Onboarding({
         </Button>
       </Empty>
       <LedgerSetupDialog open={open} onOpenChange={setOpen} onCreated={onCreated} />
-      {archived.length > 0 && (
-        <div className="mx-auto mt-8 max-w-2xl space-y-2">
-          <h2 className="font-semibold">{t('archived', { count: archived.length })}</h2>
-          {archived.map((ledger) => (
-            <ArchivedLedger key={ledger.id} ledger={ledger} />
-          ))}
-        </div>
-      )}
+      <div className="mx-auto max-w-2xl">
+        <ArchivedLedgers query={archived} expanded />
+      </div>
     </div>
+  )
+}
+
+function ArchivedLedgers({
+  query,
+  expanded = false,
+}: {
+  query: ReturnType<typeof useLedgers>
+  expanded?: boolean
+}) {
+  const { t } = useTranslation(['finance', 'common'])
+  if (query.isPending) return <SkeletonRows count={1} className="mt-8" />
+  if (query.isError && !query.data) {
+    return <p className="mt-8 text-sm text-destructive">{t('common:errors.generic')}</p>
+  }
+  if (query.data.length === 0) return null
+
+  const title = t('archived', { count: query.data.length })
+  const ledgers = query.data.map((ledger) => <ArchivedLedger key={ledger.id} ledger={ledger} />)
+  return expanded ? (
+    <div className="mt-8 space-y-2">
+      <h2 className="font-semibold">{title}</h2>
+      {ledgers}
+    </div>
+  ) : (
+    <details className="mt-8">
+      <summary className="cursor-pointer text-sm text-muted-foreground">{title}</summary>
+      <div className="mt-2 flex flex-wrap gap-2">{ledgers}</div>
+    </details>
   )
 }
 

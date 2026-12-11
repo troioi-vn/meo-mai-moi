@@ -25,14 +25,17 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { DatePicker } from '@/components/ui/date-picker'
 import { DiscoverPageSwitch } from '@/components/navigation/DiscoverPageSwitch'
-import { getPetsPlacementRequests as getPlacementRequests } from '@/api/generated/pets/pets'
+import {
+  getGetPetsPlacementRequestsQueryKey,
+  useGetPetsPlacementRequests,
+} from '@/api/generated/pets/pets'
 import {
   getGetPlacementCitiesCountryCityQueryKey,
   getGetPlacementCitiesQueryKey,
   useGetPlacementCities,
   useGetPlacementCitiesCountryCity,
 } from '@/api/generated/placement-cities/placement-cities'
-import { getPetTypes } from '@/api/generated/pet-types/pet-types'
+import { getGetPetTypesQueryKey, useGetPetTypes } from '@/api/generated/pet-types/pet-types'
 import type { Pet, PetType } from '@/types/pet'
 import { getPlacementRequestHref } from '@/types/pet'
 import { getCountryName } from '@/components/ui/CountrySelect'
@@ -80,10 +83,33 @@ const RequestsPage = () => {
       queryKey: [...getGetPlacementCitiesQueryKey(), locale],
     },
   })
-  const [pets, setPets] = useState<Pet[] | null>(null)
-  const [petTypes, setPetTypes] = useState<PetType[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const loading = pets === null && error === null
+  const listings = useGetPetsPlacementRequests({
+    query: {
+      queryKey: [...getGetPetsPlacementRequestsQueryKey(), locale],
+      retry: false,
+      staleTime: 0,
+    },
+  })
+  const taxonomy = useGetPetTypes({
+    query: { queryKey: [...getGetPetTypesQueryKey(), locale], retry: false },
+  })
+  const pets = listings.data as Pet[] | undefined
+  const petTypes = useMemo<PetType[]>(
+    () =>
+      (taxonomy.data ?? []).map((item) => ({
+        id: item.id ?? 0,
+        name: item.name ?? '',
+        slug: item.slug ?? '',
+        description: item.description,
+        is_active: true,
+        is_system: false,
+        display_order: 0,
+        placement_requests_allowed: false,
+      })),
+    [taxonomy.data]
+  )
+  const loadingResults = listings.isPending || (isCityPage && cityPage.isPending)
+  const loadError = (listings.isError && !pets) || (taxonomy.isError && !taxonomy.data)
   const [requestTypeFilter, setRequestTypeFilter] = useState<PlacementRequestType>('all')
   const [petTypeFilter, setPetTypeFilter] = useState('all')
   const [countryFilter, setCountryFilter] = useState('all')
@@ -109,42 +135,6 @@ const RequestsPage = () => {
   }, [])
 
   useEffect(() => {
-    let cancelled = false
-    const fetchInitialData = async () => {
-      try {
-        const [petsResponse, petTypesResponse] = await Promise.all([
-          getPlacementRequests(),
-          getPetTypes(),
-        ])
-        if (cancelled) return
-        setPets(petsResponse as unknown as Pet[])
-        setPetTypes(
-          petTypesResponse.map((item) => ({
-            id: item.id ?? 0,
-            name: item.name ?? '',
-            slug: item.slug ?? '',
-            description: item.description,
-            is_active: true,
-            is_system: false,
-            display_order: 0,
-            placement_requests_allowed: false,
-          }))
-        )
-        setError(null)
-      } catch (err: unknown) {
-        if (cancelled) return
-        setError(t('requests.loadError'))
-        console.error(err)
-      }
-    }
-
-    void fetchInitialData()
-    return () => {
-      cancelled = true
-    }
-  }, [t, locale])
-
-  useEffect(() => {
     const sortParam = searchParams.get('sort')
     if (sortParam === 'newest' || sortParam === 'oldest') return
 
@@ -159,18 +149,16 @@ const RequestsPage = () => {
   }, [searchParams, setSearchParams])
 
   useEffect(() => {
-    if (loading) return
+    if (loadingResults) return
     const savedY = consumeListScrollPosition('/requests')
     if (savedY === null) return
     requestAnimationFrame(() => {
       window.scrollTo(0, savedY)
     })
-  }, [loading])
+  }, [loadingResults])
 
   const pageTitle = isCityPage
-    ? cityPage.isError
-      ? BRAND_TITLE
-      : cityPage.data?.title
+    ? (cityPage.data?.title ?? (cityPage.isError ? BRAND_TITLE : undefined))
     : t('seo.placements')
   usePageTitle(pageTitle)
 
@@ -322,7 +310,6 @@ const RequestsPage = () => {
   }
 
   const loadingCity = isCityPage && cityPage.isPending
-  const loadingResults = loading || loadingCity
 
   if (isCityPage && cityPage.isError && !cityPage.data) {
     const notFound = isAxiosError(cityPage.error) && cityPage.error.response?.status === 404
@@ -572,7 +559,7 @@ const RequestsPage = () => {
 
       {/* Results */}
       {loadingResults && <PetCardGridSkeleton compact={compact} label={t('requests.loading')} />}
-      {error && <p className="text-center text-destructive">{error}</p>}
+      {loadError && <p className="text-center text-destructive">{t('requests.loadError')}</p>}
 
       {!loadingResults && pets && (
         <PetCardGrid compact={compact}>

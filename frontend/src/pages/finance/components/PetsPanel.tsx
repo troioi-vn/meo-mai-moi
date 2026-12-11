@@ -16,8 +16,8 @@ import {
 } from '@/components/ui/select'
 
 export function PetsPanel({ ledger }: { ledger: Ledger }) {
-  const { t, i18n } = useTranslation('finance')
-  const { data: ledgerPets, isPending } = useLedgerPets(ledger.id)
+  const { t, i18n } = useTranslation(['finance', 'common'])
+  const { data: ledgerPets, isPending, isError } = useLedgerPets(ledger.id)
   const { data: sections } = useMyPetsSections()
   const add = useAddLedgerPet(ledger.id)
   const remove = useRemoveLedgerPet(ledger.id)
@@ -75,6 +75,9 @@ export function PetsPanel({ ledger }: { ledger: Ledger }) {
           </div>
         )}
         {isPending && <SkeletonRows />}
+        {isError && !ledgerPets && (
+          <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+        )}
         {ledgerPets?.map((pet) => (
           <div
             key={pet.id}

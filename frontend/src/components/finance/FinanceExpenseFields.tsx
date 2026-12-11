@@ -35,8 +35,16 @@ export function FinanceExpenseFields({
   const [enabled, setEnabled] = useState(value !== null)
   const [ledgerId, setLedgerId] = useState<number | null>(value?.ledger_id ?? null)
   const selected = ledgers?.find((ledger) => ledger.id === ledgerId) ?? null
-  const { data: accounts } = useAccounts(ledgerId)
-  const { data: categories } = useCategories(ledgerId)
+  const {
+    data: accounts,
+    isLoading: loadingAccounts,
+    isError: accountsError,
+  } = useAccounts(ledgerId)
+  const {
+    data: categories,
+    isLoading: loadingCategories,
+    isError: categoriesError,
+  } = useCategories(ledgerId)
   const activeAccounts = useMemo(
     () => accounts?.filter((item) => !item.archived_at) ?? [],
     [accounts]
@@ -148,13 +156,16 @@ export function FinanceExpenseFields({
           <div>
             <Label>{t('transactions.account')}</Label>
             <Select
-              value={value?.account_id == null ? undefined : String(value.account_id)}
+              disabled={loadingAccounts || (accountsError && !accounts)}
+              value={value?.account_id == null ? '' : String(value.account_id)}
               onValueChange={(nextValue) => {
                 update({ account_id: Number(nextValue) })
               }}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue />
+              <SelectTrigger className="w-full" aria-busy={loadingAccounts}>
+                <SelectValue
+                  placeholder={loadingAccounts ? t('common:messages.loading') : undefined}
+                />
               </SelectTrigger>
               <SelectContent>
                 {activeAccounts.map((account) => (
@@ -168,13 +179,16 @@ export function FinanceExpenseFields({
           <div>
             <Label>{t('transactions.category')}</Label>
             <Select
+              disabled={loadingCategories || (categoriesError && !categories)}
               value={value?.category_id == null ? 'none' : String(value.category_id)}
               onValueChange={(nextValue) => {
                 update({ category_id: nextValue === 'none' ? null : Number(nextValue) })
               }}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue />
+              <SelectTrigger className="w-full" aria-busy={loadingCategories}>
+                <SelectValue>
+                  {loadingCategories ? t('common:messages.loading') : undefined}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">—</SelectItem>
@@ -186,6 +200,9 @@ export function FinanceExpenseFields({
               </SelectContent>
             </Select>
           </div>
+          {((accountsError && !accounts) || (categoriesError && !categories)) && (
+            <p className="text-sm text-destructive sm:col-span-2">{t('common:errors.generic')}</p>
+          )}
         </div>
       )}
     </fieldset>

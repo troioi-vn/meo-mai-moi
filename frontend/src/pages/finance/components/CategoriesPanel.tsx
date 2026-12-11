@@ -27,8 +27,8 @@ import {
 } from '@/components/ui/select'
 
 export function CategoriesPanel({ ledger }: { ledger: Ledger }) {
-  const { t } = useTranslation('finance')
-  const { data, isPending } = useCategories(ledger.id)
+  const { t } = useTranslation(['finance', 'common'])
+  const { data, isPending, isError } = useCategories(ledger.id)
   const create = useCreateCategory(ledger.id)
   const update = useUpdateCategory(ledger.id)
   const archive = useArchiveCategory(ledger.id)
@@ -78,6 +78,9 @@ export function CategoriesPanel({ ledger }: { ledger: Ledger }) {
           </Button>
         </div>
         {isPending && <SkeletonRows />}
+        {isError && !data && (
+          <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
+        )}
         <div className="space-y-2">
           {data?.map((category) => (
             <div

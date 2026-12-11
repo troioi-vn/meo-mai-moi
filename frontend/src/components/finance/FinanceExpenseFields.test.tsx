@@ -62,7 +62,7 @@ describe('FinanceExpenseFields', () => {
 
     renderWithRouter(<Harness />)
     fireEvent.click(screen.getByRole('checkbox'))
-    expect(screen.getByText('Loading...').closest('[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Loading...', busy: true })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Start using finances' })).not.toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Start using finances' })).toBeInTheDocument()
     expect(screen.queryByText('Loading...')).not.toBeInTheDocument()

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { HttpResponse, delay, http } from 'msw'
+import { onlineManager } from '@tanstack/react-query'
 import { renderWithRouter, screen, waitFor, within } from '@/testing'
 import { server } from '@/testing/mocks/server'
 import {
@@ -87,6 +88,19 @@ describe('TransactionsPanel', () => {
 })
 
 describe('Initial transaction loading', () => {
+  it('shows that uncached pet finances are unavailable offline', () => {
+    onlineManager.setOnline(false)
+    try {
+      renderWithRouter(<PetFinanceSection petId={41} />)
+
+      expect(screen.getByText(/this page is not available offline/i)).toBeInTheDocument()
+      expect(screen.queryByText('No transactions yet.')).not.toBeInTheDocument()
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    } finally {
+      onlineManager.setOnline(true)
+    }
+  })
+
   it.each(['ledger', 'pet'] as const)(
     'waits for the %s results before showing the empty state',
     async (scope) => {
@@ -112,7 +126,7 @@ describe('Initial transaction loading', () => {
           <PetFinanceSection petId={41} />
         )
       )
-      expect(screen.getByText('Loading...').closest('[aria-busy="true"]')).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Loading...', busy: true })).toBeInTheDocument()
       expect(screen.queryByText('No transactions yet.')).not.toBeInTheDocument()
       expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
       expect(screen.queryByText('Loading...')).not.toBeInTheDocument()

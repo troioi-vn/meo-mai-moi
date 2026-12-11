@@ -219,7 +219,6 @@ export default function HabitsPage() {
                       HABIT_ROW,
                       'transition-colors hover:bg-muted/30'
                     )}
-                    aria-busy={activityLoading}
                   >
                     <div className="min-w-0">
                       <Link
@@ -239,11 +238,9 @@ export default function HabitsPage() {
                       </div>
                     </div>
 
-                    {activityLoading && (
-                      <span className="sr-only" role="status">
-                        {t('loading')}
-                      </span>
-                    )}
+                    <span className="sr-only" role="status">
+                      {activityLoading ? t('loading') : ''}
+                    </span>
                     {recentDays.map((date) => {
                       const dateKey = getHabitDateKey(date, habit.timezone)
                       const day = activity.get(dateKey)
@@ -256,6 +253,7 @@ export default function HabitsPage() {
                           type="button"
                           className="relative flex min-h-14 flex-col items-center justify-center rounded-md text-center transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent md:min-h-20"
                           disabled={!canTrackHabit}
+                          aria-busy={activityLoading && !day?.entry_count}
                           onClick={() => {
                             setDayDialogHabit(habit)
                             setDayDialogDate(dateKey)

@@ -164,7 +164,7 @@ function useNow(intervalMs = 60_000) {
 
 export function NotificationList() {
   const { t } = useTranslation('common')
-  const { bellNotifications, initialBellLoading, markBellRead, applyBellUpdate } =
+  const { bellNotifications, initialBellLoading, initialBellError, markBellRead, applyBellUpdate } =
     useNotifications()
 
   const now = useNow()
@@ -189,7 +189,7 @@ export function NotificationList() {
   if (bellNotifications.length === 0) {
     return (
       <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">
-        {t('messages.noData')}
+        {t(initialBellError ? 'errors.generic' : 'messages.noData')}
       </div>
     )
   }

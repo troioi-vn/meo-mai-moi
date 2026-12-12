@@ -18,6 +18,7 @@
     "placementPetSittingInCity": "{{name}} the {{species}} needs a sitter in {{city}}"
   },
   "nav": {
+    "main": "Main navigation",
     "home": "Home",
     "pets": "Pets",
     "groups": "Groups",

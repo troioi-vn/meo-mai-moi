@@ -38,6 +38,40 @@ describe('FinancePage', () => {
     expect((await screen.findAllByText('Start using finances')).length).toBeGreaterThan(0)
   })
 
+  it('reopens the last used ledger, and the first one when that is gone', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', ({ request }) => {
+        const archived = new URL(request.url).searchParams.has('archived')
+        return HttpResponse.json({
+          data: archived ? [] : [ledger, { ...ledger, id: 8, title: 'Second ledger' }],
+        })
+      })
+    )
+    const page = (
+      <>
+        <FinancePage />
+        <LocationPath />
+      </>
+    )
+    const open = (route: string) => renderWithRouter(page, { route, routes: financeRoute(page) })
+
+    const visit = open('/finance/8/accounts')
+    expect(await screen.findByText('Second ledger')).toBeInTheDocument()
+    visit.unmount()
+
+    const returning = open('/finance')
+    await waitFor(() => {
+      expect(screen.getByTestId('location-path')).toHaveTextContent('/finance/8/overview')
+    })
+    returning.unmount()
+
+    localStorage.setItem('finance-last-ledger', '999')
+    open('/finance')
+    await waitFor(() => {
+      expect(screen.getByTestId('location-path')).toHaveTextContent('/finance/7/overview')
+    })
+  })
+
   it('shows dashboard activity and the complete workspace navigation', async () => {
     server.use(
       http.get('http://localhost:3000/api/ledgers', ({ request }) => {

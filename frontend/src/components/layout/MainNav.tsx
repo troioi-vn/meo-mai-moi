@@ -1,5 +1,5 @@
 import React from 'react'
-import { Cat, PawPrint, MessageCircle } from 'lucide-react'
+import { PawPrint, MessageCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
@@ -14,7 +14,8 @@ import { LanguageSwitcherCompact } from '@/components/LanguageSwitcherCompact'
 import { OfflineBadge } from '@/components/layout/OfflineBadge'
 import { useNotifications } from '@/contexts/NotificationProvider'
 import { cn } from '@/lib/utils'
-import { getDiscoverPagePath, getStoredDiscoverPage } from '@/lib/discover-page'
+import { getActiveSection, mainSections } from '@/lib/main-sections'
+import { SectionLink } from '@/components/navigation/SectionLink'
 
 interface NavIconLinkProps {
   to: string
@@ -60,38 +61,57 @@ const MainNav: React.FC = () => {
   const { unreadMessageCount } = useNotifications()
   const location = useLocation()
 
-  const isOnPets = location.pathname === '/' || location.pathname.startsWith('/pets')
-  const isOnRequests = location.pathname.startsWith('/requests')
-  const isOnHelpers = location.pathname.startsWith('/helpers')
+  const activeSection = getActiveSection(location.pathname)
   const isOnMessages = location.pathname.startsWith('/messages')
   const isAuthEntryPage = location.pathname === '/login' || location.pathname === '/register'
-  const discoverPage = isOnHelpers ? 'helpers' : isOnRequests ? 'requests' : getStoredDiscoverPage()
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 w-full transform-gpu border-b bg-background/95 backdrop-blur will-change-transform supports-backdrop-filter:bg-background/60">
-      <nav className="container mx-auto flex h-16 items-center justify-between px-3 sm:px-4">
-        {/* Left: Main navigation */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          {showAuthenticatedChrome && (
-            <>
-              <NavIconLink
-                to="/"
-                label={t('nav.pets')}
-                icon={<Cat className="size-6" />}
-                active={isOnPets}
-              />
-            </>
-          )}
-          <NavIconLink
-            to={getDiscoverPagePath(discoverPage)}
-            label={discoverPage === 'helpers' ? t('nav.helpers') : t('nav.requests')}
-            icon={<PawPrint className="size-6" />}
-            active={isOnRequests || isOnHelpers}
-          />
-        </div>
+    <header
+      data-slim-header={showAuthenticatedChrome || undefined}
+      className="fixed inset-x-0 top-0 z-50 w-full transform-gpu border-b bg-background/95 backdrop-blur will-change-transform supports-backdrop-filter:bg-background/60"
+    >
+      <div className="container mx-auto flex h-(--app-header-height) items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4">
+        {/* Left: main sections. Phones have them in BottomNav. */}
+        {showAuthenticatedChrome ? (
+          <>
+            <Link to="/" className="min-w-0 truncate text-base font-semibold md:hidden">
+              {t('app.name')}
+            </Link>
+            <nav aria-label={t('nav.main')} className="hidden items-center gap-1 md:flex">
+              {mainSections.map((section) => {
+                const Icon = section.icon
+                return (
+                  <Button
+                    key={section.id}
+                    variant="ghost"
+                    className={cn(
+                      'h-11 px-3',
+                      section === activeSection ? 'bg-accent' : 'text-muted-foreground'
+                    )}
+                    asChild
+                  >
+                    <SectionLink section={section}>
+                      <Icon className="size-5" aria-hidden="true" />
+                      {t(section.labelKey)}
+                    </SectionLink>
+                  </Button>
+                )
+              })}
+            </nav>
+          </>
+        ) : (
+          <nav aria-label={t('nav.main')}>
+            <NavIconLink
+              to="/requests"
+              label={t('nav.requests')}
+              icon={<PawPrint className="size-6" />}
+              active={activeSection?.id === 'requests'}
+            />
+          </nav>
+        )}
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {isLoading ? (
             <Skeleton className="h-9 w-24" />
           ) : (
@@ -127,7 +147,7 @@ const MainNav: React.FC = () => {
             </>
           )}
         </div>
-      </nav>
+      </div>
     </header>
   )
 }

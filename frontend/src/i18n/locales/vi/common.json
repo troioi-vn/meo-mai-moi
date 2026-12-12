@@ -18,6 +18,7 @@
     "placementPetSittingInCity": "Bé {{species}} {{name}} ở {{city}} cần người trông nom"
   },
   "nav": {
+    "main": "Điều hướng chính",
     "home": "Trang chủ",
     "pets": "Thú cưng",
     "groups": "Nhóm",

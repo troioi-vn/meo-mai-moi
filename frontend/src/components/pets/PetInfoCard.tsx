@@ -69,18 +69,21 @@ export function PetInfoCard({
 
   if (isEditing) {
     return (
-      <PetInfoCardEditor
-        pet={pet}
-        initialTab={initialTab}
-        onPetUpdate={onPetUpdate}
-        onDone={() => {
-          setIsEditing(false)
-          if (autoEditTab) {
-            onAutoEditDone?.()
-          }
-        }}
-        onAvatarClick={onAvatarClick}
-      />
+      // A stray tap on the bottom bar would leave the page and lose the draft.
+      <div className="contents" data-hides-bottom-nav>
+        <PetInfoCardEditor
+          pet={pet}
+          initialTab={initialTab}
+          onPetUpdate={onPetUpdate}
+          onDone={() => {
+            setIsEditing(false)
+            if (autoEditTab) {
+              onAutoEditDone?.()
+            }
+          }}
+          onAvatarClick={onAvatarClick}
+        />
+      </div>
     )
   }
 

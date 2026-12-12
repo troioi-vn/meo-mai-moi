@@ -179,6 +179,7 @@ On logout, account deletion, or authenticated user switch, `clearAuthenticatedAp
 - Cached auth identity
 - Media upload queue (including blob previews)
 - Offline operation queue (`meo-offline-operations`)
+- Last opened ledger (`finance-last-ledger`)
 
 TanStack Query **mutations are not persisted**; durable writes live only in the operation and media queues.
 

@@ -94,6 +94,31 @@ describe('useVaccinations', () => {
       expect(result.current.error).toBe('Failed to load vaccinations')
       expect(result.current.items).toEqual([])
     })
+
+    it('loads subsequent pages when the profile needs all active records', async () => {
+      const first = createVaccinationRecord()
+      const second = createVaccinationRecord({ id: 2, vaccine_name: 'FVRCP' })
+      server.use(
+        http.get(`http://localhost:3000/api/pets/${petId}/vaccinations`, ({ request }) => {
+          const page = new URL(request.url).searchParams.get('page')
+          return HttpResponse.json({
+            data: {
+              data: page === '1' ? [first] : [second],
+              meta: { last_page: 2 },
+            },
+          })
+        })
+      )
+
+      const { result } = renderHook(() => useVaccinations(petId, 'active', { allPages: true }), {
+        wrapper,
+      })
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false)
+        expect(result.current.items).toEqual([first, second])
+      })
+    })
   })
 
   describe('status filtering', () => {

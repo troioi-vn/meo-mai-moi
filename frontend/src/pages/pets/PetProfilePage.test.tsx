@@ -307,4 +307,29 @@ describe('PetProfilePage section tabs', () => {
     expect(screen.getByRole('tab', { name: 'Placement' })).toHaveAttribute('data-state', 'active')
     expect(financesTab).toHaveAttribute('data-state', 'inactive')
   })
+
+  it('opens Health and focuses the weight section from the summary tile', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), weight_tracking_allowed: true }
+    const user = userEvent.setup()
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+
+    await user.click(await screen.findByRole('button', { name: /latest weight/i }))
+
+    expect(screen.getByRole('tab', { name: 'Health' })).toHaveAttribute('data-state', 'active')
+    await waitFor(() => {
+      expect(screen.getByTestId('weight-history-card').parentElement).toHaveFocus()
+    })
+    expect(screen.queryByRole('button', { name: /next vaccination|last vet visit/i })).toBeNull()
+  })
+
+  it('hides private health tiles for a sitter who can view the pet', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat', weight_tracking_allowed: true }
+    mockPetData.viewer_permissions = { can_edit: false, is_sitter: true }
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+
+    expect(await screen.findByRole('heading', { level: 1, name: mockPetData.name })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /latest weight|next vaccination|last vet visit/i })
+    ).toBeNull()
+  })
 })

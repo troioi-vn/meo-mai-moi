@@ -1,8 +1,9 @@
 import { useState, useCallback, useMemo } from 'react'
 import { isProjectableOperation } from '@/offline/projections/operation-status'
 import { useOfflineOperations } from '@/hooks/use-offline-operations'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 import {
+  getGetPetsPetVaccinationsQueryOptions,
   useGetPetsPetVaccinations,
   usePostPetsPetVaccinations,
   usePutPetsPetVaccinationsRecord,
@@ -178,7 +179,8 @@ function isProjectableVaccinationDeleteOperation(
 
 export const useVaccinations = (
   petId: number,
-  initialStatus: VaccinationStatus = 'active'
+  initialStatus: VaccinationStatus = 'active',
+  { allPages = false }: { allPages?: boolean } = {}
 ): UseVaccinationsResult => {
   const queryClient = useQueryClient()
   const isOnline = useNetworkStatus()
@@ -191,6 +193,20 @@ export const useVaccinations = (
     isError,
   } = useGetPetsPetVaccinations(petId, params, {
     query: { enabled: petId > 0 },
+  })
+  const lastPage = queryData?.meta && 'last_page' in queryData.meta ? queryData.meta.last_page : 1
+  const remaining = useQueries({
+    queries:
+      allPages && typeof lastPage === 'number'
+        ? Array.from({ length: lastPage - 1 }, (_, index) =>
+            getGetPetsPetVaccinationsQueryOptions(petId, { page: index + 2, status })
+          )
+        : [],
+    combine: (results) => ({
+      items: results.flatMap((result) => result.data?.data ?? []),
+      pending: results.some((result) => result.isPending && !result.isPaused),
+      unavailable: results.some((result) => !result.data && !result.isFetching),
+    }),
   })
 
   const operations = useOfflineOperations(petId > 0)
@@ -212,7 +228,10 @@ export const useVaccinations = (
     [operations, petId]
   )
 
-  const serverItems = useMemo(() => queryData?.data ?? EMPTY_VACCINATION_RECORDS, [queryData])
+  const serverItems = useMemo(() => {
+    const firstPage = queryData?.data ?? EMPTY_VACCINATION_RECORDS
+    return allPages ? [...firstPage, ...remaining.items] : firstPage
+  }, [allPages, queryData, remaining.items])
   const items = useMemo(() => {
     return projectVaccinations(serverItems, pendingCreates, pendingUpdates, pendingDeletes, petId, {
       includePendingCreates: status === 'active' || status === 'all',
@@ -227,8 +246,8 @@ export const useVaccinations = (
 
   const isPendingCreate = useCallback((id: number) => pendingCreateIds.has(id), [pendingCreateIds])
 
-  const loading = isLoading
-  const error = isError ? 'Failed to load vaccinations' : null
+  const loading = isLoading || remaining.pending
+  const error = isError || remaining.unavailable ? 'Failed to load vaccinations' : null
 
   const invalidate = useCallback(() => {
     return invalidatePetVaccinations(queryClient, petId)

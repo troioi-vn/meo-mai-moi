@@ -222,11 +222,14 @@ async function queueMedicalRecordCreate(
   )
 }
 
-export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
+export const useMedicalRecords = (
+  petId: number,
+  initialRecordType?: string
+): UseMedicalRecordsResult => {
   const queryClient = useQueryClient()
   const isOnline = useNetworkStatus()
   const [page, setPage] = useState(1)
-  const [recordTypeFilter, setRecordTypeFilter] = useState<string | undefined>(undefined)
+  const [recordTypeFilter, setRecordTypeFilter] = useState(initialRecordType)
 
   const params = { page, record_type: recordTypeFilter }
   const {

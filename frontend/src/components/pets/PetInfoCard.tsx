@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select'
 import { PetAge } from '@/components/pets/PetAge'
 import { PetPhoto } from '@/components/pets/PetPhoto'
+import { PetProfilePhoto } from '@/components/pets/PetProfilePhoto'
 import { PetTypeSelect } from '@/components/pets/PetTypeSelect'
 import { CategorySelect } from '@/components/pets/CategorySelect'
 import { PetStatusControls } from '@/components/pets/PetStatusControls'
@@ -48,8 +49,9 @@ interface PetInfoCardProps {
   canEdit: boolean
   onPetUpdate: (pet: Pet) => void
   vaccinationVersion: number
-  onAvatarClick?: () => void
+  onOpenGallery?: (index: number, trigger?: HTMLElement) => void
   onVaccinationsClick?: () => void
+  healthSummary?: ReactNode
   autoEditTab?: EditTab | null
   onAutoEditDone?: () => void
 }
@@ -59,8 +61,9 @@ export function PetInfoCard({
   canEdit,
   onPetUpdate,
   vaccinationVersion,
-  onAvatarClick,
+  onOpenGallery,
   onVaccinationsClick,
+  healthSummary,
   autoEditTab = null,
   onAutoEditDone,
 }: PetInfoCardProps) {
@@ -81,7 +84,7 @@ export function PetInfoCard({
               onAutoEditDone?.()
             }
           }}
-          onAvatarClick={onAvatarClick}
+          onOpenGallery={onOpenGallery}
         />
       </div>
     )
@@ -91,10 +94,10 @@ export function PetInfoCard({
     <PetInfoCardView
       pet={pet}
       canEdit={canEdit}
-      onPetUpdate={onPetUpdate}
       vaccinationVersion={vaccinationVersion}
-      onAvatarClick={onAvatarClick}
+      onOpenGallery={onOpenGallery}
       onVaccinationsClick={onVaccinationsClick}
+      healthSummary={healthSummary}
       onEdit={() => {
         setInitialTab('general')
         setIsEditing(true)
@@ -106,87 +109,66 @@ export function PetInfoCard({
 function PetInfoCardView({
   pet,
   canEdit,
-  onPetUpdate,
   vaccinationVersion,
-  onAvatarClick,
+  onOpenGallery,
   onVaccinationsClick,
+  healthSummary,
   onEdit,
 }: {
   pet: Pet
   canEdit: boolean
-  onPetUpdate: (pet: Pet) => void
   vaccinationVersion: number
-  onAvatarClick?: () => void
+  onOpenGallery?: (index: number, trigger?: HTMLElement) => void
   onVaccinationsClick?: () => void
+  healthSummary?: ReactNode
   onEdit: () => void
 }) {
   const { t } = useTranslation(['pets', 'common'])
-  const isDeceased = pet.status === 'deceased'
-  const supportsVaccinations = petSupportsCapability(pet.pet_type, 'vaccinations')
+  const supportsVaccinations = canEdit && petSupportsCapability(pet.pet_type, 'vaccinations')
 
   return (
-    <Card>
-      <CardContent>
-        <div className="relative">
-          {canEdit && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('profile.edit', { name: pet.name })}
-              title={t('profile.edit', { name: pet.name })}
-              className="absolute top-0 right-0 h-11 w-11 text-muted-foreground hover:text-foreground"
-              onClick={onEdit}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-          )}
-
-          <div className="flex items-center gap-4 pr-12">
-            <div className="shrink-0">
-              <PetPhoto
-                pet={pet}
-                onPhotoUpdate={(updatedPet: Pet) => {
-                  onPetUpdate(updatedPet)
-                }}
-                showUploadControls={false}
-                showPhotoCount={true}
-                className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-4 border-border ${isDeceased ? 'grayscale' : ''}`}
-                containerClassName="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-full bg-transparent"
-                onClick={pet.photos && pet.photos.length > 0 ? onAvatarClick : undefined}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <h1 className="text-xl font-bold text-foreground break-words sm:text-2xl">
-                {pet.name}
-              </h1>
-              <PetAge pet={pet} />
-              <p className="text-sm text-muted-foreground">
-                {[
-                  pet.pet_type?.name,
-                  pet.sex && pet.sex !== 'not_specified' ? t(`form.sexOptions.${pet.sex}`) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              {supportsVaccinations && (
-                <PetVaccinationStatusBadge
-                  key={vaccinationVersion}
-                  petId={pet.id}
-                  onClick={onVaccinationsClick}
-                />
-              )}
-            </div>
-          </div>
-
-          {pet.description && (
-            <>
-              <Separator className="my-4" />
-              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{pet.description}</p>
-            </>
-          )}
+    <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] md:grid-rows-[auto_1fr] md:gap-x-6">
+      <PetProfilePhoto pet={pet} onOpenGallery={onOpenGallery} />
+      <div className="flex min-w-0 items-start justify-between gap-2 md:col-start-2 md:px-2 md:pt-4">
+        <div className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
+          <p className="font-medium">
+            {[
+              pet.pet_type?.name,
+              pet.sex && pet.sex !== 'not_specified' ? t(`form.sexOptions.${pet.sex}`) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <PetAge pet={pet} />
         </div>
-      </CardContent>
-    </Card>
+        {canEdit && (
+          <Button
+            variant="outline"
+            aria-label={t('profile.edit', { name: pet.name })}
+            className="min-h-11 shrink-0"
+            onClick={onEdit}
+          >
+            <Pencil className="size-4" />
+            {t('common:actions.edit')}
+          </Button>
+        )}
+      </div>
+      {healthSummary}
+      <div className="min-w-0 space-y-2 empty:hidden md:col-start-2 md:row-start-2 md:px-2">
+        {pet.description && (
+          <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {pet.description}
+          </p>
+        )}
+        {supportsVaccinations && (
+          <PetVaccinationStatusBadge
+            key={vaccinationVersion}
+            petId={pet.id}
+            onClick={onVaccinationsClick}
+          />
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -195,13 +177,13 @@ function PetInfoCardEditor({
   initialTab,
   onPetUpdate,
   onDone,
-  onAvatarClick,
+  onOpenGallery,
 }: {
   pet: Pet
   initialTab: EditTab
   onPetUpdate: (pet: Pet) => void
   onDone: () => void
-  onAvatarClick?: () => void
+  onOpenGallery?: (index: number, trigger?: HTMLElement) => void
 }) {
   const { t } = useTranslation(['pets', 'common'])
   const navigate = useNavigate()
@@ -330,7 +312,15 @@ function PetInfoCardEditor({
                   }}
                   showUploadControls={true}
                   className="h-32 w-32 object-cover rounded-full border mx-auto cursor-pointer"
-                  onClick={pet.photos && pet.photos.length > 0 ? onAvatarClick : undefined}
+                  onClick={
+                    pet.photos?.length && onOpenGallery
+                      ? () => {
+                          onOpenGallery(
+                            Math.max(0, pet.photos?.findIndex((photo) => photo.is_primary) ?? 0)
+                          )
+                        }
+                      : undefined
+                  }
                 />
 
                 <FormField

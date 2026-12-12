@@ -54,7 +54,7 @@ const MessagesPage: React.FC = () => {
   // Mobile: Show chat list or chat window based on selection
   // Desktop: Show both side by side
   return (
-    <div className="container mx-auto h-[calc(100vh-4rem)]">
+    <div className="container mx-auto h-[calc(100dvh-var(--app-header-height)-var(--app-bottom-nav-clearance))]">
       <div className="flex h-full">
         {/* Chat list - hidden on mobile when a chat is selected */}
         <div

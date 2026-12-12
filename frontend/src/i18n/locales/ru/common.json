@@ -18,6 +18,7 @@
     "placementPetSittingInCity": "{{name}} ({{species}}): нужен присмотр — {{city}}"
   },
   "nav": {
+    "main": "Основная навигация",
     "home": "Главная",
     "pets": "Питомцы",
     "groups": "Группы",

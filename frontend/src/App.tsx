@@ -15,6 +15,8 @@ import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { toast } from '@/lib/i18n-toast'
 import { Toaster } from '@/components/ui/sonner'
 import MainNav from '@/components/layout/MainNav'
+import { BottomNav } from '@/components/layout/BottomNav'
+import { VerifiedEmailGate } from '@/components/auth/VerifiedEmailGate'
 import { Footer } from '@/components/layout/Footer'
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary'
 import { OfflineAwareRoute } from '@/components/layout/OfflineAwareRoute'
@@ -124,7 +126,13 @@ function HomePage() {
     return <PageLoadingSpinner />
   }
 
-  return showMyPets ? <MyPetsPage /> : <LandingPage />
+  return showMyPets ? (
+    <VerifiedEmailGate>
+      <MyPetsPage />
+    </VerifiedEmailGate>
+  ) : (
+    <LandingPage />
+  )
 }
 
 function ResetRouteTitle() {
@@ -252,7 +260,9 @@ export function AppRoutes() {
         path="/finance/:ledgerId?/:area?"
         element={
           <OfflinePrivateRoute>
-            <FinancePage />
+            <VerifiedEmailGate>
+              <FinancePage />
+            </VerifiedEmailGate>
           </OfflinePrivateRoute>
         }
       />
@@ -287,7 +297,9 @@ export function AppRoutes() {
         path="/habits"
         element={
           <PrivateRoute>
-            <HabitsPage />
+            <VerifiedEmailGate>
+              <HabitsPage />
+            </VerifiedEmailGate>
           </PrivateRoute>
         }
       />
@@ -295,7 +307,9 @@ export function AppRoutes() {
         path="/habits/:id"
         element={
           <PrivateRoute>
-            <HabitDetailPage />
+            <VerifiedEmailGate>
+              <HabitDetailPage />
+            </VerifiedEmailGate>
           </PrivateRoute>
         }
       />
@@ -303,7 +317,9 @@ export function AppRoutes() {
         path="/habits/:id/edit"
         element={
           <PrivateRoute>
-            <HabitDetailPage />
+            <VerifiedEmailGate>
+              <HabitDetailPage />
+            </VerifiedEmailGate>
           </PrivateRoute>
         }
       />
@@ -434,12 +450,12 @@ function AppContent() {
   }, [user])
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pb-(--app-bottom-nav-clearance)">
       <UmamiAnalytics />
       {!hideChrome && <MainNav />}
       {!hideChrome && <BannedReadOnlyBanner />}
       {!hideChrome && <InAppBrowserPrompt />}
-      <main className={`flex-1 ${hideChrome ? '' : 'pt-16'}`}>
+      <main className={`flex-1 ${hideChrome ? '' : 'pt-(--app-header-height)'}`}>
         <ResetRouteTitle />
         <RouteErrorBoundary>
           <Suspense fallback={<PageLoadingSpinner />}>
@@ -448,11 +464,15 @@ function AppContent() {
         </RouteErrorBoundary>
       </main>
       {!isMessagesRoute && !hideChrome && <Footer />}
+      {!hideChrome && <BottomNav />}
       <StorageUpgradeDialog
         open={isStorageUpgradeDialogOpen}
         onOpenChange={setIsStorageUpgradeDialogOpen}
       />
-      <Toaster />
+      <Toaster
+        offset={{ bottom: 'calc(var(--app-bottom-nav-clearance) + 1.5rem)' }}
+        mobileOffset={{ bottom: 'calc(var(--app-bottom-nav-clearance) + 1rem)' }}
+      />
     </div>
   )
 }

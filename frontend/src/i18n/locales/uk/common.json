@@ -18,6 +18,7 @@
     "placementPetSittingInCity": "{{name}} ({{species}}): потрібен догляд — {{city}}"
   },
   "nav": {
+    "main": "Основна навігація",
     "home": "Головна",
     "pets": "Тваринки",
     "groups": "Групи",

@@ -174,7 +174,7 @@ class NotificationTemplateResource extends Resource
 
                             $renderer = app(NotificationTemplateRenderer::class);
                             $data = ['user' => auth()->user(), 'actionUrl' => config('app.url')];
-                            $rendered = $renderer->render($template, $data, $channel);
+                            $rendered = $renderer->withLocale($locale, fn (): array => $renderer->render($template, $data, $channel));
 
                             if ($channel === 'email') {
                                 $html = $rendered['html'] ?? '<em>(no html)</em>';
@@ -341,7 +341,7 @@ class NotificationTemplateResource extends Resource
                         ];
                         $user = auth()->user();
                         $data = ['user' => $user, 'actionUrl' => config('app.url'), 'unsubscribeUrl' => config('app.url').'/unsubscribe'];
-                        $rendered = $renderer->render($template, $data, 'email');
+                        $rendered = $renderer->withLocale($record->locale, fn (): array => $renderer->render($template, $data, 'email'));
                         $subject = $rendered['subject'] ?: ('[Test] '.$record->type.' ('.$record->locale.')');
                         $html = $rendered['html'] ?? '<p>(no content)</p>';
 

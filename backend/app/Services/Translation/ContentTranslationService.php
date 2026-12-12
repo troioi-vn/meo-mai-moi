@@ -264,6 +264,12 @@ class ContentTranslationService
                 return null;
             }
 
+            // A slow request may still hold the text from before an edit. It must
+            // not replace what is already stored for the newer text.
+            if ($locked?->source_hash !== $sourceHash && ! $this->isCurrentText($model, $field, $sourceHash)) {
+                return null;
+            }
+
             /** @var ContentTranslation $translation */
             $translation = ContentTranslation::query()->updateOrCreate($key, [
                 'source_locale' => $sourceLocale,
@@ -280,6 +286,13 @@ class ContentTranslationService
         if ($translation instanceof ContentTranslation) {
             TranslateContentField::dispatch($translation->id, $text);
         }
+    }
+
+    private function isCurrentText(Model $model, string $field, string $sourceHash): bool
+    {
+        $text = $model->newQueryWithoutScopes()->whereKey($model->getKey())->value($field);
+
+        return is_string($text) && hash_equals($this->hash(trim($text)), $sourceHash);
     }
 
     private function needsRequest(?ContentTranslation $translation, string $sourceHash, string $viewerLocale): bool

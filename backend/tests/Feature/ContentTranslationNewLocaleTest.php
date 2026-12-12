@@ -102,6 +102,43 @@ class ContentTranslationNewLocaleTest extends TestCase
         $this->assertSame(ContentTranslation::STATUS_PENDING, $translation->fresh()->status);
     }
 
+    #[Test]
+    public function a_slow_request_with_the_old_text_keeps_the_finished_translation(): void
+    {
+        Queue::fake();
+        [$pet] = $this->translatedPet();
+        $slowRequestPet = Pet::query()->findOrFail($pet->id);
+
+        // While the slow request runs, the text is edited and translated again.
+        $pet->update(['description' => 'Edited text']);
+        $translation = ContentTranslation::query()->where('translatable_id', $pet->id)->sole();
+        $translation->update(['source_hash' => hash('sha256', 'Edited text'), 'text' => []]);
+        $translation->update(['text' => ['es' => 'Texto editado']]);
+
+        $result = app(ContentTranslationService::class)->present($slowRequestPet, 'description', 'en', $slowRequestPet->description, 'es');
+
+        $this->assertNull($result['translated'] ?? null);
+        $this->assertSame(hash('sha256', 'Edited text'), $translation->fresh()->source_hash);
+        $this->assertSame(['es' => 'Texto editado'], $translation->fresh()->getTranslations('text'));
+        $this->assertSame(ContentTranslation::STATUS_TRANSLATED, $translation->fresh()->status);
+        Queue::assertNotPushed(TranslateContentField::class);
+    }
+
+    #[Test]
+    public function an_edit_still_replaces_the_translation_of_the_old_text(): void
+    {
+        Queue::fake();
+        [$pet, $translation] = $this->translatedPet();
+        $pet->update(['description' => 'Edited text']);
+
+        $this->getJson("/api/pets/{$pet->id}/view", ['Accept-Language' => 'vi'])
+            ->assertJsonPath('data.description_translation.translated', null);
+
+        $this->assertSame(hash('sha256', 'Edited text'), $translation->fresh()->source_hash);
+        $this->assertSame([], $translation->fresh()->getTranslations('text'));
+        Queue::assertPushed(TranslateContentField::class, 1);
+    }
+
     /** @return array{Pet, ContentTranslation} */
     private function translatedPet(): array
     {

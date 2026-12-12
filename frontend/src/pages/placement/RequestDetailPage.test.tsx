@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import RequestDetailPage from '@/pages/placement/RequestDetailPage'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
+import i18n from '@/i18n'
 import { toast } from 'sonner'
 import type { User } from '@/types/user'
 import { getGetHelperProfilesQueryKey } from '@/api/generated/helper-profiles/helper-profiles'
@@ -86,6 +87,43 @@ describe('RequestDetailPage', () => {
     renderWithProviders(<RequestDetailPage />)
 
     expect(await screen.findByRole('link', { name: title })).toHaveAttribute('href', path)
+  })
+
+  it('names the request type in the app language when a profile does not accept it', async () => {
+    await i18n.changeLanguage('es')
+    server.use(
+      http.get('http://localhost:3000/api/placement-requests/1', () =>
+        HttpResponse.json({
+          data: quickRequestPayload({
+            available_actions: {
+              ...quickRequestPayload().available_actions,
+              can_respond: true,
+            },
+          }),
+        })
+      ),
+      http.get('http://localhost:3000/api/helper-profiles', () =>
+        HttpResponse.json({
+          data: [
+            {
+              id: 8,
+              user_id: signedInVisitor.id,
+              city: 'Nha Trang',
+              status: 'active',
+              request_types: ['foster_free'],
+            },
+          ],
+        })
+      )
+    )
+
+    try {
+      renderWithProviders(<RequestDetailPage />, signedInVisitor)
+
+      expect(await screen.findByText(/no acepta solicitudes de tipo Adopción/)).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('opens helper profile drawer when owner clicks helper name in Responses list', async () => {

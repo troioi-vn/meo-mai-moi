@@ -1,5 +1,6 @@
 import { screen, fireEvent } from '@testing-library/react'
 import { renderWithRouter, testQueryClient } from '@/testing'
+import i18n from '@/i18n'
 import { PetCard } from './PetCard'
 import type { Pet, PetType } from '@/types/pet'
 import { beforeEach, vi } from 'vite-plus/test'
@@ -127,7 +128,7 @@ describe('PetCard', () => {
 
     expect(screen.getByText('Fluffy')).toBeInTheDocument()
     // Age formatting is tested in formatPetAge tests - just check card renders
-    expect(screen.getByText('ADOPTION')).toBeInTheDocument()
+    expect(screen.getByText('Adoption')).toBeInTheDocument()
   })
 
   it('passes eager loading to the card image when requested', () => {
@@ -323,5 +324,32 @@ describe('PetCard', () => {
 
     const img = screen.getByRole('img', { name: 'Photo of Fluffy' })
     expect(img).toHaveAttribute('src', 'http://example.com/thumb.jpg')
+  })
+
+  it('shows the request type in the language of the app', async () => {
+    await i18n.changeLanguage('es')
+    const [request] = mockCat.placement_requests ?? []
+    const types = ['permanent', 'foster_free']
+
+    try {
+      renderWithRouter(
+        <PetCard
+          pet={{
+            ...mockCat,
+            placement_requests: types.map((request_type, index) => ({
+              ...request!,
+              id: index + 1,
+              request_type,
+            })),
+          }}
+        />
+      )
+
+      expect(screen.getByText('Adopción')).toBeInTheDocument()
+      expect(screen.getByText('Hogar temporal (gratis)')).toBeInTheDocument()
+      expect(screen.queryByText(/permanent|foster/i)).not.toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })

@@ -32,6 +32,8 @@
   "form": {
     "createTitle": "Crear hábito",
     "editTitle": "Editar hábito",
+    "waitingToSync": "Tus cambios están pendientes de sincronización. Podrás editar de nuevo cuando se sincronicen.",
+    "syncIssue": "Revisa el problema de sincronización para seguir editando.",
     "editDescription": "Actualiza la configuración del hábito.",
     "stepDescription": "Paso {{step}} de 2",
     "name": "Nombre del hábito",
@@ -54,6 +56,8 @@
     "save": "Guardar cambios",
     "saving": "Guardando...",
     "errors": {
+      "retryCreate": "Es posible que se haya guardado. Vuelve a intentarlo con los mismos datos antes de hacer cambios.",
+      "conflict": "El hábito cambió mientras editabas. Vuelve a abrirlo para cargar la configuración más reciente.",
       "nameRequired": "El nombre del hábito es obligatorio.",
       "invalidRange": "El valor máximo debe ser mayor que el mínimo.",
       "reminderTimeRequired": "Selecciona una hora para el recordatorio.",
@@ -94,6 +98,8 @@
     "unset": "Sin definir",
     "yes": "Sí",
     "save": "Guardar día",
+    "reconnectConflict": "Las puntuaciones guardadas o las mascotas asignadas cambiaron. Vuelve a cargarlas antes de guardar.",
+    "reloadScores": "Volver a cargar y descartar cambios",
     "unsavedChangesTitle": "¿Guardar las puntuaciones antes de cerrar?",
     "unsavedChangesDescription": "Tienes puntuaciones sin guardar de este día. ¿Quieres guardarlas antes de cerrar la ventana?",
     "saveBeforeClosing": "Guardar y cerrar",

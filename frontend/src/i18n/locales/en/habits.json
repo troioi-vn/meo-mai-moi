@@ -32,6 +32,8 @@
   "form": {
     "createTitle": "Create habit",
     "editTitle": "Edit habit",
+    "waitingToSync": "Your changes are waiting to sync. You can edit again after they sync.",
+    "syncIssue": "Review the sync issue to continue editing.",
     "editDescription": "Update the habit settings.",
     "stepDescription": "Step {{step}} of 2",
     "name": "Habit name",
@@ -54,6 +56,8 @@
     "save": "Save changes",
     "saving": "Saving...",
     "errors": {
+      "retryCreate": "The save may have succeeded. Retry with the same details to check before making changes.",
+      "conflict": "This habit changed while you were editing. Reopen it to load the latest settings.",
       "nameRequired": "Habit name is required.",
       "invalidRange": "The maximum value must be greater than the minimum value.",
       "reminderTimeRequired": "Select a reminder time.",
@@ -94,6 +98,8 @@
     "unset": "Not set",
     "yes": "Yes",
     "save": "Save day",
+    "reconnectConflict": "The saved scores or assigned pets changed. Reload before saving.",
+    "reloadScores": "Reload and discard edits",
     "unsavedChangesTitle": "Save scores before closing?",
     "unsavedChangesDescription": "You have unsaved pet scores for this day. Save them before closing the dialog?",
     "saveBeforeClosing": "Save and close",

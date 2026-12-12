@@ -175,7 +175,7 @@ export function resolveMedicalRecordMarker(
 
 export function buildHabitDayMarkerMap(
   habitId: number,
-  operations: OfflineOperation[]
+  operations: readonly OfflineOperation[]
 ): Map<string, OfflineEntityMarker> {
   const markers = new Map<string, OfflineEntityMarker>()
 

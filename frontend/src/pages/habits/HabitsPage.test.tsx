@@ -166,11 +166,17 @@ describe('HabitsPage', () => {
     const habitLink = await screen.findByRole('link', { name: 'Yoga / Activities' })
     expect(habitLink).toHaveAttribute('href', '/habits/1')
 
-    expect(await screen.findByText('10')).toBeInTheDocument()
+    const today = await screen.findByRole('button', { name: getTodayKey() })
+    expect(within(today).getByText('10')).toBeInTheDocument()
   })
 
   it('opens the tracking modal when a recent day cell is clicked', async () => {
     const todayKey = getTodayKey()
+    habitsDayApi.getHabitDayEntries.mockResolvedValue({
+      habit: mockHabit,
+      date: todayKey,
+      entries: [{ pet_id: 101, pet_name: 'Tets', value_int: 9, is_current_pet: true }],
+    })
     const { user } = renderWithRouter(<HabitsPage />, {
       route: '/habits',
     })
@@ -180,6 +186,7 @@ describe('HabitsPage', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(await screen.findByText('Tets')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Tets: 10' }))
     await user.click(screen.getByRole('button', { name: 'Save day' }))
 
     await waitFor(() => {
@@ -221,7 +228,7 @@ describe('HabitsPage', () => {
     habitsDayApi.getHabitDayEntries.mockResolvedValue({
       habit: mockHabit,
       date: todayKey,
-      entries: [{ pet_id: 101, pet_name: 'Tets', value_int: null, is_current_pet: true }],
+      entries: [{ pet_id: 101, pet_name: 'Tets', value_int: 1, is_current_pet: true }],
     })
 
     const { user } = renderWithRouter(<HabitsPage />, {
@@ -233,6 +240,7 @@ describe('HabitsPage', () => {
     expect(await screen.findByRole('switch', { name: 'Tets: Yes' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Not set' })).not.toBeInTheDocument()
 
+    await user.click(screen.getByRole('switch', { name: 'Tets: Yes' }))
     await user.click(screen.getByRole('button', { name: 'Save day' }))
 
     await waitFor(() => {

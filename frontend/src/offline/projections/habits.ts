@@ -76,7 +76,8 @@ export function projectHabitHeatmapDays(
       continue
     }
 
-    const { date, entries } = operation.payload
+    const { date, displayEntries, entries: changes } = operation.payload
+    const entries = displayEntries ?? changes
     const existing = dayByDate.get(date)
     const summary = summarizeDayEntries(
       entries,
@@ -102,8 +103,13 @@ export function projectHabit(
     return serverHabit
   }
 
-  return {
-    ...serverHabit,
-    ...pendingUpdate.data,
+  const { pet_ids, ...settings } = pendingUpdate.data
+  const projected = { ...serverHabit, ...settings }
+  if (Array.isArray(pet_ids)) {
+    projected.pets = pet_ids
+      .filter((id): id is number => typeof id === 'number')
+      .map((id) => serverHabit.pets?.find((pet) => pet.id === id) ?? { id })
+    projected.pet_count = projected.pets.length
   }
+  return projected
 }

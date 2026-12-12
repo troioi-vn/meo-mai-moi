@@ -58,10 +58,12 @@ export function useDraftHistoryGuard({
     },
     continueBack() {
       const step = pendingStep.current
-      if (step === 0) return
-      pendingStep.current = 0
+      // A routed Close can itself call navigate(-1) after confirmation.
       approved.current = true
+      if (step === 0) return false
+      pendingStep.current = 0
       window.history.go(step)
+      return true
     },
   }
 }

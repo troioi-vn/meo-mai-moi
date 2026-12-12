@@ -30,6 +30,7 @@ interface ResponsiveDialogProps {
   title: string
   description?: string
   className?: string
+  routeDriven?: boolean
   dirty?: boolean
   busy?: boolean
   children: ReactNode
@@ -42,6 +43,7 @@ export function ResponsiveDialog({
   title,
   description,
   className,
+  routeDriven = false,
   dirty = false,
   busy = false,
   children,
@@ -192,8 +194,8 @@ export function ResponsiveDialog({
               variant="destructive"
               onClick={() => {
                 setConfirmDiscard(false)
-                historyGuard.continueBack()
-                onOpenChange(false)
+                // A routed editor already closes when the browser changes entries.
+                if (!historyGuard.continueBack() || !routeDriven) onOpenChange(false)
               }}
             >
               {t('discardChanges.confirm')}

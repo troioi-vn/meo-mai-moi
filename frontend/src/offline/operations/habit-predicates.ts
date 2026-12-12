@@ -3,6 +3,8 @@ import type { OfflineOperation } from './types'
 export interface HabitDayEntriesPayload {
   habitId: number
   date: string
+  // Local snapshot for the heatmap and reopening. Only entries are sent to the server.
+  displayEntries?: HabitDayEntriesPayload['entries']
   entries: {
     pet_id: number
     value_int: number | null
@@ -25,9 +27,17 @@ export function isHabitDayEntriesPayload(payload: unknown): payload is HabitDayE
     candidate.habitId > 0 &&
     typeof candidate.date === 'string' &&
     candidate.date.length > 0 &&
-    Array.isArray(candidate.entries) &&
-    candidate.entries.every(
+    validEntries(candidate.entries) &&
+    (candidate.displayEntries === undefined || validEntries(candidate.displayEntries))
+  )
+}
+
+function validEntries(entries: (HabitDayEntriesPayload['entries'][number] | null)[]) {
+  return (
+    Array.isArray(entries) &&
+    entries.every(
       (entry) =>
+        entry != null &&
         typeof entry.pet_id === 'number' &&
         Number.isFinite(entry.pet_id) &&
         entry.pet_id > 0 &&

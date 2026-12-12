@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class HabitFeatureTest extends TestCase
@@ -163,6 +164,39 @@ class HabitFeatureTest extends TestCase
             'habit_id' => $habit->id,
             'pet_id' => $pet->id,
         ]);
+    }
+
+    public function test_changing_linked_pets_rejects_an_older_habit_version(): void
+    {
+        $owner = User::factory()->create();
+        $petA = $this->createPetWithOwner($owner, ['name' => 'Masha']);
+        $petB = $this->createPetWithOwner($owner, ['name' => 'Dasha']);
+        $this->actingAs($owner);
+
+        $created = $this->postJson('/api/habits', [
+            'name' => 'Play with cats',
+            'value_type' => 'yes_no',
+            'pet_ids' => [$petA->id],
+        ])->assertCreated();
+        $id = $created->json('data.id');
+        $oldVersion = $created->json('data.updated_at');
+        $boundBeforeFirstWrite = Habit::findOrFail($id);
+
+        $this->travel(1)->seconds();
+        $this->putJson("/api/habits/{$id}", [
+            'pet_ids' => [$petB->id],
+            'base_version' => $oldVersion,
+        ])->assertOk();
+
+        // A second request had already bound the habit when the first write committed.
+        Route::bind('habit', fn (): Habit => $boundBeforeFirstWrite);
+        $this->putJson("/api/habits/{$id}", [
+            'name' => 'Stale edit',
+            'pet_ids' => [$petA->id],
+            'base_version' => $oldVersion,
+        ])->assertConflict();
+        $this->assertDatabaseHas('habit_pet', ['habit_id' => $id, 'pet_id' => $petB->id]);
+        $this->assertDatabaseMissing('habit_pet', ['habit_id' => $id, 'pet_id' => $petA->id]);
     }
 
     public function test_creator_can_update_habit_to_compact_gmt_timezone(): void

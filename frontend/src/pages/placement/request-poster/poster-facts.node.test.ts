@@ -10,7 +10,8 @@ afterEach(() => {
 })
 
 describe('poster facts', () => {
-  it('reuses sex and age wording across languages and respects birthday precision', () => {
+  it('reuses sex and age wording across languages and respects birthday precision', async () => {
+    await i18n.loadLanguages(['ru', 'uk', 'vi'])
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 5, 15))
     for (const locale of ['en', 'ru', 'uk', 'vi']) {

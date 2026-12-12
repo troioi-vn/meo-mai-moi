@@ -164,7 +164,6 @@ return [
     ],
 
     'api' => [
-        'daily_quota_exceeded' => 'Alcanzaste la cuota diaria de la API (:limit solicitudes al día). Se restablece: :reset.',
         'token_ability_forbidden' => 'Este token de acceso personal no tiene el permiso requerido: :ability.',
         'token_management_session_only' => 'Los tokens de API solo se pueden administrar desde un navegador con la sesión iniciada.',
     ],

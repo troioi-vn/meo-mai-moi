@@ -164,7 +164,6 @@ return [
     ],
 
     'api' => [
-        'daily_quota_exceeded' => 'Денний ліміт API вичерпано (:limit запитів/день). Ліміт скинеться о :reset.',
         'token_ability_forbidden' => 'Цей персональний токен не має необхідного права :ability.',
         'token_management_session_only' => 'Керування API-токенами доступне лише з автентифікованої сесії браузера.',
     ],

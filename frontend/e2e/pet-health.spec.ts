@@ -14,7 +14,13 @@ function sectionByTitle(page: Page, title: string, actionText: string) {
 }
 
 async function openWeightEditMode(section: Locator) {
-  await section.locator('button').first().click()
+  const edit = section.getByRole('button', { name: 'Edit weight history', exact: true })
+  // Keep the click clear of the sticky header and the entering “Weight added” toast.
+  await edit.evaluate((button) => {
+    button.scrollIntoView({ block: 'center', behavior: 'instant' })
+  })
+  await edit.click()
+  await expect(section.getByRole('button', { name: 'Show weight chart' })).toBeVisible()
 }
 
 test.describe('Pet Health', () => {

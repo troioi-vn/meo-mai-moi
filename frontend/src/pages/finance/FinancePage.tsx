@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BanknoteArrowDown, BanknoteArrowUp, ChevronDown, WalletCards } from 'lucide-react'
@@ -32,6 +32,7 @@ export default function FinancePage() {
   }>()
   const { data: ledgers, isPending, isError } = useLedgers()
   const archived = useLedgers(true)
+  const [setupOpen, setSetupOpen] = useState<boolean | null>(null)
   const [quickTransactionType, setQuickTransactionType] = useState<'income' | 'expense' | null>(
     null
   )
@@ -42,45 +43,53 @@ export default function FinancePage() {
     if (selectedId !== undefined) setLastLedgerId(selectedId)
   }, [selectedId])
 
-  if (isPending || (ledgers?.length === 0 && !isError && archived.isPending)) {
-    if (!ledgerIdParam || ledgers?.length === 0) {
-      return <LoadingState message={t('common:messages.loading')} />
-    }
-
-    return (
-      <PageContainer width="wide" className="py-6 sm:py-8">
-        <FinanceWorkspaceSkeleton area={isFinanceArea(areaParam) ? areaParam : 'overview'} />
-      </PageContainer>
-    )
-  }
-  if (!ledgers) {
-    return (
-      <PageContainer width="wide" className="py-6 sm:py-8">
-        <p role="alert" className="text-destructive">
-          {t('common:errors.generic')}
-        </p>
-      </PageContainer>
-    )
-  }
-  if (ledgers.length === 0) {
-    return (
-      <FinanceSetup
+  const setupDialog =
+    setupOpen !== null ? (
+      <LedgerSetupDialog
+        open={setupOpen}
+        onOpenChange={setSetupOpen}
         onCreated={(id) => {
           void navigate(financePath(id))
         }}
-        archived={archived}
-        activeListError={isError ? t('common:errors.generic') : undefined}
       />
+    ) : null
+
+  if (!ledgers?.length) {
+    const loading =
+      isPending && ledgerIdParam ? (
+        <PageContainer width="wide" className="py-6 sm:py-8">
+          <FinanceWorkspaceSkeleton area={isFinanceArea(areaParam) ? areaParam : 'overview'} />
+        </PageContainer>
+      ) : (
+        <LoadingState message={t('common:messages.loading')} />
+      )
+    return (
+      <>
+        <FinanceSetup
+          onCreate={() => {
+            setSetupOpen(true)
+          }}
+          archived={archived}
+          activeListError={isError ? t('common:errors.generic') : undefined}
+          loading={isPending || (!isError && archived.isPending) ? loading : undefined}
+        />
+        {setupDialog}
+      </>
     )
   }
 
   if (!selected || !isFinanceArea(areaParam)) {
     const lastLedgerId = getLastLedgerId()
     const fallback = selected ?? ledgers.find((ledger) => ledger.id === lastLedgerId) ?? ledgers[0]
-    return fallback ? <Navigate to={financePath(fallback.id)} replace /> : null
+    return (
+      <>
+        {fallback && <Navigate to={financePath(fallback.id)} replace />}
+        {setupDialog}
+      </>
+    )
   }
 
-  return (
+  const workspace = (
     <PageContainer width="wide" className="py-6 sm:py-8">
       <div className="mb-6 flex min-w-0 items-center gap-2">
         <h1 className="min-w-0 flex-1 text-2xl font-bold">
@@ -160,26 +169,32 @@ export default function FinancePage() {
       )}
     </PageContainer>
   )
+
+  return (
+    <>
+      {workspace}
+      {setupDialog}
+    </>
+  )
 }
 
 function FinanceSetup({
-  onCreated,
+  onCreate,
   archived,
   activeListError,
+  loading,
 }: {
-  onCreated: (id: number) => void
+  onCreate: () => void
   archived: ReturnType<typeof useLedgers>
   activeListError?: string
+  loading?: ReactNode
 }) {
   const { t } = useTranslation('finance')
-  const [open, setOpen] = useState(false)
+  if (loading) return loading
+
   const showOnboarding = !activeListError && !archived.isError && !archived.data?.length
   const createButton = (
-    <Button
-      onClick={() => {
-        setOpen(true)
-      }}
-    >
+    <Button onClick={onCreate}>
       {showOnboarding ? t('onboarding.start') : t('settings.createLedger')}
     </Button>
   )
@@ -206,7 +221,6 @@ function FinanceSetup({
           )}
         </>
       )}
-      <LedgerSetupDialog open={open} onOpenChange={setOpen} onCreated={onCreated} />
     </PageContainer>
   )
 }

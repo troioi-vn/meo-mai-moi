@@ -57,16 +57,26 @@ describe('FinancePage', () => {
     expect(screen.queryByText('Start using finances')).not.toBeInTheDocument()
   })
 
-  it('keeps ledger creation available if the archived list fails', async () => {
+  it('keeps a ledger draft while a failed archive list retries', async () => {
+    let retryArchive = false
+    let completeRetry = () => {}
+    const archiveRetry = new Promise<void>((resolve) => {
+      completeRetry = resolve
+    })
     server.use(
-      http.get('http://localhost:3000/api/ledgers', ({ request }) =>
-        new URL(request.url).searchParams.has('archived')
-          ? HttpResponse.json(
-              { success: false, data: null, message: 'Server error', error: 'Server error' },
-              { status: 500 }
-            )
-          : HttpResponse.json({ success: true, data: [] })
-      )
+      http.get('http://localhost:3000/api/ledgers', async ({ request }) => {
+        if (!new URL(request.url).searchParams.has('archived')) {
+          return HttpResponse.json({ success: true, data: [] })
+        }
+        if (!retryArchive) {
+          return HttpResponse.json(
+            { success: false, data: null, message: 'Server error', error: 'Server error' },
+            { status: 500 }
+          )
+        }
+        await archiveRetry
+        return HttpResponse.json({ success: true, data: [] })
+      })
     )
     const { user } = renderWithRouter(<FinancePage />, {
       route: '/finance',
@@ -76,7 +86,49 @@ describe('FinancePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
     expect(screen.queryByText('Start using finances')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Create a new finance space' }))
-    expect(await screen.findByRole('dialog', { name: 'Set up finances' })).toBeInTheDocument()
+    const setup = within(await screen.findByRole('dialog', { name: 'Set up finances' }))
+    const title = setup.getByRole('textbox', { name: 'Title' })
+    await user.clear(title)
+    await user.type(title, 'Rescue care')
+
+    retryArchive = true
+    act(() => {
+      void testQueryClient.refetchQueries({ queryKey: ['finance', 'ledgers', true] })
+    })
+    try {
+      await screen.findByTestId('loading-spinner')
+      expect(title).toBeInTheDocument()
+      expect(title).toHaveValue('Rescue care')
+    } finally {
+      completeRetry()
+    }
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('loading-spinner')).not.toBeInTheDocument()
+    })
+    expect(setup.getByRole('textbox', { name: 'Title' })).toHaveValue('Rescue care')
+  })
+
+  it('offers ledger setup and archived ledgers if the active list fails on entry', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', ({ request }) =>
+        new URL(request.url).searchParams.has('archived')
+          ? HttpResponse.json({ success: true, data: [ledger] })
+          : HttpResponse.json(
+              { success: false, data: null, message: 'Server error', error: 'Server error' },
+              { status: 500 }
+            )
+      )
+    )
+    renderWithRouter(<FinancePage />, {
+      route: '/finance',
+      routes: financeRoute(<FinancePage />),
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(await screen.findByRole('heading', { name: 'Archived (1)', level: 2 })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Create a new finance space' })).toBeVisible()
   })
 
   it('keeps ledger setup open when refreshing the active list fails', async () => {

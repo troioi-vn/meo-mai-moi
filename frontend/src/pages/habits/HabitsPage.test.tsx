@@ -1,4 +1,4 @@
-import { act, renderWithRouter, screen, waitFor } from '@/testing'
+import { act, renderWithRouter, screen, waitFor, within } from '@/testing'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
 import HabitsPage from './HabitsPage'
 import { getHabitDateKey } from '@/lib/habit-timezone'
@@ -131,19 +131,27 @@ describe('HabitsPage', () => {
     const { user } = renderWithRouter(<HabitsPage />, { route: '/habits' })
 
     await user.click(screen.getByRole('button', { name: 'Add habit' }))
+    const dialog = within(screen.getByRole('dialog'))
     await user.type(screen.getByLabelText('Habit name'), 'Morning play')
 
     act(() => {
       onlineManager.setOnline(false)
     })
-    expect(screen.getByText('Connection lost')).toBeInTheDocument()
+    expect(dialog.getByRole('status')).toHaveTextContent('Connection lost')
     expect(screen.getByLabelText('Habit name')).toHaveValue('Morning play')
+    await user.click(dialog.getByRole('button', { name: 'Continue' }))
+    await user.click(dialog.getByText('Tets'))
+    const create = dialog.getByRole('button', { name: 'Create habit' })
+    expect(create).toBeDisabled()
+    expect(habitsApi.createHabit).not.toHaveBeenCalled()
 
     habitsApi.useGetHabits.mockReturnValue({ data: [], isError: true })
     act(() => {
       onlineManager.setOnline(true)
     })
     expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument()
+    expect(create).toBeEnabled()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
     expect(screen.getByLabelText('Habit name')).toHaveValue('Morning play')
   })
 

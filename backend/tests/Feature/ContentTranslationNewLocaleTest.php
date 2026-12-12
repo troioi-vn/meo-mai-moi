@@ -9,7 +9,10 @@ use App\Models\ContentTranslation;
 use App\Models\Pet;
 use App\Services\Translation\ContentTranslationService;
 use App\Services\Translation\TranslationService;
+use Database\Seeders\PetTypeSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\Test;
@@ -125,6 +128,39 @@ class ContentTranslationNewLocaleTest extends TestCase
     }
 
     #[Test]
+    public function a_slow_request_with_the_old_text_creates_no_translation(): void
+    {
+        Queue::fake();
+        $pet = Pet::factory()->create(['description' => self::TEXT, 'description_locale' => 'en']);
+        $slowRequestPet = Pet::query()->findOrFail($pet->id);
+        $pet->update(['description' => 'Edited text']);
+
+        app(ContentTranslationService::class)->present($slowRequestPet, 'description', 'en', $slowRequestPet->description, 'es');
+
+        $this->assertSame(0, ContentTranslation::query()->count());
+        Queue::assertNotPushed(TranslateContentField::class);
+    }
+
+    #[Test]
+    public function a_first_request_locks_the_text_before_it_looks_for_a_translation(): void
+    {
+        Queue::fake();
+        $pet = Pet::factory()->create(['description' => self::TEXT, 'description_locale' => 'en']);
+        $locks = [];
+        DB::listen(function (QueryExecuted $query) use (&$locks): void {
+            if (preg_match('/from "(\w+)".* for update$/', $query->sql, $match) === 1) {
+                $locks[] = $match[1];
+            }
+        });
+
+        app(ContentTranslationService::class)->present($pet, 'description', 'en', $pet->description, 'es');
+
+        // With no translation row yet, only the lock on the pet keeps an edit out.
+        $this->assertSame(['pets', 'content_translations'], array_slice($locks, 0, 2));
+        Queue::assertPushed(TranslateContentField::class, 1);
+    }
+
+    #[Test]
     public function an_edit_still_replaces_the_translation_of_the_old_text(): void
     {
         Queue::fake();
@@ -137,6 +173,13 @@ class ContentTranslationNewLocaleTest extends TestCase
         $this->assertSame(hash('sha256', 'Edited text'), $translation->fresh()->source_hash);
         $this->assertSame([], $translation->fresh()->getTranslations('text'));
         Queue::assertPushed(TranslateContentField::class, 1);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(PetTypeSeeder::class);
     }
 
     /** @return array{Pet, ContentTranslation} */

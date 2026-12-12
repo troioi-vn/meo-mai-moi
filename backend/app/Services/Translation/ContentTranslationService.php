@@ -258,15 +258,16 @@ class ContentTranslationService
                 'field' => $field,
             ];
 
-            // A job may have stored a result since the caller read the row.
-            $locked = ContentTranslation::query()->where($key)->lockForUpdate()->first();
-            if (! $this->needsRequest($locked, $sourceHash, $viewerLocale)) {
+            // A slow request may still hold the text from before an edit, and must
+            // not replace what is stored for the newer text. This locks the source
+            // row, because there may be no translation row to lock yet.
+            if (! $this->lockCurrentText($model, $field, $sourceHash)) {
                 return null;
             }
 
-            // A slow request may still hold the text from before an edit. It must
-            // not replace what is already stored for the newer text.
-            if ($locked?->source_hash !== $sourceHash && ! $this->isCurrentText($model, $field, $sourceHash)) {
+            // A job may have stored a result since the caller read the row.
+            $locked = ContentTranslation::query()->where($key)->lockForUpdate()->first();
+            if (! $this->needsRequest($locked, $sourceHash, $viewerLocale)) {
                 return null;
             }
 
@@ -288,9 +289,9 @@ class ContentTranslationService
         }
     }
 
-    private function isCurrentText(Model $model, string $field, string $sourceHash): bool
+    private function lockCurrentText(Model $model, string $field, string $sourceHash): bool
     {
-        $text = $model->newQueryWithoutScopes()->whereKey($model->getKey())->value($field);
+        $text = $model->newQueryWithoutScopes()->whereKey($model->getKey())->lockForUpdate()->value($field);
 
         return is_string($text) && hash_equals($this->hash(trim($text)), $sourceHash);
     }

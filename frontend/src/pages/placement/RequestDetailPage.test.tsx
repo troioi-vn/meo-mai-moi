@@ -94,6 +94,7 @@ describe('RequestDetailPage', () => {
     server.use(
       http.get('http://localhost:3000/api/placement-requests/1', () =>
         HttpResponse.json({
+          success: true,
           data: quickRequestPayload({
             available_actions: {
               ...quickRequestPayload().available_actions,
@@ -104,6 +105,7 @@ describe('RequestDetailPage', () => {
       ),
       http.get('http://localhost:3000/api/helper-profiles', () =>
         HttpResponse.json({
+          success: true,
           data: [
             {
               id: 8,

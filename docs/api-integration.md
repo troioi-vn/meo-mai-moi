@@ -286,8 +286,8 @@ boolean `is_overdue` — do not recompute overdue from local clocks or prose.
 Requests are throttled per minute, with no daily cap:
 
 - Authenticated API group: `throttle:authenticated` (300/min per user)
-- Public listing endpoints: `throttle:public-api` (prod 150/min, dev/test/e2e 300/min)
-- Some write endpoints have tighter limits of their own; see [Rate Limiting](./rate-limiting.md)
+- Public listing endpoints: `throttle:public-api` (150/min per IP; 300/min when `APP_ENV` is `local`, `testing` or `e2e`)
+- Some write endpoints have tighter limits of their own, and opening placement enquiries also has an hourly one; see [Rate Limiting](./rate-limiting.md)
 
 Throttled requests get a `429`.
 

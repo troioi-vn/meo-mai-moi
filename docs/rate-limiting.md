@@ -13,10 +13,10 @@ When both group and route throttles apply, both middleware run and the stricter 
 
 Defined in `AppServiceProvider::boot()`:
 
-| Limiter         | Production | Dev/Test/E2E | Keyed By                           |
-| --------------- | ---------- | ------------ | ---------------------------------- |
-| `authenticated` | 300/min    | 300/min      | User ID (or IP if unauthenticated) |
-| `public-api`    | 150/min    | 300/min      | IP address                         |
+| Limiter         | Default    | `local`, `testing`, `e2e` | Keyed By                           |
+| --------------- | ---------- | ------------------------- | ---------------------------------- |
+| `authenticated` | 300/min    | 300/min                   | User ID (or IP if unauthenticated) |
+| `public-api`    | 150/min    | 300/min                   | IP address                         |
 
 Fortify also registers its own limiters for login, registration, 2FA, and password reset flows.
 
@@ -37,6 +37,8 @@ Fortify also registers its own limiters for login, registration, 2FA, and passwo
 | --------------------------------- | ------ |
 | `POST /msg/chats`                 | 10/min |
 | `POST /msg/chats/{chat}/messages` | 30/min |
+
+First contact about a placement listing the user has no relationship with also has an hourly cap: 5 new chats per user by default, set with `PLACEMENT_ENQUIRY_THREADS_PER_HOUR`. Over it the API returns `429` even when the per-minute limit has room.
 
 ### Placement & Adoption
 
@@ -92,9 +94,9 @@ Fortify also registers its own limiters for login, registration, 2FA, and passwo
 
 ## Environment-Aware Behavior
 
-In `local`, `testing`, and `e2e` environments, the named `authenticated` and `public-api` limiters use 300 req/min instead of their production values.
+In `local`, `testing`, and `e2e` environments, the named `public-api` limiter uses 300 req/min instead of 150.
 
-Minute-based route throttles also relax to 300 req/min in those environments. This keeps E2E and local workflows from tripping production-oriented write limits.
+Most minute-based route throttles also relax to 300 req/min in those environments and in `development`. This keeps E2E and local workflows from tripping production-oriented write limits.
 
 ## Frontend Handling
 

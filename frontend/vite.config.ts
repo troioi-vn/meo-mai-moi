@@ -94,6 +94,8 @@ const appShellPrecacheTransform: ManifestTransform = (manifest) => {
       (entry) =>
         criticalUrls.has(entry.url) ||
         /^\/build\/assets\/workbox-window\.[^/]+\.js$/.test(entry.url) ||
+        // Every language, so switching works offline (src/i18n/index.ts).
+        /^\/build\/assets\/locale-[a-z]{2}-[^/]+\.js$/.test(entry.url) ||
         /^\/build\/assets\/[^/]+\.woff2$/.test(entry.url) ||
         entry.url === '/build/apple-touch-icon.png'
     ),

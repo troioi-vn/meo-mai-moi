@@ -48,7 +48,8 @@ describe('supported locales', () => {
     )
   })
 
-  it('has a loaded resource bundle for every supported locale', () => {
+  it('has a loaded resource bundle for every supported locale', async () => {
+    await i18n.loadLanguages([...supportedLocales])
     for (const locale of supportedLocales) {
       expect(
         i18n.hasResourceBundle(locale, 'common'),

@@ -34,7 +34,15 @@ export function PlacementPosterPage() {
   const [params, setParams] = useSearchParams()
   const [defaultLanguage] = useState(() => i18n.resolvedLanguage ?? i18n.language)
   const settings = posterSettings(params, defaultLanguage)
-  const posterT = i18n.getFixedT(settings.lang)
+  // The poster may use a language the app has not loaded yet. Until it arrives,
+  // the sheet keeps the previous one and printing waits.
+  const { ready: copyReady } = useTranslation(['common', 'placement', 'pets'], {
+    lng: settings.lang,
+    useSuspense: false,
+  })
+  const [copyLanguage, setCopyLanguage] = useState<string | null>(null)
+  if (copyReady && copyLanguage !== settings.lang) setCopyLanguage(settings.lang)
+  const posterT = i18n.getFixedT(copyLanguage ?? settings.lang)
   const update = (patch: Partial<PosterSettings>) => {
     setParams(writePosterSettings(params, { ...settings, ...patch }), { replace: true })
   }
@@ -154,6 +162,7 @@ export function PlacementPosterPage() {
   }, [sheetWidth, request, qr])
 
   const cannotPrint =
+    copyLanguage !== settings.lang ||
     !authReady ||
     !request ||
     requestFetching ||
@@ -192,7 +201,7 @@ export function PlacementPosterPage() {
     </div>
   )
   if (numericId === null || (isError && !request)) return error
-  if (!authReady || !request || !url) return <PageLoadingSpinner />
+  if (!authReady || !request || !url || copyLanguage === null) return <PageLoadingSpinner />
   if (request.status !== 'open')
     return (
       <div className="p-8 text-center">

@@ -204,6 +204,43 @@ class LedgerApiTest extends TestCase
             ->assertJsonPath('data.0.net_activity_minor', 0);
     }
 
+    public function test_transaction_edits_preserve_deleted_pet_allocations(): void
+    {
+        $catTypeId = PetType::query()->where('slug', 'cat')->value('id');
+        $deletedPet = $this->createPetWithOwner($this->user, ['name' => 'Miso', 'pet_type_id' => $catTypeId]);
+        $currentPet = $this->createPetWithOwner($this->user, ['name' => 'Nori', 'pet_type_id' => $catTypeId]);
+        $replacement = $this->createPetWithOwner($this->user, ['name' => 'Tets', 'pet_type_id' => $catTypeId]);
+        $ledgerId = $this->actingAs($this->user)->postJson('/api/ledgers', ['title' => 'Shared care', 'currency_code' => 'USD'])
+            ->assertCreated()->json('data.id');
+        $accountId = $this->getJson("/api/ledgers/{$ledgerId}/accounts")->json('data.0.id');
+        foreach ([$deletedPet, $currentPet, $replacement] as $pet) {
+            $this->postJson("/api/ledgers/{$ledgerId}/pets/{$pet->id}")->assertCreated();
+        }
+
+        $transactionsUrl = "/api/ledgers/{$ledgerId}/transactions";
+        $expense = ['type' => 'expense', 'amount' => '5.01', 'occurred_on' => now()->toDateString(), 'account_id' => $accountId];
+        $sharedId = $this->postJson($transactionsUrl, $expense + ['pet_ids' => [$deletedPet->id, $currentPet->id]])
+            ->assertCreated()->json('data.id');
+        $soloId = $this->postJson($transactionsUrl, $expense + ['pet_ids' => [$deletedPet->id]])
+            ->assertCreated()->json('data.id');
+        $deletedPet->delete();
+        $deletedPet->forceDelete();
+
+        $snapshot = ['id' => null, 'name' => 'Miso', 'name_snapshot' => 'Miso'];
+        $this->putJson("{$transactionsUrl}/{$sharedId}", ['description' => 'Food'])
+            ->assertOk()->assertJsonCount(2, 'data.pets')->assertJsonFragment($snapshot);
+        $this->putJson("{$transactionsUrl}/{$sharedId}", ['pet_ids' => [$replacement->id]])
+            ->assertOk()->assertJsonCount(2, 'data.pets')->assertJsonFragment($snapshot)
+            ->assertJsonFragment(['id' => $replacement->id, 'name_snapshot' => 'Tets']);
+        $this->putJson("{$transactionsUrl}/{$soloId}", ['pet_ids' => [], 'description' => 'Medication'])
+            ->assertOk()->assertJsonPath('data.pets', [$snapshot]);
+
+        $this->assertEqualsCanonicalizing([
+            ['id' => null, 'name' => 'Miso', 'total' => 752],
+            ['id' => $replacement->id, 'name' => 'Tets', 'total' => 250],
+        ], $this->getJson("/api/ledgers/{$ledgerId}/dashboard")->assertOk()->json('data.spending_by_pet'));
+    }
+
     public function test_multi_pet_transaction_totals_are_allocated_once_in_minor_units(): void
     {
         $catTypeId = PetType::query()->where('slug', 'cat')->value('id');

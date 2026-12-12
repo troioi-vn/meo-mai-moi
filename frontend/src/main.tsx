@@ -18,6 +18,7 @@ import { NotificationsProvider } from './contexts/NotificationProvider'
 import { initPwaServiceWorker, stripFreshLoadMarker } from './pwa'
 import { initializeGooglePlayTwaContext } from '@/lib/google-play-twa'
 import { installGlobalErrorHandlers } from '@/lib/error-reporter'
+import { installBrowserHistoryGuard } from '@/lib/browser-history-guard'
 
 installGlobalErrorHandlers()
 // Before the router reads the URL.
@@ -33,6 +34,7 @@ setupHtmlLangSync()
 const rootElement = document.getElementById('root')
 if (rootElement) {
   void i18nReady.then(() => {
+    installBrowserHistoryGuard()
     // A locale prefix is absorbed as the router basename, so every route path and
     // every <Link to="/..."> stays written unprefixed while the browser URL keeps
     // its /vi.

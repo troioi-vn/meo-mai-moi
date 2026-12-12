@@ -61,6 +61,7 @@ class LedgerTransactionService
         }
 
         return DB::transaction(function () use ($ledger, $transaction, $actor, $data): LedgerTransaction {
+            $transaction = LedgerTransaction::query()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
             $merged = array_merge([
                 'account_id' => $transaction->account_id, 'category_id' => $transaction->category_id,
                 'type' => $transaction->type->value, 'amount' => Money::fromMinor($transaction->amount_minor, $ledger->currency->minor_units)->toMajor(),
@@ -108,17 +109,17 @@ class LedgerTransactionService
     private function syncPetLinks(Ledger $ledger, LedgerTransaction $transaction, array $petIds): void
     {
         $petIds = array_values(array_unique(array_map('intval', $petIds)));
-        foreach ($petIds as $petId) {
+        $linkedPetIds = $transaction->petLinks()->whereNotNull('pet_id')->pluck('pet_id')->all();
+        $addedPetIds = array_diff($petIds, $linkedPetIds);
+        foreach ($addedPetIds as $petId) {
             if (! $this->pets->isAvailable($ledger, $petId)) {
                 throw new FinanceException(__('finance.errors.pet_unavailable'));
             }
         }
-        $transaction->petLinks()->delete();
-        if ($petIds === []) {
-            return;
-        }
-        $pets = Pet::query()->whereKey($petIds)->get()->keyBy('id');
-        foreach ($petIds as $petId) {
+        // Deleted pets keep their historical allocation and are not editable in the picker.
+        $transaction->petLinks()->whereNotNull('pet_id')->whereNotIn('pet_id', $petIds)->delete();
+        $pets = Pet::query()->whereKey($addedPetIds)->get()->keyBy('id');
+        foreach ($addedPetIds as $petId) {
             $pet = $pets->get($petId);
             if ($pet === null) {
                 throw new FinanceException(__('finance.errors.pet_unavailable'));

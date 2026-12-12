@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { HttpResponse, delay, http } from 'msw'
 import { onlineManager } from '@tanstack/react-query'
-import { renderWithRouter, screen, waitFor, within } from '@/testing'
+import { act, renderWithRouter, screen, waitFor, within } from '@/testing'
 import { server } from '@/testing/mocks/server'
 import {
   cashAccount,
@@ -14,6 +14,7 @@ import { AccountsPanel } from './AccountsPanel'
 import { CategoriesPanel } from './CategoriesPanel'
 import { TransactionDialog, TransactionsPanel } from './TransactionsPanel'
 import { PetFinanceSection } from '@/components/finance/PetFinanceSection'
+import FinancePage from '../FinancePage'
 
 const api = 'http://localhost:3000/api/ledgers/7'
 
@@ -45,12 +46,28 @@ function transactionDependencies() {
   ]
 }
 
+function renderFinanceTransactions() {
+  const page = <FinancePage />
+  return renderWithRouter(page, {
+    route: '/finance/7/transactions',
+    routes: [{ path: '/finance/:ledgerId?/:area?', element: page }],
+  })
+}
+
+const ledgerList = http.get('http://localhost:3000/api/ledgers', ({ request }) =>
+  HttpResponse.json({
+    success: true,
+    data: new URL(request.url).searchParams.has('archived') ? [] : [financeLedger],
+  })
+)
+
 describe('TransactionsPanel', () => {
   it('lists transactions, exposes filters, and deletes from the edit dialog', async () => {
     let transactions = [veterinaryTransaction]
     const deleteRequest = vi.fn()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     server.use(
+      ledgerList,
       ...transactionDependencies(),
       http.get(`${api}/transactions`, () =>
         HttpResponse.json({ data: transactionPage(transactions) })
@@ -62,7 +79,7 @@ describe('TransactionsPanel', () => {
       })
     )
 
-    const { user } = renderWithRouter(<TransactionsPanel ledger={financeLedger} />)
+    const { user } = renderFinanceTransactions()
     expect(await screen.findByText('Annual check-up')).toBeInTheDocument()
     expect(screen.getAllByText(/Miso/).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Add transaction' })).not.toBeInTheDocument()
@@ -93,12 +110,44 @@ describe('TransactionsPanel', () => {
       http.get(`${api}/transactions`, () => HttpResponse.json({ data: transactionPage([]) }))
     )
 
-    renderWithRouter(<TransactionsPanel ledger={financeLedger} />)
+    renderWithRouter(<TransactionsPanel ledger={financeLedger} onEdit={vi.fn()} />)
     expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
   })
 })
 
 describe('TransactionDialog', () => {
+  it('omits unchanged pet links when editing another field', async () => {
+    const update = vi.fn()
+    const transaction = {
+      ...veterinaryTransaction,
+      pets: [...veterinaryTransaction.pets, { id: null, name: 'Nori', name_snapshot: 'Nori' }],
+    }
+    server.use(
+      ...transactionDependencies(),
+      http.put(`${api}/transactions/31`, async ({ request }) => {
+        update(await request.json())
+        return HttpResponse.json({ success: true, data: transaction })
+      })
+    )
+    const { user } = renderWithRouter(
+      <TransactionDialog
+        ledger={financeLedger}
+        transaction={transaction}
+        open
+        onOpenChange={vi.fn()}
+      />
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Nori')).toBeVisible()
+    await user.type(within(dialog).getByLabelText('Description'), ' updated')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledOnce()
+    })
+    expect(update.mock.lastCall?.[0]).toMatchObject({ description: 'Annual check-up updated' })
+    expect(update.mock.lastCall?.[0]).not.toHaveProperty('pet_ids')
+  })
+
   it('shows the default account and reveals a collapsed field when validation fails', async () => {
     const posted = vi.fn()
     server.use(
@@ -184,10 +233,14 @@ describe('TransactionDialog', () => {
       })
     )
 
-    const onOpenChange = vi.fn()
-    const { user } = renderWithRouter(
-      <TransactionDialog ledger={financeLedger} open onOpenChange={onOpenChange} />
+    server.use(
+      ledgerList,
+      http.get(`${api}/transactions`, () =>
+        HttpResponse.json({ success: true, data: transactionPage([]) })
+      )
     )
+    const { user } = renderFinanceTransactions()
+    await user.click(await screen.findByRole('button', { name: 'Add expense' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Amount (VND)'), '350000')
     const details = await within(dialog).findByRole('button', { name: /More details/ })
@@ -213,10 +266,24 @@ describe('TransactionDialog', () => {
     expect(within(dialog).getByText('Transaction saved. Receipt upload failed.')).toBeVisible()
     expect(within(dialog).getByLabelText('Receipt or photo')).toHaveFocus()
     expect(receipt).toHaveProperty('files.0', file)
-    await user.click(save)
 
+    try {
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      expect(within(dialog).getByText('Connection lost')).toBeVisible()
+      expect(save).toBeDisabled()
+      expect(receipt).toHaveProperty('files.0', file)
+      expect(upload).toHaveBeenCalledOnce()
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+    }
+
+    await user.click(save)
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(create).toHaveBeenCalledOnce()
     expect(upload).toHaveBeenCalledTimes(2)
@@ -257,7 +324,7 @@ describe('Initial transaction loading', () => {
 
       renderWithRouter(
         scope === 'ledger' ? (
-          <TransactionsPanel ledger={financeLedger} />
+          <TransactionsPanel ledger={financeLedger} onEdit={vi.fn()} />
         ) : (
           <PetFinanceSection petId={41} />
         )

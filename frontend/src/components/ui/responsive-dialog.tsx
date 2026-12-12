@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useDirtyFormState } from '@/hooks/use-app-update'
+import { useDraftHistoryGuard } from '@/hooks/use-draft-history-guard'
 import { cn } from '@/lib/utils'
 
 interface ResponsiveDialogProps {
@@ -54,6 +55,14 @@ export function ResponsiveDialog({
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   if (!open && confirmDiscard) setConfirmDiscard(false)
   useDirtyFormState(open && dirty)
+  const historyGuard = useDraftHistoryGuard({
+    open,
+    busy,
+    dirty,
+    onBackRequested: () => {
+      setConfirmDiscard(true)
+    },
+  })
 
   useEffect(() => {
     const viewport = window.visualViewport
@@ -165,7 +174,13 @@ export function ResponsiveDialog({
           </DialogClose>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={open && confirmDiscard} onOpenChange={setConfirmDiscard}>
+      <AlertDialog
+        open={open && confirmDiscard}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) historyGuard.cancelBack()
+          setConfirmDiscard(nextOpen)
+        }}
+      >
         <AlertDialogContent className="motion-reduce:animate-none!">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('discardChanges.title')}</AlertDialogTitle>
@@ -177,6 +192,7 @@ export function ResponsiveDialog({
               variant="destructive"
               onClick={() => {
                 setConfirmDiscard(false)
+                historyGuard.continueBack()
                 onOpenChange(false)
               }}
             >

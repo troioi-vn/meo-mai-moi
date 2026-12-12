@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { format } from 'date-fns'
 import { useController, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { onlineManager } from '@tanstack/react-query'
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -33,6 +34,7 @@ import { Button } from '@/components/ui/button'
 import { DialogClose } from '@/components/ui/dialog'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { formatDate } from '@/lib/format-date'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -59,9 +61,14 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { SkeletonRows } from '@/components/ui/skeleton-layout'
 
-export function TransactionsPanel({ ledger }: { ledger: Ledger }) {
+export function TransactionsPanel({
+  ledger,
+  onEdit,
+}: {
+  ledger: Ledger
+  onEdit: (transaction: LedgerTransaction) => void
+}) {
   const { t } = useTranslation('finance')
-  const [editing, setEditing] = useState<LedgerTransaction | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filters, setFilters] = useState<Record<string, string>>({})
   const { data, isPending, isError } = useTransactions(ledger.id, filters)
@@ -200,7 +207,7 @@ export function TransactionsPanel({ ledger }: { ledger: Ledger }) {
         error={isError}
         ledger={ledger}
         editable
-        onEdit={setEditing}
+        onEdit={onEdit}
       />
       {(data?.last_page ?? 1) > 1 && (
         <div className="flex items-center justify-center gap-3">
@@ -226,17 +233,6 @@ export function TransactionsPanel({ ledger }: { ledger: Ledger }) {
             {t('actions.next')}
           </Button>
         </div>
-      )}
-      {editing && (
-        <TransactionDialog
-          key={editing.id}
-          ledger={ledger}
-          transaction={editing}
-          open
-          onOpenChange={(value) => {
-            if (!value) setEditing(null)
-          }}
-        />
       )}
     </div>
   )
@@ -453,7 +449,8 @@ export function TransactionDialog({
   open: boolean
   onOpenChange: (value: boolean) => void
 }) {
-  const { t, i18n } = useTranslation('finance')
+  const { t, i18n } = useTranslation(['finance', 'common'])
+  const isOnline = useNetworkStatus()
   const id = useId()
   const { data: accounts } = useAccounts(ledger.id)
   const { data: categories } = useCategories(ledger.id)
@@ -471,7 +468,7 @@ export function TransactionDialog({
     setError,
     reset,
     clearErrors,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, dirtyFields },
   } = useForm<TransactionDraft>({
     defaultValues: {
       type: transaction?.type ?? initialType,
@@ -573,7 +570,7 @@ export function TransactionDialog({
   }
 
   const submit = async (draft: TransactionDraft) => {
-    if (busy || !draft.amount || accountId == null) return
+    if (!onlineManager.isOnline() || busy || !draft.amount || accountId == null) return
     clearErrors()
     if (!draft.occurred_on) {
       setDetailsOpen(true)
@@ -586,7 +583,12 @@ export function TransactionDialog({
     setSaving(true)
     try {
       if (savedId === undefined || isDirty) {
-        const body = { ...draft, account_id: accountId }
+        const { pet_ids, ...values } = draft
+        const body = {
+          ...values,
+          account_id: accountId,
+          ...(transactionId == null || dirtyFields.pet_ids ? { pet_ids } : {}),
+        }
         const saved =
           transactionId == null
             ? await create.mutateAsync(body)
@@ -596,6 +598,10 @@ export function TransactionDialog({
         reset(draft)
       }
       if (receipt && transactionId != null) {
+        if (!onlineManager.isOnline()) {
+          showError(null, true)
+          return
+        }
         uploading = true
         await uploadReceipt.mutateAsync({ transactionId, file: receipt })
       }
@@ -608,7 +614,7 @@ export function TransactionDialog({
   }
 
   const removeReceipt = async () => {
-    if (!transaction) return
+    if (!transaction || !onlineManager.isOnline()) return
     clearErrors()
     try {
       await deleteReceipt.mutateAsync(transaction.id)
@@ -652,6 +658,7 @@ export function TransactionDialog({
         busy={busy}
         footer={
           <div className="space-y-2">
+            {!isOnline && <p role="status">{t('common:status.connectionLost')}</p>}
             {errors.root?.save?.message && (
               <p className="text-sm text-destructive" role="alert">
                 {errors.root.save.message}
@@ -665,7 +672,7 @@ export function TransactionDialog({
                   variant="destructive"
                   aria-label={t('actions.delete')}
                   title={t('actions.delete')}
-                  disabled={busy}
+                  disabled={busy || !isOnline}
                   onClick={() => {
                     setDeleteOpen(true)
                   }}
@@ -682,7 +689,7 @@ export function TransactionDialog({
                 type="submit"
                 form={id}
                 className="max-md:flex-1"
-                disabled={!amount || accountId == null || busy}
+                disabled={!isOnline || !amount || accountId == null || busy}
               >
                 {t('actions.save')}
               </Button>
@@ -874,7 +881,7 @@ export function TransactionDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={busy}
+                    disabled={busy || !isOnline}
                     onClick={() => void removeReceipt()}
                   >
                     {t('transactions.removeReceipt')}
@@ -895,9 +902,9 @@ export function TransactionDialog({
             <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={remove.isPending}
+              disabled={!isOnline || remove.isPending}
               onClick={() => {
-                if (!transaction) return
+                if (!transaction || !onlineManager.isOnline()) return
                 void remove.mutateAsync(transaction.id).then(() => {
                   setDeleteOpen(false)
                   onOpenChange(false)

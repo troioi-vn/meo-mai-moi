@@ -28,7 +28,9 @@ test.describe('Pet Health', () => {
 
     await weightSection.getByRole('button', { name: 'Add new weight entry', exact: true }).click()
 
-    const weightCreateForm = page.locator('form').last()
+    const weightCreateForm = page
+      .getByRole('dialog')
+      .filter({ has: page.getByPlaceholder('e.g., 4.20') })
     await weightCreateForm.getByPlaceholder('e.g., 4.20').fill('4.20')
     await weightCreateForm.getByRole('button', { name: 'Save', exact: true }).click()
 

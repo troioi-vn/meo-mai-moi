@@ -260,11 +260,11 @@ export function AppRoutes() {
       <Route
         path="/finance/:ledgerId?/:area?"
         element={
-          <OfflinePrivateRoute>
+          <PrivateRoute>
             <VerifiedEmailGate>
               <FinancePage />
             </VerifiedEmailGate>
-          </OfflinePrivateRoute>
+          </PrivateRoute>
         }
       />
       <Route

@@ -2,7 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BanknoteArrowDown, BanknoteArrowUp, ChevronDown, WalletCards } from 'lucide-react'
-import { useLedgers, useRestoreLedger, useTransactions, type Ledger } from '@/api/finance'
+import {
+  useLedgers,
+  useRestoreLedger,
+  useTransactions,
+  type Ledger,
+  type LedgerTransaction,
+} from '@/api/finance'
 import { Button } from '@/components/ui/button'
 import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -22,8 +28,40 @@ import { financePath, isFinanceArea } from './finance-route'
 import { getLastLedgerId, setLastLedgerId } from '@/lib/last-ledger'
 import { PageContainer, PageHeader } from '@/components/layout/PageLayout'
 import { PageEmptyState } from '@/components/layout/PageEmptyState'
+import { OfflineAwareRoute } from '@/components/layout/OfflineAwareRoute'
+
+interface TransactionEditor {
+  ledger: Ledger
+  initialType?: 'income' | 'expense'
+  transaction?: LedgerTransaction
+}
 
 export default function FinancePage() {
+  const [editor, setEditor] = useState<TransactionEditor | null>(null)
+
+  return (
+    <>
+      <OfflineAwareRoute>
+        <FinanceWorkspacePage onOpenEditor={setEditor} />
+      </OfflineAwareRoute>
+      {editor && (
+        <TransactionDialog
+          {...editor}
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditor(null)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function FinanceWorkspacePage({
+  onOpenEditor,
+}: {
+  onOpenEditor: (editor: TransactionEditor) => void
+}) {
   const { t } = useTranslation(['finance', 'common'])
   const navigate = useNavigate()
   const { ledgerId: ledgerIdParam, area: areaParam } = useParams<{
@@ -33,9 +71,6 @@ export default function FinancePage() {
   const { data: ledgers, isPending, isError, isFetching, refetch } = useLedgers()
   const archived = useLedgers(true)
   const [setupOpen, setSetupOpen] = useState<boolean | null>(null)
-  const [quickTransactionType, setQuickTransactionType] = useState<'income' | 'expense' | null>(
-    null
-  )
   const selected = ledgers?.find((ledger) => String(ledger.id) === ledgerIdParam)
   const selectedId = selected?.id
 
@@ -145,7 +180,7 @@ export default function FinancePage() {
           aria-label={t('transactions.addIncome')}
           title={t('transactions.addIncome')}
           onClick={() => {
-            setQuickTransactionType('income')
+            onOpenEditor({ ledger: selected, initialType: 'income' })
           }}
         >
           <BanknoteArrowUp />
@@ -157,7 +192,7 @@ export default function FinancePage() {
           aria-label={t('transactions.addExpense')}
           title={t('transactions.addExpense')}
           onClick={() => {
-            setQuickTransactionType('expense')
+            onOpenEditor({ ledger: selected, initialType: 'expense' })
           }}
         >
           <BanknoteArrowDown />
@@ -174,18 +209,11 @@ export default function FinancePage() {
         onLedgerCreated={(id) => {
           void navigate(financePath(id))
         }}
+        onEditTransaction={(transaction) => {
+          onOpenEditor({ ledger: selected, transaction })
+        }}
       />
       <ArchivedLedgers query={archived} />
-      {quickTransactionType && (
-        <TransactionDialog
-          ledger={selected}
-          initialType={quickTransactionType}
-          open
-          onOpenChange={(open) => {
-            if (!open) setQuickTransactionType(null)
-          }}
-        />
-      )}
     </PageContainer>
   )
 

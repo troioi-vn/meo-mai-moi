@@ -53,6 +53,15 @@ class UpdateHabitController extends Controller
 
     public function __invoke(Request $request, Habit $habit, HabitPresenter $presenter): JsonResponse
     {
+        return DB::transaction(function () use ($request, $habit, $presenter): JsonResponse {
+            $locked = Habit::query()->lockForUpdate()->findOrFail($habit->getKey());
+
+            return $this->updateLockedHabit($request, $locked, $presenter);
+        });
+    }
+
+    private function updateLockedHabit(Request $request, Habit $habit, HabitPresenter $presenter): JsonResponse
+    {
         $this->authorize('update', $habit);
         $user = $request->user();
 
@@ -116,33 +125,31 @@ class UpdateHabitController extends Controller
             }
         }
 
-        DB::transaction(function () use ($habit, $data): void {
-            $habit->fill([
-                'name' => $data['name'] ?? $habit->name,
-                'timezone' => array_key_exists('timezone', $data) ? ($data['timezone'] ?: (string) config('app.timezone', 'UTC')) : $habit->timezone,
-                'scale_min' => array_key_exists('scale_min', $data) ? $data['scale_min'] : $habit->scale_min,
-                'scale_max' => array_key_exists('scale_max', $data) ? $data['scale_max'] : $habit->scale_max,
-                'day_summary_mode' => $data['day_summary_mode'] ?? $habit->day_summary_mode,
-                'share_with_coowners' => $data['share_with_coowners'] ?? $habit->share_with_coowners,
-                'reminder_enabled' => $data['reminder_enabled'] ?? $habit->reminder_enabled,
-                'reminder_time' => array_key_exists('reminder_time', $data) ? $data['reminder_time'] : $habit->reminder_time,
-                'reminder_weekdays' => array_key_exists('reminder_weekdays', $data) ? $data['reminder_weekdays'] : $habit->reminder_weekdays,
-            ]);
+        $habit->fill([
+            'name' => $data['name'] ?? $habit->name,
+            'timezone' => array_key_exists('timezone', $data) ? ($data['timezone'] ?: (string) config('app.timezone', 'UTC')) : $habit->timezone,
+            'scale_min' => array_key_exists('scale_min', $data) ? $data['scale_min'] : $habit->scale_min,
+            'scale_max' => array_key_exists('scale_max', $data) ? $data['scale_max'] : $habit->scale_max,
+            'day_summary_mode' => $data['day_summary_mode'] ?? $habit->day_summary_mode,
+            'share_with_coowners' => $data['share_with_coowners'] ?? $habit->share_with_coowners,
+            'reminder_enabled' => $data['reminder_enabled'] ?? $habit->reminder_enabled,
+            'reminder_time' => array_key_exists('reminder_time', $data) ? $data['reminder_time'] : $habit->reminder_time,
+            'reminder_weekdays' => array_key_exists('reminder_weekdays', $data) ? $data['reminder_weekdays'] : $habit->reminder_weekdays,
+        ]);
 
-            if (($data['value_type'] ?? $habit->value_type->value) === HabitValueType::YES_NO->value) {
-                $habit->scale_min = null;
-                $habit->scale_max = null;
+        if (($data['value_type'] ?? $habit->value_type->value) === HabitValueType::YES_NO->value) {
+            $habit->scale_min = null;
+            $habit->scale_max = null;
+        }
+
+        $habit->save();
+
+        if (array_key_exists('pet_ids', $data)) {
+            $changes = $habit->pets()->sync(array_values(array_map('intval', $data['pet_ids'])));
+            if ($changes['attached'] !== [] || $changes['detached'] !== []) {
+                $habit->touch();
             }
-
-            $habit->save();
-
-            if (array_key_exists('pet_ids', $data)) {
-                $changes = $habit->pets()->sync(array_values(array_map('intval', $data['pet_ids'])));
-                if ($changes['attached'] !== [] || $changes['detached'] !== []) {
-                    $habit->touch();
-                }
-            }
-        });
+        }
 
         $habit->load('pets');
 

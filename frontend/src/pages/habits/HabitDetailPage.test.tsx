@@ -620,6 +620,49 @@ describe('HabitDetailPage', () => {
     })
   })
 
+  it('reopens queued settings and pets and keeps the original version when undoing a rename', async () => {
+    onlineManager.setOnline(false)
+    const version = new Date().toISOString()
+    const originalName = mockHabit.name
+    mockHabit = { ...mockHabit, updated_at: version }
+    const first = renderHabitDetail('/habits/1/edit')
+    const input = await screen.findByLabelText('Habit name')
+    await first.user.clear(input)
+    await first.user.type(input, 'Dinner meds')
+    await first.user.click(screen.getByRole('checkbox', { name: 'Tets' }))
+    await first.user.click(screen.getByRole('checkbox', { name: 'Milo' }))
+    await first.user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await listOperations()).toMatchObject([
+      {
+        baseVersion: version,
+        payload: { data: { name: 'Dinner meds', pet_ids: [202] } },
+      },
+    ])
+    first.unmount()
+
+    mockHabit = { ...mockHabit, updated_at: new Date(Date.parse(version) + 1000).toISOString() }
+    const second = renderHabitDetail('/habits/1/edit')
+    const reopened = await screen.findByLabelText('Habit name')
+    expect(reopened).toHaveValue('Dinner meds')
+    expect(screen.getByRole('checkbox', { name: 'Milo' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Tets' })).not.toBeChecked()
+    await second.user.clear(reopened)
+    await second.user.type(reopened, originalName)
+    await second.user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await listOperations()).toMatchObject([
+      {
+        baseVersion: version,
+        payload: { data: { name: originalName, pet_ids: [202] } },
+      },
+    ])
+  })
+
   it('allows creators to change the linked pets from the edit dialog', async () => {
     const { user } = renderHabitDetail('/habits/1/edit')
 

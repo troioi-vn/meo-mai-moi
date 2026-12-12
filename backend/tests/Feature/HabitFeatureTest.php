@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class HabitFeatureTest extends TestCase
@@ -179,6 +180,7 @@ class HabitFeatureTest extends TestCase
         ])->assertCreated();
         $id = $created->json('data.id');
         $oldVersion = $created->json('data.updated_at');
+        $boundBeforeFirstWrite = Habit::findOrFail($id);
 
         $this->travel(1)->seconds();
         $this->putJson("/api/habits/{$id}", [
@@ -186,6 +188,8 @@ class HabitFeatureTest extends TestCase
             'base_version' => $oldVersion,
         ])->assertOk();
 
+        // A second request had already bound the habit when the first write committed.
+        Route::bind('habit', fn (): Habit => $boundBeforeFirstWrite);
         $this->putJson("/api/habits/{$id}", [
             'name' => 'Stale edit',
             'pet_ids' => [$petA->id],

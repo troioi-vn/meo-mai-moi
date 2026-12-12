@@ -395,10 +395,17 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
           <LoadingState message={t('loadingDay')} />
         ) : currentDraft ? (
           <div className="px-0.5">
-            {(isYesNo && currentEntries.length > 1) || canCopyYesterday ? (
+            {(isYesNo && currentEntries.length > 1) || isOnline ? (
               <div className="flex min-h-11 items-center justify-between gap-3 border-b border-border/50 pb-3">
-                {canCopyYesterday ? (
-                  <Button type="button" variant="outline" size="sm" onClick={copyYesterday}>
+                {/* Keep the score rows still while yesterday's request is pending. */}
+                {isOnline ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canCopyYesterday}
+                    onClick={copyYesterday}
+                  >
                     <CopyCheck className="mr-1.5 h-4 w-4" />
                     {t('dayDialog.copyYesterday')}
                   </Button>

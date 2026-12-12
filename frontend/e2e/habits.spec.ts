@@ -41,6 +41,10 @@ test.describe('Habits', () => {
     await createDialog.getByText(petName, { exact: true }).click()
 
     // Let the first POST commit, then drop its response before the browser sees it.
+    let releaseResponse!: () => void
+    const pending = new Promise<void>((resolve) => {
+      releaseResponse = resolve
+    })
     const attempts: { key: string | undefined; body: string | null; id: number }[] = []
     await page.route('**/api/habits', async (route) => {
       const request = route.request()
@@ -52,10 +56,18 @@ test.describe('Habits', () => {
         body: request.postData(),
         id: result.data.id,
       })
-      if (attempts.length === 1) return route.abort()
+      if (attempts.length === 1) {
+        await pending
+        return route.abort()
+      }
       await route.fulfill({ response })
     })
     await createDialog.getByRole('button', { name: 'Create habit', exact: true }).click()
+    try {
+      await expect(createDialog.getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
+    } finally {
+      releaseResponse()
+    }
     await expect(createDialog.getByRole('alert')).toBeVisible()
     const createHabitResponse = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/api/habits')

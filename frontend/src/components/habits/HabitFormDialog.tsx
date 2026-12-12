@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
 import { isAxiosError } from 'axios'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import type {
@@ -112,6 +112,16 @@ function habitPayload(form: FormState, initial: FormState | null, allowPetSelect
   return data
 }
 
+const phoneQuery = '(width < 48rem)'
+
+function subscribeToPhoneWidth(notify: () => void) {
+  const media = window.matchMedia(phoneQuery)
+  media.addEventListener('change', notify)
+  return () => {
+    media.removeEventListener('change', notify)
+  }
+}
+
 export function HabitFormDialog(props: HabitFormDialogProps) {
   const {
     open,
@@ -129,7 +139,11 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   } = props
   const { t } = useTranslation('habits')
   const [step, setStep] = useState(1)
-  const [retryCreate, setRetryCreate] = useState(false)
+  const phone = useSyncExternalStore(
+    subscribeToPhoneWidth,
+    () => window.matchMedia(phoneQuery).matches
+  )
+  const [retryCreate, setRetryCreate] = useState<PostHabitsBody | PutHabitsHabitBody>()
   const [finished, setFinished] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -167,7 +181,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     setError(null)
     setSubmitting(false)
     setFinished(false)
-    setRetryCreate(false)
+    setRetryCreate(undefined)
     setConfirmArchive(false)
     const nextForm: FormState = {
       name: initialHabit?.name ?? '',
@@ -263,8 +277,9 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
 
     setError(null)
     setSubmitting(true)
+    const payload =
+      retryCreate ?? habitPayload(form, isEditing ? initialForm : null, allowPetSelection)
     try {
-      const payload = habitPayload(form, isEditing ? initialForm : null, allowPetSelection)
       await onSubmit(payload, entityVersionFromRecord(sourceHabit ?? undefined))
       setFinished(true)
     } catch (error) {
@@ -272,7 +287,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
       if (!isEditing) {
         // An uncertain POST must be retried with exactly the same body, including value_type.
         const uncertain = !status || status >= 500 || status === 425 || status === 408
-        setRetryCreate(uncertain)
+        setRetryCreate(uncertain ? payload : undefined)
         setError(uncertain ? t('form.errors.retryCreate') : t('common:errors.generic'))
         return
       }
@@ -293,6 +308,37 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     }
   }
 
+  const actions =
+    isEditing && (canArchive || canDelete) ? (
+      <div className="mt-5 flex flex-wrap gap-2 border-t pt-4 max-md:[&_button]:min-h-11 md:mt-0 md:mr-auto md:border-0 md:pt-0">
+        {canDelete && (
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => {
+              onDelete?.(dirty)
+            }}
+            disabled={busy || !isOnline}
+          >
+            {t('delete')}
+          </Button>
+        )}
+        {canArchive && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (dirty) setConfirmArchive(true)
+              else void archive()
+            }}
+            disabled={busy || !isOnline}
+          >
+            {t('archive')}
+          </Button>
+        )}
+      </div>
+    ) : null
+
   const editor = (
     <ResponsiveDialog
       open={open && !finished}
@@ -305,41 +351,13 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
       busy={busy}
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          {isEditing && (canArchive || canDelete) ? (
-            <div className="grid grid-cols-2 gap-2 sm:mr-auto sm:flex">
-              {canDelete && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={() => {
-                    onDelete?.(dirty)
-                  }}
-                  disabled={busy || !isOnline}
-                >
-                  {t('delete')}
-                </Button>
-              )}
-              {canArchive && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (dirty) setConfirmArchive(true)
-                    else void archive()
-                  }}
-                  disabled={busy || !isOnline}
-                >
-                  {t('archive')}
-                </Button>
-              )}
-            </div>
-          ) : null}
-
-          <div className="flex justify-end gap-2 [&>button]:max-sm:flex-1">
+          {!phone && actions}
+          <div className="flex justify-end gap-2 [&>button]:max-md:flex-1">
             {step === 2 && !retryCreate && (
               <Button
                 type="button"
                 variant="outline"
+                disabled={busy}
                 onClick={() => {
                   setStep(1)
                 }}
@@ -580,7 +598,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
               return (
                 <label key={petId} className="flex items-center gap-3 rounded-lg border p-3">
                   <Checkbox
-                    disabled={retryCreate}
+                    disabled={Boolean(retryCreate)}
                     checked={form.pet_ids.includes(petId)}
                     onCheckedChange={(checked) => {
                       togglePet(petId, checked === true)
@@ -604,6 +622,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
           {error}
         </p>
       )}
+      {phone && actions}
     </ResponsiveDialog>
   )
 

@@ -46,8 +46,8 @@ import { toast } from '@/lib/i18n-toast'
 import { useProjectedHabitHeatmap } from '@/hooks/use-projected-habit-heatmap'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
-import { useOfflineOperationsSnapshot } from '@/hooks/use-offline-operation-markers'
-import { buildHabitDayMarkerMap } from '@/offline/projections'
+import { useOfflineOperations } from '@/hooks/use-offline-operations'
+import { buildHabitDayMarkerMap, projectHabit } from '@/offline/projections'
 import {
   enqueueOperation,
   isHabitUpdatePayload,
@@ -159,7 +159,15 @@ export default function HabitDetailPage() {
     { query: { enabled: habitId > 0 } }
   )
   const projectedHeatmapDays = useProjectedHabitHeatmap(habit, heatmapQuery.data ?? [])
-  const offlineOperations = useOfflineOperationsSnapshot()
+  const offlineOperations = useOfflineOperations(true)
+  const editorHabit = useMemo(() => {
+    const pending = offlineOperations.find((operation) =>
+      isPendingHabitUpdateOperation(operation, habitId)
+    )
+    if (!habit || !pending || !isHabitUpdatePayload(pending.payload)) return habit
+    const projected = projectHabit(habit, pending.payload)
+    return { ...projected, updated_at: pending.baseVersion ?? habit.updated_at }
+  }, [habit, habitId, offlineOperations])
   const dayMarkers = useMemo(
     () => buildHabitDayMarkerMap(habitId, offlineOperations),
     [habitId, offlineOperations]
@@ -594,7 +602,7 @@ export default function HabitDetailPage() {
       <HabitFormDialog
         open={editOpen}
         onOpenChange={handleEditDialogOpenChange}
-        initialHabit={habit}
+        initialHabit={editorHabit}
         ownedPets={ownedPets}
         allowPetSelection={Boolean(habit.capabilities?.can_delete)}
         canArchive={Boolean(habit.capabilities?.can_archive && !habit.archived_at)}

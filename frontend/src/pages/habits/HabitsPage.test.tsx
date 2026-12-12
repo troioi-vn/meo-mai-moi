@@ -166,7 +166,8 @@ describe('HabitsPage', () => {
     const habitLink = await screen.findByRole('link', { name: 'Yoga / Activities' })
     expect(habitLink).toHaveAttribute('href', '/habits/1')
 
-    expect(await screen.findByText('10')).toBeInTheDocument()
+    const today = await screen.findByRole('button', { name: getTodayKey() })
+    expect(within(today).getByText('10')).toBeInTheDocument()
   })
 
   it('opens the tracking modal when a recent day cell is clicked', async () => {

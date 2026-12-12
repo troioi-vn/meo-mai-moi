@@ -131,10 +131,10 @@ Pets, placements, and i18n are only part of the app. Each of these is a real, te
 
 ## Internationalization
 
-Supported locales: `en`, `ru`, `uk`, `vi`
+Supported locales: `en`, `es`, `ru`, `uk`, `vi`
 
-- Frontend translations live in `frontend/src/i18n/locales/{en,ru,uk,vi}/*.json`
-- Backend translations live in `backend/lang/{en,ru,uk,vi}/*.php`
+- Frontend translations live in `frontend/src/i18n/locales/{en,es,ru,uk,vi}/*.json`
+- Backend translations live in `backend/lang/{en,es,ru,uk,vi}/*.php`
 - The frontend sends locale via `Accept-Language`
 - When adding translation keys, update all supported locales together
 - `vp run i18n:check` reports missing and unused keys

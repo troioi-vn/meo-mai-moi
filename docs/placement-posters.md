@@ -10,7 +10,7 @@ The facts line uses the existing species, sex and precision-aware age. Vaccinati
 
 ## Sharing an edited poster
 
-The URL stores `photo=<media id>`, `focus=<horizontal percentage>,<vertical percentage>`, `lang=en|ru|uk|vi`, `paper=a4|letter`, and `tabs=0|1`. Focus values are bounded to 0–100. Missing or invalid settings use safe defaults. Changing a photo resets its focus to the centre. All selected defaults are written into the link, so recipients with a different app language get the same settings.
+The URL stores `photo=<media id>`, `focus=<horizontal percentage>,<vertical percentage>`, `lang=en|es|ru|uk|vi`, `paper=a4|letter`, and `tabs=0|1`. Focus values are bounded to 0–100. Missing or invalid settings use safe defaults. Changing a photo resets its focus to the centre. All selected defaults are written into the link, so recipients with a different app language get the same settings.
 
 A link uses current pet data; it is not an immutable copy. If the selected photo has been removed or fails to load, choose another photo before printing. Notes and age can change after a link is shared. Editor changes never alter the pet's primary photo or database records.
 
@@ -26,6 +26,6 @@ Optional tear-offs are off by default. Four tabs contain the compact listing add
 
 `frontend/e2e/placement-poster.spec.ts` uses API fixtures against the real poster route. It does not create or modify application data. Run it against a deployment built from the checkout under test. It reads the PDF with `unpdf` (pdf.js), a frontend devDependency, so it needs no host tools; the CI Playwright image has no Poppler. No QR decoder is added.
 
-The Chromium matrix covers all four languages, both paper sizes and tabs on/off with long content and a portrait image. It checks one PDF page at the correct paper dimensions with headers/footers enabled, the same crop in screen and print, contained essential regions, a 24 pt minimum headline, 18 mm tab QR codes, at least 8 pt tab text, and hidden editor controls. Separate cases cover no photo, a landscape image, and URL reload after photo/focus changes.
+The Chromium matrix covers all five languages, both paper sizes and tabs on/off with long content and a portrait image. It checks one PDF page at the correct paper dimensions with headers/footers enabled, the same crop in screen and print, contained essential regions, a 24 pt minimum headline, 18 mm tab QR codes, at least 8 pt tab text, and hidden editor controls. Separate cases cover no photo, a landscape image, and URL reload after photo/focus changes.
 
 Also check the built-in Chromium print dialog with default settings on A4 and Letter: it must report one sheet. Physically scan the main QR and all four mini QRs from a printed sheet. No automated decoding is claimed unless an existing decoder is available. Firefox automation is outside this contract.

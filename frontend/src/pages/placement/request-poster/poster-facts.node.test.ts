@@ -10,7 +10,7 @@ afterEach(() => {
 })
 
 describe('poster facts', () => {
-  it('reuses sex and age wording in all four languages and respects birthday precision', () => {
+  it('reuses sex and age wording across languages and respects birthday precision', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 5, 15))
     for (const locale of ['en', 'ru', 'uk', 'vi']) {

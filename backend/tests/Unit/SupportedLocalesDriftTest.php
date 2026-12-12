@@ -20,7 +20,7 @@ use Tests\TestCase;
 class SupportedLocalesDriftTest extends TestCase
 {
     #[Test]
-    public function supported_set_is_exactly_the_four_locales(): void
+    public function supported_set_is_exactly_the_five_locales(): void
     {
         /** @var array<string> $supported */
         $supported = config('locales.supported');
@@ -28,7 +28,7 @@ class SupportedLocalesDriftTest extends TestCase
         $sorted = $supported;
         sort($sorted);
 
-        $this->assertSame(['en', 'ru', 'uk', 'vi'], $sorted);
+        $this->assertSame(['en', 'es', 'ru', 'uk', 'vi'], $sorted);
     }
 
     #[Test]

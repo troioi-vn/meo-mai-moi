@@ -1,0 +1,612 @@
+{
+  "validation": {
+    "nameRequired": "El nombre es obligatorio",
+    "birthdayComponentsRequired": "Con precisión de día, la fecha debe estar completa",
+    "yearRequired": "El año es obligatorio",
+    "monthRequired": "El mes es obligatorio",
+    "petTypeRequired": "El tipo de mascota es obligatorio",
+    "countryRequired": "El país es obligatorio",
+    "invalidYear": "El año debe estar entre 1900 y el actual",
+    "invalidMonth": "El mes debe estar entre 1 y 12",
+    "invalidDay": "El día debe estar entre 1 y 31",
+    "typeRequired": "El tipo de mascota es obligatorio"
+  },
+  "title": "Mascotas",
+  "addPet": "Agregar mascota",
+  "updatePet": "Actualizar mascota",
+  "tabs": {
+    "general": "General",
+    "details": "Detalles",
+    "status": "Estado"
+  },
+  "showAll": "Mostrar todas",
+  "includesDeceasedAndArchived": "Incluye mascotas fallecidas y archivadas",
+  "filter": {
+    "toggle": "Filtros",
+    "petType": "Tipo de mascota",
+    "sortBy": "Ordenar por",
+    "sortByOptions": {
+      "created_at": "Fecha de creación",
+      "age": "Edad",
+      "name": "Nombre",
+      "birthday": "Cumpleaños",
+      "vaccination_due": "Próxima vacuna"
+    },
+    "sortDirection": {
+      "asc": "Ascendente",
+      "desc": "Descendente"
+    },
+    "reset": "Restablecer",
+    "noResults": "Ninguna mascota coincide con tu filtro.",
+    "viewCompact": "Vista compacta",
+    "viewExpanded": "Vista ampliada",
+    "relationship": "Relación",
+    "relationshipTypes": {
+      "owner": "Dueño",
+      "foster": "Hogar temporal",
+      "editor": "Editor",
+      "viewer": "Lector"
+    }
+  },
+  "addFirstPet": "Agrega tu primera mascota",
+  "accessRestricted": "Acceso restringido",
+  "accessRestrictedDescription": "El perfil de esta mascota no es público.",
+  "placementRequests": {
+    "title": "Solicitudes de hogar",
+    "add": "Crear solicitud",
+    "none": "Aún no hay solicitudes de hogar.",
+    "type": "Tipo",
+    "created": "Creada",
+    "status": "Estado"
+  },
+  "sections": {
+    "shared": "Compartidas conmigo",
+    "fostering_active": "En hogar temporal (actuales)",
+    "fostering_past": "En hogar temporal (anteriores)",
+    "group_past": "Mascotas a las que este grupo encontró hogar"
+  },
+  "form": {
+    "nameLabel": "Nombre",
+    "namePlaceholder": "Ingresa el nombre de la mascota",
+    "birthday": "Cumpleaños",
+    "birthdayPlaceholder": "Selecciona la fecha",
+    "birthYear": "Año de nacimiento",
+    "birthMonth": "Mes de nacimiento",
+    "birthdayPrecision": "Precisión de la fecha de nacimiento",
+    "birthdayPrecisionOptions": {
+      "unknown": "Desconocida",
+      "year": "Año",
+      "month": "Año y mes",
+      "day": "Fecha completa"
+    },
+    "sex": "Sexo",
+    "sexOptions": {
+      "not_specified": "Sin especificar",
+      "male": "Macho",
+      "female": "Hembra"
+    },
+    "description": "Descripción",
+    "descriptionPlaceholder": "Describe la personalidad y las características de la mascota",
+    "country": "País",
+    "city": "Ciudad",
+    "address": "Dirección",
+    "addressPlaceholder": "Ingresa la dirección",
+    "photoLabel": "Foto",
+    "photoHint": "Agrega una foto de tu mascota"
+  },
+  "status": {
+    "archived": "Archivada",
+    "fulfilled": "Completada",
+    "lost": "Perdida"
+  },
+  "placement": {
+    "respond": "Responder",
+    "accepted": "¡Aceptaron tu respuesta!",
+    "responded": "Ya respondiste. Esperando aprobación...",
+    "viewDetails": "Ver detalles",
+    "messages": {
+      "responseAccepted": "Respuesta aceptada",
+      "responseRejected": "Respuesta rechazada",
+      "transferCancelled": "Entrega cancelada",
+      "petReturned": "La mascota se marcó como devuelta",
+      "responseCancelled": "Respuesta cancelada",
+      "handoverConfirmed": "¡Entrega confirmada! Ahora esta mascota está a tu cargo.",
+      "acceptFailed": "No se pudo aceptar la respuesta. Inténtalo de nuevo.",
+      "rejectFailed": "No se pudo rechazar la respuesta. Inténtalo de nuevo.",
+      "cancelFailed": "No se pudo cancelar la entrega. Inténtalo de nuevo.",
+      "returnFailed": "No se pudo marcar la mascota como devuelta. Inténtalo de nuevo.",
+      "cancelResponseFailed": "No se pudo cancelar la respuesta",
+      "confirmHandoverFailed": "No se pudo confirmar la entrega",
+      "placementRequestDeleted": "Solicitud de hogar eliminada",
+      "placementRequestDeleteFailed": "No se pudo eliminar la solicitud de hogar. Inténtalo de nuevo."
+    }
+  },
+  "loginRequired": {
+    "title": "Debes iniciar sesión",
+    "description": "Inicia sesión para responder a esta solicitud de hogar."
+  },
+  "actions": {
+    "editProfile": "Editar perfil"
+  },
+  "photos": {
+    "removeSelected": "Quitar la foto seleccionada",
+    "retryUpload": "Reintentar la subida de la foto",
+    "openGallery": "Ver fotos de {{name}}",
+    "createdWithoutPhoto": "Mascota guardada sin foto",
+    "createUploadError": "Tu mascota se guardó, pero no se pudo subir la foto. Vuelve a intentarlo o continúa al perfil de la mascota.",
+    "gallery": "Galería de fotos",
+    "upload": "Subir foto",
+    "uploadSuccess": "Foto subida",
+    "uploadError": "No se pudo subir la foto",
+    "delete": "Eliminar",
+    "deleting": "Eliminando...",
+    "deleteSuccess": "Foto eliminada",
+    "deleteError": "No se pudo eliminar la foto",
+    "currentAvatar": "Avatar actual",
+    "setAsAvatar": "Usar como avatar",
+    "settingPrimary": "Guardando...",
+    "setPrimarySuccess": "Avatar actualizado",
+    "alreadyPrimary": "Esta foto ya es el avatar",
+    "setPrimaryError": "No se pudo actualizar el avatar",
+    "counter": "Foto {{current}} de {{total}}",
+    "description": "Ver y administrar las fotos de la mascota",
+    "photoCount_one": "{{count}} foto",
+    "photoCount_other": "{{count}} fotos"
+  },
+  "medical": {
+    "title": "Registros médicos",
+    "addRecord": "Agregar registro médico",
+    "noRecords": "Aún no hay registros médicos.",
+    "addSuccess": "Registro médico agregado",
+    "addError": "No se pudo agregar el registro médico",
+    "updateSuccess": "Registro médico actualizado",
+    "updateError": "No se pudo actualizar el registro médico",
+    "deleteSuccess": "Registro médico eliminado",
+    "deleteError": "No se pudo eliminar el registro médico",
+    "uploadError": "No se pudo subir la foto",
+    "photoDeleteSuccess": "Foto eliminada",
+    "photoDeleteError": "No se pudo eliminar la foto",
+    "vetLabel": "Veterinario: {{name}}",
+    "types": {
+      "vaccination": "Vacunación",
+      "checkup": "Chequeo",
+      "surgery": "Cirugía",
+      "medication": "Medicación",
+      "deworming": "Desparasitación",
+      "neuter_spay": "Castración/Esterilización",
+      "symptom": "Síntoma",
+      "vet_visit": "Visita al veterinario",
+      "test_result": "Resultado de análisis",
+      "x_ray": "Radiografía",
+      "treatment": "Tratamiento",
+      "other": "Otro"
+    },
+    "form": {
+      "recordType": "Tipo de registro",
+      "customTypePlaceholder": "Ingresa el tipo de registro",
+      "date": "Fecha",
+      "selectDate": "Selecciona una fecha",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Ej.: Chequeo anual, todo bien",
+      "vetName": "Veterinario",
+      "vetNamePlaceholder": "Ej.: Dra. García",
+      "photo": "Fotos",
+      "optional": "opcional",
+      "photoAlt": "Adjunto del registro médico",
+      "selectedPhotoAlt": "Foto seleccionada",
+      "attachPhoto": "Adjuntar foto",
+      "saving": "Guardando...",
+      "save": "Guardar"
+    },
+    "deleteRecord": {
+      "title": "¿Eliminar registro médico?",
+      "description": "¿Seguro que quieres eliminar este registro? Esta acción no se puede deshacer."
+    },
+    "validation": {
+      "recordTypeRequired": "El tipo de registro es obligatorio",
+      "dateRequired": "La fecha es obligatoria"
+    }
+  },
+  "vaccinations": {
+    "title": "Vacunas",
+    "addVaccinationEntry": "Agregar vacuna",
+    "renew": "Renovar",
+    "renewTitle": "Renovar vacuna",
+    "renewDescription": "Registra una nueva vacuna para {{name}}. El registro anterior se marcará como completado.",
+    "reactivate": "Volver a activar",
+    "reactivateSuccess": "La vacuna vuelve a estar activa",
+    "reactivateError": "No se pudo volver a activar esta vacuna",
+    "renewed": "Renovada",
+    "renewSuccess": "Vacuna renovada",
+    "renewError": "No se pudo renovar la vacuna",
+    "saveError": "No se pudo guardar la vacuna",
+    "updateSuccess": "Vacuna actualizada",
+    "updateError": "No se pudo actualizar la vacuna",
+    "deleteSuccess": "Registro de vacuna eliminado",
+    "deleteError": "No se pudo eliminar el registro de vacuna",
+    "noUpcoming": "No hay próximas vacunas programadas.",
+    "noHistory": "No hay historial de vacunas.",
+    "showHistory": "Mostrar historial",
+    "form": {
+      "vaccineLabel": "Vacuna",
+      "vaccinePlaceholder": "Ej.: Rabia",
+      "administeredOn": "Fecha de aplicación",
+      "selectDate": "Selecciona una fecha",
+      "boosterInterval": "Intervalo del refuerzo",
+      "boosterIntervalUnit": "meses",
+      "scheduleEarly": "Programar con anticipación",
+      "scheduleEarlyUnit": "días",
+      "dueAt": "Próxima dosis (opcional)",
+      "notes": "Notas (opcional)",
+      "photo": "Foto",
+      "optional": "opcional",
+      "replacePhoto": "Reemplazar foto",
+      "attachPhoto": "Adjuntar foto",
+      "saving": "Guardando...",
+      "save": "Guardar",
+      "photoAlt": "Registro de vacuna",
+      "selectedPhotoAlt": "Foto seleccionada",
+      "viewPhotoTitle": "Foto de la vacuna",
+      "viewPhotoDescription": "Ver la foto de este registro de vacuna"
+    },
+    "deletePhoto": {
+      "title": "¿Eliminar foto?",
+      "description": "¿Seguro que quieres eliminar esta foto? Esta acción no se puede deshacer."
+    },
+    "deleteRecord": {
+      "title": "¿Eliminar registro de vacuna?",
+      "description": "¿Seguro que quieres eliminar este registro de vacuna? Esta acción no se puede deshacer."
+    },
+    "validation": {
+      "vaccineNameRequired": "El nombre de la vacuna es obligatorio",
+      "administeredDateRequired": "La fecha de aplicación es obligatoria",
+      "dueDateAfterAdministered": "La próxima dosis no puede ser anterior a la fecha de aplicación"
+    },
+    "calendarExport": {
+      "action": "Agregar recordatorio al calendario",
+      "actionFor": "Agregar recordatorio de {{vaccine}} al calendario",
+      "missingDueDate": "Para agregar este recordatorio al calendario hace falta la fecha de la próxima dosis",
+      "success": "Recordatorio de calendario listo",
+      "error": "No se pudo generar el archivo del recordatorio"
+    }
+  },
+  "weight": {
+    "title": "Historial de peso",
+    "addWeight": "Agregar peso",
+    "addSuccess": "Peso agregado",
+    "addError": "No se pudo agregar el peso",
+    "updateSuccess": "Peso actualizado",
+    "updateError": "No se pudo actualizar el peso",
+    "deleteTitle": "¿Eliminar registro de peso?",
+    "deleteConfirm": "¿Seguro que quieres eliminar este registro de peso ({{weight}} kg, {{date}})? Esta acción no se puede deshacer.",
+    "deleteSuccess": "Registro de peso eliminado",
+    "deleteError": "No se pudo eliminar el registro de peso",
+    "noHistory": "Aún no hay registros de peso.",
+    "rangeLabel": "Período",
+    "form": {
+      "weightLabel": "Peso (kg)",
+      "weightPlaceholder": "Ej.: 4.20",
+      "dateLabel": "Fecha",
+      "datePlaceholder": "Selecciona una fecha",
+      "tareLabel": "Tara",
+      "tarePlaceholder": "0",
+      "tareTooltip": "Si pesas a la mascota en brazos, ingresa aquí tu propio peso.",
+      "netWeight": "Peso neto: {{weight}} kg",
+      "weightRequired": "Ingresa un peso válido (kg)",
+      "dateRequired": "La fecha es obligatoria",
+      "tareExceedsWeight": "La tara debe ser menor que el peso total",
+      "saving": "Guardando...",
+      "save": "Guardar"
+    }
+  },
+  "microchip": {
+    "sections": {
+      "title": "Microchips",
+      "loading": "Cargando microchips...",
+      "empty": "No hay microchips registrados.",
+      "add": "Agregar microchip"
+    },
+    "form": {
+      "chipNumber": "Número de chip",
+      "chipNumberPlaceholder": "Ej.: 982000123456789",
+      "issuer": "Emisor (opcional)",
+      "issuerPlaceholder": "HomeAgain, AVID, ...",
+      "implantedAt": "Fecha de implantación (opcional)",
+      "selectDate": "Selecciona una fecha",
+      "save": "Guardar",
+      "saving": "Guardando...",
+      "validation": {
+        "chipNumberRequired": "El número de microchip es obligatorio (al menos 10 caracteres)"
+      }
+    },
+    "actions": {
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "deleteConfirmTitle": "¿Eliminar microchip?",
+      "deleteConfirmDescription": "Esta acción no se puede deshacer."
+    },
+    "errors": {
+      "addFailed": "No se pudo agregar el microchip",
+      "updateFailed": "No se pudo actualizar el microchip",
+      "validationError": "Error de validación"
+    },
+    "display": {
+      "issuerLabel": "Emisor",
+      "implantedLabel": "Implantado"
+    }
+  },
+  "sharing": {
+    "inviteDescription": "Comparte el acceso a esta mascota con otras personas",
+    "relationship": {
+      "owner": "Dueño",
+      "foster": "Hogar temporal",
+      "editor": "Editor",
+      "viewer": "Lector"
+    }
+  },
+  "messages": {
+    "loadingAuth": "Comprobando tu sesión...",
+    "loginRequired": "Inicia sesión para ver tus mascotas.",
+    "loadingPets": "Cargando tus mascotas...",
+    "fetchError": "No se pudieron cargar tus mascotas. Inténtalo más tarde.",
+    "noPetsYetDescription": "Aún no hay mascotas",
+    "noPetsYetHint": "¡Agrega tu primera mascota para empezar!",
+    "loadingInfo": "Cargando información de la mascota...",
+    "offlinePetTypesRequiredTitle": "Los tipos de mascota no están disponibles sin conexión",
+    "offlinePetTypesRequired": "Conéctate a internet una vez para cargar los tipos de mascota. Después podrás crear mascotas sin conexión.",
+    "notFound": "Mascota no encontrada",
+    "statusUpdated": "Estado actualizado",
+    "updateStatusError": "No se pudo actualizar el estado",
+    "selectStatus": "Selecciona un estado",
+    "removed": "Mascota eliminada",
+    "removeError": "No se pudo eliminar la mascota",
+    "createSuccess": "Se creó el perfil de {{name}}",
+    "updateSuccess": "Se actualizó el perfil de {{name}}",
+    "updateError": "No se pudo actualizar la mascota",
+    "creating": "Creando...",
+    "updating": "Actualizando...",
+    "createError": "No se pudo crear la mascota"
+  },
+  "statusControls": {
+    "title": "Estado",
+    "current": "Estado actual: <status>{{status}}</status>",
+    "newLabel": "Nuevo estado",
+    "placeholder": "Selecciona un estado",
+    "updating": "Actualizando...",
+    "updateButton": "Actualizar estado",
+    "dialogTitle": "¿Actualizar el estado de la mascota?",
+    "dialogDescription": "¿Seguro que quieres cambiar el estado de {{current}} a {{new}}?",
+    "confirm": "Confirmar"
+  },
+  "dangerZone": {
+    "title": "Zona de peligro",
+    "description": "Eliminar esta mascota es irreversible. Se borrarán todos los datos asociados.",
+    "removeButton": "Eliminar mascota",
+    "removing": "Eliminando...",
+    "dialogTitle": "¿Eliminar mascota?",
+    "dialogDescription": "Esta acción es irreversible. Confirma que quieres eliminar esta mascota.",
+    "confirmButton": "Confirmar eliminación"
+  },
+  "relationships": {
+    "title": "Personas",
+    "current": "Actuales",
+    "history": "Historial",
+    "unknownUser": "Usuario desconocido",
+    "present": "Actualidad",
+    "addPerson": "Agregar persona",
+    "leave": "Salir",
+    "leaveConfirmTitle": "¿Dejar de tener acceso a esta mascota?",
+    "leaveConfirmDescription": "Perderás el acceso al perfil y los datos de esta mascota. Solo el dueño puede devolvértelo.",
+    "leaveSuccess": "Ya no tienes acceso a esta mascota",
+    "leaveError": "No se pudo dejar el acceso a la mascota",
+    "lastOwnerError": "No puedes salir porque no hay otro dueño",
+    "remove": "Quitar",
+    "removeConfirmTitle": "¿Quitar a {{name}}?",
+    "removeConfirmDescription": "{{name}} perderá todo el acceso a esta mascota.",
+    "removeSuccess": "{{name}} ya no tiene acceso",
+    "removeError": "No se pudo quitar al usuario",
+    "viewerBanner": "Tienes acceso de lectura a esta mascota",
+    "selectRole": "Selecciona un rol",
+    "coOwner": "Codueño",
+    "coOwnerDescription": "Acceso completo, puede administrar personas",
+    "editorDescription": "Puede editar los datos y registros de salud de la mascota",
+    "viewerDescription": "Puede ver el perfil y los datos de la mascota",
+    "sendMessage": "Enviar mensaje",
+    "managePerson": "Administrar a {{name}}",
+    "managePersonDescription": "Cambia el rol de esta persona o quítale el acceso.",
+    "updateSuccess": "Se actualizó el rol de {{name}}",
+    "updateError": "No se pudo actualizar el rol"
+  },
+  "invitation": {
+    "expired": "Vencida",
+    "pending": "Pendiente",
+    "revoke": "Revocar",
+    "revokeSuccess": "Invitación revocada",
+    "revokeError": "No se pudo revocar la invitación"
+  },
+  "activePlacementRequests": {
+    "title": "Solicitudes de hogar activas",
+    "loadError": "No se pudieron cargar las solicitudes de hogar. Inténtalo más tarde.",
+    "emptyMessage": "¡Vuelve pronto para ver mascotas que necesitan ayuda!"
+  },
+  "categories": {
+    "label": "Categorías",
+    "helpText": "Usa categorías para guardar razas, colores, rasgos y más. Elige de la lista sugerida o crea las tuyas.",
+    "limitError": "Máximo {{count}} categorías",
+    "createSuccess": "Categoría creada",
+    "createError": "No se pudo crear la categoría",
+    "createButton": "Crear",
+    "selectPetTypeFirst": "Selecciona primero un tipo de mascota para agregar categorías",
+    "searchPlaceholder": "Buscar categorías...",
+    "pending": "Pendiente",
+    "limitError_few": "Máximo {{count}} categorías",
+    "limitError_many": "Máximo {{count}} categorías",
+    "limitError_one": "Máximo {{count}} categoría",
+    "limitError_other": "Máximo {{count}} categorías"
+  },
+  "petType": {
+    "label": "Tipo de mascota",
+    "loading": "Cargando tipos de mascota...",
+    "searchPlaceholder": "Buscar tipos de mascota...",
+    "suggested": "Sugerencias",
+    "more": "Más",
+    "noResults": "No se encontraron tipos de mascota."
+  },
+  "sexLabels": {
+    "male": "Macho",
+    "female": "Hembra",
+    "not_specified": "Sin especificar"
+  },
+  "statusLabels": {
+    "active": "Activa",
+    "lost": "Perdida",
+    "deceased": "Fallecida",
+    "archived": "Archivada",
+    "deleted": "Eliminada"
+  },
+  "age": {
+    "yearsMonths": "{{years}} y {{months}}",
+    "unknown": "Edad desconocida",
+    "year_one": "{{count}} año",
+    "year_few": "{{count}} años",
+    "year_many": "{{count}} años",
+    "year_other": "{{count}} años",
+    "month_one": "{{count}} mes",
+    "month_few": "{{count}} meses",
+    "month_many": "{{count}} meses",
+    "month_other": "{{count}} meses",
+    "day_one": "{{count}} día",
+    "day_few": "{{count}} días",
+    "day_many": "{{count}} días",
+    "day_other": "{{count}} días",
+    "approx": "~{{text}}",
+    "approxSymbol": "~{{text}}",
+    "lessThanYearApprox": "~<1 año",
+    "born": "Nacimiento: {{date}}"
+  },
+  "litter": {
+    "addLitter": "Agregar una camada",
+    "dialogTitle": "Agregar una camada",
+    "dialogDescription": "Registra varios gatitos o cachorros a la vez. Todos pueden compartir especie, ubicación y cumpleaños.",
+    "fallbackName": "Camada n.º {{id}}",
+    "litterNameLabel": "Nombre de la camada",
+    "litterNamePlaceholder": "Opcional",
+    "petTypeLabel": "Especie",
+    "petTypePlaceholder": "Selecciona una especie",
+    "noPetTypesForLitter": "No hay especies disponibles para camadas",
+    "memberCount": "Cantidad de animales",
+    "memberCountHint": "Entre {{min}} y {{max}}",
+    "memberRowsTitle": "Integrantes",
+    "sexLabel": "Sexo",
+    "nameLabel": "Nombre",
+    "namePlaceholder": "Opcional",
+    "weightLabel": "Peso (kg)",
+    "weightPlaceholder": "Opcional",
+    "birthdayHint": "Se define una sola vez para toda la camada",
+    "offlineDisabled": "Las camadas solo están disponibles con conexión",
+    "offlineTooltip": "Conéctate a internet para agregar una camada",
+    "submit": "Crear camada",
+    "submitting": "Creando...",
+    "success": "Camada creada con {{count}} mascotas",
+    "validation": {
+      "memberCountRange": "Elige entre {{min}} y {{max}} integrantes",
+      "petTypeRequired": "La especie es obligatoria"
+    },
+    "errors": {
+      "generic": "No se pudo crear la camada. Inténtalo de nuevo.",
+      "validationFailed": "Revisa los errores del formulario."
+    },
+    "detail": {
+      "loading": "Cargando camada...",
+      "notFound": "Camada no encontrada",
+      "loadError": "No se pudo cargar la camada",
+      "members": "Integrantes",
+      "membersCount": "{{count}} integrantes",
+      "empty": "Sin integrantes",
+      "actions": "Acciones",
+      "viewPet": "Ver a {{name}}",
+      "separate": "Separar",
+      "separating": "Separando...",
+      "separateConfirmTitle": "¿Separar a esta mascota y deshacer la camada?",
+      "separateConfirmDescription": "Se desvincularán ambas mascotas y se eliminará la camada. No se eliminará ninguna mascota. Esta acción no se puede deshacer.",
+      "separateConfirm": "Separar y deshacer",
+      "splitUp": "Deshacer camada",
+      "splitUpDescription": "Se desvincularán todas las mascotas y se eliminará la camada. No se eliminará ninguna mascota.",
+      "splitUpConfirmTitle": "¿Deshacer esta camada?",
+      "splitUpConfirmDescription": "Se desvincularán todas las mascotas y se eliminará la camada. No se eliminará ninguna mascota. Esta acción no se puede deshacer.",
+      "splitUpConfirm": "Deshacer",
+      "splittingUp": "Deshaciendo...",
+      "rename": "Cambiar nombre",
+      "renameLitter": "Cambiar nombre de la camada",
+      "remove": "Quitar",
+      "removing": "Quitando...",
+      "removeTitle": "¿Quitar esta mascota?",
+      "removeDescription": "Elige si quieres eliminar el perfil de la mascota o marcarla como fallecida o perdida. En todos los casos, dejará de estar en esta camada.",
+      "removeModeLabel": "¿Qué pasó?",
+      "removeModes": {
+        "delete": "Solo eliminar",
+        "deceased": "Marcar como fallecida",
+        "lost": "Marcar como perdida"
+      },
+      "litterRenamePlaceholder": "Ingresa el nombre de la camada",
+      "renamePlaceholder": "Ingresa un nombre",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "saving": "Guardando..."
+    },
+    "messages": {
+      "renameSuccess": "La mascota ahora se llama {{name}}",
+      "renameError": "No se pudo cambiar el nombre de la mascota",
+      "litterRenameSuccess": "La camada ahora se llama {{name}}",
+      "litterRenameError": "No se pudo cambiar el nombre de la camada",
+      "separateSuccess": "Mascota separada de la camada",
+      "separateDissolved": "Camada deshecha: se separaron los últimos integrantes. No se eliminó ninguna mascota.",
+      "separateError": "No se pudo separar a la mascota",
+      "removeSuccess": {
+        "delete": "Se eliminó a {{name}}",
+        "deceased": "{{name}} se marcó como mascota fallecida y ya no está en la camada",
+        "lost": "{{name}} se marcó como mascota perdida y ya no está en la camada"
+      },
+      "removeError": "No se pudo quitar a la mascota",
+      "splitUpSuccess": "Camada deshecha: se desvincularon todas las mascotas. No se eliminó ninguna.",
+      "splitUpError": "No se pudo deshacer la camada"
+    },
+    "card": {
+      "membersCount_one": "{{count}} integrante",
+      "membersCount_other": "{{count}} integrantes"
+    }
+  },
+  "profile": {
+    "navigation": "Secciones del perfil",
+    "health": "Salud",
+    "finances": "Finanzas",
+    "people": "Personas",
+    "placement": "Hogar",
+    "edit": "Editar el perfil de {{name}}",
+    "editWeight": "Editar historial de peso",
+    "showChart": "Mostrar gráfico de peso",
+    "editWeightEntry": "Editar registro de peso",
+    "deleteWeightEntry": "Eliminar registro de peso",
+    "vaccinationSettings": "Opciones de visualización de vacunas",
+    "editVaccination": "Editar vacuna: {{vaccine}}",
+    "editMedical": "Editar registro médico",
+    "viewAll": "Ver los {{count}} registros",
+    "showRecent": "Mostrar registros recientes",
+    "due": "Próxima dosis: {{date}}",
+    "selectDate": "Selecciona una fecha",
+    "month": "Mes",
+    "year": "Año",
+    "status": {
+      "up_to_date": "Vacunas al día",
+      "due_soon": "Vacunas próximas",
+      "overdue": "Vacunas atrasadas",
+      "unknown": "Sin fechas de próximas vacunas"
+    },
+    "compactStatus": {
+      "up_to_date": "Al día",
+      "due_soon": "Próximas",
+      "overdue": "Atrasadas",
+      "unknown": "Sin registros"
+    }
+  }
+}

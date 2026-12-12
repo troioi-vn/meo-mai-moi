@@ -1,12 +1,16 @@
 import * as React from 'react'
 import countries from 'i18n-iso-countries'
 import enLocale from 'i18n-iso-countries/langs/en.json'
+import esLocale from 'i18n-iso-countries/langs/es.json'
 import ruLocale from 'i18n-iso-countries/langs/ru.json'
+import ukLocale from 'i18n-iso-countries/langs/uk.json'
+import viLocale from 'i18n-iso-countries/langs/vi.json'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getCountries } from '@/api/countries'
 import type { CountryOption } from '@/api/countries'
 
+import { supportedLocales } from '@/lib/locale-url'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,7 +25,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 // Register locales
 countries.registerLocale(enLocale)
+countries.registerLocale(esLocale)
 countries.registerLocale(ruLocale)
+countries.registerLocale(ukLocale)
+countries.registerLocale(viLocale)
 
 interface CountrySelectProps {
   value?: string
@@ -51,7 +58,8 @@ export function CountrySelect({
   const [countriesFromApi, setCountriesFromApi] = React.useState<CountryOption[]>([])
   const locale = i18n.resolvedLanguage ?? i18n.language
 
-  const lang = i18n.language.startsWith('ru') ? 'ru' : 'en'
+  const base = locale.split('-')[0]
+  const lang = supportedLocales.find((supported) => supported === base) ?? 'en'
 
   React.useEffect(() => {
     let active = true
@@ -107,7 +115,9 @@ export function CountrySelect({
   }, [mergedCountries])
 
   // Get the display name for the current value
-  const selectedCountry = value ? sortedCountries.find((country) => country.code === value) : undefined
+  const selectedCountry = value
+    ? sortedCountries.find((country) => country.code === value)
+    : undefined
   const selectedCountryLabel = selectedCountry
     ? `${selectedCountry.name}${showPhonePrefix && selectedCountry.phonePrefix ? ` (${selectedCountry.phonePrefix})` : ''}`
     : undefined

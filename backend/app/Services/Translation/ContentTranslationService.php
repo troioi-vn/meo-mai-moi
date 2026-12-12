@@ -41,7 +41,7 @@ class ContentTranslationService
             ->first();
 
         if ($viewerLocale !== $sourceLocale) {
-            $this->ensureTranslationRequested($model, $field, $sourceLocale, $sourceHash, $text, $translation);
+            $this->ensureTranslationRequested($model, $field, $sourceLocale, $viewerLocale, $sourceHash, $text, $translation);
             $translation?->refresh();
         }
 
@@ -50,8 +50,9 @@ class ContentTranslationService
             $viewerLocale !== $sourceLocale
             && $translation instanceof ContentTranslation
             && $translation->source_hash === $sourceHash
-            && $translation->status === ContentTranslation::STATUS_TRANSLATED
         ) {
+            // Stored texts always belong to source_hash, so they stay readable
+            // while another language is still pending or has failed.
             $candidate = $translation->getTranslation('text', $viewerLocale, false);
             $translated = is_string($candidate) && trim($candidate) !== '' ? $candidate : null;
         }
@@ -82,6 +83,8 @@ class ContentTranslationService
     }
 
     /**
+     * Adds to the stored languages: setTranslations() merges.
+     *
      * @param  array<string, string>  $translations
      * @param  array<string, mixed>|null  $responseMeta
      */
@@ -134,8 +137,11 @@ class ContentTranslationService
             return false;
         }
 
+        $sourceHash = $this->hash($text);
+
         $translation->update([
-            'source_hash' => $this->hash($text),
+            'source_hash' => $sourceHash,
+            'text' => $translation->source_hash === $sourceHash ? $translation->getTranslations('text') : [],
             'status' => ContentTranslation::STATUS_PENDING,
             'error' => null,
             'translated_at' => null,
@@ -186,6 +192,20 @@ class ContentTranslationService
         ));
     }
 
+    /**
+     * Languages the app supports that this row has no text for, which is also
+     * how existing rows pick up a language added later.
+     *
+     * @return list<string>
+     */
+    public function missingLocales(ContentTranslation $translation): array
+    {
+        return array_values(array_diff(
+            $this->targetLocales($translation->source_locale),
+            array_keys(array_filter($translation->getTranslations('text'))),
+        ));
+    }
+
     private function normalizeLocale(?string $locale): string
     {
         $locale = strtolower((string) $locale);
@@ -199,19 +219,22 @@ class ContentTranslationService
         Model $model,
         string $field,
         string $sourceLocale,
+        string $viewerLocale,
         string $sourceHash,
         string $text,
         ?ContentTranslation $existing,
     ): void {
-        if (
-            $existing instanceof ContentTranslation
-            && $existing->source_hash === $sourceHash
-            && in_array($existing->status, [ContentTranslation::STATUS_PENDING, ContentTranslation::STATUS_TRANSLATED], true)
-        ) {
+        $isCurrent = $existing instanceof ContentTranslation && $existing->source_hash === $sourceHash;
+        $storedTexts = $isCurrent ? $existing->getTranslations('text') : [];
+
+        if ($isCurrent && (
+            $existing->status === ContentTranslation::STATUS_PENDING
+            || trim($storedTexts[$viewerLocale] ?? '') !== ''
+        )) {
             return;
         }
 
-        $translation = DB::transaction(function () use ($model, $field, $sourceLocale, $sourceHash): ContentTranslation {
+        $translation = DB::transaction(function () use ($model, $field, $sourceLocale, $sourceHash, $storedTexts): ContentTranslation {
             /** @var ContentTranslation $translation */
             $translation = ContentTranslation::query()->updateOrCreate(
                 [
@@ -222,7 +245,7 @@ class ContentTranslationService
                 [
                     'source_locale' => $sourceLocale,
                     'source_hash' => $sourceHash,
-                    'text' => [],
+                    'text' => $storedTexts,
                     'status' => ContentTranslation::STATUS_PENDING,
                     'error' => null,
                     'translated_at' => null,

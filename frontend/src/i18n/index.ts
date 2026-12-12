@@ -59,10 +59,25 @@ import ukResourceInvitations from './locales/uk/resourceInvitations.json'
 import ukGroups from './locales/uk/groups.json'
 import ukFinance from './locales/uk/finance.json'
 
+// Import Spanish translations - use type assertions for JSON files
+import esCommon from './locales/es/common.json'
+import esAuth from './locales/es/auth.json'
+import esPets from './locales/es/pets.json'
+import esSettings from './locales/es/settings.json'
+import esValidation from './locales/es/validation.json'
+import esHelper from './locales/es/helper.json'
+import esPlacement from './locales/es/placement.json'
+import esHabits from './locales/es/habits.json'
+import esMedia from './locales/es/media.json'
+import esResourceInvitations from './locales/es/resourceInvitations.json'
+import esGroups from './locales/es/groups.json'
+import esFinance from './locales/es/finance.json'
+
 export { supportedLocales, type SupportedLocale } from '@/lib/locale-url'
 
 export const localeNames: Record<SupportedLocale, string> = {
   en: 'English',
+  es: 'Español',
   vi: 'Tiếng Việt',
   uk: 'Українська',
   ru: 'Русский',
@@ -94,6 +109,20 @@ void i18nInstance.use(initReactI18next).init({
       resourceInvitations: enResourceInvitations,
       groups: enGroups,
       finance: enFinance,
+    },
+    es: {
+      common: esCommon,
+      auth: esAuth,
+      pets: esPets,
+      settings: esSettings,
+      validation: esValidation,
+      helper: esHelper,
+      placement: esPlacement,
+      habits: esHabits,
+      media: esMedia,
+      resourceInvitations: esResourceInvitations,
+      groups: esGroups,
+      finance: esFinance,
     },
     ru: {
       common: ruCommon,

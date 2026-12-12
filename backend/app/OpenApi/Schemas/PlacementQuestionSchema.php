@@ -29,7 +29,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'status', type: 'string', enum: ['pending', 'published', 'hidden'], example: 'published'),
         new OA\Property(property: 'question_translation', ref: '#/components/schemas/ContentTranslation', nullable: true),
         new OA\Property(property: 'answer_translation', ref: '#/components/schemas/ContentTranslation', nullable: true),
-        new OA\Property(property: 'machine_translated', type: 'boolean', description: 'True when the reader is being shown machine output nobody reviewed. The person who approved the pair could read only one of the four languages it publishes in.'),
+        new OA\Property(property: 'machine_translated', type: 'boolean', description: 'True when the reader is being shown machine output nobody reviewed. The person who approved the pair could read only one of the languages it publishes in.'),
         new OA\Property(property: 'translation_within_budget', type: 'boolean', description: 'False once a pet has more published pairs than the translation budget covers; the client should offer an on-demand translate control.'),
         new OA\Property(property: 'asker_email_confirmed', type: 'boolean', description: 'Only present for people who can manage the pet. The address itself is never returned.'),
         new OA\Property(property: 'hidden_at', type: 'string', format: 'date-time', nullable: true),

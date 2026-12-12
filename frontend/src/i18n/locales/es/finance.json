@@ -1,0 +1,143 @@
+{
+  "title": "Finanzas",
+  "switchLedger": "Seleccionar finanzas",
+  "archived": "Archivadas ({{count}})",
+  "onboarding": {
+    "title": "Empieza a usar las finanzas",
+    "description": "Lleva en privado los ingresos y gastos del cuidado de tus mascotas, por tu cuenta o con personas de confianza.",
+    "start": "Empezar a usar las finanzas",
+    "setup": "Configurar finanzas",
+    "defaultTitle": "Mis finanzas"
+  },
+  "areas": {
+    "overview": "Resumen",
+    "transactions": "Transacciones",
+    "accounts": "Cuentas",
+    "categories": "Categorías",
+    "pets": "Mascotas",
+    "members": "Miembros",
+    "settings": "Configuración"
+  },
+  "summary": {
+    "income": "Ingresos de este mes",
+    "expense": "Gastos de este mes",
+    "netActivity": "Movimiento neto",
+    "recent": "Transacciones recientes",
+    "spendingByCategory": "Gastos por categoría",
+    "spendingByPet": "Gastos por mascota",
+    "incomeByCategory": "Ingresos por categoría",
+    "sixMonthTrend": "Últimos seis meses",
+    "previousMonth": "Mes anterior",
+    "incomeShort": "Ingresos",
+    "expenseShort": "Gastos",
+    "byAccount": "Movimientos por cuenta"
+  },
+  "transactions": {
+    "add": "Agregar transacción",
+    "addIncome": "Agregar ingreso",
+    "addExpense": "Agregar gasto",
+    "empty": "Aún no hay transacciones.",
+    "search": "Buscar en descripciones",
+    "toggleFilters": "Mostrar filtros de transacciones",
+    "resetFilters": "Restablecer filtros",
+    "allTypes": "Todos los tipos",
+    "type": "Tipo",
+    "amount": "Monto",
+    "date": "Fecha",
+    "account": "Cuenta",
+    "category": "Categoría",
+    "pets": "Mascotas",
+    "description": "Descripción",
+    "edit": "Editar transacción",
+    "allAccounts": "Todas las cuentas",
+    "allCategories": "Todas las categorías",
+    "allPets": "Todas las mascotas",
+    "allCreators": "Todos los autores",
+    "creator": "Autor",
+    "dateFrom": "Desde",
+    "dateTo": "Hasta",
+    "receipt": "Recibo o foto",
+    "removeReceipt": "Quitar recibo",
+    "downloadReceipt": "Descargar recibo",
+    "confirmDelete": "¿Eliminar esta transacción?"
+  },
+  "types": {
+    "income": "Ingreso",
+    "expense": "Gasto",
+    "both": "Ambos"
+  },
+  "accounts": {
+    "description": "Las cuentas indican por dónde se movió el dinero. El movimiento neto no es un saldo bancario.",
+    "name": "Nombre de la cuenta"
+  },
+  "categories": {
+    "name": "Nombre de la categoría"
+  },
+  "members": {
+    "equal": "Todos los miembros activos tienen los mismos permisos.",
+    "invite": "Invitar a un miembro",
+    "shareDescription": "Comparte el acceso a {{name}} con otras personas",
+    "showQr": "Mostrar código QR de la invitación",
+    "remove": "Quitar",
+    "leave": "Salir de estas finanzas",
+    "confirmRemove": "¿Quitar a este miembro? Se conservará su autoría en los registros anteriores.",
+    "confirmLeave": "¿Salir de este espacio de finanzas?",
+    "pendingUntil": "Invitación pendiente hasta el {{date}}",
+    "revoke": "Revocar"
+  },
+  "pets": {
+    "privacy": "Solo los miembros de estas finanzas pueden ver estas etiquetas y totales de mascotas. El acceso al perfil de cada mascota es independiente.",
+    "choose": "Selecciona una mascota"
+  },
+  "settings": {
+    "global": "Configuración global",
+    "globalDescription": "Opciones que se aplican más allá del espacio de finanzas actual.",
+    "createLedger": "Crear un nuevo espacio de finanzas",
+    "title": "Título",
+    "currency": "Moneda",
+    "currencyLocked": "La moneda solo se puede cambiar antes de la primera transacción. Las finanzas archivadas se pueden seguir consultando.",
+    "linkedGroup": "Grupo vinculado",
+    "archive": "Archivar finanzas",
+    "group": "Vínculo con un grupo (opcional)",
+    "chooseGroup": "Selecciona un grupo que administres",
+    "importPets": "Importar una vez las mascotas actuales del grupo",
+    "syncPets": "Mantener sincronizadas las mascotas del grupo",
+    "linkGroup": "Vincular grupo",
+    "unlinkGroup": "Desvincular grupo",
+    "dangerZone": "Zona de peligro",
+    "dangerDescription": "La eliminación permanente solo está disponible para un espacio de finanzas tuyo que no se haya usado.",
+    "deleteUnused": "Eliminar permanentemente las finanzas sin usar",
+    "confirmDelete": "¿Eliminar permanentemente estas finanzas sin usar? Esta acción no se puede deshacer.",
+    "deleteFailed": "Estas finanzas ya se usaron y no se pueden eliminar."
+  },
+  "actions": {
+    "create": "Crear",
+    "save": "Guardar",
+    "add": "Agregar",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "archive": "Archivar",
+    "restore": "Restaurar",
+    "remove": "Quitar",
+    "previous": "Anterior",
+    "next": "Siguiente"
+  },
+  "health": {
+    "offlineWithExpense": "Desmarca la opción de gasto para guardar este registro de salud sin conexión.",
+    "offline": "Conéctate a internet para agregar un gasto.",
+    "addExpense": "Registrar también como gasto en las finanzas",
+    "noLedgers": "Configura primero las finanzas; aun así puedes guardar el registro de salud sin un gasto.",
+    "ledger": "Finanzas",
+    "chooseLedger": "Seleccionar finanzas",
+    "deleteLinked": "¿Eliminar también la transacción vinculada? Elige Cancelar para conservar la transacción y quitar solo su vínculo con el registro de salud."
+  },
+  "petProfile": {
+    "title": "Finanzas",
+    "addExpense": "Agregar gasto"
+  },
+  "errors": {
+    "save": "No se pudo guardar. Revisa los datos e inténtalo de nuevo.",
+    "savePrecision": "Ingresa un monto positivo con {{count}} decimales como máximo."
+  }
+}

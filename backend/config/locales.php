@@ -20,7 +20,7 @@ return [
     |
     */
 
-    'supported' => ['en', 'vi', 'uk', 'ru'],
+    'supported' => ['en', 'es', 'vi', 'uk', 'ru'],
 
     /*
     |--------------------------------------------------------------------------
@@ -52,6 +52,7 @@ return [
 
     'names' => [
         'en' => 'English',
+        'es' => 'Español',
         'vi' => 'Tiếng Việt',
         'uk' => 'Українська',
         'ru' => 'Русский',
@@ -70,6 +71,7 @@ return [
 
     'og' => [
         'en' => 'en_US',
+        'es' => 'es_LA',
         'vi' => 'vi_VN',
         'uk' => 'uk_UA',
         'ru' => 'ru_RU',

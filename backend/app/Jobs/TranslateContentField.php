@@ -49,7 +49,14 @@ class TranslateContentField implements ShouldQueue
             return;
         }
 
-        $targets = $contentTranslationService->targetLocales($translation->source_locale);
+        // The text changed after this job was queued. The edit queued its own
+        // job, and storing this result would pass old text off as current.
+        $sourceHash = $contentTranslationService->hash($this->sourceText);
+        if ($translation->source_hash !== $sourceHash) {
+            return;
+        }
+
+        $targets = $contentTranslationService->missingLocales($translation);
         if ($targets === []) {
             $contentTranslationService->markTranslated($translation, []);
 
@@ -69,6 +76,11 @@ class TranslateContentField implements ShouldQueue
             'success' => $result['success'],
             'error' => $result['error'] ?? null,
         ]);
+
+        $translation->refresh();
+        if ($translation->source_hash !== $sourceHash) {
+            return;
+        }
 
         if (! $result['success']) {
             $contentTranslationService->markFailed($translation, $result['error'] ?? 'Translation failed.');

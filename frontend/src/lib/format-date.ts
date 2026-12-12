@@ -1,8 +1,10 @@
 import { parseISO } from 'date-fns'
-import { enUS, ru, uk, vi } from 'date-fns/locale'
+import { enUS, es, ru, uk, vi } from 'date-fns/locale'
 
 export function getDateLocale(language: string) {
   switch (language.split('-')[0]) {
+    case 'es':
+      return es
     case 'ru':
       return ru
     case 'uk':

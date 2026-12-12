@@ -1,0 +1,22 @@
+{
+  "accept": "Aceptar",
+  "accepting": "Aceptando...",
+  "accepted": "Invitación aceptada",
+  "acceptError": "No se pudo aceptar la invitación",
+  "decline": "Rechazar",
+  "declining": "Rechazando...",
+  "declined": "Invitación rechazada",
+  "declineError": "No se pudo rechazar la invitación",
+  "expiresIn": "Vence en",
+  "expired": "Vencida",
+  "notFound": "Invitación no encontrada",
+  "noLongerValid": "Esta invitación ya no es válida",
+  "alreadyAccepted": "Esta invitación ya fue aceptada",
+  "cannotAcceptOwn": "No puedes aceptar tu propia invitación",
+  "alreadyHasAccess": "Ya tienes acceso a este recurso",
+  "alreadyHasInvitedRole": "Ya tienes este rol",
+  "invitedAs": "Te invitaron con el rol de",
+  "invitedBy": "Te invitó",
+  "unsupportedType": "Este tipo de invitación aún no es compatible",
+  "ledgerEqualAccess": "Te invitan con los mismos permisos que los demás miembros y acceso a todos los registros financieros de este espacio compartido."
+}

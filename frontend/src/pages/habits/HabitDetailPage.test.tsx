@@ -456,6 +456,7 @@ describe('HabitDetailPage', () => {
       await finishSave()
 
       expect(historySteps).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
     })
 
     it('stays on the list the app was opened on', async () => {

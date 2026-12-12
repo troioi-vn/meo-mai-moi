@@ -58,7 +58,7 @@ export function InAppBrowserPrompt() {
     params.delete('from')
     const query = params.toString()
     window.history.replaceState(
-      {},
+      window.history.state,
       '',
       window.location.pathname + (query ? `?${query}` : '') + window.location.hash
     )

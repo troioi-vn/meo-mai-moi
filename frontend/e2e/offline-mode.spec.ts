@@ -81,6 +81,22 @@ test.describe('Offline Mode', () => {
     await emulateOnline(page)
   })
 
+  test('switches offline to a language that was never loaded', async ({ page }) => {
+    await gotoApp(page, '/login')
+    await emulateOffline(page)
+
+    await page.locator('button[aria-haspopup="menu"]').first().click()
+    await page.getByRole('menuitem', { name: 'Tiếng Việt' }).click()
+    await expect(page.locator('form button[type="submit"]')).toHaveText('Đăng nhập')
+
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('link', { name: 'Thú cưng' }).first()).toBeVisible({
+      timeout: 10000,
+    })
+
+    await emulateOnline(page)
+  })
+
   test('creates pet offline from home and shows optimistic pet', async ({ page }) => {
     await login(page, TEST_USER.email, TEST_USER.password)
     await openCreatePetPage(page)

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { LedgerTransactionInput } from '@/api/generated/model'
+import type { LedgerTransactionInput, LedgerTransactionUpdateInput } from '@/api/generated/model'
 import { customInstance } from '@/api/orval-mutator'
 import {
   deleteLedgersLedger,
@@ -37,6 +37,7 @@ import {
   putLedgersLedger,
   putLedgersLedgerAccountsAccount,
   putLedgersLedgerCategoriesCategory,
+  putLedgersLedgerTransactionsTransaction,
 } from '@/api/generated/finances/finances'
 
 export interface Currency {
@@ -255,7 +256,7 @@ function useRefreshTransactions(id: number) {
   }
 }
 
-// The generated POST has no header option, and the PUT type requires a full create body.
+// The generated POST has no header option for the idempotency key.
 export function useCreateTransaction(id: number) {
   return useMutation({
     mutationFn: ({
@@ -292,13 +293,13 @@ export function useUpdateTransaction(id: number) {
       body,
     }: {
       transactionId: number
-      body: Partial<LedgerTransactionInput>
+      body: LedgerTransactionUpdateInput
     }) =>
-      customInstance<LedgerTransaction>({
-        url: `/ledgers/${String(id)}/transactions/${String(transactionId)}`,
-        method: 'PUT',
-        data: body,
-      }),
+      putLedgersLedgerTransactionsTransaction(
+        id,
+        transactionId,
+        body
+      ) as Promise<LedgerTransaction>,
     onSuccess: useRefreshTransactions(id),
   })
 }

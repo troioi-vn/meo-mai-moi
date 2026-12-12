@@ -79,7 +79,7 @@ export default function FinancePage() {
           {ledgers.length > 1 ? (
             <DropdownMenu>
               <DropdownMenuTrigger
-                className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring-glow"
                 aria-label={t('switchLedger')}
               >
                 <span className="truncate">{selected.title}</span>

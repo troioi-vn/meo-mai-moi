@@ -45,18 +45,20 @@ export function BottomNav() {
           />
           {mainSections.map((section) => {
             const Icon = section.icon
+            const isActive = section === activeSection
             return (
               <SectionLink
                 key={section.id}
                 section={section}
                 className={cn(
-                  'relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  section === activeSection
-                    ? 'font-semibold text-foreground'
-                    : 'font-medium text-muted-foreground'
+                  'relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring-glow',
+                  isActive ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground'
                 )}
               >
-                <Icon className="size-5" aria-hidden="true" />
+                <Icon
+                  className={cn('size-5', isActive && 'text-nav-active-icon')}
+                  aria-hidden="true"
+                />
                 <span className="max-w-full truncate px-1 text-[11px] leading-none">
                   {t(section.labelKey)}
                 </span>

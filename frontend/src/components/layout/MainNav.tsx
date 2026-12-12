@@ -112,7 +112,13 @@ const MainNav: React.FC = () => {
                     asChild
                   >
                     <SectionLink section={section}>
-                      <Icon className="size-5" aria-hidden="true" />
+                      <Icon
+                        className={cn(
+                          'size-5',
+                          section === activeSection && 'text-nav-active-icon'
+                        )}
+                        aria-hidden="true"
+                      />
                       {t(section.labelKey)}
                     </SectionLink>
                   </Button>

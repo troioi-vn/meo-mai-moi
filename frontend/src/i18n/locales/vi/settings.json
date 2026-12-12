@@ -219,6 +219,7 @@
       "revokeAction": "Thu hồi",
       "never": "Chưa bao giờ",
       "noExpiry": "Không hết hạn",
+      "noScopes": "Không còn quyền nào dùng được. Hãy thu hồi ứng dụng này và tạo ứng dụng mới.",
       "fields": {
         "name": "Tên",
         "scopes": "Quyền",

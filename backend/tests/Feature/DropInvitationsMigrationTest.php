@@ -24,6 +24,7 @@ class DropInvitationsMigrationTest extends TestCase
         $user = User::factory()->create();
         $mixed = $user->createToken('mixed', ['pets:read', 'invitations:read', 'invitations:write'])->accessToken;
         $untouched = $user->createToken('untouched', ['sharing:read'])->accessToken;
+        $onlyRetired = $user->createToken('retired', ['invitations:read'])->accessToken;
         $client = McpAgentClient::create([
             'user_id' => $user->id,
             'name' => 'Agent',
@@ -39,6 +40,7 @@ class DropInvitationsMigrationTest extends TestCase
         $this->assertTrue(Schema::hasTable('resource_invitations'));
         $this->assertDatabaseMissing('settings', ['key' => 'invite_only_enabled']);
         $this->assertSame(['pets:read'], $mixed->fresh()->abilities);
+        $this->assertSame([], $onlyRetired->fresh()->abilities);
         $this->assertSame(['sharing:read'], $untouched->fresh()->abilities);
         $this->assertSame(['pets:read'], $client->fresh()->scopes);
     }

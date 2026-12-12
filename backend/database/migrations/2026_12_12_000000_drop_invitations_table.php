@@ -43,9 +43,8 @@ return new class extends Migration
         DB::table('permissions')->whereIn('name', self::PERMISSIONS)->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        // An agent client still holding a removed scope could not mint a token.
-        $this->stripScopes('mcp_agent_clients', 'scopes');
-        $this->stripScopes('personal_access_tokens', 'abilities');
+        $this->stripScopes('mcp_agent_clients', 'scopes', 'json');
+        $this->stripScopes('personal_access_tokens', 'abilities', 'text');
     }
 
     public function down(): void
@@ -66,22 +65,20 @@ return new class extends Migration
         });
     }
 
-    private function stripScopes(string $table, string $column): void
+    /**
+     * One statement per table: reading the list first and writing it back
+     * could restore an ability its owner revoked in between.
+     */
+    private function stripScopes(string $table, string $column, string $type): void
     {
-        DB::table($table)
-            ->whereRaw("{$column}::text LIKE ?", ['%"invitations:%'])
-            ->select(['id', $column])
-            ->chunkById(500, function ($rows) use ($table, $column): void {
-                foreach ($rows as $row) {
-                    $scopes = json_decode((string) $row->{$column}, true);
-                    if (! is_array($scopes)) {
-                        continue;
-                    }
-
-                    DB::table($table)->where('id', $row->id)->update([
-                        $column => json_encode(array_values(array_diff($scopes, self::SCOPES))),
-                    ]);
-                }
-            });
+        DB::update(<<<SQL
+            UPDATE {$table}
+            SET {$column} = (
+                SELECT COALESCE(jsonb_agg(item.value ORDER BY item.position), '[]'::jsonb)
+                FROM jsonb_array_elements({$table}.{$column}::jsonb) WITH ORDINALITY AS item(value, position)
+                WHERE item.value #>> '{}' NOT IN (?, ?)
+            )::{$type}
+            WHERE {$column}::text LIKE '%"invitations:%'
+            SQL, self::SCOPES);
     }
 };

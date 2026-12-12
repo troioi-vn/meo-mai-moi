@@ -175,7 +175,9 @@ export default function AgentClientsSection() {
                     {client.client_id}
                   </code>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {client.scopes.join(', ')}
+                    {client.scopes.length > 0
+                      ? client.scopes.join(', ')
+                      : t('developer.agentClients.noScopes')}
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">

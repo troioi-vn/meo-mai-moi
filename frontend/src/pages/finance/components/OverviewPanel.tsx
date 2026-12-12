@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { useDashboard, type Ledger } from '@/api/finance'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
+import { cn } from '@/lib/utils'
 import { FinanceOverviewSkeleton } from './FinanceLoading'
 import { TransactionRows } from './TransactionsPanel'
+import { financeSummaryLayout } from './finance-summary-layout'
 import { formatLedgerMoney } from '../finance-format'
 
 export function OverviewPanel({ ledger }: { ledger: Ledger }) {
@@ -19,30 +21,50 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
   if (!data) {
     return <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
   }
-  const cards = [
+  const monthlyTotals = [
     ['income', data.current_month.income],
     ['expense', data.current_month.expense],
-    ['netActivity', data.current_month.net_activity],
   ] as const
+  const money = (value: number) => formatLedgerMoney(value, ledger, i18n.language)
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        {cards.map(([label, value]) => (
-          <Card key={label}>
-            <CardHeader className="pb-2">
-              <CardDescription>{t(`summary.${label}`)}</CardDescription>
-              <CardTitle>{formatLedgerMoney(value, ledger, i18n.language)}</CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {t('summary.previousMonth')}: {t('summary.incomeShort')}{' '}
-        {formatLedgerMoney(data.previous_month.income, ledger, i18n.language)} ·{' '}
-        {t('summary.expenseShort')}{' '}
-        {formatLedgerMoney(data.previous_month.expense, ledger, i18n.language)}
-      </p>
+      <Card size="sm" className={financeSummaryLayout.card}>
+        <CardContent className={financeSummaryLayout.content}>
+          <dl className={financeSummaryLayout.totals}>
+            <div className={financeSummaryLayout.net}>
+              <dt className="text-sm text-muted-foreground">{t('summary.netActivity')}</dt>
+              <dd className="text-xl/6 font-semibold wrap-anywhere min-[360px]:text-2xl/8">
+                {money(data.current_month.net_activity)}
+              </dd>
+            </div>
+            {monthlyTotals.map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t(`summary.${label}`)}</dt>
+                <dd className="text-xs font-medium wrap-anywhere max-[360px]:tracking-tight min-[360px]:text-sm">
+                  {money(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p
+            className={cn(
+              financeSummaryLayout.previousMonth,
+              'flex flex-wrap gap-x-3 text-xs wrap-anywhere text-muted-foreground'
+            )}
+          >
+            <span className="basis-full sm:basis-auto lg:basis-full">
+              {t('summary.previousMonth')}:
+            </span>{' '}
+            <span className="max-[360px]:basis-full">
+              {t('summary.incomeShort')} {money(data.previous_month.income)}
+            </span>{' '}
+            <span className="max-[360px]:basis-full">
+              {t('summary.expenseShort')} {money(data.previous_month.expense)}
+            </span>
+          </p>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>{t('summary.recent')}</CardTitle>

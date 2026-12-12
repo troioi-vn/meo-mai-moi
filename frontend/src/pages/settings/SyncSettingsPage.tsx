@@ -301,7 +301,9 @@ export default function SyncSettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('settings:sync.title')}</CardTitle>
+          <CardTitle>
+            <h1>{t('settings:sync.title')}</h1>
+          </CardTitle>
           <CardDescription>{t('settings:sync.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">

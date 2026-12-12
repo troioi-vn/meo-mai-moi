@@ -388,6 +388,8 @@ function AppContent() {
   const location = useLocation()
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
+  const { hasOfflinePetSession } = useOfflinePetSession()
+  const [main, setMain] = useState<HTMLElement | null>(null)
   const { t } = useTranslation()
   const isMessagesRoute = location.pathname.startsWith('/messages')
   const isConnectorRoute = location.pathname.startsWith('/mcp-connect')
@@ -456,10 +458,10 @@ function AppContent() {
   return (
     <div className="flex min-h-screen flex-col pb-(--app-bottom-nav-clearance)">
       <UmamiAnalytics />
-      {!hideChrome && <MainNav />}
+      {!hideChrome && <MainNav main={main} showAuthenticatedChrome={hasOfflinePetSession} />}
       {!hideChrome && <BannedReadOnlyBanner />}
       {!hideChrome && <InAppBrowserPrompt />}
-      <main className={`flex-1 ${hideChrome ? '' : 'pt-(--app-header-height)'}`}>
+      <main ref={setMain} className={`flex-1 ${hideChrome ? '' : 'pt-(--app-header-height)'}`}>
         <ResetRouteTitle />
         <RouteErrorBoundary>
           <Suspense fallback={<PageLoadingSpinner />}>
@@ -467,8 +469,10 @@ function AppContent() {
           </Suspense>
         </RouteErrorBoundary>
       </main>
-      {!isMessagesRoute && !hideChrome && <Footer />}
-      {!hideChrome && <BottomNav />}
+      {!isMessagesRoute && !hideChrome && (
+        <Footer className={hasOfflinePetSession ? 'hidden md:block' : undefined} />
+      )}
+      {!hideChrome && <BottomNav showAuthenticatedChrome={hasOfflinePetSession} />}
       <StorageUpgradeDialog
         open={isStorageUpgradeDialogOpen}
         onOpenChange={setIsStorageUpgradeDialogOpen}

@@ -2,7 +2,6 @@ import React from 'react'
 import { ArrowLeft, PawPrint, MessageCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
-import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
@@ -18,6 +17,7 @@ import { getActiveSection, mainSections } from '@/lib/main-sections'
 import { getParentPath } from '@/lib/parent-path'
 import { useGoBack } from '@/hooks/use-go-back'
 import { SectionLink } from '@/components/navigation/SectionLink'
+import { MobileScreenTitle } from '@/components/layout/MobileScreenTitle'
 
 interface NavIconLinkProps {
   to: string
@@ -54,11 +54,15 @@ function NavIconLink({ to, label, icon, badgeCount = 0, active }: NavIconLinkPro
   )
 }
 
-const MainNav: React.FC = () => {
+const MainNav = ({
+  main,
+  showAuthenticatedChrome,
+}: {
+  main?: HTMLElement | null
+  showAuthenticatedChrome: boolean
+}) => {
   const { t } = useTranslation('common')
-  const { isAuthenticated, isLoading, user } = useAuth()
-  const { hasOfflinePetSession } = useOfflinePetSession()
-  const showAuthenticatedChrome = isAuthenticated || hasOfflinePetSession
+  const { isLoading, user } = useAuth()
   const isVerified = Boolean(user?.email_verified_at)
   const { unreadMessageCount } = useNotifications()
   const location = useLocation()
@@ -95,9 +99,7 @@ const MainNav: React.FC = () => {
         {/* Left: main sections. Phones have them in BottomNav. */}
         {showAuthenticatedChrome ? (
           <>
-            <Link to="/" className="mr-auto min-w-0 truncate text-base font-semibold md:hidden">
-              {t('app.name')}
-            </Link>
+            {main && <MobileScreenTitle main={main} />}
             <nav aria-label={t('nav.main')} className="hidden items-center gap-1 md:flex">
               {mainSections.map((section) => {
                 const Icon = section.icon

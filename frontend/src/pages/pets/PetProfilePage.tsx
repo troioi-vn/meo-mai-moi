@@ -117,9 +117,9 @@ function getPetAccessFlags(pet: Pet | null | undefined) {
 function PetBreadcrumb({ petName }: { petName: string }) {
   const { t } = useTranslation(['common'])
   return (
-    <div className="px-4 py-3">
+    <div className="px-4 pt-3 md:py-3">
       <div className="max-w-5xl mx-auto">
-        <Breadcrumb>
+        <Breadcrumb className="hidden md:block">
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>

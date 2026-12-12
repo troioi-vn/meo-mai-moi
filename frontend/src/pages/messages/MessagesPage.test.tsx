@@ -42,7 +42,7 @@ describe('MessagesPage', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Messages' })).toBeInTheDocument()
       expect(screen.getByRole('list')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /User Two/i })).toBeInTheDocument()
     })

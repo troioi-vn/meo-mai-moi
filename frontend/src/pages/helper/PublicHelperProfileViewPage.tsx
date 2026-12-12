@@ -75,9 +75,9 @@ export default function PublicHelperProfileViewPage() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)]">
-      <div className="px-4 py-3">
+      <div className="px-4 pt-3 md:py-3">
         <div className="mx-auto flex max-w-lg items-center justify-between">
-          <Breadcrumb>
+          <Breadcrumb className="hidden md:block">
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>

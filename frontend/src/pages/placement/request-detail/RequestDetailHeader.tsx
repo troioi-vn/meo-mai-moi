@@ -88,7 +88,7 @@ export function RequestDetailHeader({
 
   if (variant === 'discovery') {
     return (
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-3 md:justify-between">
         {breadcrumbs}
         {shareButton}
         {request.available_actions.can_print_poster && request.status === 'open' && posterButton}
@@ -96,11 +96,12 @@ export function RequestDetailHeader({
     )
   }
 
+  // Flatten the wrappers on phones so the action row sticks within the page.
   return (
-    <div className="sticky top-(--app-header-height) z-10 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pb-4 mb-6 -mx-4 px-4 border-b">
-      <div className="mb-3">{breadcrumbs}</div>
+    <div className="contents md:sticky md:top-(--app-header-height) md:z-10 md:-mx-4 md:mb-6 md:block md:border-b md:bg-background/95 md:px-4 md:pb-4 md:backdrop-blur md:supports-backdrop-filter:bg-background/60">
+      <div className="hidden md:mb-3 md:block">{breadcrumbs}</div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="contents md:flex md:items-center md:justify-between md:gap-4">
         <div className="flex items-center gap-4">
           {request.pet.photo_url && (
             <img
@@ -111,9 +112,11 @@ export function RequestDetailHeader({
           )}
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2">
-              {t(`placement:requestTypes.${request.request_type}`, {
-                defaultValue: request.request_type,
-              })}
+              <span data-screen-title-text>
+                {t(`placement:requestTypes.${request.request_type}`, {
+                  defaultValue: request.request_type,
+                })}
+              </span>
               <Badge variant={getStatusBadgeVariant(request.status)}>
                 {t(`placement:status.${request.status}`, {
                   defaultValue: formatStatus(request.status),
@@ -128,7 +131,7 @@ export function RequestDetailHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="sticky top-(--app-header-height) z-10 -mx-4 mb-6 flex flex-wrap items-center justify-end gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur supports-backdrop-filter:bg-background/60 md:static md:mx-0 md:mb-0 md:flex-nowrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none md:supports-backdrop-filter:bg-transparent">
           {shareButton}
           {/* A closed listing is unreadable to whoever scans the sheet, so there
               is nothing worth printing. */}

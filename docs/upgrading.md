@@ -325,6 +325,17 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### Vite+ 1.10, Laravel 13.46 and PHPUnit 13.5 (December 2026)
+
+In-range refresh on both sides (Laravel `13.46`, Filament `5.12.5`, Reverb `1.15`; Lucide `1.91`, TanStack Query `5.108.7`, React Hook Form `7.93`, Orval `8.53`, jsdom `31.2`, the Radix packages), plus Vite+ `1.9.0` -> `1.10.0` with its core `8.4.2000` (Vitest stays on `5.1.2`), Playwright `1.66.0` with the `.woodpecker/test.yml` image tag, and `unpdf` `2` -> `3`, whose only breaking change is in `unpdf/pdfjs` exports we do not import. It clears every `composer audit` advisory, including those against Laravel `<13.46` and `spomky-labs/pki-framework` `<1.6.4`. The generated OpenAPI spec is byte-identical.
+
+Local lessons:
+
+- ParaTest `7.31` supports and requires PHPUnit `13.5.1`+, so the `~13.4.8` hold from the previous entry is gone and `composer.json` is back on `^13.5`.
+- Orval 8.53 tags generated query keys with their response type, so `setQueryData` and `getQueryData` are now type-checked. Fixtures typed as the app's `@/types/pet` `Pet` need `as GeneratedPet`, and a hand-written `api.put(...)` whose result goes into the cache needs its type argument.
+- The type-aware lint in Vite+ 1.10 flags Zod's deprecated `message` option. Use `error`.
+- `bun update` can leave a transitive package on a vulnerable version that its range would let it leave. For `cross-spawn` and `terser`, deleting their lines from `frontend/bun.lock` and running `bun install` re-resolved them. The moderate advisories left in `bun audit` (`glob`, `minimatch`, `i18next`) sit under build and lint tools that cap the fixed major.
+
 ### Vite+ 1.9 and Symfony 8.2 (December 2026)
 
 In-range refresh on both sides (Laravel `13.45`, Filament `5.12.4`, Symfony `8.1` -> `8.2`, PHPStan `2.4`, swagger-php `7.13`; Lucide `1.87`, axios `1.22`, Orval `8.51`, the Radix packages), plus Vite+ `1.8.0` -> `1.9.0` with its core `8.4.0`, and Playwright `1.65.2` with the `.woodpecker/test.yml` image tag moved to match. Vite+ 1.9 bundles Vitest `5.1.2`, which unblocks the Vitest bump deferred in November. `glob` `14` -> `15` is ESM-only; `scripts/clean-translation-placeholders.cjs` still loads it through Node 26's `require(esm)`.

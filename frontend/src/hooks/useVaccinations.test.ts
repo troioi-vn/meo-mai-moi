@@ -678,7 +678,7 @@ describe('useVaccinations', () => {
       testQueryClient.setQueryData(
         getGetPetsPetVaccinationsQueryKey(petId, { page: 1, status: 'active' }),
         {
-          data: [existingItems[0]],
+          data: existingItems.slice(0, 1),
           meta: { total: 1, per_page: 15, current_page: 1 },
           links: {},
         }

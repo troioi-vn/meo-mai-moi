@@ -136,8 +136,8 @@ function AccountTabContent() {
   const nameSchema = z.object({
     name: z
       .string()
-      .min(1, { message: t('profile.nameRequired') })
-      .max(255, { message: t('profile.nameMaxLength') }),
+      .min(1, { error: t('profile.nameRequired') })
+      .max(255, { error: t('profile.nameMaxLength') }),
   })
 
   type NameFormValues = z.infer<typeof nameSchema>
@@ -145,10 +145,10 @@ function AccountTabContent() {
   const emailSchema = z.object({
     email: z
       .string()
-      .min(1, { message: t('profile.emailRequired') })
-      .max(255, { message: t('profile.emailMaxLength') })
+      .min(1, { error: t('profile.emailRequired') })
+      .max(255, { error: t('profile.emailMaxLength') })
       .refine((value) => z.email().safeParse(value).success, {
-        message: t('profile.emailInvalid'),
+        error: t('profile.emailInvalid'),
       }),
   })
 

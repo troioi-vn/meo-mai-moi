@@ -31,7 +31,7 @@ vi.mock('embla-carousel-react', () => {
 it('exposes only the selected gallery button and moves focus when the photo changes', async () => {
   const user = userEvent.setup()
   const onOpenGallery = vi.fn()
-  render(
+  const { container } = render(
     <PetProfilePhoto
       pet={{
         ...mockPet,
@@ -49,10 +49,21 @@ it('exposes only the selected gallery button and moves focus when the photo chan
   await user.click(first)
   expect(onOpenGallery).toHaveBeenLastCalledWith(0, first)
 
+  const hiddenOnFocus: boolean[] = []
+  container.addEventListener(
+    'focusin',
+    ({ target }) => {
+      if (target instanceof HTMLElement) {
+        hiddenOnFocus.push(Boolean(target.closest('[aria-hidden="true"]')))
+      }
+    },
+    { once: true }
+  )
   await user.keyboard('{ArrowRight}')
 
   const second = screen.getByRole('button', { name })
   expect(second).toHaveFocus()
+  expect(hiddenOnFocus).toEqual([false])
   await user.click(second)
   expect(onOpenGallery).toHaveBeenLastCalledWith(1, second)
 })

@@ -102,5 +102,7 @@ test.describe('Pet Photos', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).not.toBeVisible({ timeout: 10000 })
     await expect(photoCounter).toHaveCount(0)
+    await openGallery.click()
+    await expect(page.getByRole('dialog', { name: 'Photo 1 of 1', exact: true })).toBeVisible()
   })
 })

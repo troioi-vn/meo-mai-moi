@@ -26,6 +26,7 @@ test.describe('Finances', () => {
     const dialog = page.getByRole('dialog').last()
     const description = `E2E care expense ${String(Date.now())}`
     await dialog.locator('input[inputmode="decimal"]').fill('125000')
+    await dialog.getByRole('button', { name: /More details/ }).click()
     await dialog.locator('textarea').fill(description)
 
     const createResponse = page.waitForResponse(

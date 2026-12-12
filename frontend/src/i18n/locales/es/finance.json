@@ -48,6 +48,7 @@
     "category": "Categoría",
     "pets": "Mascotas",
     "description": "Descripción",
+    "moreDetails": "Más detalles",
     "edit": "Editar transacción",
     "allAccounts": "Todas las cuentas",
     "allCategories": "Todas las categorías",
@@ -138,6 +139,9 @@
   },
   "errors": {
     "save": "No se pudo guardar. Revisa los datos e inténtalo de nuevo.",
-    "savePrecision": "Ingresa un monto positivo con {{count}} decimales como máximo."
+    "savePrecision": "Ingresa un monto positivo con {{count}} decimales como máximo.",
+    "amountTooLarge": "Ingresa un monto menor.",
+    "receiptAfterSave": "Se guardó la transacción. No se pudo subir el recibo.",
+    "dateRequired": "Selecciona una fecha."
   }
 }

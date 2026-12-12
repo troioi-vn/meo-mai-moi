@@ -2,7 +2,6 @@ import { useMemo, useState, lazy, Suspense } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SkeletonRegion, SkeletonRows } from '@/components/ui/skeleton-layout'
-import { useRevealForm } from '@/hooks/use-reveal-form'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format-date'
 import { useTranslation } from 'react-i18next'
@@ -54,7 +53,6 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
   const { range, setRange } = useWeightHistoryRange()
   const [isEditing, setIsEditing] = useState(false)
   const [adding, setAdding] = useState(false)
-  const formRef = useRevealForm(adding)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -201,163 +199,157 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
         </div>
       </CardHeader>
       <CardContent>
-        {adding ? (
-          <div ref={formRef} className="scroll-mt-24 mb-4 rounded-md border p-3">
-            <WeightForm
-              onSubmit={(vals) => handleCreate(vals)}
-              onCancel={() => {
-                setAdding(false)
-                setServerError(null)
-              }}
-              submitting={submitting}
-              serverError={serverError}
-            />
-          </div>
-        ) : (
+        {/* Chart mode */}
+        {!isEditing && (
           <>
-            {/* Chart mode */}
-            {!isEditing && (
-              <>
-                <div className="mb-4">
-                  <RangeToggle
-                    options={RANGE_OPTIONS}
-                    value={range}
-                    onChange={setRange}
-                    label={t('weight.rangeLabel')}
-                  />
-                </div>
-                <LazyChunkBoundary
-                  fallback={
-                    <p className="py-8 text-center text-sm text-muted-foreground">
-                      {t('common:status.chartUnavailable')}
-                    </p>
-                  }
-                >
-                  <Suspense
-                    fallback={
-                      <SkeletonRegion>
-                        <Skeleton className="h-50 w-full" />
-                      </SkeletonRegion>
-                    }
-                  >
-                    <WeightChart
-                      weights={chartItems}
-                      canEdit={canEdit}
-                      onUpdate={canEdit ? update : undefined}
-                      onDelete={canEdit ? remove : undefined}
-                    />
-                  </Suspense>
-                </LazyChunkBoundary>
-              </>
-            )}
+            <div className="mb-4">
+              <RangeToggle
+                options={RANGE_OPTIONS}
+                value={range}
+                onChange={setRange}
+                label={t('weight.rangeLabel')}
+              />
+            </div>
+            <LazyChunkBoundary
+              fallback={
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {t('common:status.chartUnavailable')}
+                </p>
+              }
+            >
+              <Suspense
+                fallback={
+                  <SkeletonRegion>
+                    <Skeleton className="h-50 w-full" />
+                  </SkeletonRegion>
+                }
+              >
+                <WeightChart
+                  weights={chartItems}
+                  canEdit={canEdit}
+                  onUpdate={canEdit ? update : undefined}
+                  onDelete={canEdit ? remove : undefined}
+                />
+              </Suspense>
+            </LazyChunkBoundary>
+          </>
+        )}
 
-            {isEditing && typedItems.length > 0 && canEdit && (
-              <div className="max-h-80 overflow-y-auto pr-4">
-                <ul className="space-y-2">
-                  {typedItems.map((w) => (
-                    <li key={w.id} className="rounded-lg border p-3 bg-muted/50">
-                      {editingId === w.id ? (
-                        <WeightForm
-                          initial={{
-                            weight_kg: w.weight_kg,
-                            record_date: w.record_date,
+        {isEditing && typedItems.length > 0 && canEdit && (
+          <div className="max-h-80 overflow-y-auto pr-4">
+            <ul className="space-y-2">
+              {typedItems.map((w) => (
+                <li key={w.id} className="rounded-lg border p-3 bg-muted/50">
+                  {editingId === w.id ? (
+                    <WeightForm
+                      initial={{
+                        weight_kg: w.weight_kg,
+                        record_date: w.record_date,
+                      }}
+                      onSubmit={(vals) => handleUpdate(w.id, vals)}
+                      onCancel={() => {
+                        setEditingId(null)
+                        setServerError(null)
+                      }}
+                      submitting={submitting}
+                      serverError={serverError}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <span className="font-medium">{w.weight_kg} kg</span>
+                          <span className="text-sm text-muted-foreground">
+                            {formatDate(w.record_date, i18n.language)}
+                          </span>
+                        </div>
+                        <WeightRowMarker petId={petId} weightId={w.id} />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t('profile.editWeightEntry')}
+                          className="h-11 w-11 text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setEditingId(w.id)
                           }}
-                          onSubmit={(vals) => handleUpdate(w.id, vals)}
-                          onCancel={() => {
-                            setEditingId(null)
-                            setServerError(null)
-                          }}
-                          submitting={submitting}
-                          serverError={serverError}
-                        />
-                      ) : (
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                              <span className="font-medium">{w.weight_kg} kg</span>
-                              <span className="text-sm text-muted-foreground">
-                                {formatDate(w.record_date, i18n.language)}
-                              </span>
-                            </div>
-                            <WeightRowMarker petId={petId} weightId={w.id} />
-                          </div>
-                          <div className="flex items-center gap-1">
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
                             <Button
                               variant="ghost"
                               size="icon"
-                              aria-label={t('profile.editWeightEntry')}
-                              className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                              onClick={() => {
-                                setEditingId(w.id)
-                              }}
+                              aria-label={t('profile.deleteWeightEntry')}
+                              className="h-11 w-11 text-muted-foreground hover:text-destructive"
+                              disabled={deletingId === w.id}
                             >
-                              <Pencil className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={t('profile.deleteWeightEntry')}
-                                  className="h-11 w-11 text-muted-foreground hover:text-destructive"
-                                  disabled={deletingId === w.id}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>{t('weight.deleteTitle')}</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    {t('weight.deleteConfirm', {
-                                      weight: w.weight_kg,
-                                      date: formatDate(w.record_date, i18n.language),
-                                    })}
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>
-                                    {t('common:actions.cancel')}
-                                  </AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() => void handleDelete(w.id)}
-                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                  >
-                                    {t('common:actions.delete')}
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>{t('weight.deleteTitle')}</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                {t('weight.deleteConfirm', {
+                                  weight: w.weight_kg,
+                                  date: formatDate(w.record_date, i18n.language),
+                                })}
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => void handleDelete(w.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                {t('common:actions.delete')}
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-            {/* Edit mode: empty state */}
-            {isEditing && typedItems.length === 0 && (
-              <p className="text-sm text-muted-foreground py-2">{t('weight.noHistory')}</p>
-            )}
+        {/* Edit mode: empty state */}
+        {isEditing && typedItems.length === 0 && (
+          <p className="text-sm text-muted-foreground py-2">{t('weight.noHistory')}</p>
+        )}
 
-            {/* Add button */}
-            {canEdit && (
-              <Button
-                variant="outline"
-                className="w-full mt-4"
-                onClick={() => {
-                  setAdding(true)
-                }}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t('weight.addWeight')}
-              </Button>
-            )}
-          </>
+        {/* Add button */}
+        {canEdit && (
+          <Button
+            variant="outline"
+            className="w-full mt-4"
+            onClick={() => {
+              setAdding(true)
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t('weight.addWeight')}
+          </Button>
         )}
       </CardContent>
+      {canEdit && adding && (
+        <WeightForm
+          dialogTitle={t('weight.addWeight')}
+          onSubmit={handleCreate}
+          onCancel={() => {
+            setAdding(false)
+            setServerError(null)
+          }}
+          submitting={submitting}
+          serverError={serverError}
+        />
+      )}
     </Card>
   )
 }

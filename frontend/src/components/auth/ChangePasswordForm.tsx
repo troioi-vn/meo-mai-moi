@@ -37,12 +37,12 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({ onSuccess }) =>
 
   const passwordChangeSchema = z
     .object({
-      current_password: z.string().min(1, { message: t('validation:required') }),
-      new_password: z.string().min(10, { message: t('validation:password.min', { min: 10 }) }),
-      new_password_confirmation: z.string().min(1, { message: t('validation:required') }),
+      current_password: z.string().min(1, { error: t('validation:required') }),
+      new_password: z.string().min(10, { error: t('validation:password.min', { min: 10 }) }),
+      new_password_confirmation: z.string().min(1, { error: t('validation:required') }),
     })
     .refine((data) => data.new_password === data.new_password_confirmation, {
-      message: t('validation:password.match'),
+      error: t('validation:password.match'),
       path: ['new_password_confirmation'],
     })
 

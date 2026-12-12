@@ -595,7 +595,14 @@ describe('PetProfilePage section tabs', () => {
       getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
       {
         data: hasHistory
-          ? [{ id: 1, vaccine_name: 'Rabies', due_at: dueDate.toISOString().slice(0, 10) }]
+          ? [
+              {
+                id: 1,
+                vaccine_name: 'Rabies',
+                due_at: dueDate.toISOString().slice(0, 10),
+                is_overdue: false,
+              },
+            ]
           : [],
       }
     )

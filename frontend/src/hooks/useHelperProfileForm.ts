@@ -7,6 +7,7 @@ import {
   getGetHelperProfilesIdQueryKey,
   getGetHelperProfilesQueryKey,
 } from '@/api/generated/helper-profiles/helper-profiles'
+import type { HelperProfile } from '@/api/generated/model'
 import { toast } from '@/lib/i18n-toast'
 import type React from 'react'
 import type {
@@ -278,7 +279,7 @@ const useHelperProfileForm = (
   }
 
   const updateHelperProfileWithFormData = (id: number, data: FormData) => {
-    return api.put(`/helper-profiles/${String(id)}`, data)
+    return api.put<HelperProfile>(`/helper-profiles/${String(id)}`, data)
   }
 
   const createMutation = useMutation({

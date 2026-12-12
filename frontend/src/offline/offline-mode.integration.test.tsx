@@ -43,6 +43,7 @@ import { replayPendingOfflineOperations } from '@/offline/sync'
 import { mockCatType } from '@/testing/mocks/data/pets'
 import { server } from '@/testing/mocks/server'
 import type { User } from '@/types/user'
+import type { Pet as GeneratedPet } from '@/api/generated/model'
 import type { Pet } from '@/types/pet'
 
 vi.mock('@/pwa', async (importOriginal) => {
@@ -141,7 +142,7 @@ describe('Offline Mode Integration', () => {
     })
 
     client.setQueryData(getGetMyPetsSectionsQueryKey(), {
-      owned: [cachedPet],
+      owned: [cachedPet as GeneratedPet],
       fostering_active: [],
       shared: [],
       fostering_past: [],
@@ -286,7 +287,7 @@ describe('Offline Mode Integration', () => {
     writeCachedAuthUser(cachedUser)
 
     sharedQueryClient.setQueryData(getGetMyPetsSectionsQueryKey(), {
-      owned: [cachedPet],
+      owned: [cachedPet as GeneratedPet],
       fostering_active: [],
       shared: [],
       fostering_past: [],
@@ -371,7 +372,7 @@ describe('Offline Mode Integration', () => {
     setCachedAuthIdentity(cachedUser.id)
     writeCachedAuthUser(cachedUser)
     sharedQueryClient.setQueryData(getGetMyPetsSectionsQueryKey(), {
-      owned: [cachedPet],
+      owned: [cachedPet as GeneratedPet],
       fostering_active: [],
       shared: [],
       fostering_past: [],

@@ -118,7 +118,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-3 p-4 border-b bg-background">
-        <Button variant="ghost" size="icon" onClick={onBack} className="md:hidden shrink-0">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onBack}
+          aria-label={t('common:actions.goBack')}
+          className="md:hidden shrink-0"
+        >
           <ChevronLeft className="h-5 w-5" />
         </Button>
 

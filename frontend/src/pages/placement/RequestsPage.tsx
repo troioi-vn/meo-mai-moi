@@ -45,7 +45,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { FilterChip, ToggleButton } from '@/components/ui/filter-controls'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
-import { consumeListScrollPosition } from '@/lib/scroll-restoration'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 
 type PlacementRequestType = 'all' | 'foster_paid' | 'foster_free' | 'permanent' | 'pet_sitting'
@@ -151,15 +150,6 @@ const RequestsPage = () => {
       { replace: true }
     )
   }, [searchParams, setSearchParams])
-
-  useEffect(() => {
-    if (loadingResults) return
-    const savedY = consumeListScrollPosition('/requests')
-    if (savedY === null) return
-    requestAnimationFrame(() => {
-      window.scrollTo(0, savedY)
-    })
-  }, [loadingResults])
 
   const cityNotFound = isCityPage && cityPage.data === null
   const pageTitle = isCityPage
@@ -299,11 +289,14 @@ const RequestsPage = () => {
   }
 
   const setSortDirection = (dir: SortDirection) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('sort', dir)
-      return next
-    })
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('sort', dir)
+        return next
+      },
+      { replace: true }
+    )
   }
 
   const toggleRequestType = (type: Exclude<PlacementRequestType, 'all'>) => {

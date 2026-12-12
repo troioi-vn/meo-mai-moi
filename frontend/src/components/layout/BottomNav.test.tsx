@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useLocation } from 'react-router-dom'
 import { act, renderWithRouter, screen } from '@/testing'
 import { mockUser } from '@/testing/mocks/data/user'
-import { consumeListScrollPosition, saveListScrollPosition } from '@/lib/scroll-restoration'
 import { BottomNav } from './BottomNav'
 
 function LocationPath() {
@@ -55,13 +54,12 @@ describe('BottomNav', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
-  it('opens another section at the top of the page', async () => {
+  it('opens another section', async () => {
     const { user } = renderNav('/')
 
     await user.click(screen.getByRole('link', { name: 'Habits' }))
 
     expect(screen.getByTestId('location-path')).toHaveTextContent('/habits')
-    expect(scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
   it('returns to the main screen first, then scrolls it to the top', async () => {
@@ -74,15 +72,6 @@ describe('BottomNav', () => {
 
     await user.click(habits)
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
-  })
-
-  it('forgets the saved list position, which is only for going back', async () => {
-    saveListScrollPosition('/requests')
-    const { user } = renderNav('/requests/9')
-
-    await user.click(screen.getByRole('link', { name: 'Requests' }))
-
-    expect(consumeListScrollPosition('/requests')).toBeNull()
   })
 
   it('hides while the on-screen keyboard is open', async () => {

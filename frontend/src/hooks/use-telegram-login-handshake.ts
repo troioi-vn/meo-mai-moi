@@ -59,7 +59,7 @@ export function useTelegramLoginHandshake({
 
     stop()
     setState((current) => ({ ...current, status: 'approved' }))
-    void navigate(redirectPath)
+    void navigate(redirectPath, { replace: true })
   }, [navigate, redirectPath, stop, user])
 
   useEffect(() => {

@@ -43,7 +43,7 @@ export default function RegisterPage() {
     } else {
       // User is already verified, can proceed
       toast.success('auth:register.successToast')
-      void navigate(getRedirectPath())
+      void navigate(getRedirectPath(), { replace: true })
     }
   }
 
@@ -51,7 +51,7 @@ export default function RegisterPage() {
     // Reload user data and redirect to dashboard
     await loadUser()
     toast.success('auth:verifyEmail.success')
-    void navigate(getRedirectPath())
+    void navigate(getRedirectPath(), { replace: true })
   }
 
   const clearRegistrationState = () => {

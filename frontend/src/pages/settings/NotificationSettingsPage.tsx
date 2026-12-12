@@ -20,7 +20,7 @@ export default function NotificationSettingsPage() {
         title={t('notifications.pageTitle')}
         description={t('notifications.pageDescription')}
         actions={
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="sm" className="hidden md:inline-flex" asChild>
             <Link to="/settings/account" className="flex items-center gap-2">
               <ArrowLeft className="h-4 w-4" />
               {t('notifications.backToSettings')}

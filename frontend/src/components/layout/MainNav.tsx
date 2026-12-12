@@ -1,5 +1,5 @@
 import React from 'react'
-import { PawPrint, MessageCircle } from 'lucide-react'
+import { ArrowLeft, PawPrint, MessageCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
@@ -15,6 +15,8 @@ import { OfflineBadge } from '@/components/layout/OfflineBadge'
 import { useNotifications } from '@/contexts/NotificationProvider'
 import { cn } from '@/lib/utils'
 import { getActiveSection, mainSections } from '@/lib/main-sections'
+import { getParentPath } from '@/lib/parent-path'
+import { useGoBack } from '@/hooks/use-go-back'
 import { SectionLink } from '@/components/navigation/SectionLink'
 
 interface NavIconLinkProps {
@@ -62,6 +64,12 @@ const MainNav: React.FC = () => {
   const location = useLocation()
 
   const activeSection = getActiveSection(location.pathname)
+  const goBack = useGoBack()
+  // An open chat has its own back button.
+  const isInChat = location.pathname.startsWith('/messages/')
+  const parentPath = isInChat
+    ? undefined
+    : getParentPath(location.pathname, showAuthenticatedChrome)
   const isOnMessages = location.pathname.startsWith('/messages')
   const isAuthEntryPage = location.pathname === '/login' || location.pathname === '/register'
 
@@ -71,10 +79,23 @@ const MainNav: React.FC = () => {
       className="fixed inset-x-0 top-0 z-50 w-full transform-gpu border-b bg-background/95 backdrop-blur will-change-transform supports-backdrop-filter:bg-background/60"
     >
       <div className="container mx-auto flex h-(--app-header-height) items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4">
+        {parentPath && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 min-h-11 min-w-11 md:hidden"
+            aria-label={t('actions.goBack')}
+            onClick={() => {
+              goBack(parentPath)
+            }}
+          >
+            <ArrowLeft className="size-6" />
+          </Button>
+        )}
         {/* Left: main sections. Phones have them in BottomNav. */}
         {showAuthenticatedChrome ? (
           <>
-            <Link to="/" className="min-w-0 truncate text-base font-semibold md:hidden">
+            <Link to="/" className="mr-auto min-w-0 truncate text-base font-semibold md:hidden">
               {t('app.name')}
             </Link>
             <nav aria-label={t('nav.main')} className="hidden items-center gap-1 md:flex">
@@ -100,7 +121,10 @@ const MainNav: React.FC = () => {
             </nav>
           </>
         ) : (
-          <nav aria-label={t('nav.main')}>
+          <nav
+            aria-label={t('nav.main')}
+            className={cn('mr-auto', parentPath && 'hidden md:block')}
+          >
             <NavIconLink
               to="/requests"
               label={t('nav.requests')}

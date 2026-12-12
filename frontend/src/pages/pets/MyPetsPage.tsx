@@ -40,7 +40,6 @@ import {
   type SortBy,
   type RelationshipFilter,
 } from '@/hooks/use-pet-filter'
-import { consumeListScrollPosition } from '@/lib/scroll-restoration'
 import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
 import { useGroupContext } from '@/hooks/use-group-context'
 import { GroupContextSelector } from '@/components/groups/GroupContextSelector'
@@ -121,15 +120,6 @@ export default function MyPetsPage() {
     setSelectionMode(false)
     setSelectedPetIds(new Set())
   }
-
-  useEffect(() => {
-    if (loading || (!isAuthenticated && !canBrowsePetsOffline)) return
-    const savedY = consumeListScrollPosition('/')
-    if (savedY === null) return
-    requestAnimationFrame(() => {
-      window.scrollTo(0, savedY)
-    })
-  }, [canBrowsePetsOffline, loading, isAuthenticated])
 
   const enterSelection = (initialPetId?: number) => {
     if (!isOnline) return

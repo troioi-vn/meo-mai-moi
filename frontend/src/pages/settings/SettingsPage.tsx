@@ -747,7 +747,7 @@ export default function SettingsPage() {
 
   const handleTabChange = (nextValue: string) => {
     if (isTabValue(nextValue) && nextValue !== activeTab) {
-      void navigate(`/settings/${nextValue}`)
+      void navigate(`/settings/${nextValue}`, { replace: true })
     }
   }
 

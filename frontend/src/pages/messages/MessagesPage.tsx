@@ -5,6 +5,7 @@ import { ChatList } from '@/components/messaging/ChatList'
 import { ChatWindow } from '@/components/messaging/ChatWindow'
 import { useChatList, useChat } from '@/hooks/useMessaging'
 import { cn } from '@/lib/utils'
+import { useGoBack } from '@/hooks/use-go-back'
 import { MessageCircle } from 'lucide-react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 
@@ -12,6 +13,7 @@ const MessagesPage: React.FC = () => {
   const { t } = useTranslation('common')
   const { chatId } = useParams<{ chatId?: string }>()
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const { chats, loading: chatsLoading, refresh: refreshChats } = useChatList()
   const selectedChatId = chatId ? parseInt(chatId, 10) : null
 
@@ -37,7 +39,7 @@ const MessagesPage: React.FC = () => {
   }
 
   const handleBack = () => {
-    void navigate('/messages')
+    goBack('/messages')
     void refreshChats()
   }
 

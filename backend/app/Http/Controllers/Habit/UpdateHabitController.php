@@ -137,7 +137,10 @@ class UpdateHabitController extends Controller
             $habit->save();
 
             if (array_key_exists('pet_ids', $data)) {
-                $habit->pets()->sync(array_values(array_map('intval', $data['pet_ids'])));
+                $changes = $habit->pets()->sync(array_values(array_map('intval', $data['pet_ids'])));
+                if ($changes['attached'] !== [] || $changes['detached'] !== []) {
+                    $habit->touch();
+                }
             }
         });
 

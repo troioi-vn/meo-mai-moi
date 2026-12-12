@@ -165,6 +165,36 @@ class HabitFeatureTest extends TestCase
         ]);
     }
 
+    public function test_changing_linked_pets_rejects_an_older_habit_version(): void
+    {
+        $owner = User::factory()->create();
+        $petA = $this->createPetWithOwner($owner, ['name' => 'Masha']);
+        $petB = $this->createPetWithOwner($owner, ['name' => 'Dasha']);
+        $this->actingAs($owner);
+
+        $created = $this->postJson('/api/habits', [
+            'name' => 'Play with cats',
+            'value_type' => 'yes_no',
+            'pet_ids' => [$petA->id],
+        ])->assertCreated();
+        $id = $created->json('data.id');
+        $oldVersion = $created->json('data.updated_at');
+
+        $this->travel(1)->seconds();
+        $this->putJson("/api/habits/{$id}", [
+            'pet_ids' => [$petB->id],
+            'base_version' => $oldVersion,
+        ])->assertOk();
+
+        $this->putJson("/api/habits/{$id}", [
+            'name' => 'Stale edit',
+            'pet_ids' => [$petA->id],
+            'base_version' => $oldVersion,
+        ])->assertConflict();
+        $this->assertDatabaseHas('habit_pet', ['habit_id' => $id, 'pet_id' => $petB->id]);
+        $this->assertDatabaseMissing('habit_pet', ['habit_id' => $id, 'pet_id' => $petA->id]);
+    }
+
     public function test_creator_can_update_habit_to_compact_gmt_timezone(): void
     {
         $owner = User::factory()->create();

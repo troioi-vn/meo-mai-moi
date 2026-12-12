@@ -82,9 +82,30 @@ test.describe('Habits', () => {
     await reloadedDayDialog.press('Escape')
     await expect(reloadedDayDialog).toBeHidden({ timeout: 10000 })
 
-    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const habitUrl = page.url()
+    const editButton = page.getByRole('button', { name: 'Edit', exact: true })
+    await editButton.click()
     const editDialog = habitDialog(page)
-    await editDialog.getByLabel('Habit name').fill(updatedHabitName)
+    const nameInput = editDialog.getByLabel('Habit name')
+    await nameInput.fill(updatedHabitName)
+
+    const discard = page.getByRole('alertdialog', { name: 'Discard changes?' })
+    await page.evaluate(() => {
+      window.history.back()
+    })
+    await discard.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page).toHaveURL(`${habitUrl}/edit`)
+    await expect(nameInput).toHaveValue(updatedHabitName)
+
+    await page.evaluate(() => {
+      window.history.back()
+    })
+    await discard.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await expect(page).toHaveURL(habitUrl)
+    await expect(page.getByRole('heading', { name: habitName, level: 1 })).toBeVisible()
+
+    await editButton.click()
+    await nameInput.fill(updatedHabitName)
 
     const updateHabitResponse = page.waitForResponse(
       (response) =>

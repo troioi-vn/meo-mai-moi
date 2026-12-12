@@ -53,6 +53,7 @@
     "save": "Lưu thay đổi",
     "saving": "Đang lưu...",
     "errors": {
+      "conflict": "Thói quen đã thay đổi trong khi bạn chỉnh sửa. Hãy mở lại để tải cài đặt mới nhất.",
       "nameRequired": "Cần nhập tên thói quen.",
       "invalidRange": "Giá trị tối đa phải lớn hơn giá trị tối thiểu.",
       "reminderTimeRequired": "Hãy chọn giờ nhắc nhở.",
@@ -93,6 +94,8 @@
     "unset": "Chưa đặt",
     "yes": "Có",
     "save": "Lưu ngày",
+    "reconnectConflict": "Điểm đã lưu hoặc danh sách thú cưng đã thay đổi. Hãy tải lại trước khi lưu.",
+    "reloadScores": "Tải lại và bỏ thay đổi",
     "unsavedChangesTitle": "Lưu điểm trước khi đóng?",
     "unsavedChangesDescription": "Điểm của các thú cưng trong ngày này chưa được lưu. Bạn có muốn lưu trước khi đóng hộp thoại không?",
     "saveBeforeClosing": "Lưu và đóng",

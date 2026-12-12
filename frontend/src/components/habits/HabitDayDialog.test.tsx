@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
 import { AllTheProviders } from '@/testing/providers'
@@ -183,7 +183,7 @@ describe('HabitDayDialog', () => {
     const day = '2026-04-08'
     const previousDay = format(subDays(parseISO(day), 1), 'yyyy-MM-dd')
 
-    function mockDays(today: (number | null)[], yesterday: (number | null)[]) {
+    function mockDays(today: (number | null)[], yesterday: (number | null)[], currentPets = pets) {
       habitsDayApi.getHabitDayEntries.mockImplementation((_habitId: number, date: string) => {
         if (date !== day && date !== previousDay) {
           return Promise.reject(new Error(`unexpected day ${date}`))
@@ -192,7 +192,7 @@ describe('HabitDayDialog', () => {
         return Promise.resolve({
           habit: baseHabit,
           date,
-          entries: pets.map((pet, index) => ({
+          entries: currentPets.map((pet, index) => ({
             ...pet,
             value_int: values[index] ?? null,
             has_entry: values[index] != null,
@@ -226,6 +226,122 @@ describe('HabitDayDialog', () => {
 
       await user.click(four)
       expect(four).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('keeps edited scores across an unchanged refresh', async () => {
+      mockDays([2, 3], [1, 1])
+      const user = userEvent.setup()
+      renderDialog(scaleHabit)
+
+      await user.click(await screen.findByRole('button', { name: 'Milo: 4' }))
+      expect(await screen.findAllByText('yesterday 1')).toHaveLength(2)
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      await waitFor(() => {
+        expect(screen.queryByText('yesterday 1')).not.toBeInTheDocument()
+      })
+      expect(screen.getByRole('button', { name: 'Milo: 4' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      expect(screen.getByRole('button', { name: 'Luna: 3' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+
+      mockDays([2, 3], [1, 1])
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+      await waitFor(() => {
+        expect(screen.getAllByText('yesterday 1')).toHaveLength(2)
+      })
+      expect(screen.getByRole('button', { name: 'Milo: 4' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Save day' }))
+      await waitFor(() => {
+        expect(habitsDayApi.putHabitDayEntries).toHaveBeenCalledWith(1, day, {
+          entries: [
+            { pet_id: 101, value_int: 4 },
+            { pet_id: 102, value_int: 3 },
+          ],
+        })
+      })
+    })
+
+    it.each([
+      { label: 'score changed on the server', removed: false },
+      { label: 'pet removed', removed: true },
+    ])('preserves edits until an explicit reload when a $label', async ({ removed }) => {
+      mockDays([2, 3], [])
+      const user = userEvent.setup()
+      renderDialog(scaleHabit)
+
+      await user.click(await screen.findByRole('button', { name: 'Milo: 4' }))
+      await user.click(screen.getByRole('button', { name: 'Luna: 4' }))
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      if (removed) mockDays([3], [], pets.slice(1))
+      else mockDays([5, 3], [])
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Reload before saving.')
+      expect(screen.getByRole('button', { name: 'Milo: 4' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      expect(screen.getByRole('button', { name: 'Save day' })).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: 'Reload and discard edits' }))
+
+      if (removed) expect(screen.queryByRole('button', { name: 'Milo: 4' })).not.toBeInTheDocument()
+      else
+        expect(screen.getByRole('button', { name: 'Milo: 5' })).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        )
+      expect(screen.getByRole('button', { name: 'Luna: 3' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      expect(screen.getByRole('button', { name: 'Save day' })).toBeEnabled()
+    })
+
+    it('requires a successful retry before saving after an online refresh fails', async () => {
+      mockDays([2, 3], [])
+      const user = userEvent.setup()
+      renderDialog(scaleHabit)
+
+      await user.click(await screen.findByRole('button', { name: 'Milo: 4' }))
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      habitsDayApi.getHabitDayEntries.mockRejectedValue(new Error('Temporary connection failure'))
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+      const retry = await screen.findByRole('button', { name: 'Try again' })
+      expect(screen.getByRole('button', { name: 'Save day' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Milo: 4' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+
+      mockDays([2, 3], [])
+      await user.click(retry)
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Save day' })).toBeEnabled()
+      })
+      expect(screen.getByRole('button', { name: 'Milo: 4' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
     })
 
     it("shows yesterday's values and copies them into empty rows only", async () => {

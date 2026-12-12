@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
 import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -34,9 +34,10 @@ const defaultMockHabit = {
   pet_count: 1,
   share_with_coowners: false,
   reminder_enabled: false,
-  reminder_time: null,
+  reminder_time: null as string | null,
   reminder_weekdays: [],
   archived_at: null,
+  updated_at: undefined as string | undefined,
   pets: [{ id: 101, name: 'Tets' }],
   capabilities: {
     can_edit: true,
@@ -44,7 +45,7 @@ const defaultMockHabit = {
     can_delete: true,
   },
 }
-const mockHabit = { ...defaultMockHabit }
+let mockHabit = { ...defaultMockHabit }
 
 vi.mock('@/api/habits-day', () => ({
   getHabitDayEntries: habitsDayApi.getHabitDayEntries,
@@ -112,34 +113,39 @@ function LocationDisplay() {
 }
 
 function renderHabitDetail(initialEntry = '/habits/1') {
+  const ui = () => (
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <AllTheProviders initialAuthState={{ isAuthenticated: true, isLoading: false }}>
+        <Routes>
+          <Route
+            path="/habits/:id"
+            element={
+              <>
+                <HabitDetailPage />
+                <LocationDisplay />
+              </>
+            }
+          />
+          <Route
+            path="/habits/:id/edit"
+            element={
+              <>
+                <HabitDetailPage />
+                <LocationDisplay />
+              </>
+            }
+          />
+        </Routes>
+      </AllTheProviders>
+    </MemoryRouter>
+  )
+  const view = render(ui())
   return {
+    ...view,
     user: userEvent.setup(),
-    ...render(
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <AllTheProviders initialAuthState={{ isAuthenticated: true, isLoading: false }}>
-          <Routes>
-            <Route
-              path="/habits/:id"
-              element={
-                <>
-                  <HabitDetailPage />
-                  <LocationDisplay />
-                </>
-              }
-            />
-            <Route
-              path="/habits/:id/edit"
-              element={
-                <>
-                  <HabitDetailPage />
-                  <LocationDisplay />
-                </>
-              }
-            />
-          </Routes>
-        </AllTheProviders>
-      </MemoryRouter>
-    ),
+    refresh: () => {
+      view.rerender(ui())
+    },
   }
 }
 
@@ -423,54 +429,125 @@ describe('HabitDetailPage', () => {
     expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
   })
 
-  describe('when a slow save finishes after the editor was left', () => {
-    async function startSlowSave() {
-      let resolveSave: (habit: typeof mockHabit) => void = () => undefined
-      habitMutations.updateHabit.mockReturnValue(
-        new Promise((resolve) => {
-          resolveSave = resolve
-        })
-      )
-      const user = await openEditorFromList()
-      await user.click(screen.getByRole('button', { name: 'Save changes' }))
-      expect(habitMutations.updateHabit).toHaveBeenCalledTimes(1)
-      const finishSave = () =>
-        act(async () => {
-          resolveSave(mockHabit)
-          await Promise.resolve()
-        })
-      return { user, finishSave }
-    }
-
-    const expectPath = (path: string) =>
-      waitFor(() => {
-        expect(screen.getByTestId('location-display').textContent).toBe(path)
+  it('keeps the editor open until an in-flight save finishes, then stays on the habit', async () => {
+    let finishSave: (habit: typeof mockHabit) => void = () => undefined
+    habitMutations.updateHabit.mockReturnValue(
+      new Promise((resolve) => {
+        finishSave = resolve
       })
+    )
+    const user = await openEditorFromList()
 
-    it('stays on the habit', async () => {
-      const { user, finishSave } = await startSlowSave()
-      const historySteps = vi.spyOn(window.history, 'go')
+    const historySteps = vi.spyOn(window.history, 'go')
 
-      await user.keyboard('{Escape}')
-      await expectPath('/habits/1')
-      await finishSave()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Edit habit' })).toBeVisible()
+    expect(historySteps).not.toHaveBeenCalled()
 
-      expect(historySteps).toHaveBeenCalledTimes(1)
+    finishSave(mockHabit)
+    await waitFor(() => {
       expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
     })
 
-    it('stays on the list the app was opened on', async () => {
-      const { finishSave } = await startSlowSave()
-
-      act(() => {
-        window.history.go(-2)
-      })
-      await expectPath('/habits')
-      await finishSave()
-
-      expect(screen.getByTestId('location-display').textContent).toBe('/habits')
-    })
+    expect(historySteps).toHaveBeenCalledTimes(1)
+    historySteps.mockRestore()
   })
+
+  it('preserves the open draft when a timezone change loads another heatmap', async () => {
+    const { refresh, user } = renderHabitDetail('/habits/1/edit')
+    const name = await screen.findByLabelText('Habit name')
+    await user.clear(name)
+    await user.type(name, 'Draft habit name')
+
+    mockHabit = { ...mockHabit, timezone: 'Asia/Ho_Chi_Minh' }
+    habitQueries.useGetHabitsHabitHeatmap.mockReturnValue({ data: undefined, isLoading: true })
+    refresh()
+
+    expect(screen.getByLabelText('Habit name')).toHaveValue('Draft habit name')
+  })
+
+  it.each([
+    { action: 'Archive', title: 'Discard changes?', mutate: habitMutations.archiveHabit },
+    { action: 'Delete', title: 'Delete habit?', mutate: habitMutations.deleteHabit },
+  ])('retains the draft when canceling $action', async ({ action, title, mutate }) => {
+    const { user } = renderHabitDetail('/habits/1/edit')
+    const editor = await screen.findByRole('dialog', { name: 'Edit habit' })
+    const name = within(editor).getByLabelText('Habit name')
+    await user.clear(name)
+    await user.type(name, 'Draft habit name')
+    await user.click(within(editor).getByRole('button', { name: action }))
+
+    const confirmation = await screen.findByRole('alertdialog', { name: title })
+    expect(confirmation).toHaveTextContent('Your unsaved changes will be lost.')
+    await user.click(within(confirmation).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('dialog', { name: 'Edit habit' })).toBeVisible()
+    expect(name).toHaveValue('Draft habit name')
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { label: 'pristine online', editedBeforeRefresh: false, online: true },
+    { label: 'dirty online', editedBeforeRefresh: true, online: true },
+    { label: 'dirty offline', editedBeforeRefresh: true, online: false },
+  ])(
+    'saves against the version used by a $label draft',
+    async ({ editedBeforeRefresh, online }) => {
+      const originalVersion = new Date().toISOString()
+      const refreshedVersion = new Date(Date.parse(originalVersion) + 1000).toISOString()
+      mockHabit = {
+        ...mockHabit,
+        updated_at: originalVersion,
+        reminder_enabled: true,
+        reminder_time: '20:00',
+      }
+      const { refresh, user } = renderHabitDetail('/habits/1/edit')
+      const name = await screen.findByLabelText('Habit name')
+      if (editedBeforeRefresh) {
+        await user.clear(name)
+        await user.type(name, 'Dinner meds')
+      }
+
+      mockHabit = { ...mockHabit, updated_at: refreshedVersion, reminder_time: '21:30' }
+      refresh()
+
+      if (!editedBeforeRefresh) {
+        await user.clear(name)
+        await user.type(name, 'Dinner meds')
+      }
+
+      const reminderTime = editedBeforeRefresh ? '20:00' : '21:30'
+      const baseVersion = editedBeforeRefresh ? originalVersion : refreshedVersion
+      expect(screen.getByDisplayValue(reminderTime)).toBeVisible()
+      act(() => {
+        onlineManager.setOnline(online)
+      })
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      if (online) {
+        await waitFor(() => {
+          expect(habitMutations.updateHabit).toHaveBeenCalledWith({
+            habit: 1,
+            data: expect.objectContaining({
+              name: 'Dinner meds',
+              reminder_time: reminderTime,
+              base_version: baseVersion,
+            }),
+          })
+        })
+      } else {
+        await waitFor(async () => {
+          expect(await listOperations()).toMatchObject([
+            {
+              baseVersion,
+              payload: { data: { name: 'Dinner meds', reminder_time: reminderTime } },
+            },
+          ])
+        })
+      }
+    }
+  )
 
   it('submits the selected square value mode from the edit dialog', async () => {
     const { user } = renderHabitDetail('/habits/1/edit')

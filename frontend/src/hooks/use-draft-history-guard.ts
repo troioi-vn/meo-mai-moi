@@ -58,10 +58,11 @@ export function useDraftHistoryGuard({
     },
     continueBack() {
       const step = pendingStep.current
-      if (step === 0) return
+      if (step === 0) return false
       pendingStep.current = 0
       approved.current = true
       window.history.go(step)
+      return true
     },
   }
 }

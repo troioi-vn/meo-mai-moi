@@ -41,7 +41,7 @@ class CategorySeeder extends Seeder
                 ['name' => ['en' => 'German Shepherd', 'vi' => 'Becgie Đức', 'ru' => 'Немецкая овчарка', 'uk' => 'Німецька вівчарка'], 'description' => ''],
                 ['name' => ['en' => 'Beagle', 'vi' => 'Beagle', 'ru' => 'Бигль', 'uk' => 'Бігль'], 'description' => ''],
                 ['name' => ['en' => 'Bulldog', 'vi' => 'Bulldog', 'ru' => 'Бульдог', 'uk' => 'Бульдог'], 'description' => ''],
-                ['name' => ['en' => 'Poodle', 'vi' => 'Пудель', 'ru' => 'Пудель', 'uk' => 'Пудель'], 'description' => ''],
+                ['name' => ['en' => 'Poodle', 'vi' => 'Poodle', 'ru' => 'Пудель', 'uk' => 'Пудель'], 'description' => ''],
                 ['name' => ['en' => 'Rottweiler', 'vi' => 'Rottweiler', 'ru' => 'Ротвейлер', 'uk' => 'Ротвейлер'], 'description' => ''],
                 ['name' => ['en' => 'Yorkshire Terrier', 'vi' => 'Yorkshire', 'ru' => 'Йоркширский терьер', 'uk' => 'Йоркширський тер’єр'], 'description' => ''],
                 ['name' => ['en' => 'Boxer', 'vi' => 'Boxer', 'ru' => 'Боксер', 'uk' => 'Боксер'], 'description' => ''],

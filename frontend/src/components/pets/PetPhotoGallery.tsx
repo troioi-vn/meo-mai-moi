@@ -46,6 +46,7 @@ interface PetPhotoCarouselModalProps {
   photos: PetPhoto[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  onCloseAutoFocus?: (event: Event) => void
   initialIndex?: number
   petId?: number
   pet?: Pet
@@ -57,6 +58,7 @@ export function PetPhotoCarouselModal({
   photos,
   open,
   onOpenChange,
+  onCloseAutoFocus,
   initialIndex = 0,
   petId,
   pet,
@@ -170,6 +172,7 @@ export function PetPhotoCarouselModal({
       <DialogContent
         className="!flex h-[calc(100dvh-1rem)] max-h-[100dvh] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden border-none bg-black p-0 [&_[data-slot=dialog-close]]:bg-black/60 [&_[data-slot=dialog-close]]:text-white [&_[data-slot=dialog-close]]:hover:bg-white/20 sm:h-[90vh] sm:max-h-[90vh]"
         data-testid="pet-photo-lightbox"
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader className="sr-only">
           <DialogTitle>

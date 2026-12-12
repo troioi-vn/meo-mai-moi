@@ -8,7 +8,10 @@ import type { VaccinationRecord } from '@/api/generated/model'
 import { AllTheProviders } from '@/testing/providers'
 import { testQueryClient } from '@/testing/query-client'
 import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
-import { getGetPetsPetVaccinationsQueryKey } from '@/api/generated/pets/pets'
+import {
+  getGetPetsPetVaccinationsQueryKey,
+  getGetPetsPetVaccinationsQueryOptions,
+} from '@/api/generated/pets/pets'
 
 const wrapper = AllTheProviders
 
@@ -93,6 +96,32 @@ describe('useVaccinations', () => {
 
       expect(result.current.error).toBe('Failed to load vaccinations')
       expect(result.current.items).toEqual([])
+    })
+
+    it('loads subsequent pages when the profile needs all active records', async () => {
+      const first = createVaccinationRecord()
+      const second = createVaccinationRecord({ id: 2, vaccine_name: 'FVRCP' })
+      server.use(
+        http.get(`http://localhost:3000/api/pets/${petId}/vaccinations`, ({ request }) => {
+          const page = new URL(request.url).searchParams.get('page')
+          return HttpResponse.json({
+            success: true,
+            data: {
+              data: page === '1' ? [first] : [second],
+              meta: { last_page: 2 },
+            },
+          })
+        })
+      )
+
+      const { result } = renderHook(() => useVaccinations(petId, 'active', { allPages: true }), {
+        wrapper,
+      })
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false)
+        expect(result.current.items).toEqual([first, second])
+      })
     })
   })
 
@@ -805,11 +834,12 @@ describe('useVaccinations', () => {
         })
       )
 
+      await testQueryClient.query(
+        getGetPetsPetVaccinationsQueryOptions(petId, { page: 1, status: 'active' })
+      )
       const { result } = renderHook(() => useVaccinations(petId), { wrapper })
 
-      await waitFor(() => {
-        expect(result.current.loading).toBe(false)
-      })
+      expect(result.current.loading).toBe(false)
 
       await act(async () => {
         await result.current.remove(1)

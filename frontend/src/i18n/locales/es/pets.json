@@ -577,6 +577,18 @@
     }
   },
   "profile": {
+    "healthTiles": {
+      "weight": "Último peso",
+      "noWeight": "Sin registro de peso",
+      "weightUp": "Aumentó desde el último registro",
+      "weightDown": "Disminuyó desde el último registro",
+      "weightSteady": "Sin cambios desde el último registro",
+      "vaccination": "Próxima vacuna",
+      "noneScheduled": "Sin programar",
+      "vetVisit": "Última visita al veterinario",
+      "lastKnownVetVisit": "Última visita conocida al veterinario",
+      "noVisit": "Sin visitas registradas"
+    },
     "navigation": "Secciones del perfil",
     "health": "Salud",
     "finances": "Finanzas",

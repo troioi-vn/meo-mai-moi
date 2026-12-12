@@ -55,9 +55,11 @@ export interface UseMedicalRecordsResult {
   pendingUpdates: PendingMedicalRecordUpdate[]
   pendingDeletes: PendingMedicalRecordDelete[]
   isPendingCreate: (id: number) => boolean
+  isDateOrTypePending: (record: MedicalRecord) => boolean
   page: number
   meta: unknown
   links: unknown
+  hasData: boolean
   loading: boolean
   error: string | null
   recordTypeFilter: string | undefined
@@ -222,11 +224,14 @@ async function queueMedicalRecordCreate(
   )
 }
 
-export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
+export const useMedicalRecords = (
+  petId: number,
+  initialRecordType?: string
+): UseMedicalRecordsResult => {
   const queryClient = useQueryClient()
   const isOnline = useNetworkStatus()
   const [page, setPage] = useState(1)
-  const [recordTypeFilter, setRecordTypeFilter] = useState<string | undefined>(undefined)
+  const [recordTypeFilter, setRecordTypeFilter] = useState(initialRecordType)
 
   const params = { page, record_type: recordTypeFilter }
   const {
@@ -267,6 +272,20 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
 
   const isPendingCreate = useCallback((id: number) => pendingCreateIds.has(id), [pendingCreateIds])
 
+  const isDateOrTypePending = useCallback(
+    (record: MedicalRecord) => {
+      if (record.id == null) return false
+      if (isPendingCreate(record.id)) return true
+      const saved = serverItems.find(({ id }) => id === record.id)
+      return Boolean(
+        saved &&
+        (saved.record_date?.slice(0, 10) !== record.record_date?.slice(0, 10) ||
+          saved.record_type !== record.record_type)
+      )
+    },
+    [isPendingCreate, serverItems]
+  )
+
   const items = useMemo(() => {
     const visiblePendingCreates =
       recordTypeFilter === undefined
@@ -290,6 +309,7 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
 
   const meta = queryData?.meta ?? null
   const links = queryData?.links ?? null
+  const hasData = queryData !== undefined
   const loading = isLoading
   const error = isError ? 'Failed to load medical records' : null
 
@@ -549,9 +569,11 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
       pendingUpdates,
       pendingDeletes,
       isPendingCreate,
+      isDateOrTypePending,
       page,
       meta,
       links,
+      hasData,
       loading,
       error,
       recordTypeFilter,
@@ -569,9 +591,11 @@ export const useMedicalRecords = (petId: number): UseMedicalRecordsResult => {
       pendingUpdates,
       pendingDeletes,
       isPendingCreate,
+      isDateOrTypePending,
       page,
       meta,
       links,
+      hasData,
       loading,
       error,
       recordTypeFilter,

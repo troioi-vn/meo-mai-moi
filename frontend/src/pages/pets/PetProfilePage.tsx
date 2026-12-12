@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PetProfileSkeleton } from '@/components/pets/PetProfileSkeleton'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { PetInfoCard } from '@/components/pets/PetInfoCard'
+import { PetHealthTiles, type HealthSection } from '@/components/pets/PetHealthTiles'
 import { WeightHistoryCard } from '@/components/pet-health/weights/WeightHistoryCard'
 import { UpcomingVaccinationsSection } from '@/components/pet-health/vaccinations/UpcomingVaccinationsSection'
 import { MedicalRecordsSection } from '@/components/pet-health/medical/MedicalRecordsSection'
@@ -56,12 +57,12 @@ type ProfileTab = (typeof profileTabs)[number]
 const isProfileTab = (value: string | null): value is ProfileTab =>
   profileTabs.includes(value as ProfileTab)
 
-const scrollToVaccinations = (): boolean => {
-  const target = document.getElementById('vaccinations')
-  if (!target) return false
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const scrollToHealthSection = (section: HealthSection) => {
+  const target = document.getElementById(section)
+  if (!target) return
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   target.focus({ preventScroll: true })
-  return true
 }
 
 type EditTab = 'general' | 'details' | 'status'
@@ -152,14 +153,21 @@ const PetProfilePage: React.FC = () => {
   }
   // Track vaccination updates to refresh the badge
   const [vaccinationVersion, setVaccinationVersion] = useState(0)
-  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [gallery, setGallery] = useState<{ petId: number; index: number } | null>(null)
+  const galleryTrigger = useRef<HTMLElement | null>(null)
 
-  // The Health tab mounts only after the URL change commits, so the badge
-  // click defers its scroll to the render that shows the section.
-  const pendingVaccinationsScroll = useRef(false)
+  // A jump from another tab runs after the Health section has mounted.
+  const pendingHealthScroll = useRef<HealthSection | null>(null)
   useEffect(() => {
-    if (pendingVaccinationsScroll.current && scrollToVaccinations()) {
-      pendingVaccinationsScroll.current = false
+    const section = pendingHealthScroll.current
+    if (!section) return
+
+    const frame = requestAnimationFrame(() => {
+      pendingHealthScroll.current = null
+      scrollToHealthSection(section)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
     }
   }, [searchParams])
 
@@ -283,11 +291,13 @@ const PetProfilePage: React.FC = () => {
     setSearchParams(nextParams, { replace: true })
   }
 
-  const goToVaccinations = () => {
-    if (!scrollToVaccinations()) {
-      pendingVaccinationsScroll.current = true
-      selectTab('health')
+  const goToHealthSection = (section: HealthSection) => {
+    if (activeTab === 'health') {
+      scrollToHealthSection(section)
+      return
     }
+    pendingHealthScroll.current = section
+    selectTab('health')
   }
 
   const handlePetUpdate = () => {
@@ -300,10 +310,8 @@ const PetProfilePage: React.FC = () => {
     <div className="min-h-[calc(100vh-4rem)]">
       <PetBreadcrumb petName={pet.name} />
 
-      {/* Main Content */}
       <main className="px-4 pb-8">
         <div className="max-w-5xl mx-auto space-y-6">
-          {/* Pet Info Card (avatar, name, age, badge, description + inline edit) */}
           <PetInfoCard
             key={`${String(pet.id)}:${autoEditTab ?? 'none'}`}
             pet={pet}
@@ -312,10 +320,26 @@ const PetProfilePage: React.FC = () => {
             vaccinationVersion={vaccinationVersion}
             autoEditTab={autoEditTab}
             onAutoEditDone={handleAutoEditDone}
-            onAvatarClick={() => {
-              setGalleryOpen(true)
+            onOpenGallery={(index, trigger) => {
+              galleryTrigger.current = trigger ?? null
+              setGallery({ petId: pet.id, index })
             }}
-            onVaccinationsClick={supportsVaccinations ? goToVaccinations : undefined}
+            onVaccinationsClick={() => {
+              goToHealthSection('vaccinations')
+            }}
+            healthSummary={
+              canEdit && (
+                <PetHealthTiles
+                  key={pet.id}
+                  petId={pet.id}
+                  weight={supportsWeight}
+                  vaccinations={supportsVaccinations}
+                  medical={supportsMedical}
+                  deceased={pet.status === 'deceased'}
+                  onSelect={goToHealthSection}
+                />
+              )
+            }
           />
 
           <Tabs
@@ -345,7 +369,11 @@ const PetProfilePage: React.FC = () => {
 
             {supportsHealth && (
               <TabsContent value="health" className="space-y-6 pt-4">
-                {supportsWeight && <WeightHistoryCard petId={pet.id} canEdit={canEdit} />}
+                {supportsWeight && (
+                  <div id="weight" tabIndex={-1} className="scroll-mt-24">
+                    <WeightHistoryCard petId={pet.id} canEdit={canEdit} />
+                  </div>
+                )}
                 {supportsVaccinations && (
                   <div id="vaccinations" tabIndex={-1} className="scroll-mt-24">
                     <UpcomingVaccinationsSection
@@ -357,7 +385,11 @@ const PetProfilePage: React.FC = () => {
                     />
                   </div>
                 )}
-                {supportsMedical && <MedicalRecordsSection petId={pet.id} canEdit={canEdit} />}
+                {supportsMedical && (
+                  <div id="medical-records" tabIndex={-1} className="scroll-mt-24">
+                    <MedicalRecordsSection petId={pet.id} canEdit={canEdit} />
+                  </div>
+                )}
                 {supportsMicrochips && <MicrochipsSection petId={pet.id} canEdit={canEdit} />}
               </TabsContent>
             )}
@@ -409,10 +441,20 @@ const PetProfilePage: React.FC = () => {
 
       {pet.photos && pet.photos.length > 0 && (
         <PetPhotoCarouselModal
+          key={pet.id}
           photos={pet.photos}
-          open={galleryOpen}
-          onOpenChange={setGalleryOpen}
-          initialIndex={0}
+          open={gallery?.petId === pet.id}
+          onOpenChange={(open) => {
+            if (!open) setGallery(null)
+          }}
+          onCloseAutoFocus={(event) => {
+            const trigger = galleryTrigger.current
+            galleryTrigger.current = null
+            if (!trigger?.isConnected) return
+            event.preventDefault()
+            trigger.focus({ preventScroll: true })
+          }}
+          initialIndex={gallery?.index ?? 0}
           petId={pet.id}
           pet={pet}
           onPetUpdate={() => {

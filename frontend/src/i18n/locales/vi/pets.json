@@ -575,6 +575,18 @@
     }
   },
   "profile": {
+    "healthTiles": {
+      "weight": "Cân nặng mới nhất",
+      "noWeight": "Chưa ghi cân nặng",
+      "weightUp": "Tăng so với lần cân trước",
+      "weightDown": "Giảm so với lần cân trước",
+      "weightSteady": "Không đổi so với lần cân trước",
+      "vaccination": "Mũi tiêm tiếp theo",
+      "noneScheduled": "Chưa lên lịch",
+      "vetVisit": "Lần khám thú y gần nhất",
+      "lastKnownVetVisit": "Lần khám thú y gần nhất đã ghi nhận",
+      "noVisit": "Chưa ghi lần khám"
+    },
     "navigation": "Các mục hồ sơ",
     "health": "Sức khỏe",
     "finances": "Tài chính",

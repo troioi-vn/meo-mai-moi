@@ -97,8 +97,8 @@ export function RequestDetailHeader({
   }
 
   return (
-    <div className="sticky top-(--app-header-height) z-10 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pb-4 mb-6 -mx-4 px-4 border-b">
-      <div className="mb-3">{breadcrumbs}</div>
+    <div className="md:sticky md:top-(--app-header-height) z-10 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60 pb-4 mb-6 -mx-4 px-4 border-b">
+      <div className="hidden md:mb-3 md:block">{breadcrumbs}</div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -111,9 +111,11 @@ export function RequestDetailHeader({
           )}
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2">
-              {t(`placement:requestTypes.${request.request_type}`, {
-                defaultValue: request.request_type,
-              })}
+              <span data-screen-title-text>
+                {t(`placement:requestTypes.${request.request_type}`, {
+                  defaultValue: request.request_type,
+                })}
+              </span>
               <Badge variant={getStatusBadgeVariant(request.status)}>
                 {t(`placement:status.${request.status}`, {
                   defaultValue: formatStatus(request.status),

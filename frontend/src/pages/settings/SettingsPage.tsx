@@ -3,6 +3,7 @@ import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageContainer } from '@/components/layout/PageLayout'
+import { ProjectLinks } from '@/components/layout/Footer'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
@@ -753,6 +754,9 @@ export default function SettingsPage() {
 
   return (
     <PageContainer width="narrow" className="py-6 md:py-10">
+      <h1 className="sr-only" data-screen-title-always>
+        {t('title')}
+      </h1>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="account">{t('tabs.account')}</TabsTrigger>
@@ -788,7 +792,7 @@ export default function SettingsPage() {
               </CardTitle>
               <CardDescription>{t('contactUs.description')}</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <Button
                 onClick={() => {
                   void (async () => {
@@ -804,6 +808,7 @@ export default function SettingsPage() {
                 <MessageCircle className="h-4 w-4" />
                 {creating ? t('contactUs.starting') : t('contactUs.chatWithSupport')}
               </Button>
+              <ProjectLinks />
             </CardContent>
           </Card>
         </TabsContent>

@@ -18,6 +18,7 @@ import { getActiveSection, mainSections } from '@/lib/main-sections'
 import { getParentPath } from '@/lib/parent-path'
 import { useGoBack } from '@/hooks/use-go-back'
 import { SectionLink } from '@/components/navigation/SectionLink'
+import { MobileScreenTitle } from '@/components/layout/MobileScreenTitle'
 
 interface NavIconLinkProps {
   to: string
@@ -54,7 +55,7 @@ function NavIconLink({ to, label, icon, badgeCount = 0, active }: NavIconLinkPro
   )
 }
 
-const MainNav: React.FC = () => {
+const MainNav = ({ mainRef }: { mainRef?: React.RefObject<HTMLElement | null> }) => {
   const { t } = useTranslation('common')
   const { isAuthenticated, isLoading, user } = useAuth()
   const { hasOfflinePetSession } = useOfflinePetSession()
@@ -95,9 +96,7 @@ const MainNav: React.FC = () => {
         {/* Left: main sections. Phones have them in BottomNav. */}
         {showAuthenticatedChrome ? (
           <>
-            <Link to="/" className="mr-auto min-w-0 truncate text-base font-semibold md:hidden">
-              {t('app.name')}
-            </Link>
+            {mainRef && <MobileScreenTitle mainRef={mainRef} />}
             <nav aria-label={t('nav.main')} className="hidden items-center gap-1 md:flex">
               {mainSections.map((section) => {
                 const Icon = section.icon

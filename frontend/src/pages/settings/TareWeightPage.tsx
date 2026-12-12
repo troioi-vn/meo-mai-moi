@@ -145,7 +145,9 @@ export default function TareWeightPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('tareWeight.title')}</CardTitle>
+          <CardTitle>
+            <h1>{t('tareWeight.title')}</h1>
+          </CardTitle>
           <CardDescription>{t('tareWeight.description')}</CardDescription>
         </CardHeader>
         <CardContent>

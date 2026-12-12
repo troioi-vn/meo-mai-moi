@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { onlineManager } from '@tanstack/react-query'
 import { clear, createStore, keys } from 'idb-keyval'
 import { dehydrate } from '@tanstack/react-query'
+import type { Pet } from '@/api/generated/model'
 import type { User } from '@/types/user'
 import {
   ACTIVE_AUTH_USER_ID_STORAGE_KEY,
@@ -46,9 +47,7 @@ async function seedUserAPrivateOfflineState() {
   setCachedAuthIdentity(userA.id)
   writeCachedAuthUser(userA)
 
-  queryClient.setQueryData(getGetMyPetsQueryKey(), {
-    data: [{ id: 99, name: 'User A Pet' }],
-  })
+  queryClient.setQueryData(getGetMyPetsQueryKey(), [{ id: 99, name: 'User A Pet' } as Pet])
   await persister.persistClient({
     timestamp: Date.now(),
     buster: '',

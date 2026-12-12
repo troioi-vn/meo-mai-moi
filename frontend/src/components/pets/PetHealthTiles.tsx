@@ -141,16 +141,22 @@ function WeightTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boo
 }
 
 function VaccinationTile({ petId, onSelect }: TileProps) {
-  const { t, i18n } = useTranslation('pets')
-  const { items, loading, error } = useVaccinations(petId, 'active', { allPages: true })
+  const { t, i18n } = useTranslation(['pets', 'common'])
+  const { items, loading, error, isDueDatePending } = useVaccinations(petId, 'active', {
+    allPages: true,
+  })
   if (loading || error) return null
 
-  const [next] = getActiveVaccinations(items)
-    .filter(hasUpcomingVaccinationDate)
+  const active = getActiveVaccinations(items)
+  // The overdue flag only applies to the due date the server evaluated.
+  const [next] = active
+    .filter((record) => hasUpcomingVaccinationDate(record) && !isDueDatePending(record))
     .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
   const value = next?.due_at
     ? formatDate(next.due_at.slice(0, 10), i18n.language, 'short')
-    : t('profile.healthTiles.noneScheduled')
+    : active.some(isDueDatePending)
+      ? t('common:status.pending')
+      : t('profile.healthTiles.noneScheduled')
 
   return (
     <HealthTile
@@ -174,16 +180,12 @@ function latestVisit(records: MedicalRecord[]) {
 }
 
 function VetVisitTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boolean }) {
-  const { items, links, loading, error, isPendingCreate, pendingUpdates } = useMedicalRecords(petId)
+  const { items, links, loading, error, isDateOrTypePending } = useMedicalRecords(petId)
   if (loading || error) return null
 
   const visit = latestVisit(items)
-  const visitId = visit?.id
-  const visitHasPendingChanges =
-    visitId != null &&
-    (isPendingCreate(visitId) || pendingUpdates.some(({ recordId }) => recordId === visitId))
   if (
-    (!visit || visitHasPendingChanges) &&
+    (!visit || isDateOrTypePending(visit)) &&
     links &&
     typeof links === 'object' &&
     'next' in links &&
@@ -205,13 +207,13 @@ function OlderVetVisitTile({
   // A visit on a later page can be newer than a projected visit on the first page.
   const current = useMedicalRecords(petId, 'Vet Visit')
   const legacy = useMedicalRecords(petId, 'vet_visit')
-  if (current.loading || legacy.loading || current.error || legacy.error) return null
+  const lookupComplete = !current.loading && !legacy.loading && !current.error && !legacy.error
 
   return (
     <VetVisitValue
       visit={latestVisit([...current.items, ...legacy.items, ...(visit ? [visit] : [])])}
       onSelect={onSelect}
-      showEmpty={showEmpty}
+      showEmpty={showEmpty && lookupComplete}
     />
   )
 }

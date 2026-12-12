@@ -8,6 +8,8 @@ import {
   getGetPetsPetWeightsQueryKey,
 } from '@/api/generated/pets/pets'
 import { mockPet } from '@/testing/mocks/data/pets'
+import { server } from '@/testing/mocks/server'
+import { HttpResponse, http } from 'msw'
 import { enqueueOperation, removeOperation } from '@/offline/operations'
 import type { Pet, PetType, PlacementRequest } from '@/types/pet'
 
@@ -369,6 +371,53 @@ describe('PetProfilePage section tabs', () => {
     expect(tile).toHaveTextContent('Rabies')
   })
 
+  it.each([
+    { operation: 'create', expected: 'Rabies' },
+    { operation: 'update', expected: 'Pending' },
+  ] as const)(
+    'shows $expected while a vaccination $operation is pending',
+    async ({ operation, expected }) => {
+      mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+      const lastWeek = new Date()
+      lastWeek.setUTCDate(lastWeek.getUTCDate() - 7)
+      const nextWeek = new Date()
+      nextWeek.setUTCDate(nextWeek.getUTCDate() + 7)
+      const past = lastWeek.toISOString().slice(0, 10)
+      const future = nextWeek.toISOString().slice(0, 10)
+      const saved = { id: 1, vaccine_name: 'Rabies', due_at: future, is_overdue: false }
+      const operationId = await enqueueOperation({
+        idempotencyKey: `vaccination-date-${operation}`,
+        entityType: 'vaccination',
+        entityId: 1,
+        operation,
+        payload:
+          operation === 'create'
+            ? {
+                petId: 1,
+                vaccine_name: 'Backdated vaccination',
+                administered_at: past,
+                due_at: past,
+              }
+            : { petId: 1, recordId: 1, due_at: future },
+      })
+      try {
+        testQueryClient.setQueryData(
+          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+          { data: [operation === 'create' ? saved : { ...saved, due_at: past, is_overdue: true }] }
+        )
+        testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
+          data: [],
+        })
+        renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+        expect(await screen.findByRole('button', { name: /next vaccination/i })).toHaveTextContent(
+          expected
+        )
+      } finally {
+        await removeOperation(operationId)
+      }
+    }
+  )
+
   it('finds a later-page vet visit when a backdated visit is queued offline', async () => {
     mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
     const recentDate = new Date()
@@ -424,6 +473,68 @@ describe('PetProfilePage section tabs', () => {
       await removeOperation(operationId)
     }
   })
+
+  it.each([
+    { field: 'vet name', dateChanged: false },
+    { field: 'date', dateChanged: true },
+  ])(
+    'keeps the cached visit visible after changing its $field offline',
+    async ({ dateChanged }) => {
+      mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+      const recentDate = new Date()
+      const olderDate = new Date(recentDate)
+      olderDate.setUTCDate(olderDate.getUTCDate() - 7)
+      const recordDate = recentDate.toISOString().slice(0, 10)
+      const visit = {
+        id: 1,
+        record_type: 'Vet Visit',
+        vet_name: 'Previous vet name',
+        record_date: recordDate,
+      }
+      const lookUpVisits = vi.fn(() => HttpResponse.error())
+      server.use(http.get('http://localhost:3000/api/pets/1/medical-records', lookUpVisits))
+
+      const operationId = await enqueueOperation({
+        idempotencyKey: 'update-cached-vet-visit',
+        entityType: 'medical_record',
+        entityId: visit.id,
+        operation: 'update',
+        payload: {
+          petId: 1,
+          recordId: visit.id,
+          record_type: visit.record_type,
+          record_date: dateChanged ? olderDate.toISOString().slice(0, 10) : recordDate,
+          vet_name: 'Updated vet name',
+        },
+      })
+      try {
+        testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
+          data: [visit],
+          links: { next: '?page=2' },
+        })
+        testQueryClient.setQueryData(
+          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+          { data: [] }
+        )
+        renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+        expect(screen.getByRole('button', { name: /last vet visit/i })).toHaveTextContent(
+          'Updated vet name'
+        )
+        if (dateChanged) {
+          await waitFor(() => {
+            expect(lookUpVisits).toHaveBeenCalledTimes(2)
+          })
+          expect(screen.getByRole('button', { name: /last vet visit/i })).toHaveTextContent(
+            'Updated vet name'
+          )
+        } else {
+          expect(lookUpVisits).not.toHaveBeenCalled()
+        }
+      } finally {
+        await removeOperation(operationId)
+      }
+    }
+  )
 
   it.each([
     { description: 'with records', hasHistory: true },

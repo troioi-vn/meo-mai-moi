@@ -61,6 +61,7 @@ export interface UseVaccinationsResult {
   pendingUpdates: PendingVaccinationUpdate[]
   pendingDeletes: PendingVaccinationDelete[]
   isPendingCreate: (id: number) => boolean
+  isDueDatePending: (record: VaccinationRecord) => boolean
   loading: boolean
   error: string | null
   status: VaccinationStatus
@@ -245,6 +246,16 @@ export const useVaccinations = (
   )
 
   const isPendingCreate = useCallback((id: number) => pendingCreateIds.has(id), [pendingCreateIds])
+
+  const serverDueDates = useMemo(
+    () => new Map(serverItems.map(({ id, due_at }) => [id, due_at?.slice(0, 10)])),
+    [serverItems]
+  )
+  const isDueDatePending = ({ id, due_at }: VaccinationRecord): boolean => {
+    if (id == null) return false
+    if (isPendingCreate(id)) return Boolean(due_at)
+    return serverDueDates.has(id) && serverDueDates.get(id) !== due_at?.slice(0, 10)
+  }
 
   const loading = isLoading || remaining.pending
   const error = isError || remaining.unavailable ? 'Failed to load vaccinations' : null
@@ -528,6 +539,7 @@ export const useVaccinations = (
     pendingUpdates,
     pendingDeletes,
     isPendingCreate,
+    isDueDatePending,
     loading,
     error,
     status,

@@ -55,6 +55,7 @@ export interface UseMedicalRecordsResult {
   pendingUpdates: PendingMedicalRecordUpdate[]
   pendingDeletes: PendingMedicalRecordDelete[]
   isPendingCreate: (id: number) => boolean
+  isDateOrTypePending: (record: MedicalRecord) => boolean
   page: number
   meta: unknown
   links: unknown
@@ -269,6 +270,20 @@ export const useMedicalRecords = (
   )
 
   const isPendingCreate = useCallback((id: number) => pendingCreateIds.has(id), [pendingCreateIds])
+
+  const isDateOrTypePending = useCallback(
+    (record: MedicalRecord) => {
+      if (record.id == null) return false
+      if (isPendingCreate(record.id)) return true
+      const saved = serverItems.find(({ id }) => id === record.id)
+      return Boolean(
+        saved &&
+        (saved.record_date?.slice(0, 10) !== record.record_date?.slice(0, 10) ||
+          saved.record_type !== record.record_type)
+      )
+    },
+    [isPendingCreate, serverItems]
+  )
 
   const items = useMemo(() => {
     const visiblePendingCreates =
@@ -552,6 +567,7 @@ export const useMedicalRecords = (
       pendingUpdates,
       pendingDeletes,
       isPendingCreate,
+      isDateOrTypePending,
       page,
       meta,
       links,
@@ -572,6 +588,7 @@ export const useMedicalRecords = (
       pendingUpdates,
       pendingDeletes,
       isPendingCreate,
+      isDateOrTypePending,
       page,
       meta,
       links,

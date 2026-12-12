@@ -33,6 +33,7 @@ import {
 } from '@/lib/habit-timezone'
 import { Switch } from '@/components/ui/switch'
 import { useDirtyFormState } from '@/hooks/use-app-update'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useTranslation } from 'react-i18next'
 
 interface HabitFormDialogProps {
@@ -89,7 +90,8 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     onDelete,
     onSubmit,
   } = props
-  const { t } = useTranslation('habits')
+  const { t } = useTranslation(['habits', 'common'])
+  const isOnline = useNetworkStatus()
   const [step, setStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -111,6 +113,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   )
 
   const isEditing = Boolean(initialHabit?.id)
+  const createOffline = !isEditing && !isOnline
   const canGoToPetStep = allowPetSelection && !isEditing
   const showInlinePetSelection = isEditing && allowPetSelection
 
@@ -199,6 +202,8 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   }
 
   const handleSubmit = async () => {
+    if (createOffline) return
+
     if ((allowPetSelection || !isEditing) && form.pet_ids.length === 0) {
       setError(t('form.errors.petRequired'))
       return
@@ -462,6 +467,11 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
         )}
 
         {error && <p className="text-sm text-destructive">{error}</p>}
+        {createOffline && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('common:status.connectionLost')}
+          </p>
+        )}
 
         <DialogFooter className={isEditing ? 'gap-3 sm:justify-between' : undefined}>
           {isEditing && (canArchive || canDelete) ? (
@@ -510,7 +520,11 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
                 {t('common:actions.continue')}
               </Button>
             ) : (
-              <Button type="button" onClick={() => void handleSubmit()} disabled={submitting}>
+              <Button
+                type="button"
+                onClick={() => void handleSubmit()}
+                disabled={submitting || createOffline}
+              >
                 {submitting ? t('form.saving') : isEditing ? t('form.save') : t('form.create')}
               </Button>
             )}

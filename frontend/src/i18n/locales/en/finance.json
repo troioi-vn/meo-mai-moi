@@ -48,6 +48,7 @@
     "category": "Category",
     "pets": "Pets",
     "description": "Description",
+    "moreDetails": "More details",
     "edit": "Edit transaction",
     "allAccounts": "All accounts",
     "allCategories": "All categories",
@@ -138,6 +139,9 @@
   },
   "errors": {
     "save": "Could not save. Check the details and try again.",
-    "savePrecision": "Enter a positive amount with no more than {{count}} decimal places."
+    "savePrecision": "Enter a positive amount with no more than {{count}} decimal places.",
+    "amountTooLarge": "Enter a smaller amount.",
+    "receiptAfterSave": "Transaction saved. Receipt upload failed.",
+    "dateRequired": "Enter a date."
   }
 }

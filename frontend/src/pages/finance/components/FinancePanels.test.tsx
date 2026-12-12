@@ -12,22 +12,33 @@ import {
 } from '../finance-test-fixtures'
 import { AccountsPanel } from './AccountsPanel'
 import { CategoriesPanel } from './CategoriesPanel'
-import { TransactionsPanel } from './TransactionsPanel'
+import { TransactionDialog, TransactionsPanel } from './TransactionsPanel'
 import { PetFinanceSection } from '@/components/finance/PetFinanceSection'
 
 const api = 'http://localhost:3000/api/ledgers/7'
 
+function transactionValidationError(message: string, errors?: Record<string, string[]>) {
+  return HttpResponse.json(
+    { success: false, data: null, message, error: message, ...(errors && { errors }) },
+    { status: 422 }
+  )
+}
+
 function transactionDependencies() {
   return [
-    http.get(`${api}/accounts`, () => HttpResponse.json({ data: [cashAccount] })),
-    http.get(`${api}/categories`, () => HttpResponse.json({ data: [veterinaryCategory] })),
+    http.get(`${api}/accounts`, () => HttpResponse.json({ success: true, data: [cashAccount] })),
+    http.get(`${api}/categories`, () =>
+      HttpResponse.json({ success: true, data: [veterinaryCategory] })
+    ),
     http.get(`${api}/pets`, () =>
       HttpResponse.json({
+        success: true,
         data: [{ id: 41, name: 'Miso', can_view_profile: true, sources: ['ledger'] }],
       })
     ),
     http.get(`${api}/members`, () =>
       HttpResponse.json({
+        success: true,
         data: [{ user_id: 51, name: 'Athanasius', start_at: '2026-01-01' }],
       })
     ),
@@ -84,6 +95,131 @@ describe('TransactionsPanel', () => {
 
     renderWithRouter(<TransactionsPanel ledger={financeLedger} />)
     expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
+  })
+})
+
+describe('TransactionDialog', () => {
+  it('shows the default account and reveals a collapsed field when validation fails', async () => {
+    const posted = vi.fn()
+    server.use(
+      ...transactionDependencies(),
+      http.post(`${api}/transactions`, async ({ request }) => {
+        posted(await request.json())
+        return transactionValidationError('Description is too long.', {
+          description: ['Description is too long.'],
+        })
+      })
+    )
+
+    const { user } = renderWithRouter(
+      <TransactionDialog ledger={financeLedger} open onOpenChange={vi.fn()} />
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' })
+    const details = within(dialog).getByRole('button', { name: 'More details' })
+    expect(await within(details).findByText(/^Cash box · /)).toBeVisible()
+    expect(details).toHaveAttribute('aria-expanded', 'false')
+
+    await user.type(within(dialog).getByLabelText('Amount (VND)'), '350000')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(await within(dialog).findByText('Description is too long.')).toBeVisible()
+    expect(details).toHaveAttribute('aria-expanded', 'true')
+    expect(within(dialog).getByLabelText('Description')).toHaveFocus()
+    expect(posted).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'expense', account_id: cashAccount.id, amount: '350000' })
+    )
+  })
+
+  it('shows the translated amount error when the API rejects currency precision', async () => {
+    server.use(
+      ...transactionDependencies(),
+      http.post(`${api}/transactions`, () =>
+        transactionValidationError('Amount supports at most 0 decimal places.')
+      )
+    )
+
+    const { user } = renderWithRouter(
+      <TransactionDialog ledger={financeLedger} open onOpenChange={vi.fn()} />
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Add expense' })
+    const amount = within(dialog).getByLabelText('Amount (VND)')
+    await user.type(amount, '125.50')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(
+      await within(dialog).findByText('Enter a positive amount with no more than 0 decimal places.')
+    ).toBeVisible()
+    expect(amount).toHaveFocus()
+    expect(within(dialog).getByRole('button', { name: 'More details' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+  })
+
+  it('retries a rejected receipt without creating another transaction', async () => {
+    const create = vi.fn()
+    const upload = vi.fn()
+    let finishUpload!: () => void
+    const pendingUpload = new Promise<void>((resolve) => {
+      finishUpload = resolve
+    })
+    server.use(
+      ...transactionDependencies(),
+      http.post(`${api}/transactions`, () => {
+        create()
+        return HttpResponse.json({ success: true, data: veterinaryTransaction }, { status: 201 })
+      }),
+      http.post(`${api}/transactions/31/receipt`, async () => {
+        upload()
+        if (upload.mock.calls.length === 1) {
+          await pendingUpload
+          return transactionValidationError('Choose a smaller file.', {
+            receipt: ['Choose a smaller file.'],
+          })
+        }
+        return HttpResponse.json(
+          { success: true, data: { id: 14, file_name: 'receipt.pdf' } },
+          { status: 201 }
+        )
+      })
+    )
+
+    const onOpenChange = vi.fn()
+    const { user } = renderWithRouter(
+      <TransactionDialog ledger={financeLedger} open onOpenChange={onOpenChange} />
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Amount (VND)'), '350000')
+    const details = await within(dialog).findByRole('button', { name: /More details/ })
+    await user.click(details)
+    const receipt = within(dialog).getByLabelText('Receipt or photo')
+    const file = new File(['receipt'], 'receipt.pdf', { type: 'application/pdf' })
+    await user.upload(receipt, file)
+    await user.click(details)
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+    await user.click(save)
+
+    try {
+      await waitFor(() => {
+        expect(upload).toHaveBeenCalledOnce()
+      })
+      expect(receipt.closest('[inert]')).not.toBeNull()
+      expect(save).toBeDisabled()
+    } finally {
+      finishUpload()
+    }
+
+    expect(await within(dialog).findByText('Choose a smaller file.')).toBeVisible()
+    expect(within(dialog).getByText('Transaction saved. Receipt upload failed.')).toBeVisible()
+    expect(within(dialog).getByLabelText('Receipt or photo')).toHaveFocus()
+    expect(receipt).toHaveProperty('files.0', file)
+    await user.click(save)
+
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+    expect(create).toHaveBeenCalledOnce()
+    expect(upload).toHaveBeenCalledTimes(2)
   })
 })
 

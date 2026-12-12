@@ -64,6 +64,11 @@
     "showTranslation": "Перекласти",
     "inProgress": "Переклад виконується"
   },
+  "discardChanges": {
+    "title": "Скасувати зміни?",
+    "description": "Незбережені зміни буде втрачено.",
+    "confirm": "Скасувати зміни"
+  },
   "status": {
     "offline": "Офлайн",
     "pending": "В очікуванні",

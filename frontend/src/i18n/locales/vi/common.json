@@ -64,6 +64,11 @@
     "showTranslation": "Dịch",
     "inProgress": "Đang dịch"
   },
+  "discardChanges": {
+    "title": "Bỏ thay đổi?",
+    "description": "Các thay đổi chưa lưu sẽ bị mất.",
+    "confirm": "Bỏ thay đổi"
+  },
   "status": {
     "offline": "Ngoại tuyến",
     "pending": "Chờ xử lý",

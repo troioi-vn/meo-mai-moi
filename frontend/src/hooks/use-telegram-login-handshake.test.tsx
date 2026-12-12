@@ -86,7 +86,7 @@ describe('useTelegramLoginHandshake', () => {
     })
 
     expect(mocks.loadUser).toHaveBeenCalledOnce()
-    expect(mocks.navigate).toHaveBeenCalledWith('/fallback')
+    expect(mocks.navigate).toHaveBeenCalledWith('/fallback', { replace: true })
     expect(result.current.status).toBe('approved')
   })
 

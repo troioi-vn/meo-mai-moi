@@ -285,19 +285,6 @@ describe('PetProfilePage access loading', () => {
   })
 })
 
-describe('PetProfilePage scroll behavior', () => {
-  it('scrolls to top on mount', () => {
-    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-
-    renderWithRouter(<PetProfilePage />, {
-      initialEntries: ['/pets/1'],
-    })
-
-    expect(scrollToSpy).toHaveBeenCalledWith(0, 0)
-    scrollToSpy.mockRestore()
-  })
-})
-
 describe('PetProfilePage section tabs', () => {
   beforeEach(() => {
     mockPetData = {

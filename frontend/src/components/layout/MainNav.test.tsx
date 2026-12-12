@@ -4,6 +4,7 @@ import { renderWithRouter } from '@/testing'
 import MainNav from './MainNav'
 import { server } from '@/testing/mocks/server'
 import { HttpResponse, http } from 'msw'
+import { mockUser } from '@/testing/mocks/data/user'
 
 describe('MainNav', () => {
   let impersonationStatusCallCount = 0
@@ -90,5 +91,21 @@ describe('MainNav', () => {
     })
 
     expect(screen.getByRole('link', { name: 'Requests' })).toHaveAttribute('href', '/requests')
+  })
+
+  it('shows a back button on detail pages, but not on main screens or in a chat', () => {
+    const backButtonAt = (route: string) => {
+      const { unmount } = renderWithRouter(<MainNav />, {
+        route,
+        initialAuthState: { isAuthenticated: true, user: mockUser, isLoading: false },
+      })
+      const button = screen.queryByRole('button', { name: 'Go back' })
+      unmount()
+      return button
+    }
+
+    expect(backButtonAt('/pets/3')).not.toBeNull()
+    expect(backButtonAt('/habits')).toBeNull()
+    expect(backButtonAt('/messages/1')).toBeNull()
   })
 })

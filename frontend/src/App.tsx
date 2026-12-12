@@ -23,6 +23,7 @@ import { OfflineAwareRoute } from '@/components/layout/OfflineAwareRoute'
 import { BannedReadOnlyBanner } from '@/components/layout/BannedReadOnlyBanner'
 import { InAppBrowserPrompt } from '@/components/layout/InAppBrowserPrompt'
 import { usePwaUpdate } from '@/hooks/use-pwa-update'
+import { useScrollMemory } from '@/hooks/use-scroll-memory'
 import { useVersionCheck } from '@/hooks/use-version-check'
 import { useTelegramMiniAppAuth } from '@/hooks/use-telegram-miniapp-auth'
 import { PageLoadingSpinner } from '@/components/ui/page-loading-spinner'
@@ -409,6 +410,8 @@ function AppContent() {
     wasAuthenticated.current = isAuthenticated
   }, [isAuthenticated, location.pathname, navigate])
 
+  useScrollMemory()
+
   // PWA update notification handler
   usePwaUpdate()
 
@@ -430,7 +433,8 @@ function AppContent() {
       params.delete('verified')
       const hash = location.hash || ''
       const newUrl = `${location.pathname}${params.toString() ? `?${params.toString()}` : ''}${hash}`
-      window.history.replaceState({}, '', newUrl)
+      // Keep the state: the router stores its position in the history there.
+      window.history.replaceState(window.history.state, '', newUrl)
     }
   }, [location.pathname, location.search, location.hash, t])
 

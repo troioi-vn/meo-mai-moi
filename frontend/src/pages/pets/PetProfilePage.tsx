@@ -154,10 +154,6 @@ const PetProfilePage: React.FC = () => {
   const [vaccinationVersion, setVaccinationVersion] = useState(0)
   const [galleryOpen, setGalleryOpen] = useState(false)
 
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [id])
-
   // The Health tab mounts only after the URL change commits, so the badge
   // click defers its scroll to the render that shows the section.
   const pendingVaccinationsScroll = useRef(false)

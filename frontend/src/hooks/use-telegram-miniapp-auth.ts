@@ -30,7 +30,7 @@ function consumeTgTokenFromUrl(): string | null {
   const newSearch = params.toString()
   const newUrl =
     window.location.pathname + (newSearch ? '?' + newSearch : '') + window.location.hash
-  window.history.replaceState({}, '', newUrl)
+  window.history.replaceState(window.history.state, '', newUrl)
 
   return token
 }

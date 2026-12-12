@@ -48,7 +48,7 @@ export default function LoginPage() {
       }
       const verifiedAt = (auth.user as MaybeVerifiedUser | null)?.email_verified_at
       if (verifiedAt !== null) {
-        void navigate(redirectPath)
+        void navigate(redirectPath, { replace: true })
       }
     }
   }, [auth, navigate, redirectPath])

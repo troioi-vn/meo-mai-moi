@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { BrowserRouter, Link, useLocation, useNavigate } from 'react-router-dom'
+import { useGoBack } from './use-go-back'
+import { useScrollMemory } from './use-scroll-memory'
+
+// Back navigation reads the browser's own history, so these use BrowserRouter.
+function Screen() {
+  const goBack = useGoBack()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  useScrollMemory()
+
+  return (
+    <>
+      <output data-testid="path">{pathname}</output>
+      <Link to="/groups/2/settings">Group</Link>
+      <Link to="/pets/3">Pet</Link>
+      <button onClick={() => void navigate('/finance/1/accounts', { replace: true })}>Tab</button>
+      <button
+        onClick={() => {
+          goBack('/parent')
+        }}
+      >
+        Back
+      </button>
+    </>
+  )
+}
+
+const open = (path: string) => {
+  window.history.replaceState(null, '', path)
+  render(
+    <BrowserRouter>
+      <Screen />
+    </BrowserRouter>
+  )
+  return userEvent.setup()
+}
+
+const scrollTo = (top: number) => {
+  window.scrollTo(0, top)
+  window.dispatchEvent(new Event('scroll'))
+}
+
+const expectPath = (path: string) =>
+  waitFor(() => {
+    expect(screen.getByTestId('path')).toHaveTextContent(path)
+  })
+
+describe('back navigation', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    vi.stubGlobal('scrollY', 0)
+    vi.stubGlobal('scrollTo', (_: number, top: number) => {
+      vi.stubGlobal('scrollY', top)
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('returns to the previous screen rather than the parent', async () => {
+    const user = open('/')
+    await user.click(screen.getByText('Group'))
+    await user.click(screen.getByText('Pet'))
+
+    await user.click(screen.getByText('Back'))
+
+    await expectPath('/groups/2/settings')
+  })
+
+  it('leads to the parent when the app was opened on this screen', async () => {
+    const user = open('/pets/3')
+
+    await user.click(screen.getByText('Back'))
+
+    await expectPath('/parent')
+  })
+
+  it('opens new screens at the top and restores the position on the way back', async () => {
+    const user = open('/')
+    scrollTo(800)
+
+    await user.click(screen.getByText('Pet'))
+    expect(window.scrollY).toBe(0)
+
+    await user.click(screen.getByText('Back'))
+    await expectPath('/')
+    expect(window.scrollY).toBe(800)
+  })
+
+  it('keeps the position when only a tab inside the screen changes', async () => {
+    const user = open('/finance/1/overview')
+    scrollTo(120)
+
+    await user.click(screen.getByText('Tab'))
+
+    await expectPath('/finance/1/accounts')
+    expect(window.scrollY).toBe(120)
+  })
+})

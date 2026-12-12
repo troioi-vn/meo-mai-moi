@@ -55,13 +55,12 @@ describe('BottomNav', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
-  it('opens another section at the top of the page', async () => {
+  it('opens another section', async () => {
     const { user } = renderNav('/')
 
     await user.click(screen.getByRole('link', { name: 'Habits' }))
 
     expect(screen.getByTestId('location-path')).toHaveTextContent('/habits')
-    expect(scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
   it('returns to the main screen first, then scrolls it to the top', async () => {

@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,6 +12,7 @@ interface ConnectionLostStateProps {
 export const ConnectionLostState: React.FC<ConnectionLostStateProps> = ({ onRetry }) => {
   const { t } = useTranslation('common')
   const navigate = useNavigate()
+  const isHome = useLocation().pathname === '/'
 
   const handleRetry = () => {
     if (onRetry) {
@@ -32,14 +33,16 @@ export const ConnectionLostState: React.FC<ConnectionLostStateProps> = ({ onRetr
             <Button variant="outline" onClick={handleRetry}>
               {t('status.retryConnection')}
             </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                void navigate('/')
-              }}
-            >
-              {t('actions.goHome')}
-            </Button>
+            {!isHome && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  void navigate('/')
+                }}
+              >
+                {t('actions.goHome')}
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

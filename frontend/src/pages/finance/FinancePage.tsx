@@ -133,7 +133,7 @@ export default function FinancePage() {
         ledger={selected}
         area={areaParam}
         onAreaChange={(area) => {
-          void navigate(financePath(selected.id, area))
+          void navigate(financePath(selected.id, area), { replace: true })
         }}
         onLedgerCreated={(id) => {
           void navigate(financePath(id))

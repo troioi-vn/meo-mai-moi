@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { addDays, addWeeks, format, startOfWeek, subWeeks } from 'date-fns'
 import { useTranslation } from 'react-i18next'
+import { useGoBack } from '@/hooks/use-go-back'
 import { Bell, CalendarPlus, CircleHelp, Pencil } from 'lucide-react'
 import { toast } from '@/lib/i18n-toast'
 import { useProjectedHabitHeatmap } from '@/hooks/use-projected-habit-heatmap'
@@ -122,6 +123,7 @@ function getMonthLabel(date: Date, locale: string, withYear: boolean) {
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const location = useLocation()
   const habitId = Number(id)
   const { t, i18n } = useTranslation(['habits', 'common'])
@@ -205,7 +207,7 @@ export default function HabitDetailPage() {
         })
         toast.success('habits:messages.deleted')
         setDeleteDialogOpen(false)
-        void navigate('/habits')
+        void navigate('/habits', { replace: true })
       },
     },
   })
@@ -372,7 +374,7 @@ export default function HabitDetailPage() {
     }
 
     if (isEditRoute) {
-      void navigate(`/habits/${String(habitId)}`, { replace: true })
+      goBack(`/habits/${String(habitId)}`)
     }
   }
 

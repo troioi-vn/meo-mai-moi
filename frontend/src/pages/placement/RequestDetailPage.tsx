@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useMemo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
@@ -22,6 +22,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ArrowLeft } from 'lucide-react'
+import { useGoBack } from '@/hooks/use-go-back'
 import { useCreateChat } from '@/hooks/useMessaging'
 import { isHelperProfileActiveStatus, type HelperProfile } from '@/types/helper-profile'
 import { RequestDetailHeader } from './request-detail/RequestDetailHeader'
@@ -45,13 +46,10 @@ export default function RequestDetailPage() {
   const { t, i18n } = useTranslation('common')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const { user } = useAuth()
   const { create: createChat, creating: creatingChat } = useCreateChat()
   const [actionLoading, setActionLoading] = useState<string | null>(null)
-
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [id])
 
   const numericId = id ? Number(id) : undefined
 
@@ -321,7 +319,7 @@ export default function RequestDetailPage() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  void navigate(-1)
+                  goBack('/requests')
                 }}
               >
                 <ArrowLeft className="h-4 w-4 mr-2" />

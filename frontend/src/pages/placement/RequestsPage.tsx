@@ -299,11 +299,14 @@ const RequestsPage = () => {
   }
 
   const setSortDirection = (dir: SortDirection) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('sort', dir)
-      return next
-    })
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('sort', dir)
+        return next
+      },
+      { replace: true }
+    )
   }
 
   const toggleRequestType = (type: Exclude<PlacementRequestType, 'all'>) => {

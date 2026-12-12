@@ -27,6 +27,8 @@ describe('VerifiedEmailGate', () => {
 
     expect(screen.queryByRole('heading', { name: 'Verify your email' })).not.toBeInTheDocument()
     expect(screen.queryByText('My pets')).not.toBeInTheDocument()
+    // This is already the home page.
+    expect(screen.queryByRole('button', { name: 'Go to home' })).not.toBeInTheDocument()
   })
 
   it('asks an unverified user to verify instead of showing the page', () => {

@@ -233,3 +233,42 @@ test('photo selection and keyboard focus survive reload', async ({ page }) => {
   await ready(page)
   await expect(page.locator('.poster-photo img')).toHaveCSS('object-position', '50% 48%')
 })
+
+test('a language file that arrives last still gives a fitted, single-language preview', async ({
+  page,
+}) => {
+  let sendSpanish: (() => void) | undefined
+  let sendVietnamese: (() => void) | undefined
+  const spanish = new Promise<void>((resolve) => (sendSpanish = resolve))
+  const vietnamese = new Promise<void>((resolve) => (sendVietnamese = resolve))
+  await page.route(/\/locale-es-/, async (route) => {
+    await spanish
+    await route.continue()
+  })
+  await page.route(/\/locale-vi-/, async (route) => {
+    await vietnamese
+    await route.continue()
+  })
+  await page.setViewportSize({ width: 390, height: 800 })
+  await fixture(page)
+  const petLoaded = page.waitForResponse('**/api/pets/270027')
+  await page.goto('/requests/270027/poster?lang=es')
+  await petLoaded
+  // Nothing on screen says the QR codes are ready while the language is missing.
+  await page.waitForTimeout(500)
+  const sheet = page.locator('.poster-sheet')
+  await expect(sheet).toHaveCount(0)
+  sendSpanish?.()
+  await ready(page)
+  expect((await sheet.boundingBox())?.width).toBeLessThanOrEqual(390)
+
+  const headline = await page.locator('.poster-heading').textContent()
+  await page.locator('.poster-settings select').first().selectOption('vi')
+  await expect(page.locator('.poster-settings button')).toBeDisabled()
+  await expect(sheet).toHaveAttribute('lang', 'es')
+  expect(await page.locator('.poster-heading').textContent()).toBe(headline)
+  sendVietnamese?.()
+  await expect(sheet).toHaveAttribute('lang', 'vi')
+  await ready(page)
+  expect(await page.locator('.poster-heading').textContent()).not.toBe(headline)
+})

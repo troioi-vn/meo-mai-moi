@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Clock, Images, PawPrint } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -116,18 +116,17 @@ function ProfilePhotoCarousel({
   const [api, setApi] = useState<CarouselApi>()
   const [selected, setSelected] = useState(startIndex)
   const slideRefs = useRef<(HTMLDivElement | null)[]>([])
+  const moveFocus = useRef(false)
   const current = slides[selected] ?? slides[startIndex]
 
   useEffect(() => {
     if (!api) return
     const select = () => {
       const index = api.selectedScrollSnap()
+      moveFocus.current = slideRefs.current.some(
+        (slide, slideIndex) => slideIndex !== index && slide?.contains(document.activeElement)
+      )
       setSelected(index)
-      if (slideRefs.current.some((slide) => slide?.contains(document.activeElement))) {
-        const slide = slideRefs.current[index]
-        const target = slide?.querySelector('button') ?? slide
-        target?.focus({ preventScroll: true })
-      }
     }
     select()
     api.on('select', select).on('reInit', select)
@@ -135,6 +134,14 @@ function ProfilePhotoCarousel({
       api.off('select', select).off('reInit', select)
     }
   }, [api])
+
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    const slide = slideRefs.current[selected]
+    const target = slide?.querySelector('button') ?? slide
+    target?.focus({ preventScroll: true })
+  }, [selected])
 
   return (
     <Carousel
@@ -168,6 +175,7 @@ function ProfilePhotoCarousel({
             <CarouselItem
               key={key}
               className="pl-0"
+              aria-hidden={selected !== index}
               tabIndex={-1}
               ref={(element) => {
                 slideRefs.current[index] = element

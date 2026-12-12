@@ -178,3 +178,25 @@
     --altcha-border-radius: var(--radius-md);
   }
 }
+
+/* Space taken by the fixed app chrome. Pages and toasts read these instead of hardcoding it. */
+:root {
+  --app-header-bar: 4rem;
+  --app-header-height: calc(var(--app-header-bar) + env(safe-area-inset-top, 0px));
+  --app-bottom-nav-height: 3.75rem;
+  --app-bottom-nav-offset: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  --app-bottom-nav-clearance: 0px;
+}
+
+@media (width < 48rem) {
+  :root:has([data-slim-header]) {
+    --app-header-bar: 3rem;
+  }
+
+  :root:has([data-bottom-nav]) {
+    --app-bottom-nav-clearance: calc(
+      var(--app-bottom-nav-offset) + var(--app-bottom-nav-height) + 0.75rem
+    );
+    scroll-padding-bottom: var(--app-bottom-nav-clearance);
+  }
+}

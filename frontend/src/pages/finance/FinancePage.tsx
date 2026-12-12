@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BanknoteArrowDown, BanknoteArrowUp, ChevronDown, WalletCards } from 'lucide-react'
@@ -19,6 +19,7 @@ import { LedgerSetupDialog } from './components/LedgerSetupDialog'
 import { OverviewPanel } from './components/OverviewPanel'
 import { TransactionDialog, TransactionRows } from './components/TransactionsPanel'
 import { financePath, isFinanceArea } from './finance-route'
+import { getLastLedgerId, setLastLedgerId } from './last-ledger'
 import { PageContainer } from '@/components/layout/PageLayout'
 
 export default function FinancePage() {
@@ -33,6 +34,12 @@ export default function FinancePage() {
   const [quickTransactionType, setQuickTransactionType] = useState<'income' | 'expense' | null>(
     null
   )
+  const selected = ledgers?.find((ledger) => String(ledger.id) === ledgerIdParam)
+  const selectedId = selected?.id
+
+  useEffect(() => {
+    if (selectedId !== undefined) setLastLedgerId(selectedId)
+  }, [selectedId])
 
   if (isPending) {
     return (
@@ -59,13 +66,9 @@ export default function FinancePage() {
     )
   }
 
-  const ledgerId = Number(ledgerIdParam)
-  const selected =
-    Number.isInteger(ledgerId) && String(ledgerId) === ledgerIdParam
-      ? ledgers.find((ledger) => ledger.id === ledgerId)
-      : undefined
   if (!selected || !isFinanceArea(areaParam)) {
-    const fallback = selected ?? ledgers[0]
+    const lastLedgerId = getLastLedgerId()
+    const fallback = selected ?? ledgers.find((ledger) => ledger.id === lastLedgerId) ?? ledgers[0]
     return fallback ? <Navigate to={financePath(fallback.id)} replace /> : null
   }
 

@@ -43,7 +43,6 @@ import { getCountryName } from '@/components/ui/CountrySelect'
 import { PetCardGrid, PetCardGridSkeleton } from '@/components/pets/PetCardGrid'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FilterChip, ToggleButton } from '@/components/ui/filter-controls'
-import { setStoredDiscoverPage } from '@/lib/discover-page'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
 import { consumeListScrollPosition } from '@/lib/scroll-restoration'
@@ -138,10 +137,6 @@ const RequestsPage = () => {
   // The URL owns the sort; the effect below fills in `newest` when it is missing.
   const createdSortDirection: SortDirection =
     searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest'
-
-  useEffect(() => {
-    setStoredDiscoverPage('requests')
-  }, [])
 
   useEffect(() => {
     const sortParam = searchParams.get('sort')
@@ -343,11 +338,7 @@ const RequestsPage = () => {
         ) : (
           <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
         )}
-        <DiscoverPageSwitch
-          target="helpers"
-          label={t('nav.helpers')}
-          onSelect={setStoredDiscoverPage}
-        />
+        <DiscoverPageSwitch target="helpers" label={t('nav.helpers')} />
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>

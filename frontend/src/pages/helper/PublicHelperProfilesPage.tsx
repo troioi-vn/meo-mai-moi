@@ -15,7 +15,6 @@ import { Badge } from '@/components/ui/badge'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { DiscoverPageSwitch } from '@/components/navigation/DiscoverPageSwitch'
-import { setStoredDiscoverPage } from '@/lib/discover-page'
 import { cn } from '@/lib/utils'
 import {
   Select,
@@ -49,10 +48,6 @@ export default function PublicHelperProfilesPage() {
   const city = searchParams.get('city') ?? ''
   const requestType = searchParams.get('request_type') ?? 'all'
   const petTypeId = searchParams.get('pet_type_id') ?? 'all'
-
-  useEffect(() => {
-    setStoredDiscoverPage('helpers')
-  }, [])
 
   useEffect(() => {
     void (async () => {
@@ -136,11 +131,7 @@ export default function PublicHelperProfilesPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <h1 className="text-3xl font-bold tracking-tight">{t('helper:public.title')}</h1>
-            <DiscoverPageSwitch
-              target="requests"
-              label={t('nav.requests')}
-              onSelect={setStoredDiscoverPage}
-            />
+            <DiscoverPageSwitch target="requests" label={t('nav.requests')} />
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>

@@ -584,6 +584,7 @@
       "vaccination": "Mũi tiêm tiếp theo",
       "noneScheduled": "Chưa lên lịch",
       "vetVisit": "Lần khám thú y gần nhất",
+      "lastKnownVetVisit": "Lần khám thú y gần nhất đã ghi nhận",
       "noVisit": "Chưa ghi lần khám"
     },
     "navigation": "Các mục hồ sơ",

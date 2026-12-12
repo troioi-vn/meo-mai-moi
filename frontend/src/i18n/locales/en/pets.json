@@ -586,6 +586,7 @@
       "vaccination": "Next vaccination",
       "noneScheduled": "None scheduled",
       "vetVisit": "Last vet visit",
+      "lastKnownVetVisit": "Last known vet visit",
       "noVisit": "No visits recorded"
     },
     "navigation": "Profile sections",

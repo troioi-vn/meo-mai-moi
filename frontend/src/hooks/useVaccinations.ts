@@ -29,6 +29,7 @@ import {
   listOperations,
   removeOperation,
   type OfflineOperation,
+  type OfflineOperationStatus,
 } from '@/offline/operations'
 import {
   pendingVaccinationNumericId,
@@ -61,7 +62,7 @@ export interface UseVaccinationsResult {
   pendingUpdates: PendingVaccinationUpdate[]
   pendingDeletes: PendingVaccinationDelete[]
   isPendingCreate: (id: number) => boolean
-  isDueDatePending: (record: VaccinationRecord) => boolean
+  getDueDateChangeStatus: (record: VaccinationRecord) => OfflineOperationStatus | undefined
   loading: boolean
   error: string | null
   status: VaccinationStatus
@@ -239,22 +240,35 @@ export const useVaccinations = (
     })
   }, [pendingCreates, pendingUpdates, pendingDeletes, petId, serverItems, status])
 
-  const pendingCreateIds = useMemo(
+  const pendingCreateStatuses = useMemo(
     () =>
-      new Set(pendingCreates.map((pending) => pendingVaccinationNumericId(pending.localEntityId))),
+      new Map(
+        pendingCreates.map(({ localEntityId, status }) => [
+          pendingVaccinationNumericId(localEntityId),
+          status,
+        ])
+      ),
     [pendingCreates]
   )
 
-  const isPendingCreate = useCallback((id: number) => pendingCreateIds.has(id), [pendingCreateIds])
+  const isPendingCreate = useCallback(
+    (id: number) => pendingCreateStatuses.has(id),
+    [pendingCreateStatuses]
+  )
 
   const serverDueDates = useMemo(
     () => new Map(serverItems.map(({ id, due_at }) => [id, due_at?.slice(0, 10)])),
     [serverItems]
   )
-  const isDueDatePending = ({ id, due_at }: VaccinationRecord): boolean => {
-    if (id == null) return false
-    if (isPendingCreate(id)) return Boolean(due_at)
-    return serverDueDates.has(id) && serverDueDates.get(id) !== due_at?.slice(0, 10)
+  const pendingUpdateStatuses = useMemo(
+    () => new Map(pendingUpdates.map(({ recordId, status }) => [recordId, status])),
+    [pendingUpdates]
+  )
+  const getDueDateChangeStatus = ({ id, due_at }: VaccinationRecord) => {
+    if (id == null) return undefined
+    if (isPendingCreate(id)) return due_at ? pendingCreateStatuses.get(id) : undefined
+    if (serverDueDates.get(id) === due_at?.slice(0, 10)) return undefined
+    return pendingUpdateStatuses.get(id)
   }
 
   const loading = isLoading || remaining.pending
@@ -539,7 +553,7 @@ export const useVaccinations = (
     pendingUpdates,
     pendingDeletes,
     isPendingCreate,
-    isDueDatePending,
+    getDueDateChangeStatus,
     loading,
     error,
     status,

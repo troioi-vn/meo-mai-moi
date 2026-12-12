@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useWeights } from '@/hooks/useWeights'
 import { useVaccinations } from '@/hooks/useVaccinations'
 import { useMedicalRecords } from '@/hooks/useMedicalRecords'
@@ -142,21 +143,31 @@ function WeightTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boo
 
 function VaccinationTile({ petId, onSelect }: TileProps) {
   const { t, i18n } = useTranslation(['pets', 'common'])
-  const { items, loading, error, isDueDatePending } = useVaccinations(petId, 'active', {
+  const navigate = useNavigate()
+  const { items, loading, error, getDueDateChangeStatus } = useVaccinations(petId, 'active', {
     allPages: true,
   })
   if (loading || error) return null
 
-  const active = getActiveVaccinations(items)
+  const active = getActiveVaccinations(items).map((record) => ({
+    record,
+    changeStatus: getDueDateChangeStatus(record),
+  }))
   // The overdue flag only applies to the due date the server evaluated.
   const [next] = active
-    .filter((record) => hasUpcomingVaccinationDate(record) && !isDueDatePending(record))
+    .filter(({ record, changeStatus }) => !changeStatus && hasUpcomingVaccinationDate(record))
+    .map(({ record }) => record)
     .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
+  const hasSyncIssues =
+    !next &&
+    active.some(({ changeStatus }) => changeStatus === 'failed' || changeStatus === 'conflicted')
   const value = next?.due_at
     ? formatDate(next.due_at.slice(0, 10), i18n.language, 'short')
-    : active.some(isDueDatePending)
-      ? t('common:status.pending')
-      : t('profile.healthTiles.noneScheduled')
+    : hasSyncIssues
+      ? t('common:status.syncIssues.title')
+      : active.some(({ changeStatus }) => changeStatus)
+        ? t('common:status.pending')
+        : t('profile.healthTiles.noneScheduled')
 
   return (
     <HealthTile
@@ -165,7 +176,11 @@ function VaccinationTile({ petId, onSelect }: TileProps) {
       value={value}
       detail={next?.vaccine_name}
       onClick={() => {
-        onSelect('vaccinations')
+        if (hasSyncIssues) {
+          void navigate('/settings/sync')
+        } else {
+          onSelect('vaccinations')
+        }
       }}
     />
   )
@@ -207,13 +222,14 @@ function OlderVetVisitTile({
   // A visit on a later page can be newer than a projected visit on the first page.
   const current = useMedicalRecords(petId, 'Vet Visit')
   const legacy = useMedicalRecords(petId, 'vet_visit')
-  const lookupComplete = !current.loading && !legacy.loading && !current.error && !legacy.error
+  const lookupComplete = current.hasData && legacy.hasData && !current.error && !legacy.error
 
   return (
     <VetVisitValue
       visit={latestVisit([...current.items, ...legacy.items, ...(visit ? [visit] : [])])}
       onSelect={onSelect}
       showEmpty={showEmpty && lookupComplete}
+      isLatest={lookupComplete}
     />
   )
 }
@@ -222,10 +238,12 @@ function VetVisitValue({
   visit,
   onSelect,
   showEmpty,
+  isLatest = true,
 }: {
   visit?: MedicalRecord
   onSelect: TileProps['onSelect']
   showEmpty: boolean
+  isLatest?: boolean
 }) {
   const { t, i18n } = useTranslation('pets')
   if (!visit && !showEmpty) return null
@@ -233,7 +251,9 @@ function VetVisitValue({
   return (
     <HealthTile
       icon={Stethoscope}
-      title={t('profile.healthTiles.vetVisit')}
+      title={
+        isLatest ? t('profile.healthTiles.vetVisit') : t('profile.healthTiles.lastKnownVetVisit')
+      }
       value={
         visit?.record_date
           ? formatDate(visit.record_date.slice(0, 10), i18n.language, 'short')

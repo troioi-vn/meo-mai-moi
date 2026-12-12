@@ -59,6 +59,7 @@ export interface UseMedicalRecordsResult {
   page: number
   meta: unknown
   links: unknown
+  hasData: boolean
   loading: boolean
   error: string | null
   recordTypeFilter: string | undefined
@@ -308,6 +309,7 @@ export const useMedicalRecords = (
 
   const meta = queryData?.meta ?? null
   const links = queryData?.links ?? null
+  const hasData = queryData !== undefined
   const loading = isLoading
   const error = isError ? 'Failed to load medical records' : null
 
@@ -571,6 +573,7 @@ export const useMedicalRecords = (
       page,
       meta,
       links,
+      hasData,
       loading,
       error,
       recordTypeFilter,
@@ -592,6 +595,7 @@ export const useMedicalRecords = (
       page,
       meta,
       links,
+      hasData,
       loading,
       error,
       recordTypeFilter,

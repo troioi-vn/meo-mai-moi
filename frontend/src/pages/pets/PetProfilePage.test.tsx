@@ -10,7 +10,7 @@ import {
 import { mockPet } from '@/testing/mocks/data/pets'
 import { server } from '@/testing/mocks/server'
 import { HttpResponse, http } from 'msw'
-import { enqueueOperation, removeOperation } from '@/offline/operations'
+import { enqueueOperation, removeOperation, updateOperation } from '@/offline/operations'
 import type { Pet, PetType, PlacementRequest } from '@/types/pet'
 
 vi.mock('react-router-dom', async () => {
@@ -418,6 +418,47 @@ describe('PetProfilePage section tabs', () => {
     }
   )
 
+  it.each(['failed', 'conflicted'] as const)(
+    'links a %s offline change to its vaccination date to the sync center',
+    async (status) => {
+      mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+      const nextWeek = new Date()
+      nextWeek.setUTCDate(nextWeek.getUTCDate() + 7)
+      const operationId = await enqueueOperation({
+        idempotencyKey: `vaccination-date-${status}`,
+        entityType: 'vaccination',
+        entityId: 1,
+        operation: 'create',
+        payload: {
+          petId: 1,
+          vaccine_name: 'Offline vaccination',
+          administered_at: new Date().toISOString().slice(0, 10),
+          due_at: nextWeek.toISOString().slice(0, 10),
+        },
+      })
+      try {
+        await updateOperation(operationId, { status })
+        testQueryClient.setQueryData(
+          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+          { data: [] }
+        )
+        testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
+          data: [],
+        })
+        const { user } = renderWithRouter(<PetProfilePage />, {
+          initialEntries: ['/pets/1?tab=placement'],
+          routes: [{ path: '/settings/sync', element: <h1>Sync center</h1> }],
+        })
+        const tile = screen.getByRole('button', { name: /next vaccination/i })
+        expect(tile).toHaveTextContent('Sync issues')
+        await user.click(tile)
+        expect(await screen.findByRole('heading', { name: 'Sync center' })).toBeVisible()
+      } finally {
+        await removeOperation(operationId)
+      }
+    }
+  )
+
   it('finds a later-page vet visit when a backdated visit is queued offline', async () => {
     mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
     const recentDate = new Date()
@@ -517,16 +558,13 @@ describe('PetProfilePage section tabs', () => {
           { data: [] }
         )
         renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
-        expect(screen.getByRole('button', { name: /last vet visit/i })).toHaveTextContent(
-          'Updated vet name'
-        )
+        const title = dateChanged ? /last known vet visit/i : /last vet visit/i
+        expect(screen.getByRole('button', { name: title })).toHaveTextContent('Updated vet name')
         if (dateChanged) {
           await waitFor(() => {
             expect(lookUpVisits).toHaveBeenCalledTimes(2)
           })
-          expect(screen.getByRole('button', { name: /last vet visit/i })).toHaveTextContent(
-            'Updated vet name'
-          )
+          expect(screen.getByRole('button', { name: title })).toHaveTextContent('Updated vet name')
         } else {
           expect(lookUpVisits).not.toHaveBeenCalled()
         }

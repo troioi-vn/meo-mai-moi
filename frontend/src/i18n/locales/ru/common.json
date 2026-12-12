@@ -30,7 +30,6 @@
     "logout": "Выход",
     "login": "Вход",
     "register": "Создать аккаунт",
-    "invitations": "Приглашения",
     "helperProfiles": "Мои профили",
     "habits": "Привычки",
     "requests": "Заявки",
@@ -132,15 +131,8 @@
     "emailVerified": "Email подтверждён успешно",
     "success": "Успешно",
     "error": "Ошибка",
-    "copied": "Скопировано",
-    "copyFailed": "Не удалось скопировать",
-    "downloadFailed": "Не удалось скачать",
-    "invitationGenerated": "Приглашение создано",
-    "invitationLimitReached": "Достигнут лимит приглашений",
     "invitationRevoked": "Приглашение отозвано",
-    "invitationRevokeFailed": "Не удалось отозвать приглашение",
-    "invitationCopyFailed": "Не удалось скопировать ссылку приглашения",
-    "qrDownloaded": "QR-код скачан"
+    "invitationRevokeFailed": "Не удалось отозвать приглашение"
   },
   "errors": {
     "generic": "Что-то пошло не так. Попробуйте снова.",
@@ -165,45 +157,6 @@
     "failed": "Не удалось завершить имперсонацию",
     "stop": "Остановить",
     "stopImpersonating": "Прекратить имперсонацию"
-  },
-  "invitations": {
-    "title": "Приглашения",
-    "generateButton": "Создать приглашение",
-    "generating": "Создание...",
-    "loading": "Загрузка приглашений...",
-    "loadError": "Не удалось загрузить приглашения. Попробуйте снова.",
-    "stats": {
-      "total": "Всего",
-      "pending": "Ожидают",
-      "accepted": "Приняты",
-      "expired": "Истекли",
-      "revoked": "Отозваны"
-    },
-    "status": {
-      "pending": "Ожидает",
-      "accepted": "Принято",
-      "expired": "Истекло",
-      "revoked": "Отозвано"
-    },
-    "list": {
-      "title": "Ваши приглашения",
-      "empty": "Вы ещё не отправляли приглашений.",
-      "count": "Вы отправили {{count}} приглашений.",
-      "count_one": "Вы отправили {{count}} приглашение.",
-      "count_few": "Вы отправили {{count}} приглашения.",
-      "count_many": "Вы отправили {{count}} приглашений.",
-      "count_other": "Вы отправили {{count}} приглашений.",
-      "noInvitations": "Приглашений пока нет",
-      "noInvitationsHint": "Создайте первое приглашение, чтобы начать!",
-      "generateFirst": "Создать первое приглашение"
-    },
-    "item": {
-      "created": "Создана {{date}}",
-      "acceptedBy": "Принято: {{name}}",
-      "expires": "Истекает {{date}}",
-      "copyLink": "Скопировать ссылку",
-      "revoke": "Отозвать приглашение"
-    }
   },
   "notifications": {
     "title": "Уведомления",

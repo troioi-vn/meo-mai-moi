@@ -60,20 +60,4 @@ class Settings extends Model
 
         return $newValue;
     }
-
-    /**
-     * Check if invite-only mode is enabled
-     */
-    public static function isInviteOnlyEnabled(): bool
-    {
-        return filter_var(static::get('invite_only_enabled', 'false'), FILTER_VALIDATE_BOOLEAN);
-    }
-
-    /**
-     * Update invite-only mode configuration
-     */
-    public static function updateInviteOnlyMode(bool $enabled): void
-    {
-        static::set('invite_only_enabled', $enabled ? 'true' : 'false');
-    }
 }

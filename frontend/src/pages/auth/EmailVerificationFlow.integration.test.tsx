@@ -28,9 +28,7 @@ describe('Email Verification Flow Integration', () => {
     server.use(
       http.get('http://localhost:3000/api/settings/public', () => {
         return HttpResponse.json({
-          data: {
-            invite_only_enabled: false,
-          },
+          data: {},
         })
       }),
       // Mock email check endpoint

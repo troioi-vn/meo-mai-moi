@@ -30,7 +30,6 @@
     "logout": "Sign out",
     "login": "Sign in",
     "register": "Create account",
-    "invitations": "Invitations",
     "helperProfiles": "My profiles",
     "habits": "Habits",
     "requests": "Requests",
@@ -126,15 +125,8 @@
     "emailVerified": "Email verified successfully",
     "success": "Success",
     "error": "Something went wrong",
-    "copied": "Copied",
-    "copyFailed": "Failed to copy",
-    "downloadFailed": "Download failed",
-    "invitationGenerated": "Invitation generated",
-    "invitationLimitReached": "Invitation limit reached",
     "invitationRevoked": "Invitation revoked",
-    "invitationRevokeFailed": "Failed to revoke invitation",
-    "invitationCopyFailed": "Failed to copy invitation link",
-    "qrDownloaded": "QR code downloaded"
+    "invitationRevokeFailed": "Failed to revoke invitation"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -159,45 +151,6 @@
     "failed": "Failed to end impersonation",
     "stop": "Stop",
     "stopImpersonating": "Stop impersonating"
-  },
-  "invitations": {
-    "title": "Invitations",
-    "generateButton": "Generate invitation",
-    "generating": "Generating...",
-    "loading": "Loading your invitations...",
-    "loadError": "Failed to load invitations. Please try again.",
-    "stats": {
-      "total": "Total",
-      "pending": "Pending",
-      "accepted": "Accepted",
-      "expired": "Expired",
-      "revoked": "Revoked"
-    },
-    "status": {
-      "pending": "Pending",
-      "accepted": "Accepted",
-      "expired": "Expired",
-      "revoked": "Revoked"
-    },
-    "list": {
-      "title": "Your invitations",
-      "empty": "You haven't sent any invitations yet.",
-      "count": "You have sent {{count}} invitations.",
-      "count_one": "You have sent {{count}} invitation.",
-      "count_other": "You have sent {{count}} invitations.",
-      "noInvitations": "No invitations yet",
-      "noInvitationsHint": "Generate your first invitation to get started!",
-      "generateFirst": "Generate your first invitation",
-      "count_few": "You have sent {{count}} invitations.",
-      "count_many": "You have sent {{count}} invitations."
-    },
-    "item": {
-      "created": "Created {{date}}",
-      "acceptedBy": "Accepted by {{name}}",
-      "expires": "Expires {{date}}",
-      "copyLink": "Copy invitation link",
-      "revoke": "Revoke invitation"
-    }
   },
   "notifications": {
     "title": "Notifications",

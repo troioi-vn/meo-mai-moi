@@ -68,6 +68,24 @@ describe('AgentClientsSection', () => {
     expect(body).toEqual({ name: 'Hub', scopes: EVERYDAY_CARE_SCOPES, expires_in_days: null })
   })
 
+  it('says when a client has no usable scopes left', async () => {
+    serveList(true, [
+      {
+        id: 1,
+        name: 'Hub',
+        client_id: 'meo_ac_probe',
+        scopes: [],
+        expires_at: null,
+        last_used_at: null,
+        created_at: null,
+      },
+    ])
+
+    renderWithRouter(<AgentClientsSection />)
+
+    expect(await screen.findByText(/No usable permissions left/)).toBeInTheDocument()
+  })
+
   it('warns when scopes go beyond everyday care', async () => {
     serveList(true)
     const user = userEvent.setup()

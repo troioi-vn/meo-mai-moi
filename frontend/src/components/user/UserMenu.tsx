@@ -107,9 +107,6 @@ export function UserMenu() {
         {isVerified && (
           <>
             <DropdownMenuItem className="cursor-pointer" asChild>
-              <Link to="/invitations">{t('nav.invitations')}</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="cursor-pointer" asChild>
               <Link to="/helper">{t('nav.helperProfiles')}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem className="cursor-pointer" asChild>

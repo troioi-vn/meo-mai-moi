@@ -10,7 +10,6 @@ Disallow: /messages
 Disallow: /finance
 Disallow: /habits
 Disallow: /groups
-Disallow: /invitations
 Disallow: /developer
 Disallow: /invite/
 Disallow: /litters/

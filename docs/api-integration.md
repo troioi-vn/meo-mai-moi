@@ -76,8 +76,6 @@ Token permissions currently available:
 - `notifications:write`
 - `profile:read`
 - `profile:write`
-- `invitations:read`
-- `invitations:write`
 - `create`
 - `read`
 - `update`
@@ -91,8 +89,7 @@ independently consented domain abilities: `pets:read`, `health:read`,
 `sharing:write`, `placement:read`, `placement:write`, `helpers:read`,
 `helpers:write`, `messages:read`, `messages:write`, `groups:read`,
 `groups:write`, `finance:read`, `finance:write`, `notifications:read`,
-`notifications:write`, `profile:read`, `profile:write`, `invitations:read`,
-and/or `invitations:write`.
+`notifications:write`, `profile:read`, and/or `profile:write`.
 
 ### Token Management (SPA)
 
@@ -191,9 +188,6 @@ The currently enforced programmatic contract is:
 - `read` or `profile:read` for the self-profile and owner-weight history reads
 - `create`, `update`, or `delete` (according to the legacy route) or
   `profile:write` for display-name/avatar and own weight-history mutations
-- `read` or `invitations:read` for sent onboarding-invitation and statistics reads
-- `create` or `delete` (according to the legacy route) or `invitations:write`
-  for onboarding-invitation creation and revocation
 
 Message listing is side-effect free. Clients use the explicit chat-read route
 when they intend to update read receipts. Message list/create responses expose
@@ -239,10 +233,7 @@ idempotent and can compare the previewed unread count or current delivery
 booleans before mutation. Profile writes accept `base_version` for display-name,
 avatar, and owner-weight targets; the stable owner-weight detail route supports
 read-before-write and verification. A distinct idempotency key for an existing
-owner-weight date returns `duplicate_candidate`. Email-targeted onboarding
-invitation creates detect a pending invitation for the same normalized address
-unless `allow_duplicate: true` records distinct intent. Invitation revocation
-accepts the invitation `base_version`. These abilities do not cover password
+owner-weight date returns `duplicate_candidate`. These abilities do not cover password
 change, account deletion, or notification action execution.
 
 For tokens with `pet:write`, `POST /api/pets` serializes creates per user and
@@ -265,7 +256,7 @@ invitation version. Ledger membership, pet, invitation, configuration, and
 transaction mutations advance the ledger version similarly.
 
 Phase 4A treats the documented notification, group, finance, self-profile,
-owner-weight, and sent onboarding-invitation reads as stable programmatic
+and owner-weight reads as stable programmatic
 contracts. Phase 4B1 additionally makes the documented group and group-
 invitation mutations stable. Phase 4B2 makes the documented finance/ledger and
 ledger-invitation mutations stable. Other Phase 4 mutations remain outside MCP

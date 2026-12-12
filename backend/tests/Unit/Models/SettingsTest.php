@@ -92,58 +92,6 @@ class SettingsTest extends TestCase
         $this->assertEquals('true', Settings::get('new_toggle_key'));
     }
 
-    public function test_is_invite_only_enabled_returns_false_by_default()
-    {
-        $result = Settings::isInviteOnlyEnabled();
-
-        $this->assertFalse($result);
-    }
-
-    public function test_is_invite_only_enabled_returns_true_when_enabled()
-    {
-        Settings::set('invite_only_enabled', 'true');
-
-        $result = Settings::isInviteOnlyEnabled();
-
-        $this->assertTrue($result);
-    }
-
-    public function test_is_invite_only_enabled_handles_various_truthy_values()
-    {
-        $truthyValues = ['true', '1', 'yes', 'on'];
-
-        foreach ($truthyValues as $value) {
-            Settings::set('invite_only_enabled', $value);
-            $this->assertTrue(Settings::isInviteOnlyEnabled(), "Failed for value: {$value}");
-        }
-    }
-
-    public function test_is_invite_only_enabled_handles_various_falsy_values()
-    {
-        $falsyValues = ['false', '0', 'no', 'off', ''];
-
-        foreach ($falsyValues as $value) {
-            Settings::set('invite_only_enabled', $value);
-            $this->assertFalse(Settings::isInviteOnlyEnabled(), "Failed for value: {$value}");
-        }
-    }
-
-    public function test_set_invite_only_enabled_stores_true_as_string()
-    {
-        Settings::updateInviteOnlyMode(true);
-
-        $this->assertEquals('true', Settings::get('invite_only_enabled'));
-        $this->assertTrue(Settings::isInviteOnlyEnabled());
-    }
-
-    public function test_set_invite_only_enabled_stores_false_as_string()
-    {
-        Settings::updateInviteOnlyMode(false);
-
-        $this->assertEquals('false', Settings::get('invite_only_enabled'));
-        $this->assertFalse(Settings::isInviteOnlyEnabled());
-    }
-
     public function test_settings_are_cached()
     {
         // Clear cache first to ensure clean state

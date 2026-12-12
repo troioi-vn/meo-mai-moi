@@ -21,17 +21,6 @@ class SettingsService
     private const DEFAULT_ERROR_EVENT_RETENTION_DAYS = 90;
 
     /**
-     * Check if invite-only mode is enabled
-     */
-    public function isInviteOnlyEnabled(): bool
-    {
-        return filter_var(
-            $this->getCachedSetting('invite_only_enabled', 'false'),
-            FILTER_VALIDATE_BOOLEAN
-        );
-    }
-
-    /**
      * Check if email verification is required
      */
     public function isEmailVerificationRequired(): bool
@@ -40,27 +29,6 @@ class SettingsService
             $this->getCachedSetting('email_verification_required', 'true'),
             FILTER_VALIDATE_BOOLEAN
         );
-    }
-
-    /**
-     * Toggle invite-only mode and return new state
-     */
-    public function toggleInviteOnly(): bool
-    {
-        $currentValue = $this->isInviteOnlyEnabled();
-        $newValue = ! $currentValue;
-
-        $this->updateCachedSetting('invite_only_enabled', $newValue ? 'true' : 'false');
-
-        return $newValue;
-    }
-
-    /**
-     * Enable or disable invite-only mode
-     */
-    public function configureInviteOnlyMode(bool $enabled): void
-    {
-        $this->updateCachedSetting('invite_only_enabled', $enabled ? 'true' : 'false');
     }
 
     /**
@@ -156,12 +124,11 @@ class SettingsService
     /**
      * Get public settings that can be exposed to frontend
      *
-     * @return array{invite_only_enabled: bool, email_verification_required: bool, telegram_bot_username: ?string, litter_min_members: int, litter_max_members: int}
+     * @return array{email_verification_required: bool, telegram_bot_username: ?string, litter_min_members: int, litter_max_members: int}
      */
     public function getPublicSettings(): array
     {
         return [
-            'invite_only_enabled' => $this->isInviteOnlyEnabled(),
             'email_verification_required' => $this->isEmailVerificationRequired(),
             'telegram_bot_username' => $this->getTelegramBotUsername(),
             'litter_min_members' => (int) config('litters.min_members'),
@@ -207,7 +174,6 @@ class SettingsService
     public function clearCache(): void
     {
         $keys = [
-            'invite_only_enabled',
             'email_verification_required',
             'storage_limit_default_mb',
             'storage_limit_premium_mb',

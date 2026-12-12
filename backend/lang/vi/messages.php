@@ -171,28 +171,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Invitation Messages
-    |--------------------------------------------------------------------------
-    */
-    'invitation' => [
-        'created' => 'Tạo lời mời thành công.',
-        'sent' => 'Gửi lời mời thành công.',
-        'accepted' => 'Chấp nhận lời mời thành công.',
-        'declined' => 'Từ chối lời mời thành công.',
-        'cancelled' => 'Hủy lời mời thành công.',
-        'not_found' => 'Không tìm thấy lời mời.',
-        'expired' => 'Lời mời này đã hết hạn.',
-        'already_used' => 'Lời mời này đã được sử dụng.',
-        'invalid' => 'Lời mời không hợp lệ.',
-        'code_invalid_or_expired' => 'Mã mời không hợp lệ hoặc đã hết hạn.',
-        'email_mismatch' => 'Lời mời này được gửi tới một địa chỉ email khác. Hãy đăng ký bằng địa chỉ đã nhận lời mời.',
-        'no_longer_valid' => 'Lời mời này không còn hiệu lực.',
-        'cannot_accept_own' => 'Bạn không thể chấp nhận lời mời của chính mình.',
-        'revoked' => 'Đã thu hồi lời mời.',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Notification Messages
     |--------------------------------------------------------------------------
     */
@@ -508,7 +486,6 @@ return [
         'open_browser_button' => 'Mở trong trình duyệt',
         'invalid_login_handshake' => 'Yêu cầu đăng nhập trên trình duyệt đã hết hạn. Vui lòng bắt đầu lại từ trang đăng nhập.',
         'linked' => "Đã liên kết Telegram! 🎉\n\nBạn sẽ nhận thông báo từ :app_name tại đây. Có hai cách dùng ứng dụng — mở trong trình duyệt hoặc ở lại đây, trong Telegram.",
-        'invite_only' => 'Hiện tại chỉ đăng ký được qua lời mời. Nếu bạn đã có tài khoản, hãy liên kết từ Cài đặt → Tài khoản trong ứng dụng.',
         'identify_error' => 'Không thể xác định tài khoản Telegram của bạn. Vui lòng thử lại.',
         'invalid_token' => "Liên kết này đã hết hạn hoặc không hợp lệ. Vui lòng vào Cài đặt → Tài khoản và nhấn \"Kết nối Telegram\" lần nữa.\n\n<a href=\":url/settings/account\">Mở cài đặt tài khoản</a>",
     ],
@@ -546,7 +523,6 @@ return [
             'transfer_confirmed_without_pet' => 'Đã xác nhận bàn giao thú cưng của bạn',
             'email_verification' => 'Xác minh địa chỉ email - :app',
             'password_reset' => 'Đặt lại mật khẩu - :app',
-            'invitation' => 'Bạn được mời! - :app',
         ],
         'placement_question_confirmation' => [
             'title' => 'Chỉ còn một bước nữa',
@@ -581,7 +557,6 @@ return [
             'browse_requests' => 'Xem các yêu cầu khác',
             'verify_email' => 'Xác minh email',
             'reset_password' => 'Đặt lại mật khẩu',
-            'accept_invitation' => 'Chấp nhận lời mời',
             'unsubscribe' => 'Hủy đăng ký',
             'sent_from' => 'Email này được gửi từ :app',
             'notification_preferences_footer_before' => 'Bạn có thể quản lý thông báo trên trang',
@@ -622,16 +597,6 @@ return [
             'support' => 'Nếu bạn gặp khó khăn khi truy cập tài khoản hoặc không yêu cầu đặt lại mật khẩu, vui lòng liên hệ với đội ngũ hỗ trợ của chúng tôi.',
             'sent_from' => 'Email này được gửi từ :app',
             'unsubscribe_notice' => 'Nếu bạn không còn muốn nhận những email này, vui lòng cập nhật tùy chọn tài khoản hoặc liên hệ hỗ trợ.',
-        ],
-        'invitation' => [
-            'title' => '🎉 Bạn được mời!',
-            'intro' => ':inviter đã mời bạn tham gia :app.',
-            'community' => 'Chúng tôi đang xây dựng một cộng đồng tuyệt vời và rất mong bạn cùng tham gia!',
-            'notes_title' => 'Lưu ý quan trọng:',
-            'note_personal' => 'Lời mời này là dành riêng cho bạn và không thể chia sẻ',
-            'note_expire' => 'Liên kết lời mời sẽ hết hạn nếu không được sử dụng',
-            'note_questions' => 'Nếu bạn có bất kỳ câu hỏi nào, chỉ cần trả lời email này',
-            'closing' => 'Chúng tôi rất mong được chào đón bạn gia nhập cộng đồng!',
         ],
         'helper_response_accepted' => [
             'greeting' => 'Tin vui đây, :name!',

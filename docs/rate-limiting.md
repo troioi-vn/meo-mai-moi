@@ -6,7 +6,7 @@ Rate limiting uses three complementary layers:
 
 1. **Group-level default** — Every authenticated route group includes `throttle:authenticated` (300 req/min per user in production). This is the safety net that catches all ~60 authenticated endpoints.
 2. **Individual route throttles** — Write-heavy and abuse-attractive endpoints have tighter per-route limits (e.g., file uploads at 10/min, placement requests at 5/min).
-3. **Business-level limits** — Some resources have application-level caps independent of HTTP throttling (e.g., invitation/day caps and daily API quota by user plan).
+3. **Business-level limits** — Some resources have application-level caps independent of HTTP throttling (e.g., daily API quota by user plan).
 
 When both group and route throttles apply, both middleware run and the stricter effective limit wins.
 
@@ -66,14 +66,6 @@ Fortify also registers its own limiters for login, registration, 2FA, and passwo
 | `POST /helper-profiles`                     | 5/min  |
 | `POST /push-subscriptions`                  | 5/min  |
 
-### Invitations
-
-| Endpoint                     | Limit                                  |
-| ---------------------------- | -------------------------------------- |
-| `POST /invitations`          | 10/hour (throttle) + 10/day (business) |
-| `DELETE /invitations/{id}`   | 20/hour                                |
-| `POST /invitations/validate` | 20/min                                 |
-
 ### Public Endpoints
 
 | Endpoint                       | Limit                  |
@@ -103,7 +95,7 @@ Fortify also registers its own limiters for login, registration, 2FA, and passwo
 
 In `local`, `testing`, and `e2e` environments, the named `authenticated` and `public-api` limiters use 300 req/min instead of their production values.
 
-Minute-based route throttles also relax to 300 req/min in those environments. This keeps E2E and local workflows from tripping production-oriented write limits, while longer-window business caps such as invitation-per-hour limits remain unchanged.
+Minute-based route throttles also relax to 300 req/min in those environments. This keeps E2E and local workflows from tripping production-oriented write limits.
 
 ## Frontend Handling
 
@@ -115,7 +107,6 @@ Daily quota denials are also written to `api_request_logs`, so support/admin too
 
 Some limits are enforced at the application layer, not via HTTP middleware:
 
-- **Invitations**: 10 per user per day (revoked invitations are excluded from this count)
 - **Relationship invitations**: Validated by policy rules beyond just rate limiting
 - **Daily API quota (plan-aware)**:
   - Regular users: 1000 requests/day (configurable)
@@ -123,5 +114,3 @@ Some limits are enforced at the application layer, not via HTTP middleware:
   - Reset boundary: UTC calendar day
   - Over-quota response: `429` with `data.error_code = API_DAILY_QUOTA_EXCEEDED` and `data.quota.reset_at_utc`
   - Enforced in every environment. Local development can set `API_QUOTA_DISABLED=true` in `backend/.env` to switch it off; the middleware then logs a warning once per worker so a deployment carrying the flag by mistake shows up in the logs
-
-See [Invitation System](./invites.md) for details on invitation-specific limits.

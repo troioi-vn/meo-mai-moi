@@ -46,7 +46,6 @@ class SystemSettings extends Page
 
         // Initialize form data with current settings
         $this->form->fill([
-            'invite_only_enabled' => $this->settingsService->isInviteOnlyEnabled(),
             'email_verification_required' => $this->settingsService->isEmailVerificationRequired(),
             'storage_limit_default_mb' => $this->settingsService->getDefaultStorageLimitMb(),
             'storage_limit_premium_mb' => $this->settingsService->getPremiumStorageLimitMb(),
@@ -63,24 +62,6 @@ class SystemSettings extends Page
                 Section::make('Registration Settings')
                     ->description('Control how users can register for the platform')
                     ->schema([
-                        Toggle::make('invite_only_enabled')
-                            ->label('Enable Invite-Only Registration')
-                            ->helperText('When enabled, only users with valid invitation codes can register.')
-                            ->live()
-                            ->afterStateUpdated(function (bool $state): void {
-                                $this->settingsService->configureInviteOnlyMode($state);
-
-                                $message = $state
-                                    ? 'Invite-only registration enabled. New users must have invitation codes.'
-                                    : 'Open registration enabled. Anyone can register freely.';
-
-                                Notification::make()
-                                    ->title('Registration Mode Updated')
-                                    ->body($message)
-                                    ->success()
-                                    ->send();
-                            }),
-
                         Toggle::make('email_verification_required')
                             ->label('Require Email Verification')
                             ->helperText('When enabled, users must verify their email address before accessing the application.')
@@ -207,35 +188,6 @@ class SystemSettings extends Page
         return auth()->check() && auth()->user()->hasRole('super_admin');
     }
 
-    /**
-     * Get navigation badge (show current status)
-     */
-    public static function getNavigationBadge(): ?string
-    {
-        $settingsService = app(SettingsService::class);
-
-        return $settingsService->isInviteOnlyEnabled() ? 'Invite Only' : 'Open';
-    }
-
-    /**
-     * Get navigation badge color
-     */
-    public static function getNavigationBadgeColor(): ?string
-    {
-        $settingsService = app(SettingsService::class);
-
-        return $settingsService->isInviteOnlyEnabled() ? 'warning' : 'success';
-    }
-
-    /**
-     * Check if invite-only mode is currently enabled
-     * This method is used in the Blade view
-     */
-    public function getInviteOnlyEnabledProperty(): bool
-    {
-        return $this->settingsService->isInviteOnlyEnabled();
-    }
-
     protected function getHeaderActions(): array
     {
         return [
@@ -244,7 +196,6 @@ class SystemSettings extends Page
                 ->icon('heroicon-m-arrow-path')
                 ->action(function (): void {
                     $this->form->fill([
-                        'invite_only_enabled' => $this->settingsService->isInviteOnlyEnabled(),
                         'email_verification_required' => $this->settingsService->isEmailVerificationRequired(),
                         'storage_limit_default_mb' => $this->settingsService->getDefaultStorageLimitMb(),
                         'storage_limit_premium_mb' => $this->settingsService->getPremiumStorageLimitMb(),

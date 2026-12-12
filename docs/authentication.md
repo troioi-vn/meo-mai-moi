@@ -188,7 +188,7 @@ The app supports a promo-site-to-demo iframe login flow without exposing reusabl
 - If the demo user is missing, token issuance returns `503 Demo is currently unavailable.`
 - Production throttles for the live demo are intentionally higher than standard auth flows: `POST /api/demo/login-token` is `50/min`, `GET /api/demo/login` is `100/min`, the shared authenticated demo session bucket is `300/min`, and public listing endpoints such as `GET /pets/placement-requests` use the `public-api` limiter at `150/min`.
 - Route-specific write throttles use named limiters keyed by both the route URI and
-  authenticated actor. Minute limits, hourly account-invitation limits, and message
+  authenticated actor. Minute-write limits and message
   limits therefore cannot share counters or extend one another's reset windows.
   Development minute-write limits are relaxed for smoke testing; production limits
   remain endpoint-specific.
@@ -250,7 +250,6 @@ Telegram auth uses three complementary paths: **Mini App auto-auth** for users i
 - Endpoint: `POST /api/auth/telegram/miniapp` (rate limited)
   - Request body:
     - `init_data` (required): raw `Telegram.WebApp.initData`
-    - `invitation_code` (optional): used when invite-only mode is enabled
 - Session model: endpoint runs with web session middleware; frontend requests CSRF cookie first so successful Telegram auth persists as a Sanctum session.
 - Verification: `HMAC-SHA256(bot_token, "WebAppData")` → `HMAC-SHA256(check_string, secret)`
 - Used when the app runs inside Telegram as a Mini App (WebApp context).
@@ -290,7 +289,6 @@ The `TelegramWebhookController` handles incoming webhook updates (`message` and 
 
 **Callback `create_account`:**
 
-- Checks invite-only mode (if on, tells user registration is by invitation only).
 - Creates a new account via `TelegramUserAuthService`, sets `telegram_chat_id` and `locale` (from cached language preference), enables Telegram notifications for all notification types.
 - Sends confirmation message with a **web_app button** to open the Mini App (user is auto-authenticated via Mini App auth on open).
 
@@ -331,7 +329,6 @@ The ops/deploy bot is the same in all environments: `ServerScratcherBot`.
 - If a user with matching `telegram_user_id` exists, logs them in and updates profile fields.
 - If no `telegram_user_id` match exists, auth falls back to `telegram_chat_id` to re-authenticate already linked accounts opened from bot `web_app` buttons, then backfills `telegram_user_id`.
 - Otherwise creates a Telegram-first account (email: `telegram_{id}@telegram.meo-mai-moi.local`) and marks it verified.
-- In invite-only mode, registration requires a valid invitation code (Mini App) or is blocked entirely (bot).
 - Data stored on user: `telegram_user_id`, `telegram_username`, `telegram_first_name`, `telegram_last_name`, `telegram_photo_url`, `telegram_last_authenticated_at`
 - `locale` is set from the cached bot language preference when creating accounts via the bot.
 

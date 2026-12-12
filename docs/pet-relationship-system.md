@@ -366,5 +366,4 @@ $fosteredPets = PetRelationshipService::getPetsByRelationshipType($user, PetRela
 
 - [Pet Profiles](./pet-profiles.md) - How relationships affect profile access
 - [Placement Request Lifecycle](./placement-request-lifecycle.md) - How relationships work in placement scenarios
-- [User Invitations](./invites.md) - Platform-level user invitations (separate from resource invitations)
 - [Architecture](./architecture.md) - Technical implementation details

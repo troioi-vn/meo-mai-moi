@@ -60,7 +60,7 @@ The result is a Laravel 13 + React 19 monorepo with PostgreSQL, Filament admin, 
 - What crawlers and link previews see: [Discoverability](./discoverability.md)
 - Taxonomy and classifications: [Categories](./categories.md)
 - Notifications and delivery channels: [Notifications](./notifications.md), [Push Notifications](./push-notifications.md)
-- Invitations and collaboration: [Invites](./invites.md)
+- Invitations and collaboration: [Pet Relationship System](./pet-relationship-system.md), [Groups](./groups.md), [Finance](./finance.md)
 
 ## Platform Reference
 

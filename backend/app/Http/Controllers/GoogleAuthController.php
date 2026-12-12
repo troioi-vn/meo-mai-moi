@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\InvitationUnavailableException;
-use App\Models\Settings;
 use App\Models\User;
-use App\Services\InvitationService;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,21 +21,12 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 
 class GoogleAuthController extends Controller
 {
-    public function __construct(
-        private readonly InvitationService $invitationService,
-    ) {}
-
     public function redirect(Request $request): RedirectResponse
     {
         $redirectPath = $this->sanitizeRedirectPath($request->string('redirect')->toString());
 
         if ($redirectPath) {
             $request->session()->put('google_redirect', $redirectPath);
-        }
-
-        $invitationCode = $request->string('invitation_code')->toString();
-        if ($invitationCode) {
-            $request->session()->put('google_invitation_code', $invitationCode);
         }
 
         /** @var GoogleProvider $provider */
@@ -102,40 +90,21 @@ class GoogleAuthController extends Controller
             return $this->redirectToFrontend($this->consumeRedirect($request));
         }
 
-        // Handle invite-only registration
-        $inviteOnlyEnabled = filter_var(Settings::get('invite_only_enabled', false), FILTER_VALIDATE_BOOLEAN);
-        $invitationCode = $request->session()->pull('google_invitation_code');
-        $isValidInvitation = $invitationCode && $this->invitationService->validateInvitationCode($invitationCode);
+        $user = DB::transaction(function () use ($googleUser, $email): User {
+            $user = User::create([
+                'name' => $googleUser->getName() ?: 'Google User',
+                'email' => $email,
+                'password' => null,
+                'google_id' => $googleUser->getId(),
+                'google_token' => $googleUser->token ?? null,
+                'google_refresh_token' => $googleUser->refreshToken ?? null,
+            ]);
 
-        if ($inviteOnlyEnabled && ! $isValidInvitation) {
-            return $this->redirectToFrontend('/login?error=invite_only');
-        }
+            // Consider Google emails verified by default
+            $user->forceFill(['email_verified_at' => Carbon::now()])->save();
 
-        try {
-            $user = DB::transaction(function () use ($googleUser, $email, $isValidInvitation, $invitationCode, $inviteOnlyEnabled): User {
-                $user = User::create([
-                    'name' => $googleUser->getName() ?: 'Google User',
-                    'email' => $email,
-                    'password' => null,
-                    'google_id' => $googleUser->getId(),
-                    'google_token' => $googleUser->token ?? null,
-                    'google_refresh_token' => $googleUser->refreshToken ?? null,
-                ]);
-
-                // Consider Google emails verified by default
-                $user->forceFill(['email_verified_at' => Carbon::now()])->save();
-
-                if ($isValidInvitation && $inviteOnlyEnabled) {
-                    $this->invitationService->acceptInvitationOrFail($invitationCode, $user);
-                } elseif ($isValidInvitation) {
-                    $this->invitationService->acceptInvitation($invitationCode, $user);
-                }
-
-                return $user;
-            });
-        } catch (InvitationUnavailableException) {
-            return $this->redirectToFrontend('/login?error=invalid_invitation');
-        }
+            return $user;
+        });
 
         $this->maybeSetAvatarFromGoogle($user, $googleUser->getAvatar());
 

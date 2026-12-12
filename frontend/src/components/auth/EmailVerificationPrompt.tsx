@@ -28,8 +28,6 @@ interface EmailVerificationPromptProps {
   emailSent: boolean
   onVerificationComplete?: () => void
   onUseAnotherEmail?: () => void
-  disableEmailChange?: boolean
-  emailChangeDisabledReason?: string
 }
 
 interface ResendResponse {
@@ -43,8 +41,6 @@ export default function EmailVerificationPrompt({
   emailSent,
   onVerificationComplete,
   onUseAnotherEmail,
-  disableEmailChange = false,
-  emailChangeDisabledReason,
 }: EmailVerificationPromptProps) {
   const { t } = useTranslation(['auth', 'common'])
   const [isResending, setIsResending] = useState(false)
@@ -215,44 +211,31 @@ export default function EmailVerificationPrompt({
         )}
 
         <div className="space-y-3">
-          {disableEmailChange ? (
-            <div className="space-y-2">
-              <Button variant="outline" className="w-full" disabled aria-disabled>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" className="w-full">
                 {t('auth:verifyEmail.useAnotherEmail')}
               </Button>
-              {emailChangeDisabledReason && (
-                <p className="text-xs text-muted-foreground text-center">
-                  {emailChangeDisabledReason}
-                </p>
-              )}
-            </div>
-          ) : (
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" className="w-full">
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('auth:verifyEmail.useAnotherEmailTitle')}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t('auth:verifyEmail.useAnotherEmailDescription')}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    void handleUseAnotherEmail()
+                  }}
+                >
                   {t('auth:verifyEmail.useAnotherEmail')}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t('auth:verifyEmail.useAnotherEmailTitle')}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('auth:verifyEmail.useAnotherEmailDescription')}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => {
-                      void handleUseAnotherEmail()
-                    }}
-                  >
-                    {t('auth:verifyEmail.useAnotherEmail')}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
 
         <div className="text-center text-sm text-muted-foreground">

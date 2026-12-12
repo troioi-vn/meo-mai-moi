@@ -8,7 +8,6 @@ interface TelegramLoginHandshakeProps {
   configured: boolean
   label: string
   redirectPath: string
-  invitationCode?: string | null
 }
 
 function resolveLocale(language: string): SupportedLocale {
@@ -20,13 +19,11 @@ export function TelegramLoginHandshake({
   configured,
   label,
   redirectPath,
-  invitationCode,
 }: TelegramLoginHandshakeProps) {
   const { t, i18n } = useTranslation(['auth', 'common'])
   const { status, deepLink, start } = useTelegramLoginHandshake({
     locale: resolveLocale(i18n.resolvedLanguage ?? i18n.language),
     redirectPath,
-    invitationCode,
   })
 
   if (!configured || status === 'unavailable') return null

@@ -76,8 +76,8 @@ Filament.
 ## API investigations
 
 API request logs are immutable and can be filtered by user, authentication
-mode, route/path, response status, and time. Use them to investigate quota
-denials, client errors, and failing integrations.
+mode, route/path, response status, and time. Use them to investigate client
+errors, failing integrations, and unusually heavy use.
 
 Token revocation audits are also immutable. They identify who revoked a token,
 whose token was affected, the source of the action, and when it happened.

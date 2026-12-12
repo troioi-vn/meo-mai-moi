@@ -283,27 +283,13 @@ boolean `is_overdue` — do not recompute overdue from local clocks or prose.
 
 ## Rate Limits
 
-Rate limiting has two layers:
+Requests are throttled per minute, with no daily cap:
 
-1. Minute-based throttles (middleware)
-2. Daily user quota (business rule)
+- Authenticated API group: `throttle:authenticated` (300/min per user)
+- Public listing endpoints: `throttle:public-api` (prod 150/min, dev/test/e2e 300/min)
+- Some write endpoints have tighter limits of their own; see [Rate Limiting](./rate-limiting.md)
 
-Minute-based examples:
-
-- Authenticated API group: `throttle:authenticated` (prod 60/min, dev/test/e2e 300/min)
-- Public listing endpoints: `throttle:public-api` (prod 30/min, dev/test/e2e 300/min)
-
-Daily quota:
-
-- Regular users: `1000` requests/day by default (configurable)
-- Premium users: unlimited
-- Window boundary: UTC day (`00:00:00` to `23:59:59` UTC)
-
-Over-quota response:
-
-- Status: `429`
-- Error code: `API_DAILY_QUOTA_EXCEEDED`
-- Includes machine-readable quota metadata and `reset_at_utc`
+Throttled requests get a `429`.
 
 ## API Request Logging
 
@@ -316,7 +302,6 @@ Logged fields include:
 - Status code
 - Auth mode (`pat`, `session`, `none`)
 - User id (nullable)
-- Quota-denied `429` responses from the daily API quota middleware
 
 Retention:
 
@@ -332,7 +317,6 @@ Config defaults:
 
 Runtime-configurable settings (via system settings UI):
 
-- `api_daily_quota_regular`
 - `api_request_logs_retention_days`
 
 ## Related Docs

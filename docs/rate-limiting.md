@@ -2,11 +2,10 @@
 
 ## Strategy
 
-Rate limiting uses three complementary layers:
+Rate limiting uses two complementary layers:
 
 1. **Group-level default** — Every authenticated route group includes `throttle:authenticated` (300 req/min per user in production). This is the safety net that catches all ~60 authenticated endpoints.
 2. **Individual route throttles** — Write-heavy and abuse-attractive endpoints have tighter per-route limits (e.g., file uploads at 10/min, placement requests at 5/min).
-3. **Business-level limits** — Some resources have application-level caps independent of HTTP throttling (e.g., daily API quota by user plan).
 
 When both group and route throttles apply, both middleware run and the stricter effective limit wins.
 
@@ -99,18 +98,6 @@ Minute-based route throttles also relax to 300 req/min in those environments. Th
 
 ## Frontend Handling
 
-The frontend Axios interceptor returns errors on 429 responses like any other HTTP error. This includes minute-based throttles and daily API quota errors.
+The frontend Axios interceptor returns errors on 429 responses like any other HTTP error.
 
-Daily quota denials are also written to `api_request_logs`, so support/admin tooling sees the same request trail as successful API calls.
-
-## Business-Level Limits
-
-Some limits are enforced at the application layer, not via HTTP middleware:
-
-- **Relationship invitations**: Validated by policy rules beyond just rate limiting
-- **Daily API quota (plan-aware)**:
-  - Regular users: 1000 requests/day (configurable)
-  - Premium users: unlimited
-  - Reset boundary: UTC calendar day
-  - Over-quota response: `429` with `data.error_code = API_DAILY_QUOTA_EXCEEDED` and `data.quota.reset_at_utc`
-  - Enforced in every environment, except on the browser suite's own container (`backend_e2e`), where most specs share one user. Local development can set `API_QUOTA_DISABLED=true` in `backend/.env` to switch it off; the middleware then logs a warning once a day so a deployment carrying the flag by mistake shows up in the logs
+There is no daily or monthly request cap. If abuse shows up, start from `api_request_logs`, which records the user, route and status of API requests. Requests rejected by a per-minute throttle are not in it: the throttle runs before the logging middleware.

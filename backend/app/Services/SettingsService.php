@@ -14,8 +14,6 @@ class SettingsService
 
     private const PREMIUM_STORAGE_LIMIT_MB = 5120;
 
-    private const DEFAULT_REGULAR_DAILY_API_QUOTA = 1000;
-
     private const DEFAULT_API_REQUEST_LOG_RETENTION_DAYS = 30;
 
     private const DEFAULT_ERROR_EVENT_RETENTION_DAYS = 90;
@@ -74,21 +72,6 @@ class SettingsService
         $bytes = $limitMb * 1024 * 1024;
 
         return max(0, $bytes);
-    }
-
-    public function getRegularDailyApiQuota(): int
-    {
-        $configuredDefault = (int) config('api.daily_quota.regular', self::DEFAULT_REGULAR_DAILY_API_QUOTA);
-
-        return $this->getPositiveIntegerSetting(
-            'api_daily_quota_regular',
-            max(1, $configuredDefault)
-        );
-    }
-
-    public function configureRegularDailyApiQuota(int $requestsPerDay): void
-    {
-        $this->updateCachedSetting('api_daily_quota_regular', (string) max(1, $requestsPerDay));
     }
 
     public function getApiRequestLogsRetentionDays(): int
@@ -177,7 +160,6 @@ class SettingsService
             'email_verification_required',
             'storage_limit_default_mb',
             'storage_limit_premium_mb',
-            'api_daily_quota_regular',
             'api_request_logs_retention_days',
             'error_events_retention_days',
         ];

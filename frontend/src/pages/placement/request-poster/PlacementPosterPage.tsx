@@ -34,7 +34,16 @@ export function PlacementPosterPage() {
   const [params, setParams] = useSearchParams()
   const [defaultLanguage] = useState(() => i18n.resolvedLanguage ?? i18n.language)
   const settings = posterSettings(params, defaultLanguage)
-  const posterT = i18n.getFixedT(settings.lang)
+  // The poster may use a language the app has not loaded yet. Until it arrives,
+  // the whole sheet stays in the previous one and printing waits.
+  const { ready: copyReady } = useTranslation(['common', 'placement', 'pets'], {
+    lng: settings.lang,
+    useSuspense: false,
+  })
+  const [copyLanguage, setCopyLanguage] = useState<string | null>(null)
+  if (copyReady && copyLanguage !== settings.lang) setCopyLanguage(settings.lang)
+  const language = copyLanguage ?? settings.lang
+  const posterT = i18n.getFixedT(language)
   const update = (patch: Partial<PosterSettings>) => {
     setParams(writePosterSettings(params, { ...settings, ...patch }), { replace: true })
   }
@@ -48,10 +57,10 @@ export function PlacementPosterPage() {
     isFetching: requestFetching,
     isError,
   } = useQuery({
-    queryKey: ['placement-poster', numericId, settings.lang],
+    queryKey: ['placement-poster', numericId, language],
     queryFn: () =>
       api.get<PlacementRequestDetail>(`/placement-requests/${String(numericId)}`, {
-        headers: { 'Accept-Language': settings.lang },
+        headers: { 'Accept-Language': language },
       }),
     // Wait for auth to settle: `can_print_poster` and the viewer-shaped response
     // depend on the session, and a signed-out user's cleanup clears the query
@@ -66,10 +75,10 @@ export function PlacementPosterPage() {
     isError: petError,
     isFetching: petFetching,
   } = useQuery({
-    queryKey: ['poster-pet', request?.pet.id, settings.lang],
+    queryKey: ['poster-pet', request?.pet.id, language],
     queryFn: () =>
       api.get<Pet>(`/pets/${String(request?.pet.id)}`, {
-        headers: { 'Accept-Language': settings.lang },
+        headers: { 'Accept-Language': language },
       }),
     enabled: authReady && request?.status === 'open',
     placeholderData: (previous) => (previous?.id === request?.pet.id ? previous : undefined),
@@ -151,9 +160,10 @@ export function PlacementPosterPage() {
     return () => {
       observer.disconnect()
     }
-  }, [sheetWidth, request, qr])
+  }, [sheetWidth, request, qr, copyLanguage])
 
   const cannotPrint =
+    copyLanguage !== settings.lang ||
     !authReady ||
     !request ||
     requestFetching ||
@@ -192,7 +202,7 @@ export function PlacementPosterPage() {
     </div>
   )
   if (numericId === null || (isError && !request)) return error
-  if (!authReady || !request || !url) return <PageLoadingSpinner />
+  if (!authReady || !request || !url || copyLanguage === null) return <PageLoadingSpinner />
   if (request.status !== 'open')
     return (
       <div className="p-8 text-center">
@@ -206,7 +216,7 @@ export function PlacementPosterPage() {
   const fallbackNotes =
     !!request.notes?.trim() &&
     !request.notes_translation?.is_translated &&
-    (request.notes_translation?.original_locale ?? request.notes_locale) !== settings.lang
+    (request.notes_translation?.original_locale ?? request.notes_locale) !== language
   const location = petLocation(request.pet)
   const compactUrl = url.replace(/^https?:\/\//, '')
   const facts = pet ? posterFacts(pet, healthPet?.health_summary, posterT) : ''
@@ -305,7 +315,7 @@ export function PlacementPosterPage() {
             className="poster-sheet"
             data-paper={settings.paper}
             data-tabs={settings.tabs}
-            lang={settings.lang}
+            lang={language}
             style={{ transform: `scale(${String(scale)})` }}
           >
             <div className="poster-main overflow-hidden">

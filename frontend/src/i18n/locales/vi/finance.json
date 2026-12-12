@@ -48,6 +48,7 @@
     "category": "Danh mục",
     "pets": "Thú cưng",
     "description": "Mô tả",
+    "moreDetails": "Thêm chi tiết",
     "edit": "Sửa giao dịch",
     "allAccounts": "Tất cả tài khoản",
     "allCategories": "Tất cả danh mục",
@@ -138,6 +139,9 @@
   },
   "errors": {
     "save": "Không thể lưu. Hãy kiểm tra thông tin và thử lại.",
-    "savePrecision": "Nhập số tiền dương với tối đa {{count}} chữ số thập phân."
+    "savePrecision": "Nhập số tiền dương với tối đa {{count}} chữ số thập phân.",
+    "amountTooLarge": "Nhập số tiền nhỏ hơn.",
+    "receiptAfterSave": "Đã lưu giao dịch. Không tải được biên lai.",
+    "dateRequired": "Nhập ngày."
   }
 }

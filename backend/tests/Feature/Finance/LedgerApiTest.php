@@ -15,6 +15,7 @@ use Database\Seeders\PetTypeSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
@@ -202,6 +203,76 @@ class LedgerApiTest extends TestCase
             ->assertJsonPath('data.0.income_minor', 0)
             ->assertJsonPath('data.0.expense_minor', 0)
             ->assertJsonPath('data.0.net_activity_minor', 0);
+    }
+
+    public function test_partial_transaction_updates_keep_independent_changes(): void
+    {
+        $ledgerId = $this->actingAs($this->user)->postJson('/api/ledgers', ['title' => 'Care', 'currency_code' => 'USD'])
+            ->assertCreated()->json('data.id');
+        $ledgerUrl = "/api/ledgers/{$ledgerId}";
+        $cashId = $this->getJson("{$ledgerUrl}/accounts")->json('data.0.id');
+        $bankId = $this->postJson("{$ledgerUrl}/accounts", ['name' => 'Bank'])->assertCreated()->json('data.id');
+        $category = collect($this->getJson("{$ledgerUrl}/categories")->json('data'))->firstWhere('applies_to', 'expense');
+        $id = $this->postJson("{$ledgerUrl}/transactions", [
+            'type' => 'expense', 'amount' => '5.01', 'occurred_on' => now()->toDateString(), 'account_id' => $cashId,
+        ])->assertCreated()->json('data.id');
+
+        $url = "{$ledgerUrl}/transactions/{$id}";
+        $this->putJson($url, ['amount' => '7.52'])->assertOk();
+        $this->putJson($url, ['description' => 'Food'])->assertOk()->assertJsonPath('data.amount_minor', 752);
+        $this->putJson($url, ['category_id' => $category['id']])->assertOk()->assertJsonPath('data.category_id', $category['id']);
+        $this->putJson($url, ['type' => 'income', 'category_id' => null])->assertOk()->assertJsonPath('data.category_id', null);
+        $this->putJson($url, ['account_id' => $bankId])->assertOk();
+        $date = now()->subDay()->toDateString();
+        $this->putJson($url, ['occurred_on' => $date])->assertOk()
+            ->assertJsonPath('data.occurred_on', $date)
+            ->assertJsonPath('data.account_id', $bankId)
+            ->assertJsonPath('data.type', 'income')
+            ->assertJsonPath('data.description', 'Food')
+            ->assertJsonPath('data.amount_minor', 752);
+    }
+
+    #[TestWith([false], 'ordinary deletion')]
+    #[TestWith([true], 'permanent deletion')]
+    public function test_transaction_edits_preserve_deleted_pet_allocations(bool $permanent): void
+    {
+        $catTypeId = PetType::query()->where('slug', 'cat')->value('id');
+        $deletedPet = $this->createPetWithOwner($this->user, ['name' => 'Miso', 'pet_type_id' => $catTypeId]);
+        $currentPet = $this->createPetWithOwner($this->user, ['name' => 'Nori', 'pet_type_id' => $catTypeId]);
+        $replacement = $this->createPetWithOwner($this->user, ['name' => 'Tets', 'pet_type_id' => $catTypeId]);
+        $ledgerId = $this->actingAs($this->user)->postJson('/api/ledgers', ['title' => 'Shared care', 'currency_code' => 'USD'])
+            ->assertCreated()->json('data.id');
+        $accountId = $this->getJson("/api/ledgers/{$ledgerId}/accounts")->json('data.0.id');
+        foreach ([$deletedPet, $currentPet, $replacement] as $pet) {
+            $this->postJson("/api/ledgers/{$ledgerId}/pets/{$pet->id}")->assertCreated();
+        }
+
+        $transactionsUrl = "/api/ledgers/{$ledgerId}/transactions";
+        $expense = ['type' => 'expense', 'amount' => '5.01', 'occurred_on' => now()->toDateString(), 'account_id' => $accountId];
+        $sharedId = $this->postJson($transactionsUrl, $expense + ['pet_ids' => [$deletedPet->id, $currentPet->id]])
+            ->assertCreated()->json('data.id');
+        $soloId = $this->postJson($transactionsUrl, $expense + ['pet_ids' => [$deletedPet->id]])
+            ->assertCreated()->json('data.id');
+        $this->deleteJson("/api/pets/{$deletedPet->id}")->assertNoContent();
+        $this->assertSoftDeleted($deletedPet);
+        if ($permanent) {
+            $deletedPet->refresh()->forceDelete();
+        }
+
+        $historicalId = $permanent ? null : $deletedPet->id;
+        $snapshot = ['id' => $historicalId, 'name' => 'Miso', 'name_snapshot' => 'Miso'];
+        $this->putJson("{$transactionsUrl}/{$sharedId}", ['description' => 'Food'])
+            ->assertOk()->assertJsonCount(2, 'data.pets')->assertJsonFragment($snapshot);
+        $this->putJson("{$transactionsUrl}/{$sharedId}", ['pet_ids' => [$replacement->id]])
+            ->assertOk()->assertJsonCount(2, 'data.pets')->assertJsonFragment($snapshot)
+            ->assertJsonFragment(['id' => $replacement->id, 'name_snapshot' => 'Tets']);
+        $this->putJson("{$transactionsUrl}/{$soloId}", ['pet_ids' => [], 'description' => 'Medication'])
+            ->assertOk()->assertJsonPath('data.pets', [$snapshot]);
+
+        $this->assertEqualsCanonicalizing([
+            ['id' => $historicalId, 'name' => 'Miso', 'total' => 752],
+            ['id' => $replacement->id, 'name' => 'Tets', 'total' => 250],
+        ], $this->getJson("/api/ledgers/{$ledgerId}/dashboard")->assertOk()->json('data.spending_by_pet'));
     }
 
     public function test_multi_pet_transaction_totals_are_allocated_once_in_minor_units(): void

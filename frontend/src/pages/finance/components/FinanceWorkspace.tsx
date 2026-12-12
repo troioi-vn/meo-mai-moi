@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { Ledger } from '@/api/finance'
+import type { Ledger, LedgerTransaction } from '@/api/finance'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AccountsPanel } from './AccountsPanel'
 import { CategoriesPanel } from './CategoriesPanel'
@@ -15,11 +15,13 @@ export function FinanceWorkspace({
   area,
   onAreaChange,
   onLedgerCreated,
+  onEditTransaction,
 }: {
   ledger: Ledger
   area: FinanceArea
   onAreaChange: (area: FinanceArea) => void
   onLedgerCreated: (id: number) => void
+  onEditTransaction: (transaction: LedgerTransaction) => void
 }) {
   const { t } = useTranslation('finance')
 
@@ -44,7 +46,7 @@ export function FinanceWorkspace({
         <OverviewPanel ledger={ledger} />
       </TabsContent>
       <TabsContent value="transactions">
-        <TransactionsPanel ledger={ledger} />
+        <TransactionsPanel ledger={ledger} onEdit={onEditTransaction} />
       </TabsContent>
       <TabsContent value="accounts">
         <AccountsPanel ledger={ledger} />

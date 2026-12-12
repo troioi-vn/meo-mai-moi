@@ -124,7 +124,8 @@ function PetInfoCardView({
   onEdit: () => void
 }) {
   const { t } = useTranslation(['pets', 'common'])
-  const supportsVaccinations = canEdit && petSupportsCapability(pet.pet_type, 'vaccinations')
+  const showVaccinationBadge =
+    canEdit && pet.status !== 'deceased' && petSupportsCapability(pet.pet_type, 'vaccinations')
 
   return (
     <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] md:grid-rows-[auto_1fr] md:gap-x-6">
@@ -160,7 +161,7 @@ function PetInfoCardView({
             {pet.description}
           </p>
         )}
-        {supportsVaccinations && (
+        {showVaccinationBadge && (
           <PetVaccinationStatusBadge
             key={vaccinationVersion}
             petId={pet.id}

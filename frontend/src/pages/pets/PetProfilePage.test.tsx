@@ -1,7 +1,12 @@
-import { renderWithRouter, screen, waitFor } from '@/testing'
+import { renderWithRouter, screen, testQueryClient, waitFor } from '@/testing'
 import userEvent from '@testing-library/user-event'
 import PetProfilePage from './PetProfilePage'
 import { vi, describe, it, expect, beforeEach } from 'vite-plus/test'
+import {
+  getGetPetsPetMedicalRecordsQueryKey,
+  getGetPetsPetVaccinationsQueryKey,
+  getGetPetsPetWeightsQueryKey,
+} from '@/api/generated/pets/pets'
 import { mockPet } from '@/testing/mocks/data/pets'
 import type { Pet, PetType, PlacementRequest } from '@/types/pet'
 
@@ -331,5 +336,47 @@ describe('PetProfilePage section tabs', () => {
     expect(
       screen.queryByRole('button', { name: /latest weight|next vaccination|last vet visit/i })
     ).toBeNull()
+  })
+
+  it.each([
+    { description: 'with records', hasHistory: true },
+    { description: 'with no records', hasHistory: false },
+  ])('shows only health history for a deceased pet $description', ({ hasHistory }) => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat', weight_tracking_allowed: true }
+    mockPetData.status = 'deceased'
+    const recordDate = new Date().toISOString().slice(0, 10)
+    const dueDate = new Date()
+    dueDate.setUTCDate(dueDate.getUTCDate() + 7)
+    testQueryClient.setQueryData(getGetPetsPetWeightsQueryKey(1, { page: 1 }), {
+      data: hasHistory ? [{ id: 1, weight_kg: 4.25, record_date: recordDate }] : [],
+    })
+    testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
+      data: hasHistory
+        ? [{ id: 1, record_type: 'Vet Visit', vet_name: 'Dr. Linh', record_date: recordDate }]
+        : [],
+    })
+    testQueryClient.setQueryData(
+      getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+      {
+        data: hasHistory
+          ? [{ id: 1, vaccine_name: 'Rabies', due_at: dueDate.toISOString().slice(0, 10) }]
+          : [],
+      }
+    )
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+
+    expect(screen.getByRole('heading', { level: 1, name: mockPetData.name })).toBeVisible()
+    expect(
+      screen.queryByRole('button', {
+        name: /next vaccination|add vaccination|add weight|log vet visit/i,
+      })
+    ).toBeNull()
+    expect(screen.queryByTestId('vaccination-status-badge')).toBeNull()
+    if (hasHistory) {
+      expect(screen.getByRole('button', { name: /latest weight/i })).toHaveTextContent('4.25 kg')
+      expect(screen.getByRole('button', { name: /last vet visit.*Dr\. Linh/i })).toBeVisible()
+    } else {
+      expect(screen.queryByRole('button', { name: /latest weight|last vet visit/i })).toBeNull()
+    }
   })
 })

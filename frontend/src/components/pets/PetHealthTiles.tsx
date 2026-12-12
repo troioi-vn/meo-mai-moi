@@ -13,6 +13,7 @@ import { useWeights } from '@/hooks/useWeights'
 import { useVaccinations } from '@/hooks/useVaccinations'
 import { useMedicalRecords } from '@/hooks/useMedicalRecords'
 import { formatDate } from '@/lib/format-date'
+import { cn } from '@/lib/utils'
 import { getActiveVaccinations } from '@/utils/vaccinationStatus'
 import type { MedicalRecord } from '@/api/generated/model'
 
@@ -29,16 +30,18 @@ export function PetHealthTiles({
   weight,
   vaccinations,
   medical,
+  deceased,
 }: TileProps & {
   weight: boolean
   vaccinations: boolean
   medical: boolean
+  deceased: boolean
 }) {
   return (
-    <div className="flex gap-2 empty:hidden max-[359px]:flex-col sm:gap-3 md:col-span-2 md:row-start-3 md:mt-2">
-      {weight && <WeightTile petId={petId} onSelect={onSelect} />}
-      {vaccinations && <VaccinationTile petId={petId} onSelect={onSelect} />}
-      {medical && <VetVisitTile petId={petId} onSelect={onSelect} />}
+    <div className="grid gap-2 empty:hidden min-[480px]:flex sm:gap-3 md:col-span-2 md:row-start-3 md:mt-2">
+      {weight && <WeightTile petId={petId} onSelect={onSelect} canAdd={!deceased} />}
+      {vaccinations && !deceased && <VaccinationTile petId={petId} onSelect={onSelect} />}
+      {medical && <VetVisitTile petId={petId} onSelect={onSelect} canAdd={!deceased} />}
     </div>
   )
 }
@@ -63,13 +66,18 @@ function HealthTile({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-2 rounded-xl border bg-card px-2.5 py-3 text-left text-card-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-4 md:max-w-[calc((100%_-_1.5rem)/3)]"
+      className="grid min-h-11 min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-xl border bg-card px-3 py-2.5 text-left text-card-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[480px]:flex min-[480px]:flex-1 min-[480px]:flex-col min-[480px]:items-start min-[480px]:gap-2 sm:px-4 md:max-w-[calc((100%_-_1.5rem)/3)]"
     >
-      <span className="flex items-center gap-1.5 text-xs leading-snug font-medium text-muted-foreground [overflow-wrap:anywhere] sm:text-sm">
+      <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5 text-xs leading-snug font-medium text-muted-foreground [overflow-wrap:anywhere] sm:text-sm">
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         {title}
       </span>
-      <span className="flex items-center gap-1 text-sm leading-snug font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-base">
+      <span
+        className={cn(
+          'col-start-2 row-start-1 flex items-center gap-1 text-right text-sm leading-snug font-semibold tabular-nums [overflow-wrap:anywhere] min-[480px]:text-left sm:text-base',
+          detail && 'row-span-2'
+        )}
+      >
         {value}
         {TrendIcon && (
           <>
@@ -79,13 +87,15 @@ function HealthTile({
         )}
       </span>
       {detail && (
-        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>
+        <span className="col-start-1 row-start-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {detail}
+        </span>
       )}
     </button>
   )
 }
 
-function WeightTile({ petId, onSelect }: TileProps) {
+function WeightTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }) {
   const { t, i18n } = useTranslation('pets')
   const { items, loading, error } = useWeights(petId)
   if (loading || error) return null
@@ -100,6 +110,8 @@ function WeightTile({ petId, onSelect }: TileProps) {
     }))
     .filter((record) => record.date && Number.isFinite(record.weight))
     .sort((a, b) => b.date.localeCompare(a.date))
+  if (!latest && !canAdd) return null
+
   const trend =
     latest && previous
       ? latest.weight > previous.weight
@@ -141,7 +153,7 @@ function VaccinationTile({ petId, onSelect }: TileProps) {
     .filter((record) => record.due_at && parseISO(record.due_at.slice(0, 10)) >= today)
     .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
   const value = next?.due_at
-    ? formatDate(next.due_at.slice(0, 10), i18n.language)
+    ? formatDate(next.due_at.slice(0, 10), i18n.language, 'short')
     : items.length > 0
       ? t('profile.healthTiles.noneScheduled')
       : t('profile.healthTiles.addVaccination')
@@ -167,43 +179,51 @@ function latestVisit(records: MedicalRecord[]) {
     .sort((a, b) => (b.record_date ?? '').localeCompare(a.record_date ?? ''))[0]
 }
 
-function VetVisitTile({ petId, onSelect }: TileProps) {
+function VetVisitTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }) {
   const { items, links, loading, error } = useMedicalRecords(petId)
   if (loading || error) return null
 
   const visit = latestVisit(items)
   if (!visit && links && typeof links === 'object' && 'next' in links && links.next) {
-    return <OlderVetVisitTile petId={petId} onSelect={onSelect} />
+    return <OlderVetVisitTile petId={petId} onSelect={onSelect} canAdd={canAdd} />
   }
-  return <VetVisitValue visit={visit} onSelect={onSelect} />
+  return <VetVisitValue visit={visit} onSelect={onSelect} canAdd={canAdd} />
 }
 
-function OlderVetVisitTile({ petId, onSelect }: TileProps) {
+function OlderVetVisitTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }) {
   // The unfiltered first page can be full of other kinds of medical records.
   const current = useMedicalRecords(petId, 'Vet Visit')
   const legacy = useMedicalRecords(petId, 'vet_visit')
   if (current.loading || legacy.loading || current.error || legacy.error) return null
 
   return (
-    <VetVisitValue visit={latestVisit([...current.items, ...legacy.items])} onSelect={onSelect} />
+    <VetVisitValue
+      visit={latestVisit([...current.items, ...legacy.items])}
+      onSelect={onSelect}
+      canAdd={canAdd}
+    />
   )
 }
 
 function VetVisitValue({
   visit,
   onSelect,
+  canAdd,
 }: {
   visit?: MedicalRecord
   onSelect: TileProps['onSelect']
+  canAdd: boolean
 }) {
   const { t, i18n } = useTranslation('pets')
+  if (!visit && !canAdd) return null
+
   return (
     <HealthTile
       icon={Stethoscope}
       title={t('profile.healthTiles.vetVisit')}
       value={
         visit?.record_date
-          ? formatDate(visit.record_date.slice(0, 10), i18n.language)
+          ? formatDate(visit.record_date.slice(0, 10), i18n.language, 'short')
           : t('profile.healthTiles.addVisit')
       }
       detail={visit?.vet_name}

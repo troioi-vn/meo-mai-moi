@@ -335,6 +335,7 @@ const PetProfilePage: React.FC = () => {
                   weight={supportsWeight}
                   vaccinations={supportsVaccinations}
                   medical={supportsMedical}
+                  deceased={pet.status === 'deceased'}
                   onSelect={goToHealthSection}
                 />
               )

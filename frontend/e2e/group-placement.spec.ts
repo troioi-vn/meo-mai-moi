@@ -141,7 +141,7 @@ test.describe('Group placement', () => {
     //    rather than naming whichever volunteer answered first.
     await adopter.page.getByRole('button', { name: 'Chat with owner' }).click()
     await expect(adopter.page).toHaveURL(/\/messages\/\d+$/, { timeout: 10000 })
-    await expect(adopter.page.getByRole('heading', { name: groupName, level: 3 })).toBeVisible({
+    await expect(adopter.page.getByRole('heading', { name: groupName, level: 1 })).toBeVisible({
       timeout: 10000,
     })
     // Admin, volunteer and the adopter: everyone in the group reads this.

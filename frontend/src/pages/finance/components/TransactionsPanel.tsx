@@ -261,7 +261,7 @@ function FilterSelect({
           onChange(nextValue === 'all' ? '' : nextValue)
         }}
       >
-        <SelectTrigger className="w-full border-0 bg-muted/60 shadow-none">
+        <SelectTrigger className="w-full border-0 bg-muted/60 shadow-none focus-visible:ring-ring">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -290,7 +290,7 @@ function FilterDate({
     <label className="space-y-1.5">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <Input
-        className="h-9 border-0 bg-muted/60 text-sm shadow-none"
+        className="h-9 border-0 bg-muted/60 text-sm shadow-none focus-visible:ring-ring"
         type="date"
         value={value}
         onChange={(event) => {

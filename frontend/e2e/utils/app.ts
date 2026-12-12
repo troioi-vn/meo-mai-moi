@@ -44,6 +44,9 @@ export async function loginToDemo(page: Page) {
   const session = await page.request.get(loginUrl.pathname + loginUrl.search, { maxRedirects: 0 })
   expect(session.status()).toBe(302)
   await gotoApp(page, '/')
+  await expect(
+    page.locator('header[data-slim-header] [data-slot="dropdown-menu-trigger"]')
+  ).toBeVisible()
 }
 
 export async function openUserMenu(page: Page) {

@@ -323,7 +323,7 @@ Note: keep validation expectations aligned with current business rules. Some fie
 
 ### 14. **Prefer Structural Selectors for i18n-Safe E2E**
 
-Text-only selectors are fragile when locale changes (EN/RU/UK/VI) or copy is updated. Prefer stable roles/attributes where possible:
+Text-only selectors are fragile when locale changes (EN/ES/RU/UK/VI) or copy is updated. Prefer stable roles/attributes where possible:
 
 - `form button[type="submit"]`
 - specific role targets (`role="combobox"`, `role="option"`)

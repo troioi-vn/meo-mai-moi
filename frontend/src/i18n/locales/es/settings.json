@@ -1,0 +1,392 @@
+{
+  "title": "Configuración",
+  "tabs": {
+    "account": "Cuenta",
+    "notifications": "Notificaciones",
+    "contactUs": "Soporte"
+  },
+  "profile": {
+    "title": "Configuración del perfil",
+    "name": "Nombre",
+    "email": "Correo electrónico",
+    "avatarUpload": "Subir",
+    "avatarRemove": "Quitar",
+    "uploading": "Subiendo...",
+    "deleting": "Eliminando...",
+    "editName": "Editar nombre",
+    "editEmail": "Editar correo electrónico",
+    "setEmail": "Agrega tu correo electrónico",
+    "emailNotSet": "Sin correo electrónico",
+    "nameRequired": "El nombre es obligatorio",
+    "nameMaxLength": "El nombre puede tener 255 caracteres como máximo",
+    "emailRequired": "El correo electrónico es obligatorio",
+    "emailInvalid": "Ingresa un correo electrónico válido",
+    "emailMaxLength": "El correo electrónico puede tener 255 caracteres como máximo",
+    "saving": "Guardando...",
+    "saveChanges": "Guardar cambios",
+    "saved": "Perfil actualizado",
+    "unverifiedBanner": "Verifica tu nuevo correo electrónico.",
+    "emailVerificationResendAction": "Reenviar correo de verificación",
+    "emailVerificationResending": "Enviando...",
+    "emailVerificationResendSuccessTitle": "Correo de verificación enviado",
+    "emailVerificationResendSuccessDescription": "Revisa tu bandeja de entrada y haz clic en el enlace de verificación.",
+    "emailVerificationResendErrorTitle": "No se pudo reenviar el correo de verificación",
+    "emailVerificationResendErrorDescription": "Inténtalo de nuevo en un momento.",
+    "emailVerificationSentTitle": "Verifica tu nuevo correo electrónico",
+    "emailVerificationSentDescription": "Enviamos un enlace de verificación a tu nuevo correo. Haz clic en él para terminar el cambio.",
+    "setEmailWarningTitle": "¿Guardar tu correo electrónico?",
+    "setEmailWarningDescription": "Al cambiar tu correo, tu cuenta quedará sin verificar. Perderás el acceso hasta que verifiques la nueva dirección.",
+    "setEmailConfirmAction": "Guardar correo y continuar",
+    "avatarUploaded": "Avatar actualizado",
+    "avatarDeleted": "Avatar eliminado",
+    "avatarDeleteError": "No se pudo eliminar el avatar",
+    "error": "No se pudo actualizar el perfil",
+    "loading": "Cargando los datos de tu cuenta...",
+    "errorLoading": "No pudimos cargar los datos de tu cuenta.",
+    "errorLoadingDescription": "Recarga la página o vuelve a iniciar sesión para administrar tu cuenta.",
+    "storageUsedTitle": "Almacenamiento usado",
+    "storageUsedDescription": "Tamaño total de las fotos subidas a tu cuenta.",
+    "storageUsageSummary": "{{used}} de {{limit}} en uso",
+    "membershipStatusLabel": "Membresía",
+    "membershipPremium": "Premium",
+    "membershipNonPremium": "Estándar",
+    "storageUpgradeAction": "+5 GB",
+    "patronDialogTitle": "Desbloquea 5 GB de almacenamiento",
+    "patronCtaDescription": "Ayuda a mantener este proyecto con una membresía en Patreon. El nivel inicial cuesta solo 5 USD al mes.",
+    "patronCtaAction": "Apoyar el proyecto"
+  },
+  "tareWeight": {
+    "title": "Tara",
+    "description": "Un archivo muy serio de taras sospechosamente humanas.",
+    "iconLabel": "Abrir historial de tara",
+    "addAction": "Agregar tara"
+  },
+  "security": {
+    "title": "Seguridad",
+    "passwordTitle": "Contraseña",
+    "sessions": {
+      "title": "Sesiones activas",
+      "logout": "Cerrar todas las demás sesiones",
+      "description": "Administra tus sesiones activas en todos tus dispositivos"
+    },
+    "changePassword": {
+      "title": "Cambiar contraseña",
+      "description": "Actualiza la contraseña de tu cuenta. Elige una segura que no uses en otros sitios.",
+      "backToSettings": "Volver a la configuración"
+    },
+    "deleteAccount": {
+      "title": "Eliminar cuenta",
+      "description": "Elimina de forma permanente tu cuenta y todos los datos asociados",
+      "button": "Eliminar cuenta",
+      "confirmTitle": "¿Seguro que quieres continuar?",
+      "confirmDescription": "Esta acción no se puede deshacer. Se eliminará tu cuenta de forma permanente y se borrarán tus datos de nuestros servidores. Para confirmar, escribe tu contraseña abajo.",
+      "passwordLabel": "Tu contraseña",
+      "submit": "Eliminar mi cuenta",
+      "deleting": "Eliminando...",
+      "successTitle": "Cuenta eliminada",
+      "successDescription": "Tu cuenta se eliminó.",
+      "failedTitle": "No se pudo eliminar la cuenta"
+    }
+  },
+  "notifications": {
+    "title": "Preferencias de notificaciones",
+    "description": "Elige cómo te contactamos y administra las alertas del dispositivo.",
+    "pageTitle": "Configuración de notificaciones",
+    "pageDescription": "Elige cómo recibir notificaciones sobre eventos y novedades importantes.",
+    "backToSettings": "Volver a la configuración",
+    "saved": "Configuración de notificaciones guardada",
+    "error": "No se pudieron guardar las preferencias",
+    "unsubscribe": {
+      "dialogTitle": "¿Cancelar la suscripción a todas las notificaciones por correo?",
+      "dialogDescription": "¿Quieres dejar de recibir todas las notificaciones por correo? Puedes administrarlas en esta página.",
+      "confirmAction": "Cancelar todas las suscripciones",
+      "cancelAction": "Volver",
+      "successMessage": "Ya no recibirás notificaciones por correo.",
+      "invalidLink": "Este enlace para cancelar la suscripción no es válido o ya venció.",
+      "wrongAccount": "Este enlace para cancelar la suscripción es de otra cuenta. Inicia sesión con la cuenta correcta."
+    },
+    "telegram": {
+      "title": "Cuenta de Telegram",
+      "description": "Vincula tu cuenta de Telegram para iniciar sesión con nuestro bot y recibir notificaciones sobre respuestas y cambios de estado de las solicitudes.",
+      "status": {
+        "checking": "Comprobando...",
+        "connected": "Telegram conectado",
+        "connecting": "Conectando..."
+      },
+      "actions": {
+        "connect": "Conectar Telegram",
+        "disconnect": "Desconectar",
+        "test": "Enviar notificación de prueba"
+      },
+      "disconnectConfirm": {
+        "title": "¿Desconectar la cuenta de Telegram?",
+        "description": "Dejarás de recibir notificaciones de Telegram hasta que vuelvas a conectar tu cuenta.",
+        "confirm": "Desconectar"
+      },
+      "test": {
+        "success": "Notificación de prueba enviada por Telegram",
+        "error": "No se pudo enviar la notificación de prueba por Telegram"
+      }
+    },
+    "device": {
+      "title": "Notificaciones del dispositivo",
+      "description": "Activa las alertas del sistema para la actividad de la aplicación en este dispositivo.",
+      "inAppBrowser": {
+        "warning": "Estás usando el navegador de otra aplicación (por ejemplo, Instagram), donde las notificaciones push suelen estar bloqueadas o fallar.",
+        "instructions": "Abre esta página en Safari o Chrome para activar las notificaciones del dispositivo. En Instagram, toca el menú y elige abrir en el navegador.",
+        "actions": {
+          "copyLink": "Copiar enlace de la página"
+        },
+        "copyFeedback": {
+          "success": "Enlace copiado.",
+          "error": "No se pudo copiar el enlace. Cópialo manualmente desde la barra de direcciones."
+        }
+      },
+      "status": {
+        "checking": "Comprobando el estado de las notificaciones del dispositivo...",
+        "enabled": "Las notificaciones del dispositivo están activadas.",
+        "disabled": "Las notificaciones del dispositivo están desactivadas.",
+        "inAppUnsupported": "Este navegador integrado no admite bien las notificaciones push. Abre esta página en Safari o Chrome para continuar.",
+        "telegramMiniAppUnsupported": "La miniaplicación de Telegram no admite bien las notificaciones push web. Usa las notificaciones de Telegram para recibir alertas confiables.",
+        "unsupported": "Este navegador no admite notificaciones push. Prueba con un navegador moderno como Chrome, Edge o Firefox.",
+        "blocked": "Las notificaciones están bloqueadas. Permítelas en la configuración de tu navegador.",
+        "error": "No se pudo comprobar el estado de las notificaciones del dispositivo."
+      },
+      "actions": {
+        "enable": "Activar notificaciones del dispositivo",
+        "disable": "Desactivar en este dispositivo",
+        "enabling": "Activando...",
+        "disabling": "Desactivando...",
+        "requesting": "Solicitando...",
+        "checking": "Comprobando..."
+      },
+      "errors": {
+        "notSupported": "Este navegador no admite notificaciones.",
+        "inAppBrowser": "Las notificaciones push no están disponibles en este navegador integrado. Abre la página en Safari o Chrome e inténtalo de nuevo.",
+        "telegramMiniApp": "Las notificaciones push no están disponibles en la miniaplicación de Telegram. Usa las notificaciones de Telegram para esta cuenta.",
+        "swNotReady": "El service worker aún no está listo. Recarga la página o instala la aplicación antes de activar las notificaciones del dispositivo.",
+        "notConfigured": "Las notificaciones push no están configuradas en este entorno.",
+        "permissionDenied": "Se denegó el permiso para mostrar notificaciones.",
+        "aborted": "Se interrumpió la suscripción. Inténtalo de nuevo.",
+        "serializationFailed": "No se pudo serializar la suscripción push.",
+        "keysIncomplete": "Las claves de la suscripción push están incompletas.",
+        "registrationFailed": "No se pudo registrar la suscripción push en el servidor.",
+        "enableFailed": "No se pudieron activar las notificaciones del dispositivo.",
+        "permissionRequestFailed": "Falló la solicitud de permiso para notificaciones.",
+        "swNotReadySimple": "El service worker aún no está listo.",
+        "unsubscriptionFailed": "No se pudo eliminar la suscripción push del navegador.",
+        "disableFailed": "No se pudieron desactivar las notificaciones del dispositivo.",
+        "statusCheckFailed": "No se pudo determinar el estado de las notificaciones del dispositivo."
+      },
+      "telegramMiniAppHint": "Estás usando la miniaplicación de Telegram. Es posible que las notificaciones push no funcionen aquí; usa las notificaciones de Telegram que aparecen abajo."
+    }
+  },
+  "contactUs": {
+    "title": "Contactar a soporte",
+    "description": "¿Necesitas ayuda? Inicia una conversación con nuestro equipo de soporte.",
+    "starting": "Iniciando...",
+    "chatWithSupport": "Chatear con soporte"
+  },
+  "developer": {
+    "title": "Desarrollo",
+    "description": "Administra las credenciales de integración y el acceso a la API.",
+    "mcp": {
+      "title": "MCP para agentes de IA",
+      "description": "Permite que un agente de IA trabaje con tus mascotas, registros y finanzas mediante Model Context Protocol. El acceso se concede con OAuth, se limita a los permisos que apruebes y puedes revocarlo cuando quieras.",
+      "endpointLabel": "URL del servidor",
+      "copyEndpoint": "Copiar URL del servidor",
+      "noTokenNeeded": "No necesitas un token de API. El cliente abre una página de inicio de sesión de Meo Mai Moi y tú apruebas los permisos que pide. Para un agente que funciona sin navegador, crea un cliente de agente abajo.",
+      "stepsTitle": "Conectar un cliente",
+      "steps": [
+        "En tu cliente MCP, agrega un servidor remoto Streamable HTTP con la URL de arriba.",
+        "Inicia la acción de inicio de sesión del cliente y accede a Meo Mai Moi.",
+        "Revisa los permisos solicitados en la pantalla de consentimiento y apruébalos.",
+        "Pídele al agente que ejecute list_pets para confirmar la conexión."
+      ],
+      "agentPromptTitle": "Inicio rápido para un agente",
+      "agentPromptDescription": "Copia esto y pégaselo a tu agente. Contiene todo lo que necesita para conectarse.",
+      "copyAgentPrompt": "Copiar instrucciones para el agente",
+      "copySuccess": "Copiado al portapapeles",
+      "copyError": "No se pudo copiar. Selecciona el texto y cópialo manualmente.",
+      "docsLink": "Guía de conexión de clientes",
+      "skillLink": "Skill para agentes de Meo MCP"
+    },
+    "agentClients": {
+      "title": "Clientes de agente",
+      "description": "Credenciales para agentes MCP que funcionan sin navegador, como un servidor o una tarea programada. El agente cambia su ID de cliente y su secreto por un acceso de una hora, limitado a los permisos que elijas aquí.",
+      "createAction": "Crear cliente de agente",
+      "empty": "Aún no hay clientes de agente.",
+      "revokeAction": "Revocar",
+      "never": "Nunca",
+      "noExpiry": "Sin vencimiento",
+      "noScopes": "No le quedan permisos utilizables. Revoca este cliente y crea uno nuevo.",
+      "fields": {
+        "name": "Nombre",
+        "scopes": "Permisos",
+        "expires": "Vence",
+        "lastUsed": "Último uso"
+      },
+      "expiry": {
+        "never": "Nunca",
+        "30": "En 30 días",
+        "90": "En 90 días",
+        "365": "En 1 año"
+      },
+      "presets": {
+        "everyday": "Cuidado diario",
+        "full": "Todo"
+      },
+      "broadWarning": "Estos permisos van más allá del cuidado diario. Permiten leer y cambiar datos sensibles, como mensajes, finanzas, accesos compartidos y solicitudes de hogar. Dáselos solo a un agente de confianza.",
+      "createDialog": {
+        "title": "Nuevo cliente de agente",
+        "description": "Ponle el nombre del agente o de la máquina donde funciona, para saber qué revocar más adelante."
+      },
+      "createdDialog": {
+        "title": "Guarda el secreto ahora",
+        "description": "Esta es la única vez que se muestra el secreto. Guárdalo con el agente, por ejemplo en un gestor de contraseñas. Si lo pierdes, revoca este cliente y crea uno nuevo.",
+        "clientId": "ID de cliente",
+        "clientSecret": "Secreto de cliente",
+        "copy_clientId": "Copiar ID de cliente",
+        "copy_clientSecret": "Copiar secreto de cliente",
+        "confirmSaved": "Ya lo guardé"
+      },
+      "revokeDialog": {
+        "title": "¿Revocar cliente de agente?",
+        "description": "{{name}} perderá el acceso de inmediato. Cualquier agente que use este secreto dejará de funcionar."
+      },
+      "messages": {
+        "createError": "No se pudo crear el cliente de agente",
+        "revokeSuccess": "Cliente de agente revocado",
+        "revokeError": "No se pudo revocar el cliente de agente"
+      }
+    },
+    "tokens": {
+      "title": "Tokens de API",
+      "description": "Usa tokens de API personales para integraciones entre servidores. El texto del token se muestra una sola vez, al crearlo.",
+      "createAction": "Crear token",
+      "loading": "Cargando tokens...",
+      "empty": "Aún no hay tokens de API.",
+      "none": "Ninguno",
+      "never": "Nunca",
+      "fields": {
+        "name": "Nombre",
+        "permissions": "Permisos",
+        "created": "Creado",
+        "lastUsed": "Último uso",
+        "actions": "Acciones"
+      },
+      "actions": {
+        "editPermissions": "Editar permisos",
+        "revoke": "Revocar token"
+      },
+      "createDialog": {
+        "title": "Crear token",
+        "description": "Elige un nombre y los permisos del token.",
+        "nameLabel": "Nombre",
+        "namePlaceholder": "Token de integración",
+        "permissionsLabel": "Permisos"
+      },
+      "createdDialog": {
+        "title": "Token creado",
+        "description": "Guarda este token ahora. No podrás volver a verlo después de cerrar esta ventana.",
+        "fallbackName": "api-token",
+        "copyAction": "Copiar token",
+        "downloadAction": "Descargar",
+        "confirmSavedAction": "Ya guardé este token",
+        "copySuccess": "Token copiado al portapapeles",
+        "copyError": "No se pudo copiar el token",
+        "downloadSuccess": "Token descargado"
+      },
+      "editDialog": {
+        "title": "Editar permisos del token",
+        "saveAction": "Guardar"
+      },
+      "revokeDialog": {
+        "title": "¿Revocar token?",
+        "description": "Este token dejará de funcionar de inmediato y no se podrá restaurar.",
+        "confirmAction": "Revocar"
+      },
+      "messages": {
+        "loadErrorTitle": "No se pudieron cargar los tokens de API",
+        "loadErrorFallback": "No se pudieron cargar los tokens de API",
+        "createSuccess": "Token de API creado",
+        "createErrorTitle": "No se pudo crear el token de API",
+        "createErrorFallback": "No se pudo crear el token de API",
+        "updateSuccess": "Permisos del token actualizados",
+        "updateErrorTitle": "No se pudieron actualizar los permisos",
+        "updateErrorFallback": "No se pudieron actualizar los permisos",
+        "revokeSuccess": "Token revocado",
+        "revokeErrorTitle": "No se pudo revocar el token",
+        "revokeErrorFallback": "No se pudo revocar el token"
+      }
+    },
+    "quickStart": {
+      "description": "Lee la documentación de nuestra API para empezar. Toda integración con Meo Mai Moi es bienvenida.",
+      "docsLink": "Abrir documentación de la API",
+      "supportPrompt": "Si tienes algún problema con la API, pregunta a soporte.",
+      "supportLink": "Contactar a soporte"
+    }
+  },
+  "preferences": {
+    "language": {
+      "title": "Idioma"
+    }
+  },
+  "sync": {
+    "title": "Estado de sincronización",
+    "description": "Revisa el trabajo sin conexión pendiente, las subidas fallidas y las operaciones que necesitan atención.",
+    "empty": "Todo está sincronizado. No hay trabajo pendiente ni con errores.",
+    "summary": {
+      "pending": "Trabajo pendiente",
+      "failed": "Elementos con error",
+      "conflicted": "Elementos en conflicto",
+      "uploads": "Cola de subida"
+    },
+    "columns": {
+      "type": "Tipo",
+      "domain": "Área",
+      "operation": "Operación",
+      "status": "Estado",
+      "attempts": "Intentos",
+      "lastError": "Último error",
+      "updated": "Actualizado",
+      "reference": "ID de referencia",
+      "actions": "Acciones"
+    },
+    "kind": {
+      "upload": "Subida",
+      "operation": "Operación sin conexión"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "syncing": "Sincronizando",
+      "failed": "Con error",
+      "conflicted": "En conflicto",
+      "queued": "En cola",
+      "uploading": "Subiendo",
+      "error": "Con error"
+    },
+    "conflict": {
+      "local": "Tu cambio sin conexión",
+      "server": "Valor del servidor"
+    },
+    "actions": {
+      "keepMine": "Conservar el mío",
+      "useServer": "Usar el del servidor"
+    }
+  },
+  "helperProfiles": {
+    "created": "Perfil de ayudante creado",
+    "updated": "Perfil de ayudante actualizado",
+    "deleted": "Perfil de ayudante eliminado",
+    "archived": "Perfil de ayudante archivado",
+    "restored": "Perfil de ayudante restaurado",
+    "photoDeleted": "Foto eliminada",
+    "createError": "No se pudo crear el perfil de ayudante. Inténtalo de nuevo.",
+    "updateError": "No se pudo actualizar el perfil de ayudante. Inténtalo de nuevo.",
+    "deleteError": "No se pudo eliminar el perfil de ayudante",
+    "archiveError": "No se pudo archivar el perfil de ayudante",
+    "restoreError": "No se pudo restaurar el perfil de ayudante",
+    "photoDeleteError": "No se pudo eliminar la foto"
+  }
+}

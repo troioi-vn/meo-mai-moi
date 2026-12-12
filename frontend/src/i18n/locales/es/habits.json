@@ -1,0 +1,128 @@
+{
+  "title": "Hábitos",
+  "addHabit": "Agregar hábito",
+  "archived": "Hábitos archivados",
+  "shared": "Compartido con codueños",
+  "private": "Privado",
+  "loading": "Cargando hábitos...",
+  "loadingDetail": "Cargando hábito...",
+  "loadingDay": "Cargando registros del día...",
+  "edit": "Editar",
+  "archive": "Archivar",
+  "restore": "Restaurar",
+  "delete": "Eliminar",
+  "deleteConfirm": {
+    "title": "¿Eliminar hábito?",
+    "description": "¿Seguro que quieres eliminar este hábito? Esta acción no se puede deshacer."
+  },
+  "logSelectedDay": "Registrar hoy",
+  "noCurrentPets": "No hay mascotas actuales para registrar.",
+  "types": {
+    "yes_no": "Sí / No",
+    "integer_scale": "Escala numérica"
+  },
+  "card": {
+    "petCount_one": "{{count}} mascota",
+    "petCount_other": "{{count}} mascotas"
+  },
+  "empty": {
+    "title": "Aún no hay hábitos",
+    "description": "Crea tu primer hábito para registrar el juego, el aseo u otros cuidados habituales."
+  },
+  "form": {
+    "createTitle": "Crear hábito",
+    "editTitle": "Editar hábito",
+    "editDescription": "Actualiza la configuración del hábito.",
+    "stepDescription": "Paso {{step}} de 2",
+    "name": "Nombre del hábito",
+    "namePlaceholder": "Jugar con los gatos",
+    "timezone": "Zona horaria",
+    "timezonePlaceholder": "Selecciona una zona horaria",
+    "timezoneHint": "Este hábito usa su propio cambio de día para la cuadrícula, las fechas de registro y los recordatorios.",
+    "type": "Tipo de registro",
+    "scaleMin": "Mínimo",
+    "scaleMax": "Máximo",
+    "squareValue": "Valor del cuadro",
+    "share": "Compartir con codueños",
+    "shareHint": "Los codueños de las mascotas incluidas pueden ver y registrar este hábito.",
+    "reminders": "Recordatorios",
+    "remindersHint": "Enviar recordatorios solo si el día sigue completamente vacío.",
+    "reminderTime": "Hora del recordatorio",
+    "reminderDays": "Días del recordatorio",
+    "petStepHint": "Selecciona una o más mascotas para este hábito.",
+    "create": "Crear hábito",
+    "save": "Guardar cambios",
+    "saving": "Guardando...",
+    "errors": {
+      "nameRequired": "El nombre del hábito es obligatorio.",
+      "invalidRange": "El valor máximo debe ser mayor que el mínimo.",
+      "reminderTimeRequired": "Selecciona una hora para el recordatorio.",
+      "weekdayRequired": "Selecciona al menos un día para el recordatorio.",
+      "petRequired": "Selecciona al menos una mascota."
+    }
+  },
+  "summaryModes": {
+    "average_scored_pets": "Promedio de mascotas con puntuación",
+    "average_all_pets": "Promedio de todas las mascotas",
+    "sum": "Suma de puntuaciones"
+  },
+  "badges": {
+    "archived": "Archivado"
+  },
+  "byPet": {
+    "title": "Por mascota",
+    "sortWorstFirst": "Peores primero",
+    "sortBestFirst": "Mejores primero",
+    "rangeLabel": "Período",
+    "today": "hoy",
+    "yesterday": "ayer",
+    "daysAgo": "hace {{count}} días",
+    "never": "nunca",
+    "noData": "No hay registros en este período.",
+    "weekOf": "Semana del {{date}}"
+  },
+  "grid": {
+    "description": "Cada cuadro es un día. Haz clic en un día para ver o actualizar sus registros.",
+    "emptyDay": "Sin registros",
+    "petsDone": "{{count}} de {{total}} mascotas"
+  },
+  "list": {
+    "scaleValue": "pts."
+  },
+  "dayDialog": {
+    "title": "{{date}}",
+    "unset": "Sin definir",
+    "yes": "Sí",
+    "save": "Guardar día",
+    "unsavedChangesTitle": "¿Guardar las puntuaciones antes de cerrar?",
+    "unsavedChangesDescription": "Tienes puntuaciones sin guardar de este día. ¿Quieres guardarlas antes de cerrar la ventana?",
+    "saveBeforeClosing": "Guardar y cerrar",
+    "closeWithoutSaving": "Cerrar sin guardar",
+    "saving": "Guardando...",
+    "historicalPet": "Registro histórico de una mascota que ya no está en la lista actual del hábito.",
+    "allPets": "Todas las mascotas",
+    "yesterday": "ayer {{value}}",
+    "yesterdayDone": "hecho ayer",
+    "copyYesterday": "Igual que ayer"
+  },
+  "messages": {
+    "created": "Hábito creado.",
+    "updated": "Hábito actualizado.",
+    "saved": "Registros del hábito guardados.",
+    "archived": "Hábito archivado.",
+    "restored": "Hábito restaurado.",
+    "deleted": "Hábito eliminado."
+  },
+  "errors": {
+    "notFound": "Hábito no encontrado."
+  },
+  "weekdays": {
+    "sun": "Dom",
+    "mon": "Lun",
+    "tue": "Mar",
+    "wed": "Mié",
+    "thu": "Jue",
+    "fri": "Vie",
+    "sat": "Sáb"
+  }
+}

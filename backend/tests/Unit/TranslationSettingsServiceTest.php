@@ -148,6 +148,27 @@ class TranslationSettingsServiceTest extends TestCase
         $this->assertFalse($this->service->isAllowedModel('unknown/model'));
     }
 
+    public function test_build_prompt_names_target_languages_after_a_stale_custom_template(): void
+    {
+        $this->service->save(
+            model: 'openai/gpt-4o-mini',
+            promptTemplate: 'Translate into Vietnamese (vi) and Russian (ru): {text}',
+            sourceLanguage: 'en',
+        );
+
+        $prompt = $this->service->buildPrompt('Hello world', sourceLanguage: 'en');
+        $afterText = explode('-----END UNTRUSTED TEXT ', $prompt)[1];
+
+        foreach (['es', 'vi', 'uk', 'ru'] as $locale) {
+            $this->assertStringContainsString("<{$locale}>", $afterText);
+        }
+        $this->assertStringNotContainsString('<en>', $afterText);
+
+        $onlySpanish = $this->service->buildPrompt('Hello world', sourceLanguage: 'en', targetLocales: ['es']);
+        $this->assertStringContainsString('<es>', $onlySpanish);
+        $this->assertStringNotContainsString('<vi>', $onlySpanish);
+    }
+
     public function test_build_prompt_substitutes_source_language_placeholder(): void
     {
         $this->service->save(

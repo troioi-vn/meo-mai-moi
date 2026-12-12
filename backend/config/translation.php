@@ -54,14 +54,16 @@ return [
     |--------------------------------------------------------------------------
     |
     | Use {text} for the content to translate and {source_language} for the
-    | human-readable name of the selected source language.
+    | human-readable name of the selected source language. The target languages
+    | are appended in code from locales.supported, never listed here: the admin
+    | can override this text, and a stale list would fail every translation.
     |
     */
 
     'default_prompt_template' => <<<'PROMPT'
 You are a precise, professional translator.
 
-Task: Translate the input text into the 3 other languages from our supported list: English (en), Vietnamese (vi), Russian (ru), and Ukrainian (uk). The input text is in {source_language}.
+Task: Translate the input text into every target language listed at the end of this message. The input text is in {source_language}.
 
 Constraints:
 - Return ONLY the translations wrapped in the correct ISO language tags.

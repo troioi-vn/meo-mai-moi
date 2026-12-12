@@ -29,7 +29,7 @@ const PetDetails: React.FC<PetDetailsProps> = ({
   onOpenPlacementRequest,
   onPetUpdate,
 }) => {
-  const { t } = useTranslation(['pets', 'common', 'placement'])
+  const { t, i18n } = useTranslation(['pets', 'common', 'placement'])
   const ageDisplay = formatPetAge(pet, t)
   const statusDisplay = getStatusDisplay(pet.status, t)
   const statusClasses = getStatusClasses(pet.status)
@@ -132,7 +132,11 @@ const PetDetails: React.FC<PetDetailsProps> = ({
               {t('common:location.title', { defaultValue: 'Location' })}
             </h3>
             <p className="text-muted-foreground">
-              {[cityName(pet.city), pet.state, getCountryName(pet.country)]
+              {[
+                cityName(pet.city),
+                pet.state,
+                getCountryName(pet.country, i18n.resolvedLanguage ?? i18n.language),
+              ]
                 .filter(Boolean)
                 .join(', ')}
             </p>

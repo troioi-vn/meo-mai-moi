@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useLocation } from 'react-router-dom'
 import { act, renderWithRouter, screen } from '@/testing'
 import { mockUser } from '@/testing/mocks/data/user'
-import { consumeListScrollPosition, saveListScrollPosition } from '@/lib/scroll-restoration'
 import { BottomNav } from './BottomNav'
 
 function LocationPath() {
@@ -73,15 +72,6 @@ describe('BottomNav', () => {
 
     await user.click(habits)
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
-  })
-
-  it('forgets the saved list position, which is only for going back', async () => {
-    saveListScrollPosition('/requests')
-    const { user } = renderNav('/requests/9')
-
-    await user.click(screen.getByRole('link', { name: 'Requests' }))
-
-    expect(consumeListScrollPosition('/requests')).toBeNull()
   })
 
   it('hides while the on-screen keyboard is open', async () => {

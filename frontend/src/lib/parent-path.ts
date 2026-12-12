@@ -27,7 +27,6 @@ const parents: [route: string, parent: Parent][] = [
   ['/messages/:chatId', '/messages'],
   ['/messages', '/'],
   ['/notifications', '/'],
-  ['/invitations', '/'],
   ['/developer', '/'],
 ]
 

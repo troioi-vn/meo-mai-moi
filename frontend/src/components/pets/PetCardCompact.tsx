@@ -1,5 +1,5 @@
 import React from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Clock, Mars, Venus } from 'lucide-react'
 import type { Pet, PetType } from '@/types/pet'
 import { Badge } from '@/components/ui/badge'
@@ -11,7 +11,6 @@ import { VaccinationStatusBadge } from '@/components/pet-health/vaccinations/Vac
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/i18n-toast'
 import { cn } from '@/lib/utils'
-import { saveListScrollPosition } from '@/lib/scroll-restoration'
 import { MediaImage } from '@/components/ui/MediaImage'
 import { deriveImageUrl, deriveThumbUrl } from '@/utils/petImages'
 import { usePendingUploads } from '@/hooks/use-pending-uploads'
@@ -52,7 +51,6 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
 }) => {
   const { t } = useTranslation(['pets', 'common', 'media', 'groups'])
   const navigate = useNavigate()
-  const location = useLocation()
   const longPressTimer = React.useRef<number | null>(null)
   const longPressTriggered = React.useRef(false)
 
@@ -123,7 +121,6 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
       longPressTriggered.current = false
       return
     }
-    saveListScrollPosition(location.pathname)
     void navigate(href ?? petRoute)
   }
 

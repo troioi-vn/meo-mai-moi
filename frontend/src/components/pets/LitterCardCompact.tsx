@@ -1,8 +1,7 @@
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PetAvatar } from '@/components/habits/PetAvatar'
 import { cn } from '@/lib/utils'
-import { saveListScrollPosition } from '@/lib/scroll-restoration'
 import type { LitterGroup } from './litterGrouping'
 
 interface LitterCardCompactProps {
@@ -12,14 +11,12 @@ interface LitterCardCompactProps {
 export function LitterCardCompact({ group }: LitterCardCompactProps) {
   const { t } = useTranslation('pets')
   const navigate = useNavigate()
-  const location = useLocation()
   const litterRoute = `/litters/${String(group.litterId)}`
   const visibleCount = group.members.length
   const avatars = group.members.slice(0, 3)
   const remaining = visibleCount - avatars.length
 
   const handleClick = () => {
-    saveListScrollPosition(location.pathname)
     void navigate(litterRoute)
   }
 

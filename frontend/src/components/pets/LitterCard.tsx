@@ -1,8 +1,7 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { PetAvatar } from '@/components/habits/PetAvatar'
-import { saveListScrollPosition } from '@/lib/scroll-restoration'
 import type { LitterGroup } from './litterGrouping'
 
 interface LitterCardProps {
@@ -11,13 +10,8 @@ interface LitterCardProps {
 
 export function LitterCard({ group }: LitterCardProps) {
   const { t } = useTranslation('pets')
-  const location = useLocation()
   const litterRoute = `/litters/${String(group.litterId)}`
   const visibleCount = group.members.length
-
-  const handleEnterDetail = () => {
-    saveListScrollPosition(location.pathname)
-  }
 
   // Show up to 4 avatars, overlapping
   const avatars = group.members.slice(0, 4)
@@ -32,7 +26,7 @@ export function LitterCard({ group }: LitterCardProps) {
         to={litterRoute}
         className="block"
         aria-label={group.litterName}
-        onClick={handleEnterDetail}
+
         data-testid={`litter-card-link-${String(group.litterId)}`}
       >
         <div className="aspect-square w-full bg-muted flex items-center justify-center p-6">
@@ -55,11 +49,7 @@ export function LitterCard({ group }: LitterCardProps) {
 
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-2xl font-bold">
-          <Link
-            to={litterRoute}
-            className="text-primary hover:underline leading-tight"
-            onClick={handleEnterDetail}
-          >
+          <Link to={litterRoute} className="text-primary hover:underline leading-tight">
             {group.litterName}
           </Link>
         </CardTitle>

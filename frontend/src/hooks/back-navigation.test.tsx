@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { BrowserRouter, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useGoBack } from './use-go-back'
 import { useScrollMemory } from './use-scroll-memory'
+import { clearScrollPositions, getScrollPosition } from '@/lib/scroll-positions'
 
 // Back navigation reads the browser's own history, so these use BrowserRouter.
 function Screen() {
@@ -17,6 +18,9 @@ function Screen() {
       <output data-testid="path">{pathname}</output>
       <Link to="/groups/2/settings">Group</Link>
       <Link to="/pets/3">Pet</Link>
+      <Link to="/habits" replace>
+        Deleted
+      </Link>
       <button onClick={() => void navigate('/finance/1/accounts', { replace: true })}>Tab</button>
       <button
         onClick={() => {
@@ -51,7 +55,7 @@ const expectPath = (path: string) =>
 
 describe('back navigation', () => {
   beforeEach(() => {
-    sessionStorage.clear()
+    clearScrollPositions()
     vi.stubGlobal('scrollY', 0)
     vi.stubGlobal('scrollTo', (_: number, top: number) => {
       vi.stubGlobal('scrollY', top)
@@ -100,5 +104,18 @@ describe('back navigation', () => {
 
     await expectPath('/finance/1/accounts')
     expect(window.scrollY).toBe(120)
+    // Recorded without another scroll, so that a reload finds it.
+    const { key } = window.history.state as { key: string }
+    expect(getScrollPosition(`${key}:/finance/1/accounts`)).toBe(120)
+  })
+
+  it('opens a list at the top after its detail page is replaced', async () => {
+    const user = open('/habits/5')
+    scrollTo(300)
+
+    await user.click(screen.getByText('Deleted'))
+
+    await expectPath('/habits')
+    expect(window.scrollY).toBe(0)
   })
 })

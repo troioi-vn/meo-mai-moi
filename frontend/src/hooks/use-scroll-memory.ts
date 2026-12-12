@@ -1,35 +1,25 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { NavigationType, useLocation, useNavigationType } from 'react-router-dom'
+import {
+  getScrollPosition,
+  persistScrollPositions,
+  setScrollPosition,
+} from '@/lib/scroll-positions'
 
-const STORAGE_KEY = 'scroll-positions'
-const MAX_ENTRIES = 50
 /** How long a restored page may keep loading before its position is left alone. */
 const RESTORE_WINDOW_MS = 3000
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-
-const readPositions = (): Map<string, number> => {
-  try {
-    const stored = sessionStorage.getItem(STORAGE_KEY)
-    return new Map(stored ? (JSON.parse(stored) as [string, number][]) : [])
-  } catch {
-    return new Map()
-  }
-}
-
-const writePositions = (positions: Map<string, number>) => {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...positions].slice(-MAX_ENTRIES)))
-  } catch {
-    // Without storage, positions last until the page reloads.
-  }
-}
 
 const isReturningToDocument = () => {
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
   return entry?.type === 'reload' || entry?.type === 'back_forward'
 }
 
-const topSegment = (pathname: string) => pathname.split('/')[1]
+/** Tabs inside a screen, such as /finance/1/accounts and /finance/1/pets. */
+const areTabsOfOneScreen = (from: string, to: string) => {
+  const [a, b] = [from.split('/'), to.split('/')]
+  return a[1] === b[1] && a.length === b.length
+}
 
 /** Scrolls to `top`, repeating as late content makes the page taller, until the user takes over. */
 function restoreScroll(top: number, onDone: () => void) {
@@ -56,7 +46,6 @@ function restoreScroll(top: number, onDone: () => void) {
 export function useScrollMemory() {
   const { key, pathname } = useLocation()
   const navigationType = useNavigationType()
-  const positions = useRef<Map<string, number> | null>(null)
   const current = useRef<{ entry: string; pathname: string } | null>(null)
   const isRestoring = useRef(false)
 
@@ -65,25 +54,19 @@ export function useScrollMemory() {
     window.history.scrollRestoration = 'manual'
 
     const remember = () => {
-      if (isRestoring.current || !current.current || !positions.current) return
-      const { entry } = current.current
-      positions.current.delete(entry)
-      positions.current.set(entry, window.scrollY)
-    }
-    const persist = () => {
-      if (positions.current) writePositions(positions.current)
+      if (isRestoring.current || !current.current) return
+      setScrollPosition(current.current.entry, window.scrollY)
     }
     window.addEventListener('scroll', remember, { passive: true })
-    window.addEventListener('pagehide', persist)
+    window.addEventListener('pagehide', persistScrollPositions)
     return () => {
       window.history.scrollRestoration = previousMode
       window.removeEventListener('scroll', remember)
-      window.removeEventListener('pagehide', persist)
+      window.removeEventListener('pagehide', persistScrollPositions)
     }
   }, [])
 
   useLayoutEffect(() => {
-    positions.current ??= readPositions()
     const previous = current.current
     // The first entry of every document has the same key, so the path is part of the name.
     const entry = `${key}:${pathname}`
@@ -92,7 +75,7 @@ export function useScrollMemory() {
 
     if (navigationType === NavigationType.Pop) {
       if (!previous && !isReturningToDocument()) return
-      const top = positions.current.get(entry) ?? 0
+      const top = getScrollPosition(entry) ?? 0
       if (top === 0) {
         window.scrollTo(0, 0)
         return
@@ -103,11 +86,12 @@ export function useScrollMemory() {
       })
     }
 
-    if (!previous || previous.pathname === pathname || window.location.hash) return
-    // A replaced entry is usually the same screen with another tab open.
+    if (!previous || window.location.hash) return
     const isSameScreen =
-      navigationType === NavigationType.Replace &&
-      topSegment(previous.pathname) === topSegment(pathname)
+      previous.pathname === pathname ||
+      (navigationType === NavigationType.Replace && areTabsOfOneScreen(previous.pathname, pathname))
     if (!isSameScreen) window.scrollTo(0, 0)
+    // The page may not scroll again before it reloads, so the new entry starts with a position.
+    setScrollPosition(entry, window.scrollY)
   }, [key, pathname, navigationType])
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Clock, Images, PawPrint } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -115,12 +115,19 @@ function ProfilePhotoCarousel({
   const { t } = useTranslation(['pets', 'media'])
   const [api, setApi] = useState<CarouselApi>()
   const [selected, setSelected] = useState(startIndex)
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([])
   const current = slides[selected] ?? slides[startIndex]
 
   useEffect(() => {
     if (!api) return
     const select = () => {
-      setSelected(api.selectedScrollSnap())
+      const index = api.selectedScrollSnap()
+      setSelected(index)
+      if (slideRefs.current.some((slide) => slide?.contains(document.activeElement))) {
+        const slide = slideRefs.current[index]
+        const target = slide?.querySelector('button') ?? slide
+        target?.focus({ preventScroll: true })
+      }
     }
     select()
     api.on('select', select).on('reInit', select)
@@ -158,7 +165,14 @@ function ProfilePhotoCarousel({
           )
 
           return (
-            <CarouselItem key={key} className="pl-0">
+            <CarouselItem
+              key={key}
+              className="pl-0"
+              tabIndex={-1}
+              ref={(element) => {
+                slideRefs.current[index] = element
+              }}
+            >
               {onOpenGallery && galleryIndex !== undefined ? (
                 <button
                   type="button"

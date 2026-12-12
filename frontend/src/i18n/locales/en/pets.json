@@ -579,15 +579,14 @@
   "profile": {
     "healthTiles": {
       "weight": "Latest weight",
-      "addWeight": "Add weight",
+      "noWeight": "No weight recorded",
       "weightUp": "Up since the previous entry",
       "weightDown": "Down since the previous entry",
       "weightSteady": "Unchanged since the previous entry",
       "vaccination": "Next vaccination",
-      "addVaccination": "Add vaccination",
       "noneScheduled": "None scheduled",
       "vetVisit": "Last vet visit",
-      "addVisit": "Log vet visit"
+      "noVisit": "No visits recorded"
     },
     "navigation": "Profile sections",
     "health": "Health",

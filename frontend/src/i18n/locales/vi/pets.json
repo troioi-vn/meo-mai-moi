@@ -577,15 +577,14 @@
   "profile": {
     "healthTiles": {
       "weight": "Cân nặng mới nhất",
-      "addWeight": "Ghi cân nặng",
+      "noWeight": "Chưa ghi cân nặng",
       "weightUp": "Tăng so với lần cân trước",
       "weightDown": "Giảm so với lần cân trước",
       "weightSteady": "Không đổi so với lần cân trước",
       "vaccination": "Mũi tiêm tiếp theo",
-      "addVaccination": "Thêm mũi tiêm",
       "noneScheduled": "Chưa lên lịch",
       "vetVisit": "Lần khám thú y gần nhất",
-      "addVisit": "Ghi lần khám"
+      "noVisit": "Chưa ghi lần khám"
     },
     "navigation": "Các mục hồ sơ",
     "health": "Sức khỏe",

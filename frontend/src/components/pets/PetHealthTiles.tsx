@@ -8,13 +8,12 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { startOfDay, parseISO } from 'date-fns'
 import { useWeights } from '@/hooks/useWeights'
 import { useVaccinations } from '@/hooks/useVaccinations'
 import { useMedicalRecords } from '@/hooks/useMedicalRecords'
 import { formatDate } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
-import { getActiveVaccinations } from '@/utils/vaccinationStatus'
+import { getActiveVaccinations, hasUpcomingVaccinationDate } from '@/utils/vaccinationStatus'
 import type { MedicalRecord } from '@/api/generated/model'
 
 export type HealthSection = 'weight' | 'vaccinations' | 'medical-records'
@@ -39,9 +38,9 @@ export function PetHealthTiles({
 }) {
   return (
     <div className="grid gap-2 empty:hidden min-[480px]:flex sm:gap-3 md:col-span-2 md:row-start-3 md:mt-2">
-      {weight && <WeightTile petId={petId} onSelect={onSelect} canAdd={!deceased} />}
+      {weight && <WeightTile petId={petId} onSelect={onSelect} showEmpty={!deceased} />}
       {vaccinations && !deceased && <VaccinationTile petId={petId} onSelect={onSelect} />}
-      {medical && <VetVisitTile petId={petId} onSelect={onSelect} canAdd={!deceased} />}
+      {medical && <VetVisitTile petId={petId} onSelect={onSelect} showEmpty={!deceased} />}
     </div>
   )
 }
@@ -95,7 +94,7 @@ function HealthTile({
   )
 }
 
-function WeightTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }) {
+function WeightTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boolean }) {
   const { t, i18n } = useTranslation('pets')
   const { items, loading, error } = useWeights(petId)
   if (loading || error) return null
@@ -110,7 +109,7 @@ function WeightTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }
     }))
     .filter((record) => record.date && Number.isFinite(record.weight))
     .sort((a, b) => b.date.localeCompare(a.date))
-  if (!latest && !canAdd) return null
+  if (!latest && !showEmpty) return null
 
   const trend =
     latest && previous
@@ -126,7 +125,7 @@ function WeightTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }
         unit: 'kilogram',
         maximumFractionDigits: 3,
       }).format(latest.weight)
-    : t('profile.healthTiles.addWeight')
+    : t('profile.healthTiles.noWeight')
 
   return (
     <HealthTile
@@ -146,17 +145,12 @@ function VaccinationTile({ petId, onSelect }: TileProps) {
   const { items, loading, error } = useVaccinations(petId, 'active', { allPages: true })
   if (loading || error) return null
 
-  // A vaccination due today is still upcoming on its local calendar day.
-  // oxlint-disable-next-line react/purity
-  const today = startOfDay(new Date())
   const [next] = getActiveVaccinations(items)
-    .filter((record) => record.due_at && parseISO(record.due_at.slice(0, 10)) >= today)
+    .filter(hasUpcomingVaccinationDate)
     .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
   const value = next?.due_at
     ? formatDate(next.due_at.slice(0, 10), i18n.language, 'short')
-    : items.length > 0
-      ? t('profile.healthTiles.noneScheduled')
-      : t('profile.healthTiles.addVaccination')
+    : t('profile.healthTiles.noneScheduled')
 
   return (
     <HealthTile
@@ -179,28 +173,45 @@ function latestVisit(records: MedicalRecord[]) {
     .sort((a, b) => (b.record_date ?? '').localeCompare(a.record_date ?? ''))[0]
 }
 
-function VetVisitTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }) {
-  const { items, links, loading, error } = useMedicalRecords(petId)
+function VetVisitTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boolean }) {
+  const { items, links, loading, error, isPendingCreate, pendingUpdates } = useMedicalRecords(petId)
   if (loading || error) return null
 
   const visit = latestVisit(items)
-  if (!visit && links && typeof links === 'object' && 'next' in links && links.next) {
-    return <OlderVetVisitTile petId={petId} onSelect={onSelect} canAdd={canAdd} />
+  const visitId = visit?.id
+  const visitHasPendingChanges =
+    visitId != null &&
+    (isPendingCreate(visitId) || pendingUpdates.some(({ recordId }) => recordId === visitId))
+  if (
+    (!visit || visitHasPendingChanges) &&
+    links &&
+    typeof links === 'object' &&
+    'next' in links &&
+    links.next
+  ) {
+    return (
+      <OlderVetVisitTile petId={petId} onSelect={onSelect} showEmpty={showEmpty} visit={visit} />
+    )
   }
-  return <VetVisitValue visit={visit} onSelect={onSelect} canAdd={canAdd} />
+  return <VetVisitValue visit={visit} onSelect={onSelect} showEmpty={showEmpty} />
 }
 
-function OlderVetVisitTile({ petId, onSelect, canAdd }: TileProps & { canAdd: boolean }) {
-  // The unfiltered first page can be full of other kinds of medical records.
+function OlderVetVisitTile({
+  petId,
+  onSelect,
+  showEmpty,
+  visit,
+}: TileProps & { showEmpty: boolean; visit?: MedicalRecord }) {
+  // A visit on a later page can be newer than a projected visit on the first page.
   const current = useMedicalRecords(petId, 'Vet Visit')
   const legacy = useMedicalRecords(petId, 'vet_visit')
   if (current.loading || legacy.loading || current.error || legacy.error) return null
 
   return (
     <VetVisitValue
-      visit={latestVisit([...current.items, ...legacy.items])}
+      visit={latestVisit([...current.items, ...legacy.items, ...(visit ? [visit] : [])])}
       onSelect={onSelect}
-      canAdd={canAdd}
+      showEmpty={showEmpty}
     />
   )
 }
@@ -208,14 +219,14 @@ function OlderVetVisitTile({ petId, onSelect, canAdd }: TileProps & { canAdd: bo
 function VetVisitValue({
   visit,
   onSelect,
-  canAdd,
+  showEmpty,
 }: {
   visit?: MedicalRecord
   onSelect: TileProps['onSelect']
-  canAdd: boolean
+  showEmpty: boolean
 }) {
   const { t, i18n } = useTranslation('pets')
-  if (!visit && !canAdd) return null
+  if (!visit && !showEmpty) return null
 
   return (
     <HealthTile
@@ -224,7 +235,7 @@ function VetVisitValue({
       value={
         visit?.record_date
           ? formatDate(visit.record_date.slice(0, 10), i18n.language, 'short')
-          : t('profile.healthTiles.addVisit')
+          : t('profile.healthTiles.noVisit')
       }
       detail={visit?.vet_name}
       onClick={() => {

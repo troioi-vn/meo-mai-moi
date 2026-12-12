@@ -71,19 +71,27 @@ export function calculateVaccinationStatus(
   return 'up_to_date'
 }
 
+/** Older cached records may not have the server's overdue flag. */
+export function hasUpcomingVaccinationDate(
+  record: Pick<VaccinationRecord, 'due_at'> & Partial<Pick<VaccinationRecord, 'is_overdue'>>
+): boolean {
+  return Boolean(record.due_at) && record.is_overdue === false
+}
+
 /**
  * Get upcoming vaccinations (those with a due_at date in the future or recently overdue)
  * sorted by due date ascending. Only includes active (non-completed) records.
  */
 export function getUpcomingVaccinations<T extends VaccinationRecord>(vaccinations: T[]): T[] {
   const now = new Date()
-  // Show vaccinations that are due in the future or were due in the last 90 days
+  // Keep recent overdue vaccinations visible alongside the upcoming ones.
   const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
 
   return vaccinations
     .filter((v) => {
       // Only include active (non-completed) records
       if (!isActiveVaccination(v)) return false
+      if (hasUpcomingVaccinationDate(v)) return true
       if (!v.due_at) return false
       const dueDate = new Date(v.due_at)
       return dueDate >= ninetyDaysAgo

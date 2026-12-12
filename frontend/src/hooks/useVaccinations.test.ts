@@ -102,6 +102,7 @@ describe('useVaccinations', () => {
         http.get(`http://localhost:3000/api/pets/${petId}/vaccinations`, ({ request }) => {
           const page = new URL(request.url).searchParams.get('page')
           return HttpResponse.json({
+            success: true,
             data: {
               data: page === '1' ? [first] : [second],
               meta: { last_page: 2 },

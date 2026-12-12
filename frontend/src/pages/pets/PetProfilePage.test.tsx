@@ -8,6 +8,7 @@ import {
   getGetPetsPetWeightsQueryKey,
 } from '@/api/generated/pets/pets'
 import { mockPet } from '@/testing/mocks/data/pets'
+import { enqueueOperation, removeOperation } from '@/offline/operations'
 import type { Pet, PetType, PlacementRequest } from '@/types/pet'
 
 vi.mock('react-router-dom', async () => {
@@ -338,6 +339,92 @@ describe('PetProfilePage section tabs', () => {
     ).toBeNull()
   })
 
+  it('uses the server overdue flag for the vaccination tile', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+    const dueDate = new Date()
+    dueDate.setUTCDate(dueDate.getUTCDate() - 2)
+    testQueryClient.setQueryData(
+      getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+      {
+        data: [
+          {
+            id: 1,
+            vaccine_name: 'Overdue booster',
+            due_at: dueDate.toISOString().slice(0, 10),
+            is_overdue: true,
+          },
+          {
+            id: 2,
+            vaccine_name: 'Rabies',
+            due_at: dueDate.toISOString().slice(0, 10),
+            is_overdue: false,
+          },
+        ],
+      }
+    )
+    testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), { data: [] })
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+
+    const tile = await screen.findByRole('button', { name: /next vaccination/i })
+    expect(tile).toHaveTextContent('Rabies')
+  })
+
+  it('finds a later-page vet visit when a backdated visit is queued offline', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+    const recentDate = new Date()
+    const olderDate = new Date(recentDate)
+    olderDate.setUTCDate(olderDate.getUTCDate() - 7)
+    const operationId = await enqueueOperation({
+      idempotencyKey: 'backdated-vet-visit',
+      entityType: 'medical_record',
+      entityId: 1,
+      operation: 'create',
+      payload: {
+        petId: 1,
+        record_type: 'Vet Visit',
+        description: 'Backdated offline visit',
+        record_date: olderDate.toISOString().slice(0, 10),
+        vet_name: 'Earlier vet',
+      },
+    })
+    testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
+      data: [
+        { id: 1, record_type: 'Medication', record_date: recentDate.toISOString().slice(0, 10) },
+      ],
+      links: { next: '?page=2' },
+    })
+    testQueryClient.setQueryData(
+      getGetPetsPetMedicalRecordsQueryKey(1, { page: 1, record_type: 'Vet Visit' }),
+      {
+        data: [
+          {
+            id: 2,
+            record_type: 'Vet Visit',
+            vet_name: 'Recent vet',
+            record_date: recentDate.toISOString().slice(0, 10),
+          },
+        ],
+      }
+    )
+    testQueryClient.setQueryData(
+      getGetPetsPetMedicalRecordsQueryKey(1, { page: 1, record_type: 'vet_visit' }),
+      { data: [] }
+    )
+    testQueryClient.setQueryData(
+      getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+      { data: [] }
+    )
+
+    try {
+      renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+      expect(await screen.findByRole('button', { name: /last vet visit/i })).toHaveTextContent(
+        'Recent vet'
+      )
+    } finally {
+      await removeOperation(operationId)
+    }
+  })
+
   it.each([
     { description: 'with records', hasHistory: true },
     { description: 'with no records', hasHistory: false },
@@ -368,7 +455,7 @@ describe('PetProfilePage section tabs', () => {
     expect(screen.getByRole('heading', { level: 1, name: mockPetData.name })).toBeVisible()
     expect(
       screen.queryByRole('button', {
-        name: /next vaccination|add vaccination|add weight|log vet visit/i,
+        name: /next vaccination|no weight recorded|no visits recorded/i,
       })
     ).toBeNull()
     expect(screen.queryByTestId('vaccination-status-badge')).toBeNull()

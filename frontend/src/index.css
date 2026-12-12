@@ -33,7 +33,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-ring-glow: color-mix(in oklab, var(--ring) 95%, transparent);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -125,7 +124,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring-glow;
+    @apply border-border outline-ring;
   }
 
   html {

@@ -51,7 +51,7 @@ export function BottomNav() {
                 key={section.id}
                 section={section}
                 className={cn(
-                  'relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring-glow',
+                  'relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring',
                   isActive ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground'
                 )}
               >

@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { LedgerTransactionInput } from '@/api/generated/model'
+import { customInstance } from '@/api/orval-mutator'
 import {
   deleteLedgersLedger,
   deleteLedgersLedgerGroupLink,
@@ -31,12 +33,10 @@ import {
   postLedgersLedgerMembers,
   postLedgersLedgerPetsPet,
   postLedgersLedgerRestore,
-  postLedgersLedgerTransactions,
   postLedgersLedgerTransactionsTransactionReceipt,
   putLedgersLedger,
   putLedgersLedgerAccountsAccount,
   putLedgersLedgerCategoriesCategory,
-  putLedgersLedgerTransactionsTransaction,
 } from '@/api/generated/finances/finances'
 
 export interface Currency {
@@ -243,27 +243,35 @@ export function useDeleteLedger(id: number) {
     },
   })
 }
-export function useCreateTransaction(id: number) {
+function useRefreshTransactions(id: number) {
   const qc = useQueryClient()
+  return async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: keys.transactions(id) }),
+      qc.invalidateQueries({ queryKey: ['finance', 'dashboard', id] }),
+      qc.invalidateQueries({ queryKey: ['finance', 'accounts', id] }),
+      qc.invalidateQueries({ queryKey: ['finance', 'pets', id] }),
+    ])
+  }
+}
+
+// The generated POST has no header option, and the PUT type requires a full create body.
+export function useCreateTransaction(id: number) {
   return useMutation({
-    mutationFn: (body: {
-      type: 'income' | 'expense'
-      amount: string
-      occurred_on: string
-      account_id: number
-      category_id?: number | null
-      description?: string
-      pet_ids?: number[]
-    }) => postLedgersLedgerTransactions(id, body) as Promise<LedgerTransaction>,
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: keys.transactions(id) }),
-        qc.invalidateQueries({ queryKey: ['finance', 'dashboard', id] }),
-        qc.invalidateQueries({ queryKey: ['finance', 'accounts', id] }),
-      ])
-    },
+    mutationFn: ({
+      idempotencyKey,
+      ...body
+    }: LedgerTransactionInput & { idempotencyKey?: string }) =>
+      customInstance<LedgerTransaction>({
+        url: `/ledgers/${String(id)}/transactions`,
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        data: body,
+      }),
+    onSuccess: useRefreshTransactions(id),
   })
 }
+
 export function useDeleteTransaction(id: number) {
   const qc = useQueryClient()
   return useMutation({
@@ -278,37 +286,23 @@ export function useDeleteTransaction(id: number) {
   })
 }
 export function useUpdateTransaction(id: number) {
-  const qc = useQueryClient()
   return useMutation({
     mutationFn: ({
       transactionId,
       body,
     }: {
       transactionId: number
-      body: {
-        type: 'income' | 'expense'
-        amount: string
-        occurred_on: string
-        account_id: number
-        category_id?: number | null
-        description?: string
-        pet_ids?: number[]
-      }
+      body: Partial<LedgerTransactionInput>
     }) =>
-      putLedgersLedgerTransactionsTransaction(
-        id,
-        transactionId,
-        body
-      ) as Promise<LedgerTransaction>,
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: keys.transactions(id) }),
-        qc.invalidateQueries({ queryKey: ['finance', 'dashboard', id] }),
-        qc.invalidateQueries({ queryKey: ['finance', 'accounts', id] }),
-      ])
-    },
+      customInstance<LedgerTransaction>({
+        url: `/ledgers/${String(id)}/transactions/${String(transactionId)}`,
+        method: 'PUT',
+        data: body,
+      }),
+    onSuccess: useRefreshTransactions(id),
   })
 }
+
 export function useUploadReceipt(id: number) {
   const qc = useQueryClient()
   return useMutation({

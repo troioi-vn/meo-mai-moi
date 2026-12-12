@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { format } from 'date-fns'
-import { useController, useForm, useWatch } from 'react-hook-form'
+import { useController, useForm, useWatch, type DefaultValues } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
 import {
@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/button'
 import { DialogClose } from '@/components/ui/dialog'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { formatDate } from '@/lib/format-date'
+import { generateQueueId } from '@/offline/queue-core'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -428,6 +429,25 @@ interface TransactionDraft {
   pet_ids: number[]
 }
 
+type TransactionBody = TransactionDraft & { account_id: number }
+
+function transactionChanges(previous: DefaultValues<TransactionDraft>, current: TransactionBody) {
+  const changes: Partial<TransactionBody> = {}
+  if (previous.amount !== current.amount) changes.amount = current.amount
+  if (previous.description !== current.description) changes.description = current.description
+  if (previous.occurred_on !== current.occurred_on) changes.occurred_on = current.occurred_on
+  if (previous.account_id !== current.account_id) changes.account_id = current.account_id
+  if (previous.type !== current.type) changes.type = current.type
+  // Changing type clears the category, even if the draft started without one.
+  if (changes.type || previous.category_id !== current.category_id) {
+    changes.category_id = current.category_id
+  }
+  if (previous.pet_ids?.join(',') !== current.pet_ids.join(',')) {
+    changes.pet_ids = current.pet_ids
+  }
+  return changes
+}
+
 const DETAIL_FIELDS = ['occurred_on', 'account_id', 'description', 'receipt'] as const
 const TRANSACTION_FIELDS = ['amount', 'type', 'category_id', 'pet_ids', ...DETAIL_FIELDS] as const
 type TransactionField = (typeof TRANSACTION_FIELDS)[number]
@@ -468,7 +488,7 @@ export function TransactionDialog({
     setError,
     reset,
     clearErrors,
-    formState: { errors, isDirty, dirtyFields },
+    formState: { errors, isDirty, defaultValues },
   } = useForm<TransactionDraft>({
     defaultValues: {
       type: transaction?.type ?? initialType,
@@ -494,7 +514,8 @@ export function TransactionDialog({
   const [detailsOpen, setDetailsOpen] = useState(Boolean(transaction))
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [savedId, setSavedId] = useState<number>()
+  const [savedId, setSavedId] = useState(transaction?.id)
+  const pendingCreate = useRef<{ key: string; body: TransactionBody } | null>(null)
   const activeAccounts = accounts?.filter((item) => !item.archived_at) ?? []
   if (defaultAccountId === undefined && activeAccounts[0]) {
     setDefaultAccountId(activeAccounts[0].id)
@@ -578,26 +599,32 @@ export function TransactionDialog({
       return
     }
 
-    let transactionId = savedId ?? transaction?.id
+    const current = { ...draft, account_id: accountId }
+    let previous = defaultValues
+    let transactionId = savedId
     let uploading = false
     setSaving(true)
     try {
-      if (savedId === undefined || isDirty) {
-        const { pet_ids, ...values } = draft
-        const body = {
-          ...values,
-          account_id: accountId,
-          ...(transactionId == null || dirtyFields.pet_ids ? { pet_ids } : {}),
-        }
-        const saved =
-          transactionId == null
-            ? await create.mutateAsync(body)
-            : await update.mutateAsync({ transactionId, body })
+      if (transactionId == null) {
+        // A lost response may hide a committed POST. Replay its exact body before applying edits.
+        const attempt = pendingCreate.current ?? { key: generateQueueId(), body: current }
+        pendingCreate.current = attempt
+        const saved = await create.mutateAsync({ ...attempt.body, idempotencyKey: attempt.key })
+        pendingCreate.current = null
         transactionId = saved.id
         setSavedId(saved.id)
-        reset(draft)
+        previous = attempt.body
+        reset(attempt.body)
+        if (attempt.body !== current) reset(current, { keepDefaultValues: true })
       }
-      if (receipt && transactionId != null) {
+
+      const changes = transactionChanges(previous ?? {}, current)
+      if (Object.keys(changes).length > 0) {
+        if (!onlineManager.isOnline()) return
+        await update.mutateAsync({ transactionId, body: changes })
+        reset(current)
+      }
+      if (receipt) {
         if (!onlineManager.isOnline()) {
           showError(null, true)
           return
@@ -607,6 +634,8 @@ export function TransactionDialog({
       }
       onOpenChange(false)
     } catch (error) {
+      // A validation rejection confirms that this create did not commit.
+      if (isAxiosError(error) && error.response?.status === 422) pendingCreate.current = null
       showError(error, uploading)
     } finally {
       setSaving(false)
@@ -745,7 +774,7 @@ export function TransactionDialog({
               }}
             >
               <SelectTrigger {...fieldProps('category_id')} className="w-full">
-                <SelectValue>{selectedCategoryName}</SelectValue>
+                <SelectValue>{selectedCategoryName ?? '—'}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">—</SelectItem>
@@ -839,7 +868,7 @@ export function TransactionDialog({
                     onValueChange={(value) => {
                       const selected = Number(value)
                       account.onChange(
-                        !transaction && selected === defaultAccountId ? null : selected
+                        savedId == null && selected === defaultAccountId ? null : selected
                       )
                     }}
                   >

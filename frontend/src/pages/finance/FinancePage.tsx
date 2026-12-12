@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BanknoteArrowDown, BanknoteArrowUp, ChevronDown, WalletCards } from 'lucide-react'
 import {
@@ -29,6 +29,7 @@ import { getLastLedgerId, setLastLedgerId } from '@/lib/last-ledger'
 import { PageContainer, PageHeader } from '@/components/layout/PageLayout'
 import { PageEmptyState } from '@/components/layout/PageEmptyState'
 import { OfflineAwareRoute } from '@/components/layout/OfflineAwareRoute'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 
 interface TransactionEditor {
   ledger: Ledger
@@ -37,7 +38,9 @@ interface TransactionEditor {
 }
 
 export default function FinancePage() {
+  const { key } = useLocation()
   const [editor, setEditor] = useState<TransactionEditor | null>(null)
+  if (useInputsChanged([key]) && editor) setEditor(null)
 
   return (
     <>

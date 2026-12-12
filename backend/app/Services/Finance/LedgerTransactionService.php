@@ -117,7 +117,7 @@ class LedgerTransactionService
             }
         }
         // Deleted pets keep their historical allocation and are not editable in the picker.
-        $transaction->petLinks()->whereNotNull('pet_id')->whereNotIn('pet_id', $petIds)->delete();
+        $transaction->petLinks()->whereHas('pet')->whereNotIn('pet_id', $petIds)->delete();
         $pets = Pet::query()->whereKey($addedPetIds)->get()->keyBy('id');
         foreach ($addedPetIds as $petId) {
             $pet = $pets->get($petId);

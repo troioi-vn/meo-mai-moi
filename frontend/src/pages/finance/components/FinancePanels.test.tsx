@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { HttpResponse, delay, http } from 'msw'
 import { onlineManager } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { act, renderWithRouter, screen, waitFor, within } from '@/testing'
 import { server } from '@/testing/mocks/server'
 import {
@@ -62,6 +63,43 @@ const ledgerList = http.get('http://localhost:3000/api/ledgers', ({ request }) =
 )
 
 describe('TransactionsPanel', () => {
+  it('closes a pristine editor on Back to a different ledger', async () => {
+    const otherLedger = { ...financeLedger, id: 8, title: 'Other ledger' }
+    server.use(
+      ...transactionDependencies(),
+      http.get('http://localhost:3000/api/ledgers', ({ request }) =>
+        HttpResponse.json({
+          success: true,
+          data: new URL(request.url).searchParams.has('archived')
+            ? []
+            : [financeLedger, otherLedger],
+        })
+      ),
+      http.get('http://localhost:3000/api/ledgers/:ledger/transactions', () =>
+        HttpResponse.json({ success: true, data: transactionPage([]) })
+      )
+    )
+    let goBack: () => void
+    function Workspace() {
+      const navigate = useNavigate()
+      goBack = () => {
+        void navigate(-1)
+      }
+      return <FinancePage />
+    }
+    const { user } = renderWithRouter(<Workspace />, {
+      initialEntries: ['/finance/8/transactions', '/finance/7/transactions'],
+      routes: [{ path: '/finance/:ledgerId/:area', element: <Workspace /> }],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Add expense' }))
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    act(() => {
+      goBack()
+    })
+    expect(await screen.findByText('Other ledger')).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('lists transactions, exposes filters, and deletes from the edit dialog', async () => {
     let transactions = [veterinaryTransaction]
     const deleteRequest = vi.fn()
@@ -70,7 +108,7 @@ describe('TransactionsPanel', () => {
       ledgerList,
       ...transactionDependencies(),
       http.get(`${api}/transactions`, () =>
-        HttpResponse.json({ data: transactionPage(transactions) })
+        HttpResponse.json({ success: true, data: transactionPage(transactions) })
       ),
       http.delete(`${api}/transactions/31`, () => {
         deleteRequest()
@@ -107,7 +145,9 @@ describe('TransactionsPanel', () => {
   it('renders the empty transaction state', async () => {
     server.use(
       ...transactionDependencies(),
-      http.get(`${api}/transactions`, () => HttpResponse.json({ data: transactionPage([]) }))
+      http.get(`${api}/transactions`, () =>
+        HttpResponse.json({ success: true, data: transactionPage([]) })
+      )
     )
 
     renderWithRouter(<TransactionsPanel ledger={financeLedger} onEdit={vi.fn()} />)
@@ -116,17 +156,20 @@ describe('TransactionsPanel', () => {
 })
 
 describe('TransactionDialog', () => {
-  it('omits unchanged pet links when editing another field', async () => {
+  it('preserves another member’s new amount and historical pets on a description edit', async () => {
     const update = vi.fn()
     const transaction = {
       ...veterinaryTransaction,
       pets: [...veterinaryTransaction.pets, { id: null, name: 'Nori', name_snapshot: 'Nori' }],
     }
+    const serverTransaction = { ...transaction, amount: '420000', amount_minor: 420000 }
     server.use(
       ...transactionDependencies(),
       http.put(`${api}/transactions/31`, async ({ request }) => {
-        update(await request.json())
-        return HttpResponse.json({ success: true, data: transaction })
+        const changes = await request.json()
+        update(changes)
+        Object.assign(serverTransaction, changes)
+        return HttpResponse.json({ success: true, data: serverTransaction })
       })
     )
     const { user } = renderWithRouter(
@@ -139,14 +182,84 @@ describe('TransactionDialog', () => {
     )
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Nori')).toBeVisible()
-    await user.type(within(dialog).getByLabelText('Description'), ' updated')
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    try {
+      await user.type(within(dialog).getByLabelText('Description'), ' updated')
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+    }
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => {
       expect(update).toHaveBeenCalledOnce()
     })
     expect(update.mock.lastCall?.[0]).toMatchObject({ description: 'Annual check-up updated' })
     expect(update.mock.lastCall?.[0]).not.toHaveProperty('pet_ids')
+    expect(update).toHaveBeenCalledWith({ description: 'Annual check-up updated' })
+    expect(serverTransaction.amount).toBe('420000')
   })
+
+  it.each([
+    { scenario: 'lost response', reachedServer: true, editedAmount: false },
+    { scenario: 'lost response followed by an edit', reachedServer: true, editedAmount: true },
+    { scenario: 'request never arrived', reachedServer: false, editedAmount: false },
+  ])(
+    'resolves the original create on retry after $scenario',
+    async ({ reachedServer, editedAmount }) => {
+      const posts: { key: string | null; body: string }[] = []
+      const created = new Set<string | null>()
+      const update = vi.fn()
+      server.use(
+        ...transactionDependencies(),
+        http.post(`${api}/transactions`, async ({ request }) => {
+          const key = request.headers.get('Idempotency-Key')
+          posts.push({ key, body: await request.text() })
+          if (reachedServer || posts.length > 1) created.add(key)
+          if (posts.length === 1) return HttpResponse.error()
+          return HttpResponse.json({ success: true, data: veterinaryTransaction }, { status: 201 })
+        }),
+        http.put(`${api}/transactions/31`, async ({ request }) => {
+          update(await request.json())
+          return HttpResponse.json({
+            success: true,
+            data: { ...veterinaryTransaction, amount: '420000', amount_minor: 420000 },
+          })
+        })
+      )
+      const close = vi.fn()
+      const { user } = renderWithRouter(
+        <TransactionDialog ledger={financeLedger} open onOpenChange={close} />
+      )
+      const dialog = within(await screen.findByRole('dialog'))
+      const amount = dialog.getByLabelText('Amount (VND)')
+      const save = dialog.getByRole('button', { name: 'Save' })
+      await user.type(amount, '350000')
+      await user.click(save)
+      await dialog.findByRole('alert')
+      expect(close).not.toHaveBeenCalled()
+      expect(created.size).toBe(reachedServer ? 1 : 0)
+      if (editedAmount) {
+        await user.clear(amount)
+        await user.type(amount, '420000')
+      }
+      await user.click(save)
+      await waitFor(() => {
+        expect(close).toHaveBeenCalledWith(false)
+      })
+      expect(posts).toHaveLength(2)
+      expect(posts[0]?.key).toBeTruthy()
+      expect(posts[1]).toEqual(posts[0])
+      expect(created.size).toBe(1)
+      if (editedAmount) {
+        expect(update).toHaveBeenCalledExactlyOnceWith({ amount: '420000' })
+      } else {
+        expect(update).not.toHaveBeenCalled()
+      }
+    }
+  )
 
   it('shows the default account and reveals a collapsed field when validation fails', async () => {
     const posted = vi.fn()
@@ -318,7 +431,7 @@ describe('Initial transaction loading', () => {
         ),
         http.get(url, async () => {
           await delay(80)
-          return HttpResponse.json({ data: transactionPage([]) })
+          return HttpResponse.json({ success: true, data: transactionPage([]) })
         })
       )
 

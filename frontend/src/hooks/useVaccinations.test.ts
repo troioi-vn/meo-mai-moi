@@ -8,7 +8,10 @@ import type { VaccinationRecord } from '@/api/generated/model'
 import { AllTheProviders } from '@/testing/providers'
 import { testQueryClient } from '@/testing/query-client'
 import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
-import { getGetPetsPetVaccinationsQueryKey } from '@/api/generated/pets/pets'
+import {
+  getGetPetsPetVaccinationsQueryKey,
+  getGetPetsPetVaccinationsQueryOptions,
+} from '@/api/generated/pets/pets'
 
 const wrapper = AllTheProviders
 
@@ -831,11 +834,12 @@ describe('useVaccinations', () => {
         })
       )
 
+      await testQueryClient.query(
+        getGetPetsPetVaccinationsQueryOptions(petId, { page: 1, status: 'active' })
+      )
       const { result } = renderHook(() => useVaccinations(petId), { wrapper })
 
-      await waitFor(() => {
-        expect(result.current.loading).toBe(false)
-      })
+      expect(result.current.loading).toBe(false)
 
       await act(async () => {
         await result.current.remove(1)

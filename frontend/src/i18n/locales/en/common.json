@@ -64,6 +64,11 @@
     "showTranslation": "Translate",
     "inProgress": "Translation in progress"
   },
+  "discardChanges": {
+    "title": "Discard changes?",
+    "description": "Your unsaved changes will be lost.",
+    "confirm": "Discard changes"
+  },
   "status": {
     "offline": "Offline",
     "pending": "Pending",

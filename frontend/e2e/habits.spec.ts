@@ -26,7 +26,9 @@ test.describe('Habits', () => {
 
     await createPetViaApiAndOpenProfile(page, petName)
     await gotoApp(page, '/habits')
-    await expect(page.getByRole('heading', { name: 'Habits', level: 1 })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: /^(Habits|No habits yet)$/, level: 1 })
+    ).toBeVisible({
       timeout: 10000,
     })
 
@@ -109,6 +111,12 @@ test.describe('Habits', () => {
     await expect(page.getByText('Archived', { exact: true })).toBeVisible({
       timeout: 10000,
     })
+
+    await gotoApp(page, '/habits')
+    await expect(page.getByRole('heading', { name: 'Habits', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Archived habits', level: 2 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add habit', exact: true })).toHaveCount(1)
+    await page.getByRole('link', { name: new RegExp(updatedHabitName) }).click()
 
     const restoreHabitResponse = page.waitForResponse(
       (response) =>

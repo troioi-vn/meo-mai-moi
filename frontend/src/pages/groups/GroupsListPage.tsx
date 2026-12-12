@@ -13,16 +13,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { PageContainer, PageHeader } from '@/components/layout/PageLayout'
+import { PageEmptyState } from '@/components/layout/PageEmptyState'
 import { toast } from '@/lib/i18n-toast'
 import { writeGroupContextSelection } from '@/lib/group-context'
 
 export default function GroupsListPage() {
   const { t } = useTranslation(['groups', 'common'])
   const navigate = useNavigate()
-  const { data: groups, isLoading, isError } = useGroups()
+  const { data: groups, isPending, isError } = useGroups()
   const createGroup = useCreateGroup()
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
@@ -45,40 +45,40 @@ export default function GroupsListPage() {
     }
   }
 
-  if (isLoading) {
+  if (isPending) {
     return <LoadingState message={t('groups:list.title')} />
   }
 
+  const empty = !isError && groups.length === 0
+  const createButton = (
+    <Button
+      onClick={() => {
+        setCreateOpen(true)
+      }}
+      data-testid="create-empty-group"
+    >
+      {!empty && <PlusCircle className="mr-2 h-4 w-4" />}
+      {t('groups:list.createEmpty')}
+    </Button>
+  )
+
   return (
     <PageContainer width="wide">
-      <PageHeader
-        className="mb-6"
-        title={t('groups:list.title')}
-        actions={
-          <Button
-            onClick={() => {
-              setCreateOpen(true)
-            }}
-            data-testid="create-empty-group"
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('groups:list.createEmpty')}
-          </Button>
-        }
-      />
+      {empty ? (
+        <PageEmptyState
+          icon={Users}
+          title={t('groups:list.empty')}
+          description={t('groups:list.emptyHint')}
+          action={createButton}
+        />
+      ) : (
+        <PageHeader className="mb-6" title={t('groups:list.title')} actions={createButton} />
+      )}
 
-      {isError && <p className="text-destructive">{t('groups:messages.error')}</p>}
-
-      {!isError && (groups?.length ?? 0) === 0 && (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Users />
-            </EmptyMedia>
-            <EmptyTitle>{t('groups:list.empty')}</EmptyTitle>
-            <EmptyDescription>{t('groups:list.emptyHint')}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+      {isError && (
+        <p role="alert" className="text-destructive">
+          {t('groups:messages.error')}
+        </p>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

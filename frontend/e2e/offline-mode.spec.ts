@@ -260,7 +260,9 @@ test.describe('Offline Mode', () => {
 
     await createPetViaApiAndOpenProfile(page, petName)
     await gotoApp(page, '/habits')
-    await expect(page.getByRole('heading', { name: 'Habits', level: 1 })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: /^(Habits|No habits yet)$/, level: 1 })
+    ).toBeVisible({
       timeout: 10000,
     })
 

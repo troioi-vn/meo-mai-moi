@@ -29,6 +29,14 @@ function Screen() {
       >
         Back
       </button>
+      <button
+        onClick={() => {
+          goBack('/parent')
+          goBack('/parent')
+        }}
+      >
+        Back twice
+      </button>
     </>
   )
 }
@@ -74,6 +82,24 @@ describe('back navigation', () => {
     await user.click(screen.getByText('Back'))
 
     await expectPath('/groups/2/settings')
+  })
+
+  it('leaves a screen once, however often it is asked to', async () => {
+    const user = open('/')
+    await user.click(screen.getByText('Group'))
+    await user.click(screen.getByText('Pet'))
+
+    // Counted, because jsdom merges two quick steps that a browser adds up.
+    const historySteps = vi.spyOn(window.history, 'go')
+    await user.click(screen.getByText('Back twice'))
+    await expectPath('/groups/2/settings')
+    expect(historySteps).toHaveBeenCalledTimes(1)
+    historySteps.mockRestore()
+
+    // The next screen can be left as usual.
+    await user.click(screen.getByText('Back'))
+    await expectPath('/')
+    expect(window.location.pathname).toBe('/')
   })
 
   it('leads to the parent when the app was opened on this screen', async () => {

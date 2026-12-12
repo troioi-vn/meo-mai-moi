@@ -595,7 +595,6 @@ export default function HabitDetailPage() {
             await enqueueOrReplaceHabitUpdate(habitId, payload, entityVersionFromRecord(habit))
             toast.success('habits:messages.updated')
           }
-          handleEditDialogOpenChange(false)
         }}
       />
 

@@ -17,3 +17,11 @@ export const setLastLedgerId = (ledgerId: number) => {
     // Storage can be unavailable; Finances then opens the first ledger.
   }
 }
+
+export const clearLastLedgerId = () => {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Nothing was stored if storage is unavailable.
+  }
+}

@@ -193,7 +193,11 @@
     --app-header-bar: 3rem;
   }
 
-  :root:has([data-bottom-nav]) {
+  :root:has([data-hides-bottom-nav]) [data-bottom-nav] {
+    display: none;
+  }
+
+  :root:has([data-bottom-nav]):not(:has([data-hides-bottom-nav])) {
     --app-bottom-nav-clearance: calc(
       var(--app-bottom-nav-offset) + var(--app-bottom-nav-height) + 0.75rem
     );

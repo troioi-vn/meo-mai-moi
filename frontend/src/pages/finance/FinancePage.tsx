@@ -19,7 +19,7 @@ import { LedgerSetupDialog } from './components/LedgerSetupDialog'
 import { OverviewPanel } from './components/OverviewPanel'
 import { TransactionDialog, TransactionRows } from './components/TransactionsPanel'
 import { financePath, isFinanceArea } from './finance-route'
-import { getLastLedgerId, setLastLedgerId } from './last-ledger'
+import { getLastLedgerId, setLastLedgerId } from '@/lib/last-ledger'
 import { PageContainer } from '@/components/layout/PageLayout'
 
 export default function FinancePage() {

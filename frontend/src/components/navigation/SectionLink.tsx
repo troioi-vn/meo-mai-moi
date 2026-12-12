@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ComponentProps, type MouseEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { consumeListScrollPosition } from '@/lib/scroll-restoration'
 import { getActiveSection, isSectionRoot, type MainSection } from '@/lib/main-sections'
 
 const isPlainClick = (event: MouseEvent) =>
@@ -35,6 +36,8 @@ export function SectionLink({
         if (!isPlainClick(event)) return
         if (!isRoot) {
           scrollOnArrival.current = true
+          // Lists restore this when they mount, which is meant for going back.
+          consumeListScrollPosition(section.to)
           return
         }
         event.preventDefault()

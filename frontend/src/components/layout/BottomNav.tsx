@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils'
 
 /**
  * Floating section switcher for phones. `data-bottom-nav` makes index.css reserve
- * space for it at the end of the page and under toasts.
+ * space for it at the end of the page and under toasts. An editor that opens
+ * inside a page hides it with `data-hides-bottom-nav`.
  */
 export function BottomNav() {
   const { t } = useTranslation('common')

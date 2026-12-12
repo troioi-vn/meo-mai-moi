@@ -12,7 +12,8 @@ return new class extends Migration
     {
         DB::update(
             "UPDATE categories SET name = jsonb_set(name::jsonb, '{vi}', '\"Poodle\"')
-             WHERE name->>'en' = 'Poodle' AND name->>'vi' = 'Пудель'",
+             WHERE slug = 'poodle' AND name->>'vi' = 'Пудель'
+             AND pet_type_id IN (SELECT id FROM pet_types WHERE slug = 'dog')",
         );
     }
 

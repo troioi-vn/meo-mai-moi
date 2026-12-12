@@ -88,7 +88,7 @@ export function RequestDetailHeader({
 
   if (variant === 'discovery') {
     return (
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-3 md:justify-between">
         {breadcrumbs}
         {shareButton}
         {request.available_actions.can_print_poster && request.status === 'open' && posterButton}

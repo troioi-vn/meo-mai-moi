@@ -44,8 +44,9 @@ describe('GroupsListPage', () => {
       routes: groupRoutes,
     })
 
-    expect(await screen.findByRole('heading', { name: 'Groups' })).toBeInTheDocument()
-    expect(screen.getByText('You are not in any groups yet.')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'You are not in any groups yet.', level: 1 })
+    ).toBeInTheDocument()
     expect(screen.getByTestId('create-empty-group')).toBeInTheDocument()
   })
 

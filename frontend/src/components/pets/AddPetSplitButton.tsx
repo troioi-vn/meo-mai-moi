@@ -109,7 +109,6 @@ export function AddFirstPetSplitButton({ isOnline }: Props) {
           data-testid="add-first-pet-button"
           className="rounded-r-none"
         >
-          <PlusCircle className="mr-2 h-4 w-4" />
           {t('pets:addFirstPet')}
         </Button>
         <DropdownMenu>

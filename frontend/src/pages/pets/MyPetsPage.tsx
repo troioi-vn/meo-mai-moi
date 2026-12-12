@@ -25,7 +25,6 @@ import {
   SquareSquare,
   Users,
 } from 'lucide-react'
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from '@/components/ui/empty'
 import { useEffect, useMemo, useState } from 'react'
 import { LoadingState } from '@/components/ui/LoadingState'
 import type { Pet, PetType } from '@/types/pet'
@@ -34,6 +33,7 @@ import { useTranslation } from 'react-i18next'
 import { FilterChip, ToggleButton } from '@/components/ui/filter-controls'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
+import { PageEmptyState } from '@/components/layout/PageEmptyState'
 import {
   usePetFilter,
   type PetFilterState,
@@ -65,7 +65,7 @@ function isOwnedPet(pet: Pet, userId?: number): boolean {
 }
 
 export default function MyPetsPage() {
-  const { t } = useTranslation(['pets', 'groups'])
+  const { t } = useTranslation(['pets', 'groups', 'common'])
   const { isAuthenticated, isLoading, user } = useAuth()
   const {
     groups,
@@ -74,6 +74,7 @@ export default function MyPetsPage() {
     setSelection: setGroupSelection,
     activeGroupId,
     groupsSwitchingDisabled,
+    isLoadingGroups,
     isOnline,
   } = useGroupContext()
   const {
@@ -83,7 +84,6 @@ export default function MyPetsPage() {
     isLoading: loading,
     isError,
   } = useOfflinePetSession(activeGroupId)
-  const error = isError ? t('pets:messages.fetchError') : null
   const [showAll, setShowAll] = useState(false)
   const [filterOpen, setFilterOpen] = useState<boolean>(() => {
     try {
@@ -165,6 +165,59 @@ export default function MyPetsPage() {
   const canOpenFilters = totalPetCount > 1 || hasGroups
   const compact = viewChoice == null ? activePetCount > 1 : viewChoice === 'compact'
 
+  if (!isOnline && !hasAnyPets) {
+    return (
+      <PageContainer width="wide">
+        <div className="space-y-4">
+          <p role="status">{t('common:status.connectionLost')}</p>
+          <AddPetSplitButton isOnline={false} />
+        </div>
+      </PageContainer>
+    )
+  }
+
+  if (loading || (isOnline && !hasAnyPets && isLoadingGroups)) {
+    return (
+      <PageContainer width="wide">
+        <PetCardGridSkeleton
+          compact={compact}
+          className={compact ? undefined : 'gap-8'}
+          label={t('pets:messages.loadingPets')}
+          labelTestId="loading-spinner"
+        />
+      </PageContainer>
+    )
+  }
+
+  if (isError || !rawSectionsData) {
+    return (
+      <PageContainer width="wide">
+        <p role="alert" className="text-destructive">
+          {t('pets:messages.fetchError')}
+        </p>
+      </PageContainer>
+    )
+  }
+
+  if (!hasAnyPets && activeGroupId == null && !selectionMode) {
+    return (
+      <PageContainer width="wide">
+        <PageEmptyState
+          icon={Cat}
+          title={t('pets:messages.noPetsYetDescription')}
+          description={t('pets:messages.noPetsYetHint')}
+          action={<AddFirstPetSplitButton isOnline={isOnline} />}
+        />
+        <GroupContextSelector
+          groups={groups}
+          selection={groupSelection}
+          onSelectionChange={setGroupSelection}
+          className="justify-center"
+        />
+      </PageContainer>
+    )
+  }
+
   const toggleView = () => {
     const next: ViewChoice = compact ? 'expanded' : 'compact'
     setViewChoice(next)
@@ -213,7 +266,7 @@ export default function MyPetsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold text-foreground">{t('pets:title')}</h1>
-            {((!loading && !error && hasAnyPets) || hasGroups) && (
+            {(hasAnyPets || hasGroups) && (
               <TooltipProvider>
                 <div className="flex items-center gap-1">
                   {canOpenFilters && (
@@ -244,7 +297,7 @@ export default function MyPetsPage() {
                       </TooltipContent>
                     </Tooltip>
                   )}
-                  {!loading && !error && hasAnyPets && (
+                  {hasAnyPets && (
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <button
@@ -297,81 +350,68 @@ export default function MyPetsPage() {
         </div>
       )}
 
-      {loading && (
-        <PetCardGridSkeleton
-          compact={compact}
-          className={compact ? undefined : 'gap-8'}
-          label={t('pets:messages.loadingPets')}
-          labelTestId="loading-spinner"
-        />
-      )}
-      {error && <p className="text-destructive">{error}</p>}
+      <div className="space-y-10">
+        {(visibleSections.owned.length > 0 || hasHiddenOwned) && (
+          <section>
+            {visibleSections.owned.length > 0 && (
+              <SectionGrid pets={visibleSections.owned} {...sectionGridProps} />
+            )}
+            {hasHiddenOwned && (
+              <div
+                className={cn(
+                  'flex items-center gap-2',
+                  visibleSections.owned.length > 0 && 'mt-4'
+                )}
+              >
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="show-all"
+                          checked={showAll}
+                          onCheckedChange={setShowAll}
+                          className="scale-75"
+                        />
+                        <label htmlFor="show-all" className="text-xs font-medium cursor-pointer">
+                          {t('pets:showAll')}
+                        </label>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{t('pets:includesDeceasedAndArchived')}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            )}
+          </section>
+        )}
 
-      {!loading && !error && (
-        <div className="space-y-10">
-          {(visibleSections.owned.length > 0 || hasHiddenOwned) && (
-            <section>
-              {visibleSections.owned.length > 0 && (
-                <SectionGrid pets={visibleSections.owned} {...sectionGridProps} />
-              )}
-              {hasHiddenOwned && (
-                <div
-                  className={cn(
-                    'flex items-center gap-2',
-                    visibleSections.owned.length > 0 && 'mt-4'
-                  )}
-                >
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            id="show-all"
-                            checked={showAll}
-                            onCheckedChange={setShowAll}
-                            className="scale-75"
-                          />
-                          <label htmlFor="show-all" className="text-xs font-medium cursor-pointer">
-                            {t('pets:showAll')}
-                          </label>
-                        </div>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>{t('pets:includesDeceasedAndArchived')}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </div>
-              )}
+        {titledSections.map((section) => {
+          const pets = visibleSections[section]
+          if (pets.length === 0) return null
+
+          return (
+            <section key={section}>
+              <h2 className="text-2xl font-semibold mb-3">{sectionTitles[section]}</h2>
+              <SectionGrid pets={pets} {...sectionGridProps} />
             </section>
-          )}
+          )
+        })}
 
-          {titledSections.map((section) => {
-            const pets = visibleSections[section]
-            if (pets.length === 0) return null
+        {allFilteredOut && (
+          <p className="text-center text-muted-foreground py-8">{t('pets:filter.noResults')}</p>
+        )}
 
-            return (
-              <section key={section}>
-                <h2 className="text-2xl font-semibold mb-3">{sectionTitles[section]}</h2>
-                <SectionGrid pets={pets} {...sectionGridProps} />
-              </section>
-            )
-          })}
-
-          {allFilteredOut && (
-            <p className="text-center text-muted-foreground py-8">{t('pets:filter.noResults')}</p>
-          )}
-
-          {isEmptyGroupContext && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Users />
-                </EmptyMedia>
-                <EmptyTitle>{t('groups:emptyGroup.title')}</EmptyTitle>
-                <EmptyDescription>{t('groups:emptyGroup.description')}</EmptyDescription>
-              </EmptyHeader>
-              <div className="flex flex-wrap gap-2">
+        {isEmptyGroupContext && (
+          <PageEmptyState
+            heading="h2"
+            icon={Users}
+            title={t('groups:emptyGroup.title')}
+            description={t('groups:emptyGroup.description')}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -389,23 +429,10 @@ export default function MyPetsPage() {
                   {t('groups:emptyGroup.settings')}
                 </Button>
               </div>
-            </Empty>
-          )}
-
-          {!hasAnyPets && hasOfflinePetSession && activeGroupId == null && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Cat />
-                </EmptyMedia>
-                <EmptyTitle>{t('pets:messages.noPetsYetDescription')}</EmptyTitle>
-                <EmptyDescription>{t('pets:messages.noPetsYetHint')}</EmptyDescription>
-              </EmptyHeader>
-              <AddFirstPetSplitButton isOnline={isOnline} />
-            </Empty>
-          )}
-        </div>
-      )}
+            }
+          />
+        )}
+      </div>
     </PageContainer>
   )
 }

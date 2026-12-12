@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { LoadingState } from '@/components/ui/LoadingState'
 import { FinanceWorkspaceSkeleton } from './components/FinanceLoading'
 import { FinanceWorkspace } from './components/FinanceWorkspace'
 import { LedgerSetupDialog } from './components/LedgerSetupDialog'
@@ -20,7 +20,8 @@ import { OverviewPanel } from './components/OverviewPanel'
 import { TransactionDialog, TransactionRows } from './components/TransactionsPanel'
 import { financePath, isFinanceArea } from './finance-route'
 import { getLastLedgerId, setLastLedgerId } from '@/lib/last-ledger'
-import { PageContainer } from '@/components/layout/PageLayout'
+import { PageContainer, PageHeader } from '@/components/layout/PageLayout'
+import { PageEmptyState } from '@/components/layout/PageEmptyState'
 
 export default function FinancePage() {
   const { t } = useTranslation(['finance', 'common'])
@@ -41,23 +42,32 @@ export default function FinancePage() {
     if (selectedId !== undefined) setLastLedgerId(selectedId)
   }, [selectedId])
 
-  if (isPending) {
+  if (isPending || (ledgers?.length === 0 && !isError && archived.isPending)) {
+    if (!ledgerIdParam || ledgers?.length === 0) {
+      return <LoadingState message={t('common:messages.loading')} />
+    }
+
     return (
       <PageContainer width="wide" className="py-6 sm:py-8">
         <FinanceWorkspaceSkeleton area={isFinanceArea(areaParam) ? areaParam : 'overview'} />
       </PageContainer>
     )
   }
-  if (isError && !ledgers) {
+  if (
+    !ledgers ||
+    (ledgers.length === 0 && !archived.data?.length && (isError || archived.isError))
+  ) {
     return (
       <PageContainer width="wide" className="py-6 sm:py-8">
-        <p className="text-destructive">{t('common:errors.generic')}</p>
+        <p role="alert" className="text-destructive">
+          {t('common:errors.generic')}
+        </p>
       </PageContainer>
     )
   }
   if (ledgers.length === 0) {
     return (
-      <Onboarding
+      <FinanceSetup
         onCreated={(id) => {
           void navigate(financePath(id))
         }}
@@ -154,7 +164,7 @@ export default function FinancePage() {
   )
 }
 
-function Onboarding({
+function FinanceSetup({
   onCreated,
   archived,
 }: {
@@ -163,32 +173,34 @@ function Onboarding({
 }) {
   const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
+  const hasArchived = Boolean(archived.data?.length)
+  const createButton = (
+    <Button
+      onClick={() => {
+        setOpen(true)
+      }}
+    >
+      {hasArchived ? t('settings.createLedger') : t('onboarding.start')}
+    </Button>
+  )
 
   return (
-    <div className="container mx-auto px-4 py-12">
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <WalletCards />
-          </EmptyMedia>
-          <EmptyTitle>
-            <h1>{t('onboarding.title')}</h1>
-          </EmptyTitle>
-          <EmptyDescription>{t('onboarding.description')}</EmptyDescription>
-        </EmptyHeader>
-        <Button
-          onClick={() => {
-            setOpen(true)
-          }}
-        >
-          {t('onboarding.start')}
-        </Button>
-      </Empty>
+    <PageContainer width={hasArchived ? 'compact' : 'wide'}>
+      {hasArchived ? (
+        <>
+          <PageHeader title={t('title')} actions={createButton} />
+          <ArchivedLedgers query={archived} expanded />
+        </>
+      ) : (
+        <PageEmptyState
+          icon={WalletCards}
+          title={t('onboarding.title')}
+          description={t('onboarding.description')}
+          action={createButton}
+        />
+      )}
       <LedgerSetupDialog open={open} onOpenChange={setOpen} onCreated={onCreated} />
-      <div className="mx-auto max-w-2xl">
-        <ArchivedLedgers query={archived} expanded />
-      </div>
-    </div>
+    </PageContainer>
   )
 }
 

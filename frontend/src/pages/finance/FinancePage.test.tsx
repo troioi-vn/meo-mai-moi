@@ -38,6 +38,42 @@ describe('FinancePage', () => {
     expect((await screen.findAllByText('Start using finances')).length).toBeGreaterThan(0)
   })
 
+  it('keeps archived ledgers reachable when there are no active ledgers', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', ({ request }) => {
+        const archived = new URL(request.url).searchParams.has('archived')
+        return HttpResponse.json({ data: archived ? [ledger] : [] })
+      })
+    )
+    renderWithRouter(<FinancePage />, {
+      route: '/finance',
+      routes: financeRoute(<FinancePage />),
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Finances', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Archived (1)', level: 2 })).toBeInTheDocument()
+    expect(screen.getByText(/Catarchy Rescue/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument()
+    expect(screen.queryByText('Start using finances')).not.toBeInTheDocument()
+  })
+
+  it('shows an error if the archived list fails and there are no active ledgers', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', ({ request }) =>
+        new URL(request.url).searchParams.has('archived')
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ data: [] })
+      )
+    )
+    renderWithRouter(<FinancePage />, {
+      route: '/finance',
+      routes: financeRoute(<FinancePage />),
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(screen.queryByText('Start using finances')).not.toBeInTheDocument()
+  })
+
   it('reopens the last used ledger, and the first one when that is gone', async () => {
     server.use(
       http.get('http://localhost:3000/api/ledgers', ({ request }) => {

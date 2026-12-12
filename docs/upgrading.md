@@ -327,7 +327,7 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ### Vite+ 1.10, Laravel 13.46 and PHPUnit 13.5 (December 2026)
 
-In-range refresh on both sides (Laravel `13.46`, Filament `5.12.5`, Reverb `1.15`; Lucide `1.91`, TanStack Query `5.108.7`, React Hook Form `7.93`, Orval `8.53`, jsdom `31.2`, the Radix packages), plus Vite+ `1.9.0` -> `1.10.0` with its core `8.4.2000` (Vitest stays on `5.1.2`), Playwright `1.66.0` with the `.woodpecker/test.yml` image tag, and `unpdf` `2` -> `3`, whose only breaking change is in `unpdf/pdfjs` exports we do not import. It clears every `composer audit` advisory, including those against Laravel `<13.46` and `spomky-labs/pki-framework` `<1.6.4`. The generated OpenAPI spec is byte-identical.
+In-range refresh on both sides (Laravel `13.46`, Filament `5.12.5`, Reverb `1.15`; Lucide `1.91`, TanStack Query `5.108.7`, React Hook Form `7.93`, Orval `8.53`, jsdom `31.2`, the Radix packages), plus Vite+ `1.9.0` -> `1.10.0` with its core `8.4.2000` (Vitest stays on `5.1.2`), and Playwright `1.66.0` with the `.woodpecker/test.yml` image tag. `unpdf` `3` is left for its own branch: its only caller is `e2e/placement-poster.spec.ts`, which is outside the `@smoke` run, so verify it with that spec. The refresh clears every `composer audit` advisory, including those against Laravel `<13.46` and `spomky-labs/pki-framework` `<1.6.4`. The generated OpenAPI spec is byte-identical.
 
 Local lessons:
 
@@ -583,10 +583,10 @@ Main breakage areas:
 | PHP                        | ^8.5    |
 | Laravel                    | ^13.0   |
 | Filament                   | ^5.2    |
-| PHPUnit                    | ~13.4.8 |
+| PHPUnit                    | ^13.5   |
 | React                      | ^19.3   |
-| Vite+ (frontend toolchain) | 1.9.0   |
-| Vite+ (root helper pin)    | 1.9.0   |
+| Vite+ (frontend toolchain) | 1.10.0  |
+| Vite+ (root helper pin)    | 1.10.0  |
 | TypeScript                 | ~7.0    |
 | dependency-cruiser         | ^18.0   |
 | @types/node                | ^26.1   |

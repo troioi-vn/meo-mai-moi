@@ -10,14 +10,13 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceDailyApiQuota
 {
-    private static bool $warnedDisabled = false;
-
     public function __construct(private readonly SettingsService $settingsService) {}
 
     /**
@@ -82,16 +81,14 @@ class EnforceDailyApiQuota
     }
 
     /**
-     * Once per worker process, so a misconfigured deployment is visible in the
-     * logs without writing a line for every request.
+     * Once a day through the cache, so a misconfigured deployment is visible in
+     * the logs. PHP-FPM resets statics between requests, so one can't do this.
      */
     private function warnQuotaDisabled(): void
     {
-        if (self::$warnedDisabled) {
+        if (! Cache::add('api-daily-quota-disabled-warning', true, now()->addDay())) {
             return;
         }
-
-        self::$warnedDisabled = true;
 
         Log::warning('Daily API quota is disabled by API_QUOTA_DISABLED; no per-user limit is enforced.', [
             'environment' => app()->environment(),

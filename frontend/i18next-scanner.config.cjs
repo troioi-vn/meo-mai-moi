@@ -29,7 +29,6 @@ module.exports = {
     '!src/components/ui/**', // UI components have complex TypeScript
     '!src/components/auth/**', // Auth components have interfaces
     '!src/components/helper/**', // Helper components have type issues
-    '!src/components/invitations/**', // Invitation components have interfaces
     '!src/components/layout/**', // Layout components have interfaces
     '!src/components/messaging/**', // Messaging components have interfaces
     '!src/components/notifications/**', // Notification components have type issues

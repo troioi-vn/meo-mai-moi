@@ -33,7 +33,7 @@ The full state machine is in [Placement request lifecycle](./placement-request-l
 
 A pet can have several people attached at once, each as owner, foster, sitter, editor, or viewer, and each with its own start and end date. Access is granted by shareable link or QR code with a one-hour expiry and an accept or decline step.
 
-Owners can change or remove anyone's role, including a co-owner, as long as one active owner remains. Anyone else can leave on their own. See [Pet relationship system](./pet-relationship-system.md) and [Invites](./invites.md).
+Owners can change or remove anyone's role, including a co-owner, as long as one active owner remains. Anyone else can leave on their own. See [Pet relationship system](./pet-relationship-system.md).
 
 ## Groups
 

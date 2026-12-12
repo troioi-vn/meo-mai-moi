@@ -56,7 +56,6 @@ const PlacementPosterPage = lazy(
 )
 /** Declared once: the <Route> below and the chrome check both read it. */
 const POSTER_ROUTE_PATH = '/requests/:id/poster'
-const InvitationsPage = lazy(() => import('./pages/invitations/InvitationsPage'))
 const ResourceInvitationPage = lazy(() => import('./pages/invitations/ResourceInvitationPage'))
 const GroupsListPage = lazy(() => import('./pages/groups/GroupsListPage'))
 const GroupDetailPage = lazy(() => import('./pages/groups/GroupDetailPage'))
@@ -238,14 +237,6 @@ export function AppRoutes() {
         element={
           <OfflinePrivateRoute>
             <AccountPasswordPage />
-          </OfflinePrivateRoute>
-        }
-      />
-      <Route
-        path="/invitations"
-        element={
-          <OfflinePrivateRoute>
-            <InvitationsPage />
           </OfflinePrivateRoute>
         }
       />

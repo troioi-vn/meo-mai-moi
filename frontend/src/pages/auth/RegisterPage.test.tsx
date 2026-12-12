@@ -29,13 +29,10 @@ describe('RegisterPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
 
-    // Mock the settings endpoint to return open registration by default
     server.use(
       http.get('http://localhost:3000/api/settings/public', () => {
         return HttpResponse.json({
-          data: {
-            invite_only_enabled: false,
-          },
+          data: {},
         })
       })
     )
@@ -68,21 +65,6 @@ describe('RegisterPage', () => {
     )
   })
 
-  it('includes invitation_code on Google login button on register page', async () => {
-    renderWithRouter(<RegisterPage />, {
-      route: '/register?invitation_code=CODE123',
-    })
-
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign up with google/i })).toBeInTheDocument()
-    })
-
-    expect(screen.getByRole('link', { name: /sign up with google/i })).toHaveAttribute(
-      'href',
-      '/auth/google/redirect?invitation_code=CODE123'
-    )
-  })
-
   it('starts a Telegram browser handshake from the register page', async () => {
     const telegramWindow = {
       closed: false,
@@ -94,7 +76,7 @@ describe('RegisterPage', () => {
     server.use(
       http.get('http://localhost:3000/api/settings/public', () => {
         return HttpResponse.json({
-          data: { invite_only_enabled: false, telegram_bot_username: 'api_test_bot' },
+          data: { telegram_bot_username: 'api_test_bot' },
         })
       }),
       http.post('http://localhost:3000/api/auth/telegram/handshake', () => {
@@ -121,70 +103,6 @@ describe('RegisterPage', () => {
     })
     expect(telegramWindow.location.href).toBe('https://t.me/api_test_bot?start=hs_register-nonce')
     openSpy.mockRestore()
-  })
-
-  it('shows an invite-only notice and no sign-up options without an invitation code', async () => {
-    server.use(
-      http.get('http://localhost:3000/api/settings/public', () => {
-        return HttpResponse.json({
-          data: {
-            invite_only_enabled: true,
-          },
-        })
-      })
-    )
-
-    renderWithRouter(<RegisterPage />, { route: '/register' })
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { level: 1, name: /invitation required/i })
-      ).toBeInTheDocument()
-    })
-    expect(screen.getByText(/ask a current member/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/login')
-    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/sign up with google/i)).not.toBeInTheDocument()
-  })
-
-  it('renders registration form when invite-only mode is enabled with valid invitation code', async () => {
-    // Mock invite-only mode
-    server.use(
-      http.get('http://localhost:3000/api/settings/public', () => {
-        return HttpResponse.json({
-          data: {
-            invite_only_enabled: true,
-          },
-        })
-      }),
-      http.post('http://localhost:3000/api/invitations/validate', () => {
-        return HttpResponse.json({
-          data: {
-            valid: true,
-            inviter: {
-              name: 'John Doe',
-            },
-            expires_at: null,
-          },
-        })
-      })
-    )
-
-    renderWithRouter(<RegisterPage />, {
-      route: '/register?invitation_code=valid-code-123',
-    })
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Finish creating your account' })
-      ).toBeInTheDocument()
-      expect(screen.getByText(/you have a valid invitation/i)).toBeInTheDocument()
-      expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
-      expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
-      expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument()
-      expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument()
-    })
   })
 
   it('registers a new user and shows email verification prompt', async () => {
@@ -232,46 +150,6 @@ describe('RegisterPage', () => {
       expect(screen.getByRole('heading', { name: /verify your email/i })).toBeInTheDocument()
       expect(screen.getByText(/unable to send verification email/i)).toBeInTheDocument()
       expect(screen.getByText(/hopefully admins are working on it/i)).toBeInTheDocument()
-    })
-  })
-
-  it('shows loading state while fetching settings', async () => {
-    // Mock a delayed response
-    server.use(
-      http.get('http://localhost:3000/api/settings/public', async () => {
-        await new Promise((resolve) => setTimeout(resolve, 100))
-        return HttpResponse.json({
-          data: {
-            invite_only_enabled: false,
-          },
-        })
-      })
-    )
-
-    renderWithRouter(<RegisterPage />, { route: '/register' })
-
-    // Should show loading state initially
-    expect(screen.getByText('Loading account creation...')).toBeInTheDocument()
-
-    // Wait for loading to complete
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /create account/i })).toBeInTheDocument()
-    })
-  })
-
-  it('shows error state when settings fetch fails', async () => {
-    // Mock a failed response
-    server.use(
-      http.get('http://localhost:3000/api/settings/public', () => {
-        return HttpResponse.json({ error: 'Server error' }, { status: 500 })
-      })
-    )
-
-    renderWithRouter(<RegisterPage />, { route: '/register' })
-
-    await waitFor(() => {
-      expect(screen.getByText(/failed to load registration settings/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
     })
   })
 

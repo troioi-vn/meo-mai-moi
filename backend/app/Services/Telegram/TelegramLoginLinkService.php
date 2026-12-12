@@ -27,20 +27,19 @@ class TelegramLoginLinkService
     ) {}
 
     /** @return array{nonce: string, expires_in: int} */
-    public function create(?string $locale, mixed $redirectPath, ?string $invitationCode): array
+    public function create(?string $locale, mixed $redirectPath): array
     {
         $nonce = Str::random(32);
 
         $this->cache->put($this->contextKey($nonce), [
             'locale' => $this->normalizeLocale($locale),
             'redirect_path' => $this->frontendPathService->sanitize($redirectPath),
-            'invitation_code' => $this->normalizeInvitationCode($invitationCode),
         ], now()->addSeconds(self::CONTEXT_TTL_SECONDS));
 
         return ['nonce' => $nonce, 'expires_in' => self::CONTEXT_TTL_SECONDS];
     }
 
-    /** @return array{locale: ?string, redirect_path: ?string, invitation_code: ?string}|null */
+    /** @return array{locale: ?string, redirect_path: ?string}|null */
     public function context(string $nonce): ?array
     {
         if (! preg_match('/^[A-Za-z0-9]{32}$/', $nonce)) {
@@ -55,7 +54,6 @@ class TelegramLoginLinkService
         return [
             'locale' => $this->normalizeLocale($record['locale'] ?? null),
             'redirect_path' => $this->frontendPathService->sanitize($record['redirect_path'] ?? null),
-            'invitation_code' => $this->normalizeInvitationCode($record['invitation_code'] ?? null),
         ];
     }
 
@@ -118,17 +116,6 @@ class TelegramLoginLinkService
         $supported = config('locales.supported', ['en', 'ru', 'uk', 'vi']);
 
         return in_array($normalized, $supported, true) ? $normalized : null;
-    }
-
-    private function normalizeInvitationCode(mixed $invitationCode): ?string
-    {
-        if (! is_string($invitationCode)) {
-            return null;
-        }
-
-        $invitationCode = trim($invitationCode);
-
-        return $invitationCode === '' ? null : $invitationCode;
     }
 
     private function contextKey(string $nonce): string

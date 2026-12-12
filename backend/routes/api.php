@@ -72,11 +72,6 @@ use App\Http\Controllers\HelperProfile\StoreHelperProfileController;
 use App\Http\Controllers\HelperProfile\UpdateHelperProfileController;
 use App\Http\Controllers\Impersonation\GetImpersonationStatusController;
 use App\Http\Controllers\Impersonation\LeaveImpersonationController;
-use App\Http\Controllers\Invitation\DeleteInvitationController;
-use App\Http\Controllers\Invitation\GetInvitationStatsController;
-use App\Http\Controllers\Invitation\ListInvitationsController;
-use App\Http\Controllers\Invitation\StoreInvitationController;
-use App\Http\Controllers\Invitation\ValidateInvitationCodeController;
 use App\Http\Controllers\Legal\GetPlacementTermsController;
 use App\Http\Controllers\Litter\RemoveLitterMemberController;
 use App\Http\Controllers\Litter\ShowLitterController;
@@ -183,7 +178,6 @@ use App\Http\Controllers\ResourceInvitation\McpPreviewPetInvitationController;
 use App\Http\Controllers\ResourceInvitation\RevokePetResourceInvitationController;
 use App\Http\Controllers\ResourceInvitation\ShowResourceInvitationController;
 use App\Http\Controllers\ResourceInvitation\StorePetResourceInvitationController;
-use App\Http\Controllers\Settings\GetInviteOnlyStatusController;
 use App\Http\Controllers\Settings\GetPublicSettingsController;
 use App\Http\Controllers\ShowHealthController;
 use App\Http\Controllers\Telegram\CreateTelegramLoginHandoffController;
@@ -276,7 +270,6 @@ Route::get('/password/reset/{token}', [PasswordResetController::class, 'validate
 
 // Public settings endpoints
 Route::get('/settings/public', GetPublicSettingsController::class);
-Route::get('/settings/invite-only-status', GetInviteOnlyStatusController::class);
 Route::post('/demo/login-token', IssueDemoLoginTokenController::class)->middleware('throttle:50,1');
 
 // Public browser error ingestion (authentication optional, payload capped by its FormRequest)
@@ -285,9 +278,6 @@ Route::post('/error-events', StoreErrorEventController::class)->middleware($minu
 // Legal documents (public)
 Route::get('/legal/placement-terms', GetPlacementTermsController::class)
     ->withoutMiddleware([StartSession::class]);
-
-// Public invitation validation endpoint (rate limited + validated)
-Route::post('/invitations/validate', ValidateInvitationCodeController::class)->middleware(['throttle:20,1', 'validate.invitation']); // 20 requests per minute
 
 // Unsubscribe endpoint (no auth required, rate limited to reduce token brute force)
 Route::post('/unsubscribe', ProcessUnsubscribeController::class)->middleware('throttle:6,1');
@@ -397,12 +387,6 @@ Route::middleware(['auth:sanctum', 'verified', 'not.banned', 'throttle:authentic
     Route::delete('/telegram/disconnect', DisconnectTelegramController::class)->middleware('reject.pat');
     Route::post('/telegram/test-notification', SendTestTelegramNotificationController::class)
         ->middleware(['reject.pat', 'admin']);
-
-    // Invitation management routes (authenticated with rate limiting + validation)
-    Route::get('/invitations', ListInvitationsController::class)->middleware('require.pat.ability:read,invitations:read');
-    Route::post('/invitations', StoreInvitationController::class)->middleware(['idempotent', 'require.pat.ability:create,invitations:write', 'throttle:account-invitations-create', 'validate.invitation']); // 10 invitations per hour
-    Route::delete('/invitations/{id}', DeleteInvitationController::class)->middleware(['idempotent', 'require.pat.ability:delete,invitations:write', 'throttle:account-invitations-revoke', 'validate.invitation']); // 20 revocations per hour
-    Route::get('/invitations/stats', GetInvitationStatsController::class)->middleware('require.pat.ability:read,invitations:read');
 
     // Admin moderation endpoints (Filament is primary admin UI; these endpoints support programmatic admin tools)
     Route::middleware('admin')->prefix('admin')->group(function (): void {

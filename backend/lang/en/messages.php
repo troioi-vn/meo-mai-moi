@@ -171,28 +171,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Invitation Messages
-    |--------------------------------------------------------------------------
-    */
-    'invitation' => [
-        'created' => 'Invitation created successfully.',
-        'sent' => 'Invitation sent successfully.',
-        'accepted' => 'Invitation accepted successfully.',
-        'declined' => 'Invitation declined successfully.',
-        'cancelled' => 'Invitation cancelled successfully.',
-        'not_found' => 'Invitation not found.',
-        'expired' => 'This invitation has expired.',
-        'already_used' => 'This invitation has already been used.',
-        'invalid' => 'Invalid invitation.',
-        'code_invalid_or_expired' => 'The provided invitation code is invalid or has expired.',
-        'email_mismatch' => 'This invitation was sent to a different email address. Create an account with the address that received it.',
-        'no_longer_valid' => 'This invitation is no longer valid.',
-        'cannot_accept_own' => 'You cannot accept your own invitation.',
-        'revoked' => 'Invitation revoked.',
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Notification Messages
     |--------------------------------------------------------------------------
     */
@@ -475,7 +453,6 @@ return [
             'transfer_confirmed_without_pet' => 'Handover of your pet confirmed',
             'email_verification' => 'Verify your email address - :app',
             'password_reset' => 'Reset your password - :app',
-            'invitation' => "You're invited! - :app",
         ],
         'placement_question_confirmation' => [
             'title' => 'One last step',
@@ -510,7 +487,6 @@ return [
             'browse_requests' => 'Browse other requests',
             'verify_email' => 'Verify email',
             'reset_password' => 'Reset my password',
-            'accept_invitation' => 'Accept invitation',
             'unsubscribe' => 'Unsubscribe',
             'sent_from' => 'This email was sent from :app',
             'notification_preferences_footer_before' => 'You can manage your notifications in your',
@@ -551,16 +527,6 @@ return [
             'support' => 'If you\'re having trouble accessing your account or didn\'t request this password reset, please contact our support team.',
             'sent_from' => 'This email was sent from :app',
             'unsubscribe_notice' => 'If you no longer wish to receive these emails, please update your account preferences or contact support.',
-        ],
-        'invitation' => [
-            'title' => '🎉 You\'re invited!',
-            'intro' => ':inviter has invited you to join :app.',
-            'community' => 'We\'re building an amazing community and would love to have you as part of it!',
-            'notes_title' => 'Important notes:',
-            'note_personal' => 'This invitation is personal to you and cannot be shared',
-            'note_expire' => 'The invitation link will expire if not used',
-            'note_questions' => 'If you have any questions, just reply to this email',
-            'closing' => 'We can\'t wait to welcome you to the community!',
         ],
         'helper_response_accepted' => [
             'greeting' => 'Wonderful news, :name!',
@@ -739,7 +705,6 @@ return [
         'open_browser_button' => 'Open in browser',
         'invalid_login_handshake' => 'This browser sign-in request has expired. Please start again from the sign-in page.',
         'linked' => "Telegram account linked! 🎉\n\nYou'll get notifications from :app_name here. There are two ways to use the app — open it in your browser, or stay right here in Telegram.",
-        'invite_only' => 'Account creation is currently invite-only. If you already have an account, you can link it from Settings → Account in the app.',
         'identify_error' => 'Unable to identify your Telegram account. Please try again.',
         'invalid_token' => "This link has expired or is invalid. Please go to Settings → Account and click \"Connect Telegram\" again to get a new link.\n\n<a href=\":url/settings/account\">Open Account Settings</a>",
     ],

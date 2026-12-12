@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Invitation;
 use App\Models\Settings;
 use App\Models\User;
 use App\Services\Telegram\TelegramLoginLinkService;
@@ -85,18 +84,6 @@ class TelegramLoginHandshakeTest extends TestCase
             ->assertRedirect('/login?via=telegram&expired=telegram')
             ->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertGuest();
-    }
-
-    public function test_handshake_invitation_code_allows_signup_when_invite_only_is_enabled(): void
-    {
-        $invitation = Invitation::factory()->create();
-        Settings::set('invite_only_enabled', 'true');
-        $handshake = app(TelegramLoginLinkService::class)->create('en', '/', $invitation->code);
-
-        $this->start("hs_{$handshake['nonce']}", 654321, 'Invited');
-
-        $this->assertDatabaseHas('users', ['telegram_user_id' => 654321]);
-        $this->assertLoginOptions($this->messages[0], '/');
     }
 
     public function test_handoff_mints_a_fresh_short_lived_link_that_signs_in_another_browser(): void

@@ -6,10 +6,6 @@ interface TelegramMiniAppAuthOptions {
   autoAuthenticate?: boolean
 }
 
-export interface TelegramMiniAppManualOptions {
-  invitationCode?: string | null
-}
-
 const TG_LOGOUT_FLAG = 'telegram_auth_disabled'
 
 /**
@@ -125,40 +121,36 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
   }, [tgToken])
 
   // Authenticate via initData (standard Mini App flow)
-  const authenticateWithTelegram = useCallback(
-    async (manualOptions?: TelegramMiniAppManualOptions): Promise<boolean> => {
-      if (isLoading || isAuthenticated) {
-        return false
-      }
+  const authenticateWithTelegram = useCallback(async (): Promise<boolean> => {
+    if (isLoading || isAuthenticated) {
+      return false
+    }
 
-      const runtimeInitData = window.Telegram?.WebApp?.initData.trim() ?? ''
-      const initDataToUse = initData || runtimeInitData
+    const runtimeInitData = window.Telegram?.WebApp?.initData.trim() ?? ''
+    const initDataToUse = initData || runtimeInitData
 
-      if (initDataToUse.length === 0) {
-        return false
-      }
+    if (initDataToUse.length === 0) {
+      return false
+    }
 
-      setIsAuthenticating(true)
+    setIsAuthenticating(true)
 
-      try {
-        await csrf()
+    try {
+      await csrf()
 
-        await api.post('/auth/telegram/miniapp', {
-          init_data: initDataToUse,
-          invitation_code: manualOptions?.invitationCode ?? undefined,
-        })
+      await api.post('/auth/telegram/miniapp', {
+        init_data: initDataToUse,
+      })
 
-        await loadUser()
-        return true
-      } catch (error) {
-        console.warn('Telegram Mini App auth failed', error)
-        return false
-      } finally {
-        setIsAuthenticating(false)
-      }
-    },
-    [initData, isAuthenticated, isLoading, loadUser]
-  )
+      await loadUser()
+      return true
+    } catch (error) {
+      console.warn('Telegram Mini App auth failed', error)
+      return false
+    } finally {
+      setIsAuthenticating(false)
+    }
+  }, [initData, isAuthenticated, isLoading, loadUser])
 
   // Authenticate via one-time URL token (fallback for clients without WebApp SDK)
   const authenticateWithToken = useCallback(

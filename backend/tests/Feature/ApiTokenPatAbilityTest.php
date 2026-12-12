@@ -620,19 +620,12 @@ class ApiTokenPatAbilityTest extends TestCase
         $profileRead = $user->createToken('MCP profile read', ['profile:read'])->plainTextToken;
         $this->withToken($profileRead)->getJson('/api/users/me')->assertOk();
         $this->withToken($profileRead)->getJson('/api/users/me/owner-weights')->assertOk();
-        $this->withToken($profileRead)->getJson('/api/invitations')->assertForbidden();
-
-        $invitationsRead = $user->createToken('MCP invitations read', ['invitations:read'])->plainTextToken;
-        $this->withToken($invitationsRead)->getJson('/api/invitations')->assertOk();
-        $this->withToken($invitationsRead)->getJson('/api/invitations/stats')->assertOk();
-        $this->withToken($invitationsRead)->getJson('/api/notifications/unified')->assertForbidden();
 
         $legacyRead = $user->createToken('Legacy phase four read', ['read'])->plainTextToken;
         $this->withToken($legacyRead)->getJson('/api/groups')->assertOk();
         $this->withToken($legacyRead)->getJson('/api/currencies')->assertOk();
         $this->withToken($legacyRead)->getJson('/api/notifications/unified')->assertOk();
         $this->withToken($legacyRead)->getJson('/api/users/me')->assertOk();
-        $this->withToken($legacyRead)->getJson('/api/invitations')->assertOk();
     }
 
     #[Test]
@@ -1199,8 +1192,6 @@ class ApiTokenPatAbilityTest extends TestCase
             'health:write',
             'helpers:read',
             'helpers:write',
-            'invitations:read',
-            'invitations:write',
             'messages:read',
             'messages:write',
             'microchips:read',

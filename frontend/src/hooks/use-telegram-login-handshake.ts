@@ -16,7 +16,6 @@ export type TelegramLoginHandshakeStatus =
 interface UseTelegramLoginHandshakeOptions {
   locale: PostAuthTelegramHandshakeBodyLocale
   redirectPath: string
-  invitationCode?: string | null
 }
 
 interface TelegramLoginHandshakeState {
@@ -32,7 +31,6 @@ const initialState: TelegramLoginHandshakeState = {
 export function useTelegramLoginHandshake({
   locale,
   redirectPath,
-  invitationCode = null,
 }: UseTelegramLoginHandshakeOptions) {
   const [state, setState] = useState<TelegramLoginHandshakeState>(initialState)
   const createHandshake = usePostAuthTelegramHandshake()
@@ -97,7 +95,6 @@ export function useTelegramLoginHandshake({
         data: {
           locale,
           redirect_path: redirectPath,
-          ...(invitationCode ? { invitation_code: invitationCode } : {}),
         },
       })
       const { nonce, expires_in: expiresIn, deep_link: deepLink } = handshake
@@ -122,7 +119,7 @@ export function useTelegramLoginHandshake({
         deepLink: null,
       })
     }
-  }, [createHandshake, invitationCode, locale, redirectPath, stop])
+  }, [createHandshake, locale, redirectPath, stop])
 
   return { ...state, start }
 }

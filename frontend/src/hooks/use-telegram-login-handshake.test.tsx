@@ -32,7 +32,7 @@ describe('useTelegramLoginHandshake', () => {
 
   afterEach(() => vi.restoreAllMocks())
 
-  it('opens Telegram synchronously and sends the invitation context', async () => {
+  it('opens Telegram synchronously and sends the browser context', async () => {
     const telegramWindow = { closed: false, location: { href: '' }, opener: window }
     vi.spyOn(window, 'open').mockReturnValue(telegramWindow as unknown as Window)
     mocks.create.mockResolvedValue({
@@ -45,14 +45,13 @@ describe('useTelegramLoginHandshake', () => {
       useTelegramLoginHandshake({
         locale: 'en',
         redirectPath: '/account',
-        invitationCode: 'invite-code',
       })
     )
     await act(async () => result.current.start())
 
     expect(window.open).toHaveBeenCalledWith('about:blank', '_blank')
     expect(mocks.create).toHaveBeenCalledWith({
-      data: { locale: 'en', redirect_path: '/account', invitation_code: 'invite-code' },
+      data: { locale: 'en', redirect_path: '/account' },
     })
     expect(result.current.status).toBe('waiting')
     expect(result.current.deepLink).toBe('https://t.me/meo_bot?start=hs_nonce-1')

@@ -24,75 +24,14 @@ class SettingsServiceTest extends TestCase
         Cache::flush(); // Clear cache before each test
     }
 
-    public function test_is_invite_only_enabled_returns_false_by_default()
-    {
-        $result = $this->service->isInviteOnlyEnabled();
-
-        $this->assertFalse($result);
-    }
-
-    public function test_is_invite_only_enabled_returns_true_when_enabled()
-    {
-        Settings::set('invite_only_enabled', 'true');
-
-        $result = $this->service->isInviteOnlyEnabled();
-
-        $this->assertTrue($result);
-    }
-
-    public function test_set_invite_only_enabled_stores_setting()
-    {
-        $this->service->configureInviteOnlyMode(true);
-
-        $this->assertTrue($this->service->isInviteOnlyEnabled());
-        $this->assertDatabaseHas('settings', [
-            'key' => 'invite_only_enabled',
-            'value' => 'true',
-        ]);
-    }
-
-    public function test_set_invite_only_enabled_can_disable()
-    {
-        $this->service->configureInviteOnlyMode(true);
-        $this->service->configureInviteOnlyMode(false);
-
-        $this->assertFalse($this->service->isInviteOnlyEnabled());
-        $this->assertDatabaseHas('settings', [
-            'key' => 'invite_only_enabled',
-            'value' => 'false',
-        ]);
-    }
-
-    public function test_toggle_invite_only_changes_state()
-    {
-        $this->assertFalse($this->service->isInviteOnlyEnabled());
-
-        $result = $this->service->toggleInviteOnly();
-
-        $this->assertTrue($result);
-        $this->assertTrue($this->service->isInviteOnlyEnabled());
-    }
-
-    public function test_toggle_invite_only_changes_state_back()
-    {
-        $this->service->configureInviteOnlyMode(true);
-
-        $result = $this->service->toggleInviteOnly();
-
-        $this->assertFalse($result);
-        $this->assertFalse($this->service->isInviteOnlyEnabled());
-    }
-
     public function test_get_public_settings_returns_correct_structure()
     {
         Config::set('telegram.user_bot.username', null);
         Config::set('services.mcp_connector.url', null);
-        $this->service->configureInviteOnlyMode(true);
 
         $settings = $this->service->getPublicSettings();
 
         $this->assertEquals([
-            'invite_only_enabled' => true,
             'email_verification_required' => true,
             'telegram_bot_username' => null,
             'litter_min_members' => 2,
@@ -137,27 +76,27 @@ class SettingsServiceTest extends TestCase
     public function test_settings_are_cached()
     {
         // First call should hit database
-        $this->service->configureInviteOnlyMode(true);
+        $this->service->configureEmailVerificationRequirement(false);
 
         // Clear the database but not cache
-        Settings::where('key', 'invite_only_enabled')->delete();
+        Settings::where('key', 'email_verification_required')->delete();
 
-        // Should still return true from cache
-        $this->assertTrue($this->service->isInviteOnlyEnabled());
+        // Should still return false from cache
+        $this->assertFalse($this->service->isEmailVerificationRequired());
     }
 
     public function test_clear_cache_removes_cached_values()
     {
-        $this->service->configureInviteOnlyMode(true);
+        $this->service->configureEmailVerificationRequirement(false);
 
         // Clear cache
         $this->service->clearCache();
 
         // Delete from database
-        Settings::where('key', 'invite_only_enabled')->delete();
+        Settings::where('key', 'email_verification_required')->delete();
 
-        // Should now return false (default) since cache is cleared
-        $this->assertFalse($this->service->isInviteOnlyEnabled());
+        // Should now return true (default) since cache is cleared
+        $this->assertTrue($this->service->isEmailVerificationRequired());
     }
 
     public function test_default_storage_limit_returns_fallback_when_not_configured()

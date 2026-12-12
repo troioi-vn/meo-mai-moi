@@ -29,7 +29,6 @@
     "logout": "Đăng xuất",
     "login": "Đăng nhập",
     "register": "Tạo tài khoản",
-    "invitations": "Lời mời",
     "helperProfiles": "Hồ sơ của tôi",
     "habits": "Thói quen",
     "requests": "Yêu cầu",
@@ -123,15 +122,8 @@
     "emailVerified": "Xác minh email thành công",
     "success": "Thành công",
     "error": "Đã xảy ra lỗi",
-    "copied": "Đã sao chép",
-    "copyFailed": "Sao chép thất bại",
-    "downloadFailed": "Tải xuống thất bại",
-    "invitationGenerated": "Đã tạo lời mời",
-    "invitationLimitReached": "Đã đạt giới hạn lời mời",
     "invitationRevoked": "Đã thu hồi lời mời",
-    "invitationRevokeFailed": "Thu hồi lời mời thất bại",
-    "invitationCopyFailed": "Sao chép liên kết lời mời thất bại",
-    "qrDownloaded": "Đã tải xuống mã QR"
+    "invitationRevokeFailed": "Thu hồi lời mời thất bại"
   },
   "errors": {
     "generic": "Đã có lỗi xảy ra. Vui lòng thử lại.",
@@ -156,45 +148,6 @@
     "failed": "Kết thúc chế độ giả danh thất bại",
     "stop": "Dừng",
     "stopImpersonating": "Dừng giả danh"
-  },
-  "invitations": {
-    "title": "Lời mời",
-    "generateButton": "Tạo lời mời",
-    "generating": "Đang tạo...",
-    "loading": "Đang tải lời mời của bạn...",
-    "loadError": "Tải lời mời thất bại. Vui lòng thử lại.",
-    "stats": {
-      "total": "Tổng số",
-      "pending": "Đang chờ",
-      "accepted": "Đã chấp nhận",
-      "expired": "Đã hết hạn",
-      "revoked": "Đã thu hồi"
-    },
-    "status": {
-      "pending": "Đang chờ",
-      "accepted": "Đã chấp nhận",
-      "expired": "Đã hết hạn",
-      "revoked": "Đã thu hồi"
-    },
-    "list": {
-      "title": "Lời mời của bạn",
-      "empty": "Bạn chưa gửi lời mời nào.",
-      "count": "Bạn đã gửi {{count}} lời mời.",
-      "count_one": "Bạn đã gửi {{count}} lời mời.",
-      "count_other": "Bạn đã gửi {{count}} lời mời.",
-      "noInvitations": "Chưa có lời mời nào",
-      "noInvitationsHint": "Hãy tạo lời mời đầu tiên của bạn để bắt đầu!",
-      "generateFirst": "Tạo lời mời đầu tiên của bạn",
-      "count_few": "Bạn đã gửi {{count}} lời mời.",
-      "count_many": "Bạn đã gửi {{count}} lời mời."
-    },
-    "item": {
-      "created": "Đã tạo vào {{date}}",
-      "acceptedBy": "Được chấp nhận bởi {{name}}",
-      "expires": "Hết hạn vào {{date}}",
-      "copyLink": "Sao chép liên kết lời mời",
-      "revoke": "Thu hồi lời mời"
-    }
   },
   "notifications": {
     "title": "Thông báo",

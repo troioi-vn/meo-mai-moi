@@ -40,11 +40,32 @@ test.describe('Habits', () => {
     await createDialog.getByRole('button', { name: 'Continue', exact: true }).click()
     await createDialog.getByText(petName, { exact: true }).click()
 
+    // Let the first POST commit, then drop its response before the browser sees it.
+    const attempts: { key: string | undefined; body: string | null; id: number }[] = []
+    await page.route('**/api/habits', async (route) => {
+      const request = route.request()
+      if (request.method() !== 'POST') return route.continue()
+      const response = await route.fetch()
+      const result = (await response.json()) as { data: { id: number } }
+      attempts.push({
+        key: request.headers()['idempotency-key'],
+        body: request.postData(),
+        id: result.data.id,
+      })
+      if (attempts.length === 1) return route.abort()
+      await route.fulfill({ response })
+    })
+    await createDialog.getByRole('button', { name: 'Create habit', exact: true }).click()
+    await expect(createDialog.getByRole('alert')).toBeVisible()
     const createHabitResponse = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/api/habits')
     )
-    await createDialog.getByRole('button', { name: 'Create habit', exact: true }).click()
+    await createDialog.getByRole('button', { name: 'Try again', exact: true }).click()
     expect((await createHabitResponse).ok()).toBeTruthy()
+    expect(attempts).toHaveLength(2)
+    expect(attempts[0]?.key).toBeTruthy()
+    expect(attempts[1]).toEqual(attempts[0])
+    await page.unroute('**/api/habits')
 
     // Creating a habit now lands on its detail page; the list link it used to
     // click is only the disabled breadcrumb by the time this runs.

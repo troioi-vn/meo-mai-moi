@@ -34,6 +34,8 @@ import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import {
   enqueueOperation,
+  isHabitDayEntriesPayload,
+  type HabitDayEntriesPayload,
   isPendingHabitDayEntriesOperationForDate,
   listOperations,
   updateOperation,
@@ -217,12 +219,26 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
               : (entry.value_int ?? null),
         }))
 
+      // The endpoint upserts individual pets. Untouched rows may have newer scores.
+      const baseline = new Map(
+        currentDraft?.baseline.map((entry) => [entry.pet_id, entry.value_int ?? null])
+      )
+      const changes = payloadEntries.filter(
+        (entry) => entry.value_int !== baseline.get(entry.pet_id)
+      )
+      if (!changes.length) {
+        finishClose()
+        return
+      }
       if (isOnline) {
-        await putHabitDayEntries(habit.id, date, {
-          entries: payloadEntries,
-        })
+        await putHabitDayEntries(habit.id, date, { entries: changes })
       } else {
-        await enqueueOrReplaceHabitDayOperation(habit.id, date, payloadEntries)
+        await enqueueOrReplaceHabitDayOperation({
+          habitId: habit.id,
+          date,
+          entries: changes,
+          displayEntries: payloadEntries,
+        })
       }
 
       setDraft((current) =>
@@ -583,29 +599,9 @@ async function entriesFromHabitPetsWithPending(
   )
   const payload = pendingOperation?.payload
 
-  if (!payload || typeof payload !== 'object' || !('entries' in payload)) {
-    return offlineEntries
-  }
-
-  const pendingEntries = (payload as { entries?: unknown }).entries
-  if (!Array.isArray(pendingEntries)) {
-    return offlineEntries
-  }
-
-  const valueByPetId = new Map<number, number | null>()
-  for (const entry of pendingEntries) {
-    if (!entry || typeof entry !== 'object') {
-      continue
-    }
-
-    const candidate = entry as { pet_id?: unknown; value_int?: unknown }
-    if (
-      typeof candidate.pet_id === 'number' &&
-      (candidate.value_int === null || typeof candidate.value_int === 'number')
-    ) {
-      valueByPetId.set(candidate.pet_id, candidate.value_int)
-    }
-  }
+  if (!isHabitDayEntriesPayload(payload)) return offlineEntries
+  const pendingEntries = payload.displayEntries ?? payload.entries
+  const valueByPetId = new Map(pendingEntries.map((entry) => [entry.pet_id, entry.value_int]))
 
   return offlineEntries.map((entry) => ({
     ...entry,
@@ -614,26 +610,19 @@ async function entriesFromHabitPetsWithPending(
   }))
 }
 
-async function enqueueOrReplaceHabitDayOperation(
-  habitId: number,
-  date: string,
-  entries: { pet_id: number; value_int: number | null }[]
-) {
+async function enqueueOrReplaceHabitDayOperation(payload: HabitDayEntriesPayload) {
+  const { habitId, date } = payload
   const operations = await listOperations()
   const existingOperation = operations.find((operation) =>
     isPendingHabitDayEntriesOperationForDate(operation, habitId, date)
   )
 
-  const payload = {
-    habitId,
-    date,
-    entries,
-  }
-
-  if (existingOperation) {
+  if (existingOperation && isHabitDayEntriesPayload(existingOperation.payload)) {
+    const merged = new Map(existingOperation.payload.entries.map((entry) => [entry.pet_id, entry]))
+    for (const entry of payload.entries) merged.set(entry.pet_id, entry)
     await updateOperation(existingOperation.id, {
       status: 'pending',
-      payload,
+      payload: { ...payload, entries: [...merged.values()] },
       lastError: undefined,
     })
     return existingOperation.id

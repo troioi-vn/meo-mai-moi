@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import type {
@@ -79,6 +79,39 @@ const serializeHabitFormState = (form: FormState) =>
     pet_ids: [...form.pet_ids].sort((left, right) => left - right),
   })
 
+function habitPayload(form: FormState, initial: FormState | null, allowPetSelection: boolean) {
+  const data: PutHabitsHabitBody = {}
+  if (form.name !== initial?.name) data.name = form.name.trim()
+  if (form.timezone !== initial?.timezone) data.timezone = form.timezone
+  if (form.day_summary_mode !== initial?.day_summary_mode)
+    data.day_summary_mode = form.day_summary_mode
+  if (form.share_with_coowners !== initial?.share_with_coowners)
+    data.share_with_coowners = form.share_with_coowners
+
+  // The server validates bounds and reminders as groups.
+  if (form.scale_min !== initial?.scale_min || form.scale_max !== initial.scale_max) {
+    data.scale_min = form.value_type === 'integer_scale' ? Number(form.scale_min) : null
+    data.scale_max = form.value_type === 'integer_scale' ? Number(form.scale_max) : null
+  }
+  if (
+    form.reminder_enabled !== initial?.reminder_enabled ||
+    form.reminder_time !== initial.reminder_time ||
+    form.reminder_weekdays.join() !== initial.reminder_weekdays.join()
+  ) {
+    data.reminder_enabled = form.reminder_enabled
+    data.reminder_time = form.reminder_enabled ? form.reminder_time : null
+    data.reminder_weekdays = form.reminder_enabled ? form.reminder_weekdays : []
+  }
+  if (!initial) return { ...data, value_type: form.value_type, pet_ids: form.pet_ids }
+  if (
+    allowPetSelection &&
+    (form.pet_ids.length !== initial.pet_ids.length ||
+      form.pet_ids.some((id) => !initial.pet_ids.includes(id)))
+  )
+    data.pet_ids = form.pet_ids
+  return data
+}
+
 export function HabitFormDialog(props: HabitFormDialogProps) {
   const {
     open,
@@ -96,6 +129,8 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   } = props
   const { t } = useTranslation('habits')
   const [step, setStep] = useState(1)
+  const [retryCreate, setRetryCreate] = useState(false)
+  const [finished, setFinished] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [confirmArchive, setConfirmArchive] = useState(false)
   const isOnline = useNetworkStatus()
@@ -114,22 +149,25 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     reminder_weekdays: [...ALL_WEEKDAYS],
     pet_ids: [],
   })
-  const [initialFormSnapshot, setInitialFormSnapshot] = useState(() =>
-    serializeHabitFormState(form)
-  )
+  const [initialForm, setInitialForm] = useState(form)
 
   const isEditing = Boolean(initialHabit?.id)
   const createOffline = !isEditing && !isOnline
   const canGoToPetStep = allowPetSelection && !isEditing
   const showInlinePetSelection = isEditing && allowPetSelection
-  const dirty = serializeHabitFormState(form) !== initialFormSnapshot
+  const dirty = serializeHabitFormState(form) !== serializeHabitFormState(initialForm)
   const busy = submitting || archiveDisabled || deleteDisabled
 
   const formInputsChanged = useInputsChanged([initialHabit?.id, open])
-  if (open && (formInputsChanged || (!dirty && !busy && sourceHabit !== initialHabit))) {
+  if (
+    open &&
+    (formInputsChanged || (!finished && !dirty && !busy && sourceHabit !== initialHabit))
+  ) {
     setStep(1)
     setError(null)
     setSubmitting(false)
+    setFinished(false)
+    setRetryCreate(false)
     setConfirmArchive(false)
     const nextForm: FormState = {
       name: initialHabit?.name ?? '',
@@ -148,9 +186,17 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     }
 
     setForm(nextForm)
-    setInitialFormSnapshot(serializeHabitFormState(nextForm))
+    setInitialForm(nextForm)
     setSourceHabit(initialHabit)
   }
+
+  // Unregister the busy/dirty guard before a successful edit steps back in history.
+  const closeAfterSave = useEffectEvent(() => {
+    onOpenChange(false)
+  })
+  useEffect(() => {
+    if (finished && open) closeAfterSave()
+  }, [finished, open])
 
   const weekdayLabels = useMemo(
     () => [
@@ -218,28 +264,19 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     setError(null)
     setSubmitting(true)
     try {
-      const payload: PostHabitsBody | PutHabitsHabitBody = {
-        name: form.name.trim(),
-        timezone: form.timezone,
-        scale_min: form.value_type === 'integer_scale' ? Number(form.scale_min) : null,
-        scale_max: form.value_type === 'integer_scale' ? Number(form.scale_max) : null,
-        day_summary_mode: form.day_summary_mode,
-        share_with_coowners: form.share_with_coowners,
-        reminder_enabled: form.reminder_enabled,
-        reminder_time: form.reminder_enabled ? form.reminder_time : null,
-        reminder_weekdays: form.reminder_enabled ? form.reminder_weekdays : [],
-        ...(!isEditing ? { value_type: form.value_type } : {}),
-        ...(allowPetSelection ? { pet_ids: form.pet_ids } : {}),
-      }
-
+      const payload = habitPayload(form, isEditing ? initialForm : null, allowPetSelection)
       await onSubmit(payload, entityVersionFromRecord(sourceHabit ?? undefined))
-      onOpenChange(false)
+      setFinished(true)
     } catch (error) {
-      setError(
-        isAxiosError(error) && error.response?.status === 409
-          ? t('form.errors.conflict')
-          : t('common:errors.generic')
-      )
+      const status = isAxiosError(error) ? error.response?.status : undefined
+      if (!isEditing) {
+        // An uncertain POST must be retried with exactly the same body, including value_type.
+        const uncertain = !status || status >= 500 || status === 425 || status === 408
+        setRetryCreate(uncertain)
+        setError(uncertain ? t('form.errors.retryCreate') : t('common:errors.generic'))
+        return
+      }
+      setError(status === 409 ? t('form.errors.conflict') : t('common:errors.generic'))
     } finally {
       setSubmitting(false)
     }
@@ -250,7 +287,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     setError(null)
     try {
       await onArchive?.()
-      onOpenChange(false)
+      setFinished(true)
     } catch {
       setError(t('common:errors.generic'))
     }
@@ -258,7 +295,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
 
   const editor = (
     <ResponsiveDialog
-      open={open}
+      open={open && !finished}
       onOpenChange={onOpenChange}
       routeDriven={isEditing}
       title={isEditing ? t('form.editTitle') : t('form.createTitle')}
@@ -269,7 +306,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
       footer={
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {isEditing && (canArchive || canDelete) ? (
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:mr-auto">
+            <div className="grid grid-cols-2 gap-2 sm:mr-auto sm:flex">
               {canDelete && (
                 <Button
                   type="button"
@@ -298,8 +335,8 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
             </div>
           ) : null}
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            {step === 2 && (
+          <div className="flex justify-end gap-2 [&>button]:max-sm:flex-1">
+            {step === 2 && !retryCreate && (
               <Button
                 type="button"
                 variant="outline"
@@ -320,7 +357,13 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
                 onClick={() => void handleSubmit()}
                 disabled={busy || createOffline}
               >
-                {submitting ? t('form.saving') : isEditing ? t('form.save') : t('form.create')}
+                {submitting
+                  ? t('form.saving')
+                  : retryCreate
+                    ? t('common:status.retryConnection')
+                    : isEditing
+                      ? t('form.save')
+                      : t('form.create')}
               </Button>
             )}
           </div>
@@ -537,6 +580,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
               return (
                 <label key={petId} className="flex items-center gap-3 rounded-lg border p-3">
                   <Checkbox
+                    disabled={retryCreate}
                     checked={form.pet_ids.includes(petId)}
                     onCheckedChange={(checked) => {
                       togglePet(petId, checked === true)

@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { addDays, addWeeks, format, startOfWeek, subWeeks } from 'date-fns'
 import { useTranslation } from 'react-i18next'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useGoBack } from '@/hooks/use-go-back'
 import { Bell, CalendarPlus, CircleHelp, Pencil } from 'lucide-react'
 import { toast } from '@/lib/i18n-toast'
@@ -49,6 +50,7 @@ import { useOfflineOperationsSnapshot } from '@/hooks/use-offline-operation-mark
 import { buildHabitDayMarkerMap } from '@/offline/projections'
 import {
   enqueueOperation,
+  isHabitUpdatePayload,
   isPendingHabitUpdateOperation,
   listOperations,
   updateOperation,
@@ -131,6 +133,10 @@ export default function HabitDetailPage() {
   const isOnline = useNetworkStatus()
   const [dayDialogDate, setDayDialogDate] = useState<string | null>(null)
   const [deleteDraft, setDeleteDraft] = useState<{ dirty: boolean } | null>(null)
+  if (useInputsChanged([location.key])) {
+    setDayDialogDate(null)
+    setDeleteDraft(null)
+  }
   const [gridContainerNode, setGridContainerNode] = useState<HTMLDivElement | null>(null)
   const [weekdayLabelsMeasureNode, setWeekdayLabelsMeasureNode] = useState<HTMLDivElement | null>(
     null
@@ -432,8 +438,8 @@ export default function HabitDetailPage() {
             {habit.capabilities?.can_archive && habit.archived_at ? (
               <Button
                 variant="outline"
+                disabled={!isOnline || restoreHabit.isPending}
                 onClick={() => {
-                  if (!isOnline) return
                   void restoreHabit.mutateAsync({ habit: habitId })
                 }}
               >
@@ -688,11 +694,11 @@ async function enqueueOrReplaceHabitUpdate(
     data: payload as Record<string, unknown>,
   }
 
-  if (existingOperation) {
+  if (existingOperation && isHabitUpdatePayload(existingOperation.payload)) {
     await updateOperation(existingOperation.id, {
       status: 'pending',
-      payload: nextPayload,
-      baseVersion,
+      payload: { ...nextPayload, data: { ...existingOperation.payload.data, ...nextPayload.data } },
+      baseVersion: existingOperation.baseVersion ?? baseVersion,
       lastError: undefined,
     })
     return existingOperation.id

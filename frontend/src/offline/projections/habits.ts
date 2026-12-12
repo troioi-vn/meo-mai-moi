@@ -76,7 +76,8 @@ export function projectHabitHeatmapDays(
       continue
     }
 
-    const { date, entries } = operation.payload
+    const { date, displayEntries, entries: changes } = operation.payload
+    const entries = displayEntries ?? changes
     const existing = dayByDate.get(date)
     const summary = summarizeDayEntries(
       entries,

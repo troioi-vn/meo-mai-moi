@@ -54,6 +54,7 @@
     "save": "Save changes",
     "saving": "Saving...",
     "errors": {
+      "retryCreate": "The save may have succeeded. Retry with the same details to check before making changes.",
       "conflict": "This habit changed while you were editing. Reopen it to load the latest settings.",
       "nameRequired": "Habit name is required.",
       "invalidRange": "The maximum value must be greater than the minimum value.",

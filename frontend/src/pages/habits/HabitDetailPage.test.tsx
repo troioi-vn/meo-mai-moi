@@ -285,6 +285,7 @@ describe('HabitDetailPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Log today' }))
     await screen.findByRole('dialog')
+    await user.click(await screen.findByRole('button', { name: 'Tets: 9' }))
     await user.click(screen.getByRole('button', { name: 'Save day' }))
 
     await waitFor(() => {
@@ -423,10 +424,10 @@ describe('HabitDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
     })
 
     expect(historySteps).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
   })
 
   it('keeps the editor open until an in-flight save finishes, then stays on the habit', async () => {
@@ -529,11 +530,7 @@ describe('HabitDetailPage', () => {
         await waitFor(() => {
           expect(habitMutations.updateHabit).toHaveBeenCalledWith({
             habit: 1,
-            data: expect.objectContaining({
-              name: 'Dinner meds',
-              reminder_time: reminderTime,
-              base_version: baseVersion,
-            }),
+            data: { name: 'Dinner meds', base_version: baseVersion },
           })
         })
       } else {
@@ -541,7 +538,7 @@ describe('HabitDetailPage', () => {
           expect(await listOperations()).toMatchObject([
             {
               baseVersion,
-              payload: { data: { name: 'Dinner meds', reminder_time: reminderTime } },
+              payload: { data: { name: 'Dinner meds' } },
             },
           ])
         })
@@ -565,10 +562,7 @@ describe('HabitDetailPage', () => {
     await waitFor(() => {
       expect(habitMutations.updateHabit).toHaveBeenCalledWith({
         habit: 1,
-        data: expect.objectContaining({
-          timezone: 'UTC',
-          day_summary_mode: 'sum',
-        }),
+        data: { day_summary_mode: 'sum' },
       })
     })
 
@@ -578,6 +572,18 @@ describe('HabitDetailPage', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+  })
+
+  it('disables Archive and Delete offline but keeps queued Save available', async () => {
+    const { user } = renderHabitDetail('/habits/1/edit')
+    const editor = within(await screen.findByRole('dialog', { name: 'Edit habit' }))
+    await user.type(editor.getByLabelText('Habit name'), ' draft')
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    expect(editor.getByRole('button', { name: 'Archive' })).toBeDisabled()
+    expect(editor.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    expect(editor.getByRole('button', { name: 'Save changes' })).toBeEnabled()
   })
 
   it('queues habit edits while offline', async () => {
@@ -603,10 +609,7 @@ describe('HabitDetailPage', () => {
         payload: {
           kind: 'habit-update',
           habitId: 1,
-          data: expect.objectContaining({
-            name: 'Dinner meds',
-            timezone: 'UTC',
-          }),
+          data: { name: 'Dinner meds' },
         },
       })
     })

@@ -54,6 +54,7 @@
     "save": "Guardar cambios",
     "saving": "Guardando...",
     "errors": {
+      "retryCreate": "Es posible que se haya guardado. Vuelve a intentarlo con los mismos datos antes de hacer cambios.",
       "conflict": "El hábito cambió mientras editabas. Vuelve a abrirlo para cargar la configuración más reciente.",
       "nameRequired": "El nombre del hábito es obligatorio.",
       "invalidRange": "El valor máximo debe ser mayor que el mínimo.",

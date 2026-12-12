@@ -53,6 +53,7 @@
     "save": "Lưu thay đổi",
     "saving": "Đang lưu...",
     "errors": {
+      "retryCreate": "Thói quen có thể đã được lưu. Hãy thử lại với cùng thông tin trước khi chỉnh sửa.",
       "conflict": "Thói quen đã thay đổi trong khi bạn chỉnh sửa. Hãy mở lại để tải cài đặt mới nhất.",
       "nameRequired": "Cần nhập tên thói quen.",
       "invalidRange": "Giá trị tối đa phải lớn hơn giá trị tối thiểu.",

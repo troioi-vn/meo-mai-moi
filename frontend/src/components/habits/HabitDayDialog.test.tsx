@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vite-plus/test'
 import { AllTheProviders } from '@/testing/providers'
 import { HabitDayDialog } from './HabitDayDialog'
 import { onlineManager } from '@tanstack/react-query'
-import { resetOperationsStoreForTests } from '@/offline/operations'
+import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
 import type { Habit } from '@/api/generated/model'
 import { format, parseISO, subDays } from 'date-fns'
 
@@ -202,6 +202,46 @@ describe('HabitDayDialog', () => {
       habitsDayApi.putHabitDayEntries.mockResolvedValue({})
     }
 
+    it('queues only edits and keeps both pets in the offline view across saves', async () => {
+      const user = userEvent.setup()
+      mockDays([2, 3], [])
+      const first = renderDialog(scaleHabit)
+      await user.click(await screen.findByRole('button', { name: 'Milo: 4' }))
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      await user.click(screen.getByRole('button', { name: 'Save day' }))
+      await waitFor(async () => {
+        expect((await listOperations())[0]?.payload).toMatchObject({
+          entries: [{ pet_id: 101, value_int: 4 }],
+          displayEntries: [
+            { pet_id: 101, value_int: 4 },
+            { pet_id: 102, value_int: 3 },
+          ],
+        })
+      })
+      first.unmount()
+      renderDialog(scaleHabit)
+      expect(await screen.findByRole('button', { name: 'Luna: 3' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      await user.click(screen.getByRole('button', { name: 'Luna: 5' }))
+      await user.click(screen.getByRole('button', { name: 'Save day' }))
+      await waitFor(async () => {
+        expect(await listOperations()).toMatchObject([
+          {
+            payload: {
+              entries: [
+                { pet_id: 101, value_int: 4 },
+                { pet_id: 102, value_int: 5 },
+              ],
+            },
+          },
+        ])
+      })
+    })
+
     it('turns every pet on and off with the all pets switch', async () => {
       mockDays([null, null], [])
       const user = userEvent.setup()
@@ -265,10 +305,7 @@ describe('HabitDayDialog', () => {
       await user.click(screen.getByRole('button', { name: 'Save day' }))
       await waitFor(() => {
         expect(habitsDayApi.putHabitDayEntries).toHaveBeenCalledWith(1, day, {
-          entries: [
-            { pet_id: 101, value_int: 4 },
-            { pet_id: 102, value_int: 3 },
-          ],
+          entries: [{ pet_id: 101, value_int: 4 }],
         })
       })
     })
@@ -365,10 +402,7 @@ describe('HabitDayDialog', () => {
       await user.click(screen.getByRole('button', { name: 'Save day' }))
       await waitFor(() => {
         expect(habitsDayApi.putHabitDayEntries).toHaveBeenCalledWith(1, day, {
-          entries: [
-            { pet_id: 101, value_int: 3 },
-            { pet_id: 102, value_int: 2 },
-          ],
+          entries: [{ pet_id: 101, value_int: 3 }],
         })
       })
     })

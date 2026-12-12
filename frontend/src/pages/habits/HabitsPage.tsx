@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { customInstance } from '@/api/orval-mutator'
+import { generateQueueId } from '@/offline/queue-core'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   getGetHabitsHabitHeatmapQueryKey,
   getGetHabitsHabitHeatmapQueryOptions,
@@ -67,14 +70,30 @@ export default function HabitsPage() {
   const { t, i18n } = useTranslation(['habits', 'common'])
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [createOpen, setCreateOpen] = useState(false)
+  const { key } = useLocation()
+  const [createKey, setCreateKey] = useState<string | null>(null)
   const [dayDialogHabit, setDayDialogHabit] = useState<Habit | null>(null)
   const [dayDialogDate, setDayDialogDate] = useState<string | null>(null)
+  if (useInputsChanged([key])) {
+    setCreateKey(null)
+    setDayDialogHabit(null)
+    setDayDialogDate(null)
+  }
   const { data: habits, isPending, isError } = useGetHabits()
   const isOnline = useNetworkStatus()
-  const { data: myPetsSections } = useGetMyPetsSections()
+  const { data: myPetsSections } = useGetMyPetsSections(undefined, {
+    query: { enabled: createKey !== null, staleTime: 0 },
+  })
   const createHabit = usePostHabits({
     mutation: {
+      // The generated POST does not take headers. One key belongs to one open draft.
+      mutationFn: ({ data }) =>
+        customInstance<Habit>({
+          url: '/habits',
+          method: 'POST',
+          data,
+          headers: { 'Idempotency-Key': createKey },
+        }),
       onSuccess: async () => {
         await queryClient.invalidateQueries({
           queryKey: getGetHabitsQueryKey(),
@@ -140,7 +159,7 @@ export default function HabitsPage() {
 
   const listUnavailable = !habits?.length && (!isOnline || isError)
   const openCreate = () => {
-    setCreateOpen(true)
+    setCreateKey(generateQueueId())
   }
 
   return (
@@ -358,8 +377,10 @@ export default function HabitsPage() {
       )}
 
       <HabitFormDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
+        open={createKey !== null}
+        onOpenChange={(open) => {
+          if (!open) setCreateKey(null)
+        }}
         ownedPets={ownedPets}
         onSubmit={async (payload) => {
           const habit = await createHabit.mutateAsync({ data: payload as PostHabitsBody })

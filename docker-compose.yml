@@ -195,6 +195,9 @@ services:
       - DB_PASSWORD=${E2E_DB_PASSWORD:-}
       - DEMO_RESEED_EXPECTED_DATABASE=${E2E_DB_DATABASE:-meo_mai_moi_e2e}
       - DEMO_MAILER_PROFILE=mailhog
+      # Most specs sign in as one user, so a full run spends nearly all of that
+      # user's daily requests and a few retries would lock out the later specs.
+      - API_QUOTA_DISABLED=true
       # Uploads stay on e2e_uploads_data even when backend/.env moves media to
       # S3: the bucket belongs to the demo, and the suite's wipe would empty it.
       - MEDIA_STORAGE_DRIVER=local

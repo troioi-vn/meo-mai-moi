@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Models\Settings;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -81,5 +83,21 @@ class ApiDailyQuotaMiddlewareTest extends TestCase
 
         $this->actingAs($user)->getJson('/api/users/me')->assertOk();
         $this->actingAs($user)->getJson('/api/users/me')->assertOk();
+    }
+
+    #[Test]
+    public function disabled_quota_warns_once_a_day(): void
+    {
+        config(['api.daily_quota.disabled' => true]);
+        Cache::forget('api-daily-quota-disabled-warning');
+        Log::spy();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->getJson('/api/users/me')->assertOk();
+        $this->actingAs($user)->getJson('/api/users/me')->assertOk();
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(fn (string $message): bool => str_contains($message, 'API_QUOTA_DISABLED'))
+            ->once();
     }
 }

@@ -1,17 +1,19 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
+import { cn } from '@/lib/utils'
 import { financeAreas, type FinanceArea } from '../finance-route'
+import { financeSummaryLayout } from './finance-summary-layout'
 
 export function FinanceOverviewSkeleton() {
   return (
     <div className="space-y-6">
-      <Card size="sm" className="data-[size=sm]:py-3">
-        <CardContent className="space-y-2 max-[359px]:group-data-[size=sm]/card:px-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-center lg:gap-6 lg:space-y-0">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:items-end">
-            <div className="col-span-2 space-y-2 py-1 sm:col-span-1">
+      <Card size="sm" className={financeSummaryLayout.card}>
+        <CardContent className={financeSummaryLayout.content}>
+          <div className={financeSummaryLayout.totals}>
+            <div className={cn(financeSummaryLayout.net, 'space-y-2 py-1')}>
               <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-4 w-32 min-[360px]:h-6" />
             </div>
             {Array.from({ length: 2 }, (_, index) => (
               <div key={index} className="space-y-1 py-1">
@@ -20,9 +22,15 @@ export function FinanceOverviewSkeleton() {
               </div>
             ))}
           </div>
-          <div className="space-y-1 border-t pt-2 pb-1 sm:pb-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pb-1 lg:pl-4">
+          <div
+            className={cn(
+              financeSummaryLayout.previousMonth,
+              'flex flex-col gap-1 pb-1 sm:pb-0 lg:pb-1'
+            )}
+          >
             <Skeleton className="h-3 w-24 sm:hidden lg:block" />
             <Skeleton className="h-3 w-3/4 max-w-sm sm:h-4 lg:h-3" />
+            <Skeleton className="h-3 w-2/3 min-[360px]:hidden" />
           </div>
         </CardContent>
       </Card>

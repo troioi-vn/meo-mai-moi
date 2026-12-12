@@ -2,8 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { useDashboard, type Ledger } from '@/api/finance'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
+import { cn } from '@/lib/utils'
 import { FinanceOverviewSkeleton } from './FinanceLoading'
 import { TransactionRows } from './TransactionsPanel'
+import { financeSummaryLayout } from './finance-summary-layout'
 import { formatLedgerMoney } from '../finance-format'
 
 export function OverviewPanel({ ledger }: { ledger: Ledger }) {
@@ -27,32 +29,37 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
 
   return (
     <div className="space-y-6">
-      <Card size="sm" className="data-[size=sm]:py-3">
-        <CardContent className="space-y-2 max-[359px]:group-data-[size=sm]/card:px-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-center lg:gap-6 lg:space-y-0">
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:items-end">
-            <div className="col-span-2 min-w-0 sm:col-span-1">
+      <Card size="sm" className={financeSummaryLayout.card}>
+        <CardContent className={financeSummaryLayout.content}>
+          <dl className={financeSummaryLayout.totals}>
+            <div className={financeSummaryLayout.net}>
               <dt className="text-sm text-muted-foreground">{t('summary.netActivity')}</dt>
-              <dd className="text-xl leading-8 font-semibold wrap-anywhere min-[360px]:text-2xl">
+              <dd className="text-xl/6 font-semibold wrap-anywhere min-[360px]:text-2xl/8">
                 {money(data.current_month.net_activity)}
               </dd>
             </div>
             {monthlyTotals.map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{t(`summary.${label}`)}</dt>
-                <dd className="text-xs font-medium wrap-anywhere max-[359px]:tracking-tight min-[360px]:text-sm">
+                <dd className="text-xs font-medium wrap-anywhere max-[360px]:tracking-tight min-[360px]:text-sm">
                   {money(value)}
                 </dd>
               </div>
             ))}
           </dl>
-          <p className="flex flex-wrap gap-x-3 border-t pt-2 text-xs wrap-anywhere text-muted-foreground lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
+          <p
+            className={cn(
+              financeSummaryLayout.previousMonth,
+              'flex flex-wrap gap-x-3 text-xs wrap-anywhere text-muted-foreground'
+            )}
+          >
             <span className="basis-full sm:basis-auto lg:basis-full">
               {t('summary.previousMonth')}:
             </span>{' '}
-            <span>
+            <span className="max-[360px]:basis-full">
               {t('summary.incomeShort')} {money(data.previous_month.income)}
             </span>{' '}
-            <span>
+            <span className="max-[360px]:basis-full">
               {t('summary.expenseShort')} {money(data.previous_month.expense)}
             </span>
           </p>

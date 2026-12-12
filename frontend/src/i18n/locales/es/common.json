@@ -64,6 +64,11 @@
     "showTranslation": "Traducir",
     "inProgress": "Traducción en curso"
   },
+  "discardChanges": {
+    "title": "¿Descartar los cambios?",
+    "description": "Perderás los cambios que no hayas guardado.",
+    "confirm": "Descartar cambios"
+  },
   "status": {
     "offline": "Sin conexión",
     "pending": "Pendiente",

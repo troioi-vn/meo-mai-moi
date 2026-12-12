@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\Settings;
 use App\Models\User;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -60,26 +59,6 @@ class ApiRequestLoggingMiddlewareTest extends TestCase
             'route_uri' => 'api/users/me',
             'auth_mode' => 'pat',
             'status_code' => 200,
-        ]);
-    }
-
-    #[Test]
-    public function quota_denied_requests_are_logged_once(): void
-    {
-        Settings::set('api_daily_quota_regular', '1');
-
-        $user = User::factory()->create();
-
-        $this->actingAs($user)->getJson('/api/users/me')->assertOk();
-        $this->actingAs($user)->getJson('/api/users/me')->assertStatus(429);
-
-        $this->assertDatabaseCount('api_request_logs', 2);
-        $this->assertDatabaseHas('api_request_logs', [
-            'user_id' => $user->id,
-            'path' => 'api/users/me',
-            'route_uri' => 'api/users/me',
-            'auth_mode' => 'session',
-            'status_code' => 429,
         ]);
     }
 }

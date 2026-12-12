@@ -19,6 +19,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
+const DEFAULT_CURRENCY = 'VND'
+
 export function LedgerSetupDialog({
   open,
   onOpenChange,
@@ -32,9 +34,11 @@ export function LedgerSetupDialog({
   const { data: currencies } = useCurrencies()
   const create = useCreateLedger()
   const [title, setTitle] = useState(() => t('onboarding.defaultTitle'))
-  const [currency, setCurrency] = useState('VND')
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY)
   const submit = async () => {
     const ledger = await create.mutateAsync({ title: title.trim(), currency_code: currency })
+    setTitle(t('onboarding.defaultTitle'))
+    setCurrency(DEFAULT_CURRENCY)
     onCreated(ledger.id)
     onOpenChange(false)
   }

@@ -1,0 +1,16 @@
+{
+  "required": "Este campo es obligatorio",
+  "email": {
+    "invalid": "Ingresa un correo electrónico válido"
+  },
+  "password": {
+    "min": "La contraseña debe tener al menos {{min}} caracteres",
+    "match": "Las contraseñas no coinciden",
+    "weak": "La contraseña es demasiado débil"
+  },
+  "fixErrors": "Corrige los errores resaltados",
+  "phone": {
+    "required": "El número de teléfono es obligatorio",
+    "invalid": "El número de teléfono contiene caracteres no válidos"
+  }
+}

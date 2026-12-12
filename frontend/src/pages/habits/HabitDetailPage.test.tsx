@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AllTheProviders } from '@/testing/providers'
 import HabitDetailPage from './HabitDetailPage'
 import { onlineManager, QueryClient } from '@tanstack/react-query'
@@ -143,6 +143,28 @@ function renderHabitDetail(initialEntry = '/habits/1') {
   }
 }
 
+/** Opens the editor from the list, with real browser history behind it. */
+async function openEditorFromList() {
+  window.history.replaceState(null, '', '/habits')
+  const user = userEvent.setup()
+  render(
+    <BrowserRouter>
+      <AllTheProviders initialAuthState={{ isAuthenticated: true, isLoading: false }}>
+        <LocationDisplay />
+        <Routes>
+          <Route path="/habits" element={<Link to="/habits/1">Open habit</Link>} />
+          <Route path="/habits/:id" element={<HabitDetailPage />} />
+          <Route path="/habits/:id/edit" element={<HabitDetailPage />} />
+        </Routes>
+      </AllTheProviders>
+    </BrowserRouter>
+  )
+  await user.click(screen.getByText('Open habit'))
+  await user.click(await screen.findByRole('button', { name: 'Edit' }))
+  await screen.findByRole('dialog')
+  return user
+}
+
 describe('HabitDetailPage', () => {
   const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
   const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
@@ -193,6 +215,8 @@ describe('HabitDetailPage', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
+    window.history.replaceState(null, '', '/')
     if (originalOffsetWidth) {
       Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
     }
@@ -382,6 +406,69 @@ describe('HabitDetailPage', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('location-display')).toHaveTextContent('/habits/1')
+    })
+  })
+
+  it('stays on the habit after saving an edit opened from the list', async () => {
+    const user = await openEditorFromList()
+    // Counted, because jsdom merges two quick steps that a browser adds up.
+    const historySteps = vi.spyOn(window.history, 'go')
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    expect(historySteps).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
+  })
+
+  describe('when a slow save finishes after the editor was left', () => {
+    async function startSlowSave() {
+      let resolveSave: (habit: typeof mockHabit) => void = () => undefined
+      habitMutations.updateHabit.mockReturnValue(
+        new Promise((resolve) => {
+          resolveSave = resolve
+        })
+      )
+      const user = await openEditorFromList()
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect(habitMutations.updateHabit).toHaveBeenCalledTimes(1)
+      const finishSave = () =>
+        act(async () => {
+          resolveSave(mockHabit)
+          await Promise.resolve()
+        })
+      return { user, finishSave }
+    }
+
+    const expectPath = (path: string) =>
+      waitFor(() => {
+        expect(screen.getByTestId('location-display').textContent).toBe(path)
+      })
+
+    it('stays on the habit', async () => {
+      const { user, finishSave } = await startSlowSave()
+      const historySteps = vi.spyOn(window.history, 'go')
+
+      await user.keyboard('{Escape}')
+      await expectPath('/habits/1')
+      await finishSave()
+
+      expect(historySteps).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
+    })
+
+    it('stays on the list the app was opened on', async () => {
+      const { finishSave } = await startSlowSave()
+
+      act(() => {
+        window.history.go(-2)
+      })
+      await expectPath('/habits')
+      await finishSave()
+
+      expect(screen.getByTestId('location-display').textContent).toBe('/habits')
     })
   })
 

@@ -40,6 +40,7 @@ class HabitReminderMailTest extends TestCase
             'en' => ['en', 'This is a reminder to log'],
             'ru' => ['ru', 'Напоминаем добавить запись'],
             'uk' => ['uk', 'Це нагадування заповнити'],
+            'es' => ['es', 'Te recordamos registrar'],
             'vi' => ['vi', 'Đây là lời nhắc ghi lại'],
         ];
     }

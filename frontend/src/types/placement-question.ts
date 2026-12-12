@@ -21,7 +21,7 @@ export interface PlacementQuestion {
   answer_translation?: ContentTranslation | null
   /**
    * True when the reader is looking at machine output nobody reviewed. Whoever
-   * approved the pair could read exactly one of the four languages it publishes
+   * approved the pair could read exactly one of the languages it publishes
    * in, so this has to be surfaced rather than assumed away.
    */
   machine_translated?: boolean

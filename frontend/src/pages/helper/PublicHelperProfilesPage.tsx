@@ -34,7 +34,8 @@ const REQUEST_TYPE_OPTIONS: PlacementRequestType[] = [
 ]
 
 export default function PublicHelperProfilesPage() {
-  const { t } = useTranslation(['common', 'helper', 'placement'])
+  const { t, i18n } = useTranslation(['common', 'helper', 'placement'])
+  const locale = i18n.resolvedLanguage ?? i18n.language
   usePageTitle(t('seo.helpers'))
   const [searchParams, setSearchParams] = useSearchParams()
   const [profiles, setProfiles] = useState<HelperProfile[]>([])
@@ -81,8 +82,10 @@ export default function PublicHelperProfilesPage() {
       if (profile.country) countries.add(profile.country)
     })
 
-    return Array.from(countries).sort((a, b) => getCountryName(a).localeCompare(getCountryName(b)))
-  }, [profiles])
+    return Array.from(countries).sort((a, b) =>
+      getCountryName(a, locale).localeCompare(getCountryName(b, locale), locale)
+    )
+  }, [profiles, locale])
 
   const updateFilter = (key: string, value: string) => {
     setSearchParams(
@@ -229,7 +232,7 @@ export default function PublicHelperProfilesPage() {
                   <SelectItem value="all">{t('helper:public.allCountries')}</SelectItem>
                   {availableCountries.map((code) => (
                     <SelectItem key={code} value={code}>
-                      {getCountryName(code)}
+                      {getCountryName(code, locale)}
                     </SelectItem>
                   ))}
                 </SelectContent>

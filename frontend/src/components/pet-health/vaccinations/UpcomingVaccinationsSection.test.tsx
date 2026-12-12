@@ -86,6 +86,23 @@ describe('UpcomingVaccinationsSection', () => {
     )
   })
 
+  it('shows active vaccinations from later pages', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/pets/:petId/vaccinations', ({ request }) => {
+        const page = new URL(request.url).searchParams.get('page')
+        const record = page === '2' ? mockVaccinations[1] : mockVaccinations[0]
+        return HttpResponse.json({
+          success: true,
+          data: { data: [record], meta: { last_page: 2 } },
+        })
+      })
+    )
+    render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={true} />)
+
+    expect(await screen.findByText('FVRCP')).toBeVisible()
+    expect(screen.getByText('Rabies')).toBeVisible()
+  })
+
   it('opens renewal without focusing a form field', async () => {
     render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={true} />)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

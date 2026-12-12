@@ -344,7 +344,7 @@ The ops/deploy bot is the same in all environments: `ServerScratcherBot`.
 
 ### Bot message i18n
 
-All Telegram bot messages are translated via Laravel's `messages.telegram.*` keys in `backend/lang/{en,ru,uk,vi}/messages.php`. Locale resolution order:
+All Telegram bot messages are translated via Laravel's `messages.telegram.*` keys in `backend/lang/{en,es,ru,uk,vi}/messages.php`. Locale resolution order:
 
 1. User's `locale` field (if user is known)
 2. Cached `telegram-locale:{chatId}` (set when user picks a language from the selection keyboard)

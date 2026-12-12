@@ -61,7 +61,7 @@ It also disallows three surfaces that are public but would compete with a page w
 
 ## Locale URLs and hreflang
 
-The app ships four locales. They used to share one URL per resource, negotiated
+The app ships five locales. They used to share one URL per resource, negotiated
 from `Accept-Language` and, in the browser, from `localStorage`, so there was no
 distinct address for `hreflang` to point at and Google indexed whatever its
 crawler's own header produced — in practice English.
@@ -71,6 +71,7 @@ Each public page now has one URL per language:
 | Language | URL |
 | --- | --- |
 | English | `/requests/3` |
+| Spanish | `/es/requests/3` |
 | Vietnamese | `/vi/requests/3` |
 | Ukrainian | `/uk/requests/3` |
 | Russian | `/ru/requests/3` |
@@ -82,7 +83,7 @@ when this arrived, and why each language has exactly one address rather than two
 Every public shell emits the full alternate set plus `x-default`, and the
 sitemap lists each page once per language with `xhtml:link` alternates on each
 entry. Because the sitemap now multiplies by the locale count, its 50,000-URL
-cap bites four times sooner than the page count suggests.
+cap bites five times sooner than the page count suggests.
 
 ### How the locale is decided
 

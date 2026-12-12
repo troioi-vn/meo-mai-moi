@@ -1,0 +1,236 @@
+{
+  "title": "Solicitudes de hogar",
+  "none": "Aún no hay solicitudes de hogar.",
+  "responseStatus": {
+    "responded": "En revisión",
+    "accepted": "Aceptada",
+    "rejected": "Rechazada",
+    "cancelled": "Cancelada"
+  },
+  "labels": {
+    "owner": "Dueño",
+    "pet": "Mascota",
+    "responded": "Respondida",
+    "status": "Estado",
+    "actionRequired": "Requiere tu atención",
+    "waiting": "En espera"
+  },
+  "aria": {
+    "openRequest": "Abrir la solicitud de hogar {{id}} de {{petName}}"
+  },
+  "headers": {
+    "available": "Busca hogar",
+    "awaitingHandover": "Pendiente de entrega",
+    "active": "Cuidado en curso",
+    "inProgress": "Proceso en curso"
+  },
+  "status": {
+    "open": "Abierta",
+    "pending_transfer": "Pendiente de entrega",
+    "active": "Activa",
+    "finalized": "Finalizada",
+    "cancelled": "Cancelada",
+    "expires": "Vence el {{date}}"
+  },
+  "requestTypes": {
+    "foster_paid": "Hogar temporal (pagado)",
+    "foster_free": "Hogar temporal (gratis)",
+    "permanent": "Adopción",
+    "pet_sitting": "Cuidado de mascotas"
+  },
+  "response": {
+    "accepted": "¡Aceptaron tu respuesta!",
+    "confirmHandover": "Confirmar entrega",
+    "confirmHandoverDescription": "Confírmalo cuando hayas recibido a la mascota en persona.",
+    "activeCaring": "Actualmente cuidas a {{name}}",
+    "temporaryTypeNotice": "El dueño marcará el cuidado como terminado cuando reciba de vuelta a la mascota.",
+    "chatWithOwner": "Chatear con el dueño",
+    "messageOwner": "Escribir al dueño",
+    "startingChat": "Iniciando chat...",
+    "cannotRespondOwn": "No puedes responder a la solicitud de hogar de tu propia mascota.",
+    "pending": "Tu respuesta está pendiente de aprobación",
+    "viewDetails": "Ver detalles de la solicitud",
+    "cancel": "Cancelar respuesta",
+    "respond": "Responder a la solicitud de hogar",
+    "signInToRespond": "<login>Inicia sesión</login> para responder a esta solicitud de hogar"
+  },
+  "createModal": {
+    "title": "Crear solicitud de hogar",
+    "description": "Completa el formulario para crear una solicitud de hogar para tu mascota.",
+    "labels": {
+      "type": "Tipo de solicitud",
+      "notes": "Notas",
+      "pickupDate": "Fecha de entrega",
+      "dropoffDate": "Fecha de devolución",
+      "typePlaceholder": "Selecciona un tipo de solicitud",
+      "notesPlaceholder": "Describe cualquier necesidad o requisito especial.",
+      "datePlaceholder": "Selecciona una fecha",
+      "publicProfileNotice": "Entiendo que el perfil de la mascota será visible públicamente.",
+      "termsAcceptance": "Confirmo que tengo autorización para buscarle hogar a esta mascota y que la información que proporciono es correcta. Entiendo que la plataforma solo facilita el contacto y no es responsable de los resultados. Acepto los <terms>Términos y condiciones de las solicitudes de hogar</terms>.",
+      "cancel": "Cancelar",
+      "create": "Crear solicitud",
+      "creating": "Creando..."
+    },
+    "errors": {
+      "pickupInPast": "La fecha de entrega no puede estar en el pasado",
+      "dropoffBeforePickup": "La fecha de devolución no puede ser anterior a la de entrega"
+    }
+  },
+  "termsModal": {
+    "title": "Términos y condiciones de las solicitudes de hogar",
+    "description": "Lee estos términos con atención antes de crear una solicitud de hogar.",
+    "version": "(Versión: {{version}})",
+    "loadError": "No se pudieron cargar los términos. Inténtalo más tarde."
+  },
+  "manage": {
+    "viewDetails": "Ver detalles",
+    "delete": {
+      "title": "Eliminar solicitud de hogar",
+      "description": "¿Seguro que quieres eliminar esta solicitud de hogar? Esta acción no se puede deshacer.",
+      "confirm": "Eliminar"
+    },
+    "waitingForHelper": "Esperando que {{name}} confirme la entrega",
+    "chatWithHelper": "Chatear con el ayudante",
+    "cancelTransfer": "Cancelar entrega",
+    "activeStatus": {
+      "foster": "La mascota está en un hogar temporal",
+      "pet_sitting": "La mascota está con la persona que la cuida",
+      "generic": "El cuidado está en curso"
+    },
+    "petReturned": {
+      "button": "Mascota devuelta",
+      "confirmTitle": "Confirmar devolución de la mascota",
+      "confirmDescription": "¿Confirmas que te devolvieron a la mascota? Esto terminará el período de {{type}} y marcará la solicitud como finalizada.",
+      "fosterType": "hogar temporal",
+      "sittingType": "cuidado de mascotas",
+      "confirmAction": "Confirmar devolución"
+    },
+    "completed": "Solicitud finalizada con éxito",
+    "responses_one": "{{count}} respuesta",
+    "responses_other": "{{count}} respuestas",
+    "responses_few": "{{count}} respuestas",
+    "responses_many": "{{count}} respuestas"
+  },
+  "responsesDrawer": {
+    "title": "Respuestas",
+    "helperProfile": "Perfil de ayudante",
+    "viewingProfile": "Viendo el perfil de {{name}}",
+    "responses_one": "{{count}} persona respondió a tu solicitud",
+    "responses_other": "{{count}} personas respondieron a tu solicitud",
+    "messageFromHelper": "Mensaje del ayudante",
+    "unknownHelper": "Ayudante desconocido",
+    "locationNotSpecified": "Ubicación no especificada",
+    "respondedAt": "Respondió el {{date}}",
+    "navigation": "{{current}} de {{total}}",
+    "viewProfile": "Ver perfil",
+    "chat": "Chat",
+    "accept": "Aceptar",
+    "reject": "Rechazar",
+    "close": "Cerrar",
+    "message": "Mensaje:",
+    "labels": {
+      "name": "Nombre:",
+      "email": "Correo electrónico:",
+      "phone": "Teléfono:",
+      "location": "Ubicación:",
+      "hasPets": "Tiene mascotas:",
+      "hasChildren": "Vive con niños:",
+      "experience": "Experiencia",
+      "about": "Acerca de",
+      "photos": "Fotos"
+    },
+    "responses_few": "{{count}} personas respondieron a tu solicitud",
+    "responses_many": "{{count}} personas respondieron a tu solicitud"
+  },
+  "messages": {
+    "responseCancelled": "Respuesta cancelada",
+    "cancelResponseFailed": "No se pudo cancelar la respuesta",
+    "handoverConfirmed": "Entrega confirmada",
+    "confirmHandoverFailed": "No se pudo confirmar la entrega"
+  },
+  "respondCta": {
+    "adoptTitle": "¿Puedes darle un hogar a {{name}}?",
+    "fosterTitle": "¿Puedes darle un hogar temporal a {{name}}?",
+    "sitTitle": "¿Puedes cuidar a {{name}}?",
+    "guestDescription": "Inicia sesión y le haremos llegar tu oferta directamente al dueño de {{name}}.",
+    "guestSignIn": "Inicia sesión para ofrecer ayuda",
+    "adoptAction": "Adoptar a {{name}}",
+    "fosterAction": "Ofrecer hogar temporal a {{name}}",
+    "quickDescription": "Envíale una nota breve al dueño. No tienes que llenar ningún formulario.",
+    "buildFullProfile": "O crea un perfil de ayudante completo",
+    "profileRequiredTitle": "Un paso más antes de ayudar",
+    "profileRequiredDescription": "Para ofrecer un hogar temporal pagado o cuidar mascotas necesitas un perfil de ayudante breve, para que el dueño sepa en quién confía. Toma unos dos minutos.",
+    "profileRequiredAction": "Crear perfil de ayudante",
+    "verifyTitle": "Confirma tu correo para terminar",
+    "verifyDescription": "Enviamos un enlace a {{email}}. Ábrelo y le haremos llegar tu oferta al dueño de {{name}}.",
+    "sentTitle": "Enviamos tu oferta al dueño de {{name}}",
+    "sentMessageAction": "Escribir al dueño"
+  },
+  "qr": {
+    "title": "Código QR de {{name}}",
+    "description": "Imprímelo o muéstralo en tu teléfono. Al escanearlo se abre esta página.",
+    "download": "Descargar PNG"
+  },
+  "poster": {
+    "action": "Cartel",
+    "print": "Imprimir cartel",
+    "scanPrompt": "Escanea para ver fotos y ofrecer ayuda",
+    "tagline": "Meo Mai Moi — adopción y cuidado de mascotas, gratis",
+    "headline": {
+      "permanent": "{{name}} busca hogar",
+      "foster": "{{name}} busca hogar temporal",
+      "pet_sitting": "{{name}} necesita cuidado temporal",
+      "fallback": "{{name}} necesita ayuda"
+    },
+    "notOpen": "Esta publicación ya no está abierta, así que no hay nada que poner en un cartel.",
+    "language": "Idioma del cartel",
+    "paper": "Tamaño del papel",
+    "tabs": "Tiras para arrancar",
+    "reposition": "Arrastra la foto para moverla, o selecciónala y usa las teclas de flecha.",
+    "photos": "Fotos de la mascota",
+    "choosePhoto": "Elegir la foto {{number}}",
+    "photoUnavailable": "Esta foto no está disponible. Elige otra antes de imprimir.",
+    "originalNotes": "La traducción al idioma del cartel aún no está lista. Se imprimirán las notas originales."
+  },
+  "questions": {
+    "title": "Preguntas y respuestas",
+    "ask": "Hacer una pregunta",
+    "loading": "Cargando preguntas...",
+    "empty": "Aún no hay preguntas respondidas.",
+    "submitted": "¡Gracias! Enviamos tu pregunta. Aparecerá aquí cuando la respondan.",
+    "submitFailed": "No se pudo enviar tu pregunta. Inténtalo de nuevo.",
+    "answer": "Responder",
+    "editAnswer": "Editar respuesta",
+    "publishAnswer": "Publicar respuesta",
+    "answerPlaceholder": "Escribe tu respuesta...",
+    "answerPublishesWarning": "Al publicar, todos podrán ver tanto la pregunta como tu respuesta.",
+    "answerFailed": "No se pudo guardar la respuesta.",
+    "hide": "Ocultar",
+    "unhide": "Mostrar",
+    "moderationFailed": "No se pudo guardar el cambio.",
+    "answeredBy": "Respondió {{name}}",
+    "answeredByPreviousOwner": "Respondió el dueño anterior",
+    "machineTranslated": "Traducción automática, sin revisión humana.",
+    "translateOnDemand": "Traducir esta conversación",
+    "translateFailed": "No se pudo solicitar la traducción.",
+    "confirmed": "Gracias. Te enviaremos un correo cuando respondan tu pregunta.",
+    "confirmFailed": "Ese enlace de confirmación ya no es válido, pero tu pregunta sí se envió.",
+    "pendingNotice_one": "{{count}} pregunta espera tu respuesta. Nadie más puede verla todavía.",
+    "pendingNotice_other": "{{count}} preguntas esperan tu respuesta. Nadie más puede verlas todavía.",
+    "publicWarning": "Tu pregunta, tu nombre y la respuesta se mostrarán públicamente en esta página. Si prefieres hablar en privado, inicia sesión y envía un mensaje desde la publicación.",
+    "status": {
+      "pending": "Esperando respuesta",
+      "published": "Pública",
+      "hidden": "Oculta"
+    },
+    "form": {
+      "name": "Tu nombre",
+      "nameHint": "Se muestra públicamente junto a tu pregunta.",
+      "email": "Correo electrónico (opcional)",
+      "emailHint": "Nunca se muestra. Confírmalo y te escribiremos una sola vez: cuando respondan tu pregunta.",
+      "question": "Tu pregunta",
+      "submit": "Enviar pregunta",
+      "cancel": "Cancelar"
+    }
+  }
+}

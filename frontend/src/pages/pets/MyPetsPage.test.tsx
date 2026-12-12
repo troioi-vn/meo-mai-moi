@@ -9,6 +9,7 @@ import type { PetSectionsResponse } from '@/offline/projections/pets'
 let mockSectionsData: PetSectionsResponse | undefined
 let mockSectionsLoading = true
 let mockSectionsError: Error | null = null
+let mockGroupSectionsState: { isLoading?: boolean; isError?: boolean } = {}
 let mockIsOnline = true
 let mockGroups: {
   id: number
@@ -43,6 +44,7 @@ vi.mock('@/api/groups', async () => {
       data: mockSectionsData,
       isLoading: mockSectionsLoading,
       isError: mockSectionsError !== null,
+      ...mockGroupSectionsState,
     }),
     useCreateGroup: () => ({
       mutateAsync: vi.fn(async (body: { name: string; pet_ids?: number[] }) => ({
@@ -230,6 +232,7 @@ describe('MyPetsPage', () => {
     mockSectionsData = undefined
     mockSectionsLoading = true
     mockSectionsError = null
+    mockGroupSectionsState = {}
     mockIsOnline = true
     mockGroups = []
   })
@@ -527,6 +530,35 @@ describe('MyPetsPage', () => {
       expect(document.querySelector('p.text-destructive')).toBeInTheDocument()
     })
   })
+
+  it.each(['loading', 'failed'])(
+    'lets users leave a group while its pet list is %s',
+    async (state) => {
+      mockGroups = [
+        { id: 7, name: 'Catarchy Rescue', viewer_role: 'admin', member_count: 1, pet_count: 0 },
+      ]
+      localStorage.setItem('my-pets-group-context', '7')
+      setMockSections({
+        owned: [createMockPet(1, 'Fluffy')],
+        fostering_active: [],
+        shared: [],
+        fostering_past: [],
+      })
+      mockGroupSectionsState = { isLoading: state === 'loading', isError: state === 'failed' }
+      const { user } = renderAuthenticatedPage()
+
+      if (state === 'loading') {
+        expect(screen.getByTestId('loading-spinner')).toBeInTheDocument()
+      } else {
+        expect(screen.getByRole('alert')).toHaveTextContent('Failed to fetch your pets')
+      }
+
+      await user.click(screen.getByTestId('group-context-selector'))
+      await user.click(screen.getByRole('option', { name: 'All pets' }))
+      expect(await screen.findByRole('heading', { name: 'Fluffy' })).toBeInTheDocument()
+      expect(localStorage.getItem('my-pets-group-context')).toBe('all')
+    }
+  )
 
   it('shows empty state when no pets exist', async () => {
     setMockSections({

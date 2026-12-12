@@ -78,6 +78,21 @@ class RateLimitingTest extends TestCase
     }
 
     #[Test]
+    public function authenticated_limiter_returns_429_on_locale_updates(): void
+    {
+        $this->setAuthenticatedLimit(2);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->putJson('/api/user/locale', ['locale' => 'en'])->assertOk();
+        $this->actingAs($user)->putJson('/api/user/locale', ['locale' => 'ru'])->assertOk();
+
+        $response = $this->actingAs($user)->putJson('/api/user/locale', ['locale' => 'en']);
+        $response->assertStatus(429);
+        $response->assertHeader('Retry-After');
+    }
+
+    #[Test]
     public function public_api_limiter_returns_429_on_public_listing_endpoint(): void
     {
         $this->setPublicApiLimit(2);

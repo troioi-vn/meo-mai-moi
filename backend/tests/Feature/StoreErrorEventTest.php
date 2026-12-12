@@ -63,6 +63,7 @@ class StoreErrorEventTest extends TestCase
     #[Test]
     public function a_future_browser_timestamp_is_accepted_and_clamped_to_now(): void
     {
+        $this->freezeTime();
         $now = now();
 
         $this->postJson('/api/error-events', [

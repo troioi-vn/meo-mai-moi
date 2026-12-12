@@ -49,9 +49,21 @@ class TranslateContentField implements ShouldQueue
             return;
         }
 
-        $targets = $contentTranslationService->targetLocales($translation->source_locale);
+        // The text changed after this job was queued. The edit queued its own
+        // job, and storing this result would pass old text off as current.
+        $sourceHash = $contentTranslationService->hash($this->sourceText);
+        if ($translation->source_hash !== $sourceHash) {
+            return;
+        }
+
+        $targets = $contentTranslationService->missingLocales($translation);
         if ($targets === []) {
-            $contentTranslationService->markTranslated($translation, []);
+            $contentTranslationService->storeResult($translation->id, $sourceHash, [
+                'success' => true,
+                'translations' => [],
+                'error' => null,
+                'meta' => null,
+            ]);
 
             return;
         }
@@ -68,24 +80,10 @@ class TranslateContentField implements ShouldQueue
             'target_locales' => $targets,
             'success' => $result['success'],
             'error' => $result['error'] ?? null,
-        ]);
-
-        if (! $result['success']) {
-            $contentTranslationService->markFailed($translation, $result['error'] ?? 'Translation failed.');
-
-            return;
-        }
-
-        Log::debug('[Translation] TranslateContentField translations', [
-            'content_translation_id' => $this->contentTranslationId,
             'locales' => array_keys($result['translations']),
             'meta' => $result['meta'] ?? null,
         ]);
 
-        $contentTranslationService->markTranslated(
-            $translation,
-            $result['translations'],
-            is_array($result['meta'] ?? null) ? $result['meta'] : null,
-        );
+        $contentTranslationService->storeResult($translation->id, $sourceHash, $result);
     }
 }

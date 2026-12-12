@@ -1,8 +1,10 @@
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Info } from 'lucide-react'
 import { useDirtyFormState } from '@/hooks/use-app-update'
 import { Button } from '@/components/ui/button'
+import { DialogClose } from '@/components/ui/dialog'
+import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -29,18 +31,20 @@ export const WeightForm: React.FC<{
     tare_weight_kg?: number | null
   }) => Promise<void>
   onCancel: () => void
+  dialogTitle?: string
   submitting?: boolean
   serverError?: string | null
-}> = ({ initial, onSubmit, onCancel, submitting, serverError }) => {
+}> = ({ initial, onSubmit, onCancel, dialogTitle, submitting, serverError }) => {
   const { t } = useTranslation(['pets', 'common'])
+  const id = useId()
   const [weight, setWeight] = useState<number | ''>(initial?.weight_kg ?? '')
   const [tare, setTare] = useState<number | ''>('')
   const [date, setDate] = useState<string>(() => normalizeDate(initial?.record_date))
   const [isTareHintOpen, setIsTareHintOpen] = useState(false)
-  // Hold a background app update once the user has changed anything.
   const draftSnapshot = JSON.stringify([weight, tare, date])
   const [initialDraftSnapshot] = useState(draftSnapshot)
-  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
+  const dirty = draftSnapshot !== initialDraftSnapshot
+  useDirtyFormState(dirty, !dialogTitle)
   const [errors, setErrors] = useState<{
     weight_kg?: string
     record_date?: string
@@ -75,8 +79,41 @@ export const WeightForm: React.FC<{
     })
   }
 
-  return (
+  const cancel = (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={dialogTitle ? undefined : onCancel}
+      disabled={submitting}
+    >
+      {t('common:actions.cancel')}
+    </Button>
+  )
+  const save = (
+    <Button
+      type="submit"
+      form={id}
+      disabled={submitting}
+      className={dialogTitle ? 'max-md:flex-1' : undefined}
+    >
+      {submitting ? t('pets:weight.form.saving') : t('pets:weight.form.save')}
+    </Button>
+  )
+  const actions = dialogTitle ? (
+    <div className="flex justify-end gap-2">
+      <DialogClose asChild>{cancel}</DialogClose>
+      {save}
+    </div>
+  ) : (
+    <div className="flex gap-2">
+      {save}
+      {cancel}
+    </div>
+  )
+
+  const form = (
     <form
+      id={id}
       onSubmit={(e) => {
         void handleSubmit(e)
       }}
@@ -85,24 +122,31 @@ export const WeightForm: React.FC<{
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium">{t('pets:weight.form.weightLabel')}</label>
+          <label htmlFor={`${id}-weight`} className="block text-sm font-medium">
+            {t('pets:weight.form.weightLabel')}
+          </label>
           <input
+            id={`${id}-weight`}
             type="number"
+            inputMode="decimal"
             step="0.01"
             min="0"
             value={weight}
             onChange={(e) => {
               setWeight(e.target.value === '' ? '' : Number(e.target.value))
             }}
-            className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-md border px-3 py-2 text-base md:text-sm"
             placeholder={t('pets:weight.form.weightPlaceholder')}
           />
           {errors.weight_kg && <p className="text-xs text-destructive mt-1">{errors.weight_kg}</p>}
         </div>
         <div>
-          <label className="block text-sm font-medium">{t('pets:weight.form.dateLabel')}</label>
+          <label htmlFor={`${id}-date`} className="block text-sm font-medium">
+            {t('pets:weight.form.dateLabel')}
+          </label>
           <div className="mt-1">
             <YearMonthDatePicker
+              id={`${id}-date`}
               value={date}
               onChange={setDate}
               placeholder={t('pets:weight.form.datePlaceholder')}
@@ -117,7 +161,7 @@ export const WeightForm: React.FC<{
 
       <div>
         <div className="flex items-center gap-1.5">
-          <label className="text-sm font-medium text-muted-foreground">
+          <label htmlFor={`${id}-tare`} className="text-sm font-medium text-muted-foreground">
             {t('pets:weight.form.tareLabel')}
           </label>
           <TooltipProvider>
@@ -141,14 +185,16 @@ export const WeightForm: React.FC<{
           </TooltipProvider>
         </div>
         <input
+          id={`${id}-tare`}
           type="number"
+          inputMode="decimal"
           step="0.01"
           min="0"
           value={tare}
           onChange={(e) => {
             setTare(e.target.value === '' ? '' : Number(e.target.value))
           }}
-          className="mt-1 w-full rounded-md border px-3 py-2 text-sm sm:w-1/2"
+          className="mt-1 w-full rounded-md border px-3 py-2 text-base sm:w-1/2 md:text-sm"
           placeholder={t('pets:weight.form.tarePlaceholder')}
         />
         {netWeight !== null && !tareExceedsWeight && (
@@ -162,14 +208,22 @@ export const WeightForm: React.FC<{
       </div>
 
       {serverError && <p className="text-sm text-destructive">{serverError}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={Boolean(submitting)}>
-          {submitting ? t('pets:weight.form.saving') : t('pets:weight.form.save')}
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel} disabled={Boolean(submitting)}>
-          {t('common:actions.cancel')}
-        </Button>
-      </div>
+      {!dialogTitle && actions}
     </form>
+  )
+
+  return dialogTitle ? (
+    <ResponsiveDialog
+      open
+      title={dialogTitle}
+      onOpenChange={onCancel}
+      dirty={dirty}
+      busy={submitting}
+      footer={actions}
+    >
+      {form}
+    </ResponsiveDialog>
+  ) : (
+    form
   )
 }

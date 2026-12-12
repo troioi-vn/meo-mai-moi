@@ -175,7 +175,7 @@ class TranslationService
             $this->settingsService->applyRuntimeConfig($apiKey);
             $this->refreshOpenRouterClient();
 
-            $prompt = $this->settingsService->buildPrompt($text, null, $sourceLocale);
+            $prompt = $this->settingsService->buildPrompt($text, null, $sourceLocale, $targetLocales);
 
             $chatData = new ChatData(
                 messages: [

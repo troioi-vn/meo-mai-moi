@@ -24,6 +24,7 @@ export function useVaccinationSection({
   onVaccinationChange,
 }: UseVaccinationSectionOptions) {
   const { t } = useTranslation(['pets', 'common'])
+  const [showHistory, setShowHistory] = useState(false)
   const {
     items,
     loading,
@@ -35,7 +36,7 @@ export function useVaccinationSection({
     setStatus,
     uploadPhoto,
     deletePhoto,
-  } = useVaccinations(petId)
+  } = useVaccinations(petId, 'active', { allPages: !showHistory })
 
   const typedItems = items.filter(
     (item): item is VaccinationRecordWithId => typeof item.id === 'number'
@@ -47,7 +48,6 @@ export function useVaccinationSection({
   const [serverError, setServerError] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [showHistory, setShowHistory] = useState(false)
   const [photoModalOpen, setPhotoModalOpen] = useState(false)
   const [photoModalRecord, setPhotoModalRecord] = useState<VaccinationRecordWithId | null>(null)
 

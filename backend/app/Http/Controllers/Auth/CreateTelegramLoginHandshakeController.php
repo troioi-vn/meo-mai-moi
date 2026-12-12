@@ -19,7 +19,7 @@ use OpenApi\Attributes as OA;
     tags: ['Authentication'],
     requestBody: new OA\RequestBody(
         content: new OA\JsonContent(properties: [
-            new OA\Property(property: 'locale', type: 'string', enum: ['en', 'ru', 'uk', 'vi'], nullable: true),
+            new OA\Property(property: 'locale', type: 'string', enum: ['en', 'es', 'ru', 'uk', 'vi'], nullable: true),
             new OA\Property(property: 'redirect_path', type: 'string', example: '/account/pets', nullable: true),
         ])
     ),
@@ -47,7 +47,7 @@ class CreateTelegramLoginHandshakeController extends Controller
     public function __invoke(Request $request, TelegramLoginLinkService $loginLinkService): JsonResponse
     {
         /** @var array<string> $supportedLocales */
-        $supportedLocales = config('locales.supported', ['en', 'ru', 'uk', 'vi']);
+        $supportedLocales = config('locales.supported', ['en', 'es', 'ru', 'uk', 'vi']);
 
         $validated = $request->validate([
             'locale' => ['nullable', 'string', Rule::in($supportedLocales)],

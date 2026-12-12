@@ -1,8 +1,10 @@
 import { parseISO } from 'date-fns'
-import { enUS, ru, uk, vi } from 'date-fns/locale'
+import { enUS, es, ru, uk, vi } from 'date-fns/locale'
 
 export function getDateLocale(language: string) {
   switch (language.split('-')[0]) {
+    case 'es':
+      return es
     case 'ru':
       return ru
     case 'uk':
@@ -15,13 +17,17 @@ export function getDateLocale(language: string) {
 }
 
 /** Date-only values stay on their calendar day, including west of UTC. */
-export function formatDate(value: string | Date | null | undefined, locale: string): string {
+export function formatDate(
+  value: string | Date | null | undefined,
+  locale: string,
+  month: 'short' | 'long' = 'long'
+): string {
   if (!value) return '—'
   const date = typeof value === 'string' ? parseISO(value) : value
   if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
-    month: 'long',
+    month,
     day: 'numeric',
   }).format(date)
 }

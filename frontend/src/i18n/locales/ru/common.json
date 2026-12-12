@@ -64,6 +64,11 @@
     "showTranslation": "перевести",
     "inProgress": "перевод выполняется"
   },
+  "discardChanges": {
+    "title": "Отменить изменения?",
+    "description": "Несохранённые изменения будут потеряны.",
+    "confirm": "Отменить изменения"
+  },
   "status": {
     "offline": "Офлайн",
     "pending": "Ожидает",

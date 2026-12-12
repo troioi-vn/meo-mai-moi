@@ -164,7 +164,6 @@ return [
     ],
 
     'api' => [
-        'daily_quota_exceeded' => 'Đã đạt hạn mức API hàng ngày (:limit yêu cầu/ngày). Hạn mức sẽ đặt lại lúc :reset.',
         'token_ability_forbidden' => 'Token truy cập cá nhân này không có quyền :ability cần thiết.',
         'token_management_session_only' => 'Quản lý API token chỉ khả dụng từ phiên trình duyệt đã xác thực.',
     ],

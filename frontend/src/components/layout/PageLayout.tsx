@@ -75,7 +75,7 @@ interface AppBreadcrumbsProps extends ComponentProps<typeof Breadcrumb> {
 
 export function AppBreadcrumbs({ items, className, ...props }: AppBreadcrumbsProps) {
   return (
-    <Breadcrumb className={cn('mb-6', className)} {...props}>
+    <Breadcrumb className={cn('mb-6 hidden md:block', className)} {...props}>
       <BreadcrumbList>
         {items.map((item, index) => {
           const isCurrent = index === items.length - 1

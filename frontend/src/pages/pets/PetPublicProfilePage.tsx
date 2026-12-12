@@ -261,9 +261,9 @@ const PetPublicProfilePage: React.FC = () => {
   return (
     <div className="min-h-[calc(100vh-4rem)]">
       {/* Navigation Buttons */}
-      <div className="px-4 py-3">
+      <div className="px-4 pt-3 md:py-3">
         <div className="max-w-lg mx-auto flex items-center justify-between">
-          <Breadcrumb>
+          <Breadcrumb className="hidden md:block">
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>

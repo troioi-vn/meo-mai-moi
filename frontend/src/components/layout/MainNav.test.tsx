@@ -28,7 +28,7 @@ describe('MainNav', () => {
   })
 
   it('renders login and register buttons when not authenticated', () => {
-    renderWithRouter(<MainNav />, {
+    renderWithRouter(<MainNav showAuthenticatedChrome={false} />, {
       initialAuthState: { isAuthenticated: false, user: null, isLoading: false },
     })
 
@@ -39,7 +39,7 @@ describe('MainNav', () => {
   })
 
   it('renders notification bell and user menu when authenticated', async () => {
-    renderWithRouter(<MainNav />, {
+    renderWithRouter(<MainNav showAuthenticatedChrome />, {
       initialAuthState: {
         isAuthenticated: true,
         user: {
@@ -65,7 +65,7 @@ describe('MainNav', () => {
   })
 
   it('shares one impersonation status request across nav admin widgets', async () => {
-    renderWithRouter(<MainNav />, {
+    renderWithRouter(<MainNav showAuthenticatedChrome />, {
       initialAuthState: {
         isAuthenticated: true,
         user: {
@@ -85,7 +85,7 @@ describe('MainNav', () => {
   })
 
   it('always opens requests, even from the helpers page', () => {
-    renderWithRouter(<MainNav />, {
+    renderWithRouter(<MainNav showAuthenticatedChrome={false} />, {
       route: '/helpers',
       initialAuthState: { isAuthenticated: false, user: null, isLoading: false },
     })
@@ -95,7 +95,7 @@ describe('MainNav', () => {
 
   it('shows a back button on detail pages, but not on main screens or in a chat', () => {
     const backButtonAt = (route: string) => {
-      const { unmount } = renderWithRouter(<MainNav />, {
+      const { unmount } = renderWithRouter(<MainNav showAuthenticatedChrome />, {
         route,
         initialAuthState: { isAuthenticated: true, user: mockUser, isLoading: false },
       })

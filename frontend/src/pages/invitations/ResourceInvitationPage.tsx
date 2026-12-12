@@ -94,7 +94,7 @@ const PetInvitationTarget: React.FC<{ invitation: InvitationPreview }> = ({ invi
           <AvatarFallback className="text-lg">{target.name.charAt(0).toUpperCase()}</AvatarFallback>
         </Avatar>
         <div>
-          <h2 className="text-xl font-semibold">{target.name}</h2>
+          <h1 className="text-xl font-semibold">{target.name}</h1>
           {target.pet_type?.name && (
             <p className="text-sm text-muted-foreground">{target.pet_type.name}</p>
           )}
@@ -125,7 +125,7 @@ const GroupInvitationTarget: React.FC<{ invitation: InvitationPreview }> = ({ in
           </AvatarFallback>
         </Avatar>
         <div>
-          <h2 className="text-xl font-semibold">{target.name}</h2>
+          <h1 className="text-xl font-semibold">{target.name}</h1>
           <p className="text-sm text-muted-foreground">{t('groups:title')}</p>
         </div>
       </div>
@@ -152,7 +152,7 @@ const LedgerInvitationTarget: React.FC<{ invitation: InvitationPreview }> = ({ i
           </AvatarFallback>
         </Avatar>
         <div>
-          <h2 className="text-xl font-semibold">{invitation.target.name}</h2>
+          <h1 className="text-xl font-semibold">{invitation.target.name}</h1>
           <p className="text-sm text-muted-foreground">
             {t('finance:title')} · {invitation.target.currency_code}
           </p>

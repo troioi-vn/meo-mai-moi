@@ -52,11 +52,13 @@ export const ChatList: React.FC<ChatListProps> = ({
     })
   }, [chats])
 
+  const Heading = selectedChatId ? 'h2' : 'h1'
+
   if (loading) {
     return (
       <div className="h-full flex flex-col">
         <div className="p-4 border-b">
-          <h2 className="text-lg font-semibold">{t('messaging.title')}</h2>
+          <Heading className="text-lg font-semibold">{t('messaging.title')}</Heading>
         </div>
         <div className="flex-1 p-4 space-y-4">
           {Array.from({ length: 5 }, (_, i) => (
@@ -70,7 +72,7 @@ export const ChatList: React.FC<ChatListProps> = ({
   return (
     <div className="h-full flex flex-col">
       <div className="p-4 border-b">
-        <h2 className="text-lg font-semibold">{t('messaging.title')}</h2>
+        <Heading className="text-lg font-semibold">{t('messaging.title')}</Heading>
       </div>
 
       {sortedChats.length === 0 ? (

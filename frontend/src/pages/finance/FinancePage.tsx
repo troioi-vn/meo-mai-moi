@@ -171,7 +171,9 @@ function Onboarding({
           <EmptyMedia variant="icon">
             <WalletCards />
           </EmptyMedia>
-          <EmptyTitle>{t('onboarding.title')}</EmptyTitle>
+          <EmptyTitle>
+            <h1>{t('onboarding.title')}</h1>
+          </EmptyTitle>
           <EmptyDescription>{t('onboarding.description')}</EmptyDescription>
         </EmptyHeader>
         <Button

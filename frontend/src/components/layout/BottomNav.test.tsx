@@ -1,23 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useLocation } from 'react-router-dom'
 import { act, renderWithRouter, screen } from '@/testing'
-import { mockUser } from '@/testing/mocks/data/user'
 import { BottomNav } from './BottomNav'
 
 function LocationPath() {
   return <output data-testid="location-path">{useLocation().pathname}</output>
 }
 
-const signedIn = { isAuthenticated: true, user: mockUser, isLoading: false }
-
-const renderNav = (route: string, initialAuthState: object = signedIn) =>
+const renderNav = (route: string, showAuthenticatedChrome = true) =>
   renderWithRouter(
     <>
-      <BottomNav />
+      <BottomNav showAuthenticatedChrome={showAuthenticatedChrome} />
       <LocationPath />
       <input aria-label="Note" />
     </>,
-    { route, initialAuthState }
+    { route }
   )
 
 describe('BottomNav', () => {
@@ -46,7 +43,7 @@ describe('BottomNav', () => {
   })
 
   it('is absent for guests and in open chats', () => {
-    const guest = renderNav('/requests', { isAuthenticated: false, user: null, isLoading: false })
+    const guest = renderNav('/requests', false)
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     guest.unmount()
 

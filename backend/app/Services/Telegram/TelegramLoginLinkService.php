@@ -113,7 +113,7 @@ class TelegramLoginLinkService
         $normalized = strtolower(explode('-', str_replace('_', '-', trim($locale)), 2)[0]);
 
         /** @var array<string> $supported */
-        $supported = config('locales.supported', ['en', 'ru', 'uk', 'vi']);
+        $supported = config('locales.supported', ['en', 'es', 'ru', 'uk', 'vi']);
 
         return in_array($normalized, $supported, true) ? $normalized : null;
     }

@@ -119,7 +119,7 @@ async function ready(page: Page) {
   })
 }
 
-for (const language of ['en', 'ru', 'uk', 'vi']) {
+for (const language of ['en', 'es', 'ru', 'uk', 'vi']) {
   for (const paper of ['a4', 'letter']) {
     for (const tabs of [false, true]) {
       test(`poster PDF: ${language}, ${paper}, tabs ${String(tabs)}`, async ({

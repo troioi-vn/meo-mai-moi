@@ -13,7 +13,7 @@
 export const DEFAULT_LOCALE = 'en'
 
 /** Shared by URL handling and i18next; checked against backend locales. */
-export const supportedLocales = ['en', 'vi', 'uk', 'ru'] as const
+export const supportedLocales = ['en', 'es', 'vi', 'uk', 'ru'] as const
 export type SupportedLocale = (typeof supportedLocales)[number]
 /** Locales that appear as a path segment, i.e. everything but the default. */
 export const PREFIXED_LOCALES = supportedLocales.filter((locale) => locale !== DEFAULT_LOCALE)

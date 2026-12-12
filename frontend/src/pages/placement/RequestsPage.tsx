@@ -163,9 +163,9 @@ const RequestsPage = () => {
       if (pet.country) countryCodes.add(pet.country)
     })
     return Array.from(countryCodes).sort((a, b) =>
-      getCountryName(a).localeCompare(getCountryName(b))
+      getCountryName(a, locale).localeCompare(getCountryName(b, locale), locale)
     )
-  }, [pets])
+  }, [pets, locale])
 
   const cityId = cityPage.data?.city_id
   const filteredPets = useMemo(() => {
@@ -466,7 +466,7 @@ const RequestsPage = () => {
                     <SelectItem value="all">{t('requests.filters.allCountries')}</SelectItem>
                     {availableCountries.map((code) => (
                       <SelectItem key={code} value={code}>
-                        {getCountryName(code)}
+                        {getCountryName(code, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>

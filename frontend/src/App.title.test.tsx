@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom'
-import { expect, it } from 'vite-plus/test'
+import { expect, it, vi } from 'vite-plus/test'
+import { onlineManager } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import App from './App'
-import { renderWithRouter, screen, waitFor } from '@/testing'
+import { cleanup, renderWithRouter, screen, waitFor, within } from '@/testing'
+import { AuthProvider } from '@/contexts/AuthContext'
+import { writeCachedAuthUser } from '@/lib/auth-identity-cache'
+import { mockUser } from '@/testing/mocks/data/user'
 import { server } from '@/testing/mocks/server'
 
 function holdResponse() {
@@ -87,4 +91,36 @@ it('keeps the direct shell title during loading and clears stale titles during n
   expect(await screen.findByRole('heading', { name: '404' })).toBeInTheDocument()
   expect(document.title).toBe('Meo Mai Moi')
   expect(document.head.querySelectorAll('title')).toHaveLength(1)
+})
+
+it('shows the phone title when cached auth renders the header on the first commit', async () => {
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(new EventTarget(), {
+      media: query,
+      matches: query === '(width < 48rem)',
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })
+  )
+  const wasOnline = onlineManager.isOnline()
+  onlineManager.setOnline(false)
+  writeCachedAuthUser(mockUser)
+
+  try {
+    renderWithRouter(
+      <AuthProvider>
+        <App />
+      </AuthProvider>,
+      { route: '/settings/account' }
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument()
+    const title = await within(screen.getByRole('banner')).findByText('Settings')
+    expect(title.closest('[aria-hidden="true"]')).toBeInTheDocument()
+  } finally {
+    cleanup()
+    onlineManager.setOnline(wasOnline)
+    media.mockRestore()
+  }
 })

@@ -1,16 +1,14 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-export function MobileScreenTitle({ mainRef }: { mainRef: RefObject<HTMLElement | null> }) {
+export function MobileScreenTitle({ main }: { main: HTMLElement }) {
   const { pathname } = useLocation()
   const titleRef = useRef<HTMLSpanElement>(null)
   const [visibleTitle, setVisibleTitle] = useState<{ pathname: string; text: string }>()
 
   useLayoutEffect(() => {
-    const main = mainRef.current
-    const titleSlot = titleRef.current
-    const header = titleSlot?.closest('header')
-    if (!main || !titleSlot || !header) return
+    const header = titleRef.current?.closest('header')
+    if (!header) return
 
     const phone = window.matchMedia('(width < 48rem)')
     let heading: HTMLHeadingElement | null = null
@@ -70,7 +68,7 @@ export function MobileScreenTitle({ mainRef }: { mainRef: RefObject<HTMLElement 
       intersection?.disconnect()
       phone.removeEventListener('change', followHeading)
     }
-  }, [mainRef, pathname])
+  }, [main, pathname])
 
   const text = visibleTitle?.pathname === pathname ? visibleTitle.text : undefined
   return (

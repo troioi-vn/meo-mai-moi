@@ -36,6 +36,16 @@ export async function login(page: Page, email: string, password: string) {
   await expect(userMenuTrigger).toBeVisible({ timeout: 10000 })
 }
 
+export async function loginToDemo(page: Page) {
+  const issued = await page.request.post('/api/demo/login-token')
+  expect(issued.ok()).toBeTruthy()
+  const { data } = (await issued.json()) as { data: { login_url: string } }
+  const loginUrl = new URL(data.login_url)
+  const session = await page.request.get(loginUrl.pathname + loginUrl.search, { maxRedirects: 0 })
+  expect(session.status()).toBe(302)
+  await gotoApp(page, '/')
+}
+
 export async function openUserMenu(page: Page) {
   // Target the actual dropdown trigger, not the nested avatar image.
   await page.locator('[data-slot="dropdown-menu-trigger"]').first().click()

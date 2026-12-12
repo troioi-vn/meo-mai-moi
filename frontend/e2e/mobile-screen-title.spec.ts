@@ -1,15 +1,22 @@
 import { expect, test } from '@playwright/test'
-import { login } from './utils/app'
+import { loginToDemo } from './utils/app'
 
 test(
   'the phone bar picks up the page heading after it scrolls away',
   { tag: '@smoke' },
   async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 })
-    await login(page, 'demo@catarchy.space', 'password')
-    await page.getByRole('main').getByText('Biscuit', { exact: true }).click()
+    await loginToDemo(page)
+    const petLink = page
+      .getByTestId(/^pet-card-root-/)
+      .first()
+      .locator('[data-slot="card-title"]')
+      .getByRole('link')
+      .first()
+    const petName = (await petLink.innerText()).trim()
+    await petLink.click()
 
-    const heading = page.getByRole('heading', { name: 'Biscuit', level: 1 })
+    const heading = page.getByRole('heading', { name: petName, level: 1, exact: true })
     const title = page.locator('[data-slot="mobile-screen-title"]')
     await expect(heading).toBeInViewport()
     await expect(title).toBeEmpty()
@@ -20,7 +27,7 @@ test(
       const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
       window.scrollBy(0, element.getBoundingClientRect().bottom - headerBottom + 16)
     })
-    await expect(title).toHaveText('Biscuit')
+    await expect(title).toHaveText(petName)
     await expect(title).toHaveAttribute('aria-hidden', 'true')
     await expect(heading).toHaveCount(1)
 

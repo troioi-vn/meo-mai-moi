@@ -1,8 +1,6 @@
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { SectionLink } from '@/components/navigation/SectionLink'
-import { useAuth } from '@/hooks/use-auth'
-import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
 import { useOnscreenKeyboard } from '@/hooks/use-onscreen-keyboard'
 import { getActiveSection, isFocusedRoute, mainSections } from '@/lib/main-sections'
 import { cn } from '@/lib/utils'
@@ -12,14 +10,12 @@ import { cn } from '@/lib/utils'
  * space for it at the end of the page and under toasts. An editor that opens
  * inside a page hides it with `data-hides-bottom-nav`.
  */
-export function BottomNav() {
+export function BottomNav({ showAuthenticatedChrome }: { showAuthenticatedChrome: boolean }) {
   const { t } = useTranslation('common')
   const { pathname } = useLocation()
-  const { isAuthenticated } = useAuth()
-  const { hasOfflinePetSession } = useOfflinePetSession()
   const isKeyboardOpen = useOnscreenKeyboard()
 
-  if (!(isAuthenticated || hasOfflinePetSession) || isFocusedRoute(pathname)) return null
+  if (!showAuthenticatedChrome || isFocusedRoute(pathname)) return null
 
   const activeSection = getActiveSection(pathname)
   const activeIndex = activeSection ? mainSections.indexOf(activeSection) : -1

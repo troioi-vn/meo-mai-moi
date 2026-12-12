@@ -2,7 +2,6 @@ import React from 'react'
 import { ArrowLeft, PawPrint, MessageCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
-import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
@@ -55,11 +54,15 @@ function NavIconLink({ to, label, icon, badgeCount = 0, active }: NavIconLinkPro
   )
 }
 
-const MainNav = ({ mainRef }: { mainRef?: React.RefObject<HTMLElement | null> }) => {
+const MainNav = ({
+  main,
+  showAuthenticatedChrome,
+}: {
+  main?: HTMLElement | null
+  showAuthenticatedChrome: boolean
+}) => {
   const { t } = useTranslation('common')
-  const { isAuthenticated, isLoading, user } = useAuth()
-  const { hasOfflinePetSession } = useOfflinePetSession()
-  const showAuthenticatedChrome = isAuthenticated || hasOfflinePetSession
+  const { isLoading, user } = useAuth()
   const isVerified = Boolean(user?.email_verified_at)
   const { unreadMessageCount } = useNotifications()
   const location = useLocation()
@@ -96,7 +99,7 @@ const MainNav = ({ mainRef }: { mainRef?: React.RefObject<HTMLElement | null> })
         {/* Left: main sections. Phones have them in BottomNav. */}
         {showAuthenticatedChrome ? (
           <>
-            {mainRef && <MobileScreenTitle mainRef={mainRef} />}
+            {main && <MobileScreenTitle main={main} />}
             <nav aria-label={t('nav.main')} className="hidden items-center gap-1 md:flex">
               {mainSections.map((section) => {
                 const Icon = section.icon

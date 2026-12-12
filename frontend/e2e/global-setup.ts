@@ -1,91 +1,83 @@
-import { execSync } from 'child_process'
+import { execSync } from 'node:child_process'
 
+interface ComposeConfig {
+  name?: string
+  services?: { backend?: { environment?: Record<string, string | null> } }
+}
+
+const artisan = 'docker compose exec -T -u www-data backend php artisan'
+
+/**
+ * Does nothing unless E2E_RESET_DB=true. The reset wipes the database that the
+ * Docker app uses, which every worktree shares, whatever PLAYWRIGHT_BASE_URL
+ * points at. SKIP_E2E_SETUP=true always wins.
+ */
 async function globalSetup() {
-  try {
-    // Check if we should skip setup (for when using the e2e-test.sh script)
-    if (process.env.SKIP_E2E_SETUP === 'true') {
-      console.log('⏭️ Skipping E2E setup (SKIP_E2E_SETUP=true)')
-      return
-    }
-
-    console.log('🗄️ Setting up E2E test database...')
-
-    // Ensure containers are running
-    console.log('🐳 Starting Docker containers...')
-    execSync('docker compose --profile e2e up -d', { stdio: 'inherit' })
-
-    // Wait for services to be ready
-    console.log('⏳ Waiting for services to be ready...')
-    await new Promise((resolve) => setTimeout(resolve, 8000))
-
-    // Check if backend is responsive
-    let retries = 0
-    const maxRetries = 30
-    while (retries < maxRetries) {
-      try {
-        // Check if the web server responds (not a specific API endpoint)
-        execSync('curl -f -I http://localhost:8000 >/dev/null 2>&1', { stdio: 'pipe' })
-        break
-      } catch {
-        retries++
-        if (retries >= maxRetries) {
-          throw new Error('Backend not responding after 30 attempts')
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1000))
-      }
-    }
-
-    // Setup test database with fresh data.
-    // -u www-data, never root: the seeders attach pet photos, and Media Library
-    // creates storage/media-library/temp on first use. Left owned by root, that
-    // directory makes every later upload fail with "mkdir(): Permission denied",
-    // because PHP-FPM runs as www-data.
-    console.log('🗄️ Setting up test database...')
-    execSync('docker compose exec -T -u www-data backend php artisan migrate:fresh --env=e2e', {
-      stdio: 'inherit',
-    })
-    execSync(
-      'docker compose exec -T -u www-data backend php artisan db:seed --class=E2ETestingSeeder --env=e2e',
-      { stdio: 'inherit' }
-    )
-
-    // Also ensure test users exist in main database (since web server uses main DB)
-    console.log('🗄️ Ensuring test users exist in main database...')
-    execSync(
-      'docker compose exec -T -u www-data backend php artisan db:seed --class=UserSeeder --force',
-      {
-        stdio: 'inherit',
-      }
-    )
-    execSync(
-      'docker compose exec -T -u www-data backend php artisan db:seed --class=CurrencySeeder --force',
-      {
-        stdio: 'inherit',
-      }
-    )
-    execSync(
-      'docker compose exec -T -u www-data backend php artisan db:seed --class=DemoLedgerSeeder --force',
-      {
-        stdio: 'inherit',
-      }
-    )
-    execSync(
-      'docker compose exec -T -u www-data backend php artisan db:seed --class=E2EEmailConfigurationSeeder --force',
-      { stdio: 'inherit' }
-    )
-    execSync('docker compose exec -T -u www-data backend php artisan queue:restart', {
-      stdio: 'inherit',
-    })
-
-    console.log('✅ E2E test database setup complete')
-    console.log('👤 Test users available:')
-    console.log('   - Admin: admin@catarchy.space / password')
-    console.log('   - User: user1@catarchy.space / password')
-  } catch (error) {
-    console.error('❌ Failed to setup E2E test database:', error)
-    console.error('💡 Try running: bun run test:e2e instead of bun run e2e:direct')
-    throw error
+  if (process.env.SKIP_E2E_SETUP === 'true') {
+    console.log('E2E setup skipped (SKIP_E2E_SETUP=true).')
+    return
   }
+
+  if (process.env.E2E_RESET_DB !== 'true') {
+    console.log(
+      'E2E setup: using the running app as it is. To wipe and reseed the local Docker database first, set E2E_RESET_DB=true.'
+    )
+    return
+  }
+
+  const { project, database } = resetTarget()
+  console.log(
+    `E2E_RESET_DB=true: recreating changed containers in Compose project "${project}", then WIPING and reseeding its database "${database}".`
+  )
+
+  run('docker compose --profile e2e up -d')
+  await waitForApp()
+
+  // -u www-data, never root: the seeders attach pet photos, and Media Library
+  // creates storage/media-library/temp on first use. Left owned by root, that
+  // directory makes every later upload fail with "mkdir(): Permission denied",
+  // because PHP-FPM runs as www-data.
+  // No --force: Laravel then refuses to wipe without a prompt in production.
+  run(`${artisan} migrate:fresh`)
+  run(`${artisan} db:seed --class=E2ETestingSeeder`)
+  // Last, so the suite sends to MailHog even if DEMO_MAILER_PROFILE says otherwise.
+  run(`${artisan} db:seed --class=E2EEmailConfigurationSeeder`)
+  run(`${artisan} queue:restart`)
+
+  console.log(`E2E setup: "${database}" wiped and reseeded.`)
+}
+
+function run(command: string) {
+  execSync(command, { stdio: 'inherit' })
+}
+
+/** What the reset would wipe, as Compose resolves it. Refuses if it cannot tell. */
+function resetTarget() {
+  const config = JSON.parse(
+    execSync('docker compose --profile e2e config --format json', { encoding: 'utf8' })
+  ) as ComposeConfig
+  const project = config.name
+  const database = config.services?.backend?.environment?.DB_DATABASE
+
+  if (!project || !database) {
+    throw new Error('E2E_RESET_DB: cannot tell which database would be wiped, so nothing was done.')
+  }
+
+  return { project, database }
+}
+
+async function waitForApp() {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    try {
+      execSync('curl -fsI http://localhost:8000', { stdio: 'ignore' })
+      return
+    } catch {
+      // Not up yet.
+    }
+  }
+
+  throw new Error('The app did not answer on http://localhost:8000. Nothing was wiped.')
 }
 
 export default globalSetup

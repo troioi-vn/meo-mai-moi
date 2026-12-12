@@ -136,6 +136,11 @@ to happen:
   symptom would be a suite that passes locally and fails in CI for reasons
   nobody can reproduce.
 
+A plain `playwright test` outside the script resets nothing. It can wipe the
+local Docker database only with `E2E_RESET_DB=true`, which no CI step sets: the
+script and the smoke step both set `SKIP_E2E_SETUP=true`, and that wins. See
+[plain Playwright runs](./e2e-testing-guide.md#plain-playwright-runs).
+
 Local runs use the `https` compose profile, so they hit `https://localhost`
 rather than plain HTTP. Cookie behaviour, service worker registration, and
 mixed-content rules then match the deployed environment, which is where that

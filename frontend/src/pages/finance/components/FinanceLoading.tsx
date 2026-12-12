@@ -6,17 +6,26 @@ import { financeAreas, type FinanceArea } from '../finance-route'
 export function FinanceOverviewSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Card key={index}>
-            <CardContent className="space-y-2">
-              <Skeleton className="h-4 w-24" />
+      <Card size="sm" className="data-[size=sm]:py-3">
+        <CardContent className="space-y-2 max-[359px]:group-data-[size=sm]/card:px-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-center lg:gap-6 lg:space-y-0">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:items-end">
+            <div className="col-span-2 space-y-2 py-1 sm:col-span-1">
+              <Skeleton className="h-3 w-24" />
               <Skeleton className="h-6 w-32" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <Skeleton className="h-4 w-3/4 max-w-sm" />
+            </div>
+            {Array.from({ length: 2 }, (_, index) => (
+              <div key={index} className="space-y-1 py-1">
+                <Skeleton className="h-2.5 w-24 max-w-full" />
+                <Skeleton className="h-2.5 w-20 max-w-full min-[360px]:h-3.5" />
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1 border-t pt-2 pb-1 sm:pb-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pb-1 lg:pl-4">
+            <Skeleton className="h-3 w-24 sm:hidden lg:block" />
+            <Skeleton className="h-3 w-3/4 max-w-sm sm:h-4 lg:h-3" />
+          </div>
+        </CardContent>
+      </Card>
       <Card>
         <CardContent className="space-y-4">
           <Skeleton className="h-5 w-32" />

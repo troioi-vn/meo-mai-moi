@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useDashboard, type Ledger } from '@/api/finance'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import { FinanceOverviewSkeleton } from './FinanceLoading'
 import { TransactionRows } from './TransactionsPanel'
@@ -19,30 +19,45 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
   if (!data) {
     return <p className="text-sm text-destructive">{t('common:errors.generic')}</p>
   }
-  const cards = [
+  const monthlyTotals = [
     ['income', data.current_month.income],
     ['expense', data.current_month.expense],
-    ['netActivity', data.current_month.net_activity],
   ] as const
+  const money = (value: number) => formatLedgerMoney(value, ledger, i18n.language)
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        {cards.map(([label, value]) => (
-          <Card key={label}>
-            <CardHeader className="pb-2">
-              <CardDescription>{t(`summary.${label}`)}</CardDescription>
-              <CardTitle>{formatLedgerMoney(value, ledger, i18n.language)}</CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {t('summary.previousMonth')}: {t('summary.incomeShort')}{' '}
-        {formatLedgerMoney(data.previous_month.income, ledger, i18n.language)} ·{' '}
-        {t('summary.expenseShort')}{' '}
-        {formatLedgerMoney(data.previous_month.expense, ledger, i18n.language)}
-      </p>
+      <Card size="sm" className="data-[size=sm]:py-3">
+        <CardContent className="space-y-2 max-[359px]:group-data-[size=sm]/card:px-3 lg:grid lg:grid-cols-[2fr_1fr] lg:items-center lg:gap-6 lg:space-y-0">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:items-end">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
+              <dt className="text-sm text-muted-foreground">{t('summary.netActivity')}</dt>
+              <dd className="text-xl leading-8 font-semibold wrap-anywhere min-[360px]:text-2xl">
+                {money(data.current_month.net_activity)}
+              </dd>
+            </div>
+            {monthlyTotals.map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t(`summary.${label}`)}</dt>
+                <dd className="text-xs font-medium wrap-anywhere max-[359px]:tracking-tight min-[360px]:text-sm">
+                  {money(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="flex flex-wrap gap-x-3 border-t pt-2 text-xs wrap-anywhere text-muted-foreground lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
+            <span className="basis-full sm:basis-auto lg:basis-full">
+              {t('summary.previousMonth')}:
+            </span>{' '}
+            <span>
+              {t('summary.incomeShort')} {money(data.previous_month.income)}
+            </span>{' '}
+            <span>
+              {t('summary.expenseShort')} {money(data.previous_month.expense)}
+            </span>
+          </p>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>{t('summary.recent')}</CardTitle>

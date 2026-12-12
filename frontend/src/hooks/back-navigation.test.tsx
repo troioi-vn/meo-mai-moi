@@ -9,6 +9,7 @@ import { clearScrollPositions, getScrollPosition } from '@/lib/scroll-positions'
 // Back navigation reads the browser's own history, so these use BrowserRouter.
 function Screen() {
   const goBack = useGoBack()
+  const goBackFromElsewhere = useGoBack()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   useScrollMemory()
@@ -33,6 +34,7 @@ function Screen() {
         onClick={() => {
           goBack('/parent')
           goBack('/parent')
+          goBackFromElsewhere('/parent')
         }}
       >
         Back twice
@@ -56,9 +58,10 @@ const scrollTo = (top: number) => {
   window.dispatchEvent(new Event('scroll'))
 }
 
+/** Exact, because '/' is part of every path and would end the wait before the screen changes. */
 const expectPath = (path: string) =>
   waitFor(() => {
-    expect(screen.getByTestId('path')).toHaveTextContent(path)
+    expect(screen.getByTestId('path').textContent).toBe(path)
   })
 
 describe('back navigation', () => {
@@ -71,6 +74,7 @@ describe('back navigation', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
@@ -94,12 +98,10 @@ describe('back navigation', () => {
     await user.click(screen.getByText('Back twice'))
     await expectPath('/groups/2/settings')
     expect(historySteps).toHaveBeenCalledTimes(1)
-    historySteps.mockRestore()
 
     // The next screen can be left as usual.
     await user.click(screen.getByText('Back'))
     await expectPath('/')
-    expect(window.location.pathname).toBe('/')
   })
 
   it('leads to the parent when the app was opened on this screen', async () => {

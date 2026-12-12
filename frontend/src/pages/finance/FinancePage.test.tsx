@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { HttpResponse, http } from 'msw'
 import { useLocation } from 'react-router-dom'
-import { renderWithRouter, screen, waitFor, within } from '@/testing'
+import { act, renderWithRouter, screen, testQueryClient, waitFor, within } from '@/testing'
 import { server } from '@/testing/mocks/server'
 import FinancePage from './FinancePage'
 import {
@@ -42,7 +42,7 @@ describe('FinancePage', () => {
     server.use(
       http.get('http://localhost:3000/api/ledgers', ({ request }) => {
         const archived = new URL(request.url).searchParams.has('archived')
-        return HttpResponse.json({ data: archived ? [ledger] : [] })
+        return HttpResponse.json({ success: true, data: archived ? [ledger] : [] })
       })
     )
     renderWithRouter(<FinancePage />, {
@@ -57,21 +57,57 @@ describe('FinancePage', () => {
     expect(screen.queryByText('Start using finances')).not.toBeInTheDocument()
   })
 
-  it('shows an error if the archived list fails and there are no active ledgers', async () => {
+  it('keeps ledger creation available if the archived list fails', async () => {
     server.use(
       http.get('http://localhost:3000/api/ledgers', ({ request }) =>
         new URL(request.url).searchParams.has('archived')
-          ? new HttpResponse(null, { status: 500 })
-          : HttpResponse.json({ data: [] })
+          ? HttpResponse.json(
+              { success: false, data: null, message: 'Server error', error: 'Server error' },
+              { status: 500 }
+            )
+          : HttpResponse.json({ success: true, data: [] })
       )
     )
-    renderWithRouter(<FinancePage />, {
+    const { user } = renderWithRouter(<FinancePage />, {
       route: '/finance',
       routes: financeRoute(<FinancePage />),
     })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong')
     expect(screen.queryByText('Start using finances')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create a new finance space' }))
+    expect(await screen.findByRole('dialog', { name: 'Set up finances' })).toBeInTheDocument()
+  })
+
+  it('keeps ledger setup open when refreshing the active list fails', async () => {
+    let activeListFailed = false
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', ({ request }) => {
+        const archived = new URL(request.url).searchParams.has('archived')
+        if (!archived && activeListFailed) {
+          return HttpResponse.json(
+            { success: false, data: null, message: 'Server error', error: 'Server error' },
+            { status: 500 }
+          )
+        }
+        return HttpResponse.json({ success: true, data: [] })
+      })
+    )
+    const { user } = renderWithRouter(<FinancePage />, {
+      route: '/finance',
+      routes: financeRoute(<FinancePage />),
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Start using finances' }))
+    const setup = await screen.findByRole('dialog', { name: 'Set up finances' })
+
+    activeListFailed = true
+    await act(async () => {
+      await testQueryClient.refetchQueries({ queryKey: ['finance', 'ledgers', false] })
+    })
+
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Set up finances' })).toBe(setup)
   })
 
   it('reopens the last used ledger, and the first one when that is gone', async () => {

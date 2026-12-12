@@ -1,4 +1,4 @@
-import { renderWithRouter, screen, waitFor } from '@/testing'
+import { act, renderWithRouter, screen, waitFor } from '@/testing'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
 import HabitsPage from './HabitsPage'
 import { getHabitDateKey } from '@/lib/habit-timezone'
@@ -7,6 +7,7 @@ import { onlineManager } from '@tanstack/react-query'
 import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
 
 const habitsApi = vi.hoisted(() => ({
+  useGetHabits: vi.fn(),
   getHeatmapQueryOptions: vi.fn((habitId: number) => ({
     queryKey: [`/habits/${String(habitId)}/heatmap`],
     queryFn: async () => mockHeatmapByHabitId[habitId] ?? [],
@@ -70,10 +71,7 @@ vi.mock('@/api/generated/habits/habits', () => ({
     params,
   ],
   getGetHabitsHabitHeatmapQueryOptions: habitsApi.getHeatmapQueryOptions,
-  useGetHabits: () => ({
-    data: [mockHabit],
-    isLoading: false,
-  }),
+  useGetHabits: habitsApi.useGetHabits,
   usePostHabits: () => ({
     mutateAsync: habitsApi.createHabit,
     isPending: false,
@@ -102,6 +100,7 @@ describe('HabitsPage', () => {
     Object.assign(mockHabit, defaultMockHabit, {
       pets: [{ id: 101, name: 'Tets' }],
     })
+    habitsApi.useGetHabits.mockReturnValue({ data: [mockHabit] })
     mockHeatmapByHabitId[1] = [
       {
         date: todayKey,
@@ -125,6 +124,27 @@ describe('HabitsPage', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('keeps the first habit draft through a disconnect and a failed list refresh', async () => {
+    habitsApi.useGetHabits.mockReturnValue({ data: [] })
+    const { user } = renderWithRouter(<HabitsPage />, { route: '/habits' })
+
+    await user.click(screen.getByRole('button', { name: 'Add habit' }))
+    await user.type(screen.getByLabelText('Habit name'), 'Morning play')
+
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    expect(screen.getByText('Connection lost')).toBeInTheDocument()
+    expect(screen.getByLabelText('Habit name')).toHaveValue('Morning play')
+
+    habitsApi.useGetHabits.mockReturnValue({ data: [], isError: true })
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+    expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Habit name')).toHaveValue('Morning play')
   })
 
   it('renders the recent activity board and keeps the habit name as a detail link', async () => {

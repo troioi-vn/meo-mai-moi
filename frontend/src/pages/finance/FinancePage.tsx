@@ -53,10 +53,7 @@ export default function FinancePage() {
       </PageContainer>
     )
   }
-  if (
-    !ledgers ||
-    (ledgers.length === 0 && !archived.data?.length && (isError || archived.isError))
-  ) {
+  if (!ledgers) {
     return (
       <PageContainer width="wide" className="py-6 sm:py-8">
         <p role="alert" className="text-destructive">
@@ -72,6 +69,7 @@ export default function FinancePage() {
           void navigate(financePath(id))
         }}
         archived={archived}
+        activeListError={isError ? t('common:errors.generic') : undefined}
       />
     )
   }
@@ -167,37 +165,46 @@ export default function FinancePage() {
 function FinanceSetup({
   onCreated,
   archived,
+  activeListError,
 }: {
   onCreated: (id: number) => void
   archived: ReturnType<typeof useLedgers>
+  activeListError?: string
 }) {
   const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
-  const hasArchived = Boolean(archived.data?.length)
+  const showOnboarding = !activeListError && !archived.isError && !archived.data?.length
   const createButton = (
     <Button
       onClick={() => {
         setOpen(true)
       }}
     >
-      {hasArchived ? t('settings.createLedger') : t('onboarding.start')}
+      {showOnboarding ? t('onboarding.start') : t('settings.createLedger')}
     </Button>
   )
 
   return (
-    <PageContainer width={hasArchived ? 'compact' : 'wide'}>
-      {hasArchived ? (
-        <>
-          <PageHeader title={t('title')} actions={createButton} />
-          <ArchivedLedgers query={archived} expanded />
-        </>
-      ) : (
+    <PageContainer width={showOnboarding ? 'wide' : 'compact'}>
+      {showOnboarding ? (
         <PageEmptyState
           icon={WalletCards}
           title={t('onboarding.title')}
           description={t('onboarding.description')}
           action={createButton}
         />
+      ) : (
+        <>
+          <PageHeader title={t('title')} actions={createButton} />
+          {activeListError && (
+            <p role="alert" className="mt-8 text-sm text-destructive">
+              {activeListError}
+            </p>
+          )}
+          {(!activeListError || Boolean(archived.data?.length)) && (
+            <ArchivedLedgers query={archived} expanded />
+          )}
+        </>
       )}
       <LedgerSetupDialog open={open} onOpenChange={setOpen} onCreated={onCreated} />
     </PageContainer>
@@ -213,8 +220,12 @@ function ArchivedLedgers({
 }) {
   const { t } = useTranslation(['finance', 'common'])
   if (query.isPending) return <SkeletonRows count={1} className="mt-8" />
-  if (query.isError && !query.data) {
-    return <p className="mt-8 text-sm text-destructive">{t('common:errors.generic')}</p>
+  if (query.isError && !query.data?.length) {
+    return (
+      <p role="alert" className="mt-8 text-sm text-destructive">
+        {t('common:errors.generic')}
+      </p>
+    )
   }
   if (query.data.length === 0) return null
 

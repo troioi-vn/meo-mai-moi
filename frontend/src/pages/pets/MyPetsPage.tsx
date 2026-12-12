@@ -176,25 +176,32 @@ export default function MyPetsPage() {
     )
   }
 
-  if (loading || (isOnline && !hasAnyPets && isLoadingGroups)) {
+  const groupContextSelector = (
+    <GroupContextSelector
+      groups={groups}
+      selection={groupSelection}
+      onSelectionChange={setGroupSelection}
+      disabled={groupsSwitchingDisabled}
+      className="justify-center"
+    />
+  )
+  const isLoadingPetList = loading || (isOnline && !hasAnyPets && isLoadingGroups)
+  if (isLoadingPetList || isError || !rawSectionsData) {
     return (
-      <PageContainer width="wide">
-        <PetCardGridSkeleton
-          compact={compact}
-          className={compact ? undefined : 'gap-8'}
-          label={t('pets:messages.loadingPets')}
-          labelTestId="loading-spinner"
-        />
-      </PageContainer>
-    )
-  }
-
-  if (isError || !rawSectionsData) {
-    return (
-      <PageContainer width="wide">
-        <p role="alert" className="text-destructive">
-          {t('pets:messages.fetchError')}
-        </p>
+      <PageContainer width="wide" className="space-y-4">
+        {groupContextSelector}
+        {isLoadingPetList ? (
+          <PetCardGridSkeleton
+            compact={compact}
+            className={compact ? undefined : 'gap-8'}
+            label={t('pets:messages.loadingPets')}
+            labelTestId="loading-spinner"
+          />
+        ) : (
+          <p role="alert" className="text-destructive">
+            {t('pets:messages.fetchError')}
+          </p>
+        )}
       </PageContainer>
     )
   }
@@ -208,12 +215,7 @@ export default function MyPetsPage() {
           description={t('pets:messages.noPetsYetHint')}
           action={<AddFirstPetSplitButton isOnline={isOnline} />}
         />
-        <GroupContextSelector
-          groups={groups}
-          selection={groupSelection}
-          onSelectionChange={setGroupSelection}
-          className="justify-center"
-        />
+        {groupContextSelector}
       </PageContainer>
     )
   }

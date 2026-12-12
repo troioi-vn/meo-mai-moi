@@ -138,24 +138,22 @@ export default function HabitsPage() {
     )
   }, [activeHabits, offlineOperations])
 
-  if (!isOnline && !habits?.length) return <ConnectionLostState />
-
-  if (isError && !habits?.length) {
-    return (
-      <PageContainer>
-        <p role="alert" className="text-destructive">
-          {t('common:errors.generic')}
-        </p>
-      </PageContainer>
-    )
-  }
-
+  const listUnavailable = !habits?.length && (!isOnline || isError)
   const openCreate = () => {
     setCreateOpen(true)
   }
 
   return (
     <PageContainer className="space-y-8">
+      {listUnavailable &&
+        (isOnline ? (
+          <p role="alert" className="text-destructive">
+            {t('common:errors.generic')}
+          </p>
+        ) : (
+          <ConnectionLostState />
+        ))}
+
       {!!habits?.length && (
         <PageHeader
           className="flex-row flex-wrap items-center sm:items-center [&>div:last-child]:ms-auto [&>div:last-child]:max-w-full"
@@ -172,7 +170,7 @@ export default function HabitsPage() {
         />
       )}
 
-      {habits?.length === 0 && (
+      {!listUnavailable && habits?.length === 0 && (
         <PageEmptyState
           icon={ListChecks}
           title={t('empty.title')}
@@ -181,7 +179,7 @@ export default function HabitsPage() {
         />
       )}
 
-      {(isPending || activeHabits.length > 0) && (
+      {!listUnavailable && (isPending || activeHabits.length > 0) && (
         <Card className="py-0">
           <CardHeader className="border-b border-border/60 py-3 md:py-5">
             <div className={cn(HABIT_GRID_COLUMNS, 'items-end')}>

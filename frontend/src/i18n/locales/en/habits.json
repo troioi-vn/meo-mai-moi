@@ -32,6 +32,8 @@
   "form": {
     "createTitle": "Create habit",
     "editTitle": "Edit habit",
+    "waitingToSync": "Your changes are waiting to sync. You can edit again after they sync.",
+    "syncIssue": "Review the sync issue to continue editing.",
     "editDescription": "Update the habit settings.",
     "stepDescription": "Step {{step}} of 2",
     "name": "Habit name",

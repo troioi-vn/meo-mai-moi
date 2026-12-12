@@ -51,10 +51,11 @@ import { buildHabitDayMarkerMap, projectHabit } from '@/offline/projections'
 import {
   enqueueOperation,
   isHabitUpdatePayload,
-  isPendingHabitUpdateOperation,
+  type OfflineOperation,
   listOperations,
   updateOperation,
 } from '@/offline/operations'
+import { replayHabitUpdateOperation } from '@/offline/sync/replay-habit-updates'
 import { generateQueueId } from '@/offline/queue-core'
 
 const GRID_ROWS = 7
@@ -160,14 +161,17 @@ export default function HabitDetailPage() {
   )
   const projectedHeatmapDays = useProjectedHabitHeatmap(habit, heatmapQuery.data ?? [])
   const offlineOperations = useOfflineOperations(true)
+  const queuedUpdate = findHabitUpdate(offlineOperations, habitId)
+  useEffect(() => {
+    if (queuedUpdate?.status === 'conflicted') {
+      void queryClient.invalidateQueries({ queryKey: getGetHabitsHabitQueryKey(habitId) })
+    }
+  }, [habitId, queryClient, queuedUpdate?.status])
   const editorHabit = useMemo(() => {
-    const pending = offlineOperations.find((operation) =>
-      isPendingHabitUpdateOperation(operation, habitId)
-    )
-    if (!habit || !pending || !isHabitUpdatePayload(pending.payload)) return habit
-    const projected = projectHabit(habit, pending.payload)
-    return { ...projected, updated_at: pending.baseVersion ?? habit.updated_at }
-  }, [habit, habitId, offlineOperations])
+    if (!habit || !queuedUpdate || !isHabitUpdatePayload(queuedUpdate.payload)) return habit
+    const projected = projectHabit(habit, queuedUpdate.payload)
+    return { ...projected, updated_at: queuedUpdate.baseVersion ?? habit.updated_at }
+  }, [habit, queuedUpdate])
   const dayMarkers = useMemo(
     () => buildHabitDayMarkerMap(habitId, offlineOperations),
     [habitId, offlineOperations]
@@ -603,6 +607,10 @@ export default function HabitDetailPage() {
         open={editOpen}
         onOpenChange={handleEditDialogOpenChange}
         initialHabit={editorHabit}
+        onRetrySync={(operation) => void replayHabitUpdateOperation(queryClient, operation)}
+        blockedUpdate={
+          queuedUpdate && (isOnline || !canAmend(queuedUpdate)) ? queuedUpdate : undefined
+        }
         ownedPets={ownedPets}
         allowPetSelection={Boolean(habit.capabilities?.can_delete)}
         canArchive={Boolean(habit.capabilities?.can_archive && !habit.archived_at)}
@@ -687,15 +695,23 @@ export default function HabitDetailPage() {
   )
 }
 
+function findHabitUpdate(operations: readonly OfflineOperation[], habitId: number) {
+  return operations.find(
+    ({ status, payload }) =>
+      status !== 'synced' && isHabitUpdatePayload(payload) && payload.habitId === habitId
+  )
+}
+
+function canAmend(operation: OfflineOperation) {
+  return operation.status === 'pending' && operation.attempts === 0
+}
+
 async function enqueueOrReplaceHabitUpdate(
   habitId: number,
   payload: PutHabitsHabitBody,
   baseVersion?: string
 ) {
-  const operations = await listOperations()
-  const existingOperation = operations.find((operation) =>
-    isPendingHabitUpdateOperation(operation, habitId)
-  )
+  const existingOperation = findHabitUpdate(await listOperations(), habitId)
   const nextPayload = {
     kind: 'habit-update',
     habitId,
@@ -703,12 +719,21 @@ async function enqueueOrReplaceHabitUpdate(
   }
 
   if (existingOperation && isHabitUpdatePayload(existingOperation.payload)) {
-    await updateOperation(existingOperation.id, {
-      status: 'pending',
-      payload: { ...nextPayload, data: { ...existingOperation.payload.data, ...nextPayload.data } },
-      baseVersion: existingOperation.baseVersion ?? baseVersion,
-      lastError: undefined,
-    })
+    // Replay can claim the operation between the snapshot and this serialized write.
+    const amended = await updateOperation(
+      existingOperation.id,
+      {
+        status: 'pending',
+        payload: {
+          ...nextPayload,
+          data: { ...existingOperation.payload.data, ...nextPayload.data },
+        },
+        baseVersion: existingOperation.baseVersion ?? baseVersion,
+        lastError: undefined,
+      },
+      canAmend
+    )
+    if (!amended) throw new Error('Habit update already claimed for replay')
     return existingOperation.id
   }
 

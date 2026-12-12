@@ -40,7 +40,12 @@ import { useTranslation } from 'react-i18next'
 import { entityVersionFromRecord } from '@/offline/entity-version'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 
+import { OfflineSyncIssues } from '@/components/layout/OfflineSyncIssues'
+import type { OfflineOperation } from '@/offline/operations'
+
 interface HabitFormDialogProps {
+  blockedUpdate?: OfflineOperation
+  onRetrySync?: (operation: OfflineOperation) => void
   open: boolean
   onOpenChange: (open: boolean) => void
   ownedPets: HabitPetSummary[]
@@ -128,6 +133,8 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
     onOpenChange,
     ownedPets,
     initialHabit,
+    blockedUpdate,
+    onRetrySync,
     allowPetSelection = true,
     canArchive = false,
     canDelete = false,
@@ -170,6 +177,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   const canGoToPetStep = allowPetSelection && !isEditing
   const showInlinePetSelection = isEditing && allowPetSelection
   const dirty = serializeHabitFormState(form) !== serializeHabitFormState(initialForm)
+  const syncIssue = blockedUpdate?.status === 'failed' || blockedUpdate?.status === 'conflicted'
   const busy = submitting || archiveDisabled || deleteDisabled
 
   const formInputsChanged = useInputsChanged([initialHabit?.id, open])
@@ -269,7 +277,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
   }
 
   const handleSubmit = async () => {
-    if (busy || createOffline) return
+    if (busy || createOffline || blockedUpdate) return
     if ((allowPetSelection || !isEditing) && form.pet_ids.length === 0) {
       setError(t('form.errors.petRequired'))
       return
@@ -373,7 +381,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
               <Button
                 type="button"
                 onClick={() => void handleSubmit()}
-                disabled={busy || createOffline}
+                disabled={busy || createOffline || Boolean(blockedUpdate)}
               >
                 {submitting
                   ? t('form.saving')
@@ -388,8 +396,25 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
         </div>
       }
     >
+      {blockedUpdate && (
+        <div role="status" className="flex items-center gap-2 text-sm">
+          {syncIssue ? t('form.syncIssue') : t('form.waitingToSync')}
+          {blockedUpdate.status === 'pending' && isOnline && onRetrySync && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onRetrySync(blockedUpdate)
+              }}
+            >
+              {t('common:status.retryConnection')}
+            </Button>
+          )}
+          {syncIssue && <OfflineSyncIssues issues={[blockedUpdate]} />}
+        </div>
+      )}
       {step === 1 && (
-        <div className="space-y-5">
+        <fieldset disabled={Boolean(blockedUpdate)} className="min-w-0 space-y-5">
           <div className="space-y-2">
             <Label htmlFor="habit-name">{t('form.name')}</Label>
             <Input
@@ -586,7 +611,7 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
               </div>
             </div>
           )}
-        </div>
+        </fieldset>
       )}
 
       {step === 2 && (

@@ -32,6 +32,8 @@
   "form": {
     "createTitle": "Crear hábito",
     "editTitle": "Editar hábito",
+    "waitingToSync": "Tus cambios están pendientes de sincronización. Podrás editar de nuevo cuando se sincronicen.",
+    "syncIssue": "Revisa el problema de sincronización para seguir editando.",
     "editDescription": "Actualiza la configuración del hábito.",
     "stepDescription": "Paso {{step}} de 2",
     "name": "Nombre del hábito",

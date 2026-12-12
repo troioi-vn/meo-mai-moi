@@ -5,7 +5,16 @@ import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'r
 import { AllTheProviders } from '@/testing/providers'
 import HabitDetailPage from './HabitDetailPage'
 import { onlineManager, QueryClient } from '@tanstack/react-query'
-import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/testing/mocks/server'
+import { handleReplayOperationError } from '@/offline/sync/replay-operation-error'
+import {
+  claimPendingOperation,
+  enqueueOperation,
+  isPendingHabitUpdateOperation,
+  listOperations,
+  resetOperationsStoreForTests,
+} from '@/offline/operations'
 
 const habitsDayApi = vi.hoisted(() => ({
   getHabitDayEntries: vi.fn(),
@@ -662,6 +671,88 @@ describe('HabitDetailPage', () => {
       },
     ])
   })
+
+  it.each(['disconnect', 'conflict', 'failure'])(
+    'protects the claimed edit through a replay %s and unlocks after resolution',
+    async (outcome) => {
+      onlineManager.setOnline(false)
+      const payload = {
+        kind: 'habit-update',
+        habitId: 1,
+        data: { name: 'Queued name', pet_ids: [202] },
+      }
+      const id = await enqueueOperation({
+        entityType: 'habit',
+        entityId: 1,
+        operation: 'update',
+        idempotencyKey: 'original-key',
+        payload,
+      })
+      const { user } = renderHabitDetail('/habits/1/edit')
+      const input = await screen.findByLabelText('Habit name')
+      const save = screen.getByRole('button', { name: 'Save changes' })
+      expect(input).toHaveValue('Queued name')
+      expect(save).toBeEnabled()
+      const claimed = await act(async () =>
+        claimPendingOperation(id, isPendingHabitUpdateOperation)
+      )
+      if (!claimed) throw new Error('Expected a claimed update')
+      expect(input).toHaveValue('Queued name')
+      expect(screen.getByRole('checkbox', { name: 'Milo' })).toBeChecked()
+      expect(save).toBeDisabled()
+
+      await act(async () =>
+        handleReplayOperationError(claimed, {
+          isAxiosError: true,
+          message: 'Replay failed',
+          response:
+            outcome === 'disconnect' ? undefined : { status: outcome === 'conflict' ? 409 : 422 },
+        })
+      )
+      expect(save).toBeDisabled()
+      expect(input).toHaveValue('Queued name')
+      if (outcome === 'disconnect') {
+        expect(screen.getByText(/waiting to sync/)).toBeVisible()
+        await user.click(save)
+        expect(await listOperations()).toMatchObject([
+          { status: 'pending', attempts: 1, payload, idempotencyKey: 'original-key' },
+        ])
+        const sent = vi.fn()
+        server.use(
+          http.put('http://localhost:3000/api/habits/1', async ({ request }) => {
+            sent(request.headers.get('Idempotency-Key'), await request.json())
+            return HttpResponse.json({ success: true, data: mockHabit })
+          })
+        )
+        act(() => {
+          onlineManager.setOnline(true)
+        })
+        await user.click(await screen.findByRole('button', { name: 'Try again' }))
+        await waitFor(() => {
+          expect(sent).toHaveBeenCalledWith('original-key', payload.data)
+        })
+        await waitFor(() => {
+          expect(save).toBeEnabled()
+        })
+        act(() => {
+          onlineManager.setOnline(false)
+        })
+      } else {
+        await user.click(screen.getByRole('button', { name: 'View 1 sync issue' }))
+        await user.click(await screen.findByTestId('offline-sync-issue-discard'))
+      }
+      await waitFor(() => {
+        expect(save).toBeEnabled()
+      })
+      expect(input).toHaveValue(mockHabit.name)
+      await user.clear(input)
+      await user.type(input, 'Next edit')
+      await user.click(save)
+      await waitFor(async () => {
+        expect(await listOperations()).toMatchObject([{ payload: { data: { name: 'Next edit' } } }])
+      })
+    }
+  )
 
   it('allows creators to change the linked pets from the edit dialog', async () => {
     const { user } = renderHabitDetail('/habits/1/edit')

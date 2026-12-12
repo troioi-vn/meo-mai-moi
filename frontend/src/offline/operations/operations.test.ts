@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
+  claimPendingOperation,
   clearOperations,
   discardOperation,
   enqueueOperation,
@@ -188,6 +189,21 @@ describe('offline operations store', () => {
     await removeOperation(id)
 
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('protects the claimed payload during replay and after an interrupted restart', async () => {
+    const input = makeEnqueueInput()
+    const id = await enqueueOperation(input)
+    const claim = claimPendingOperation(id, () => true)
+    const edit = updateOperation(
+      id,
+      { payload: { grams: 5000 } },
+      (operation) => operation.status === 'pending' && operation.attempts === 0
+    )
+    expect(await claim).toMatchObject({ status: 'syncing' })
+    expect(await edit).toBeUndefined()
+    await resetOperationsStoreMemoryForTests()
+    expect(await getOperation(id)).toMatchObject({ ...input, status: 'pending', attempts: 1 })
   })
 
   it('persists operations through in-memory state reset', async () => {

@@ -31,6 +31,8 @@
   "form": {
     "createTitle": "Tạo thói quen",
     "editTitle": "Chỉnh sửa thói quen",
+    "waitingToSync": "Các thay đổi đang chờ đồng bộ. Bạn có thể chỉnh sửa tiếp sau khi đồng bộ xong.",
+    "syncIssue": "Xem vấn đề đồng bộ để tiếp tục chỉnh sửa.",
     "editDescription": "Cập nhật cài đặt thói quen.",
     "stepDescription": "Bước {{step}} / 2",
     "name": "Tên thói quen",

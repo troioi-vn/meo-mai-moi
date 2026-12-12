@@ -168,6 +168,7 @@ function ProfilePhotoCarousel({
             <CarouselItem
               key={key}
               className="pl-0"
+              aria-hidden={selected !== index}
               tabIndex={-1}
               ref={(element) => {
                 slideRefs.current[index] = element

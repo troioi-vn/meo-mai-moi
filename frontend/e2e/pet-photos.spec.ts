@@ -75,10 +75,12 @@ test.describe('Pet Photos', () => {
 
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
 
-    const photoCountBadge = page.getByLabel('2 photos')
-    await expect(photoCountBadge).toBeVisible({ timeout: 10000 })
+    const photoCounter = page.getByText(/^Photo \d+ of \d+$/)
+    await expect(photoCounter).toHaveText('Photo 1 of 2', { timeout: 10000 })
+    await expect(photoCounter).toBeVisible()
 
-    await page.getByAltText(petName).click()
+    const openGallery = page.getByRole('button', { name: `View photos of ${petName}`, exact: true })
+    await openGallery.click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -93,12 +95,12 @@ test.describe('Pet Photos', () => {
     await dialog.getByRole('button', { name: 'Set as avatar', exact: true }).click()
     await expect(dialog).not.toBeVisible({ timeout: 10000 })
 
-    await page.getByAltText(petName).click()
+    await openGallery.click()
     await expect(dialog).toBeVisible({ timeout: 10000 })
 
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.keyboard.press('Escape')
     await expect(dialog).not.toBeVisible({ timeout: 10000 })
-    await expect(photoCountBadge).toHaveCount(0)
+    await expect(photoCounter).toHaveCount(0)
   })
 })

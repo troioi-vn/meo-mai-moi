@@ -162,6 +162,80 @@ describe('FinancePage', () => {
     expect(screen.getByRole('dialog', { name: 'Set up finances' })).toBe(setup)
   })
 
+  it('opens a new ledger despite a list error and resets setup for the next ledger', async () => {
+    const usd = { code: 'USD', name: 'US Dollar', symbol: '$', minor_units: 2 }
+    const createdLedger = {
+      ...ledger,
+      title: 'Rescue supplies',
+      currency_code: usd.code,
+      currency: usd,
+    }
+    let activeListFailed = true
+    let archived = false
+    let creationCount = 0
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', ({ request }) => {
+        if (new URL(request.url).searchParams.has('archived')) {
+          return HttpResponse.json({ success: true, data: archived ? [createdLedger] : [] })
+        }
+        if (activeListFailed) {
+          return HttpResponse.json(
+            { success: false, data: null, message: 'Server error', error: 'Server error' },
+            { status: 500 }
+          )
+        }
+        return HttpResponse.json({ success: true, data: archived ? [] : [createdLedger] })
+      }),
+      http.get('http://localhost:3000/api/currencies', () =>
+        HttpResponse.json({ success: true, data: [ledger.currency, usd] })
+      ),
+      http.post('http://localhost:3000/api/ledgers', async ({ request }) => {
+        creationCount++
+        expect(await request.json()).toEqual({ title: createdLedger.title, currency_code: 'USD' })
+        return HttpResponse.json({ success: true, data: createdLedger }, { status: 201 })
+      }),
+      http.get('http://localhost:3000/api/ledgers/7/dashboard', () =>
+        HttpResponse.json({ success: false, data: null }, { status: 500 })
+      ),
+      http.get('http://localhost:3000/api/ledgers/7/transactions', () =>
+        HttpResponse.json({ success: true, data: transactionPage([]) })
+      )
+    )
+    const { user } = renderWithRouter(<FinancePage />, {
+      route: '/finance',
+      routes: financeRoute(<FinancePage />),
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Create a new finance space' }))
+    const setup = within(await screen.findByRole('dialog', { name: 'Set up finances' }))
+    const title = setup.getByRole('textbox', { name: 'Title' })
+    await user.clear(title)
+    await user.type(title, createdLedger.title)
+    await user.click(setup.getByRole('combobox'))
+    await user.click(await screen.findByRole('option', { name: /USD/ }))
+    await user.click(setup.getByRole('button', { name: /^Create$/ }))
+
+    expect(
+      await screen.findByRole('heading', { name: createdLedger.title, level: 1 })
+    ).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+    activeListFailed = false
+    await user.click(screen.getByRole('button', { name: /^Try again$/ }))
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+    expect(creationCount).toBe(1)
+
+    archived = true
+    await act(async () => {
+      await testQueryClient.invalidateQueries({ queryKey: ['finance', 'ledgers'] })
+    })
+    await user.click(await screen.findByRole('button', { name: 'Create a new finance space' }))
+    const newSetup = within(await screen.findByRole('dialog', { name: 'Set up finances' }))
+    expect(newSetup.getByRole('textbox', { name: 'Title' })).toHaveValue('My finances')
+    expect(newSetup.getByRole('combobox')).toHaveTextContent('VND')
+  })
+
   it('reopens the last used ledger, and the first one when that is gone', async () => {
     server.use(
       http.get('http://localhost:3000/api/ledgers', ({ request }) => {

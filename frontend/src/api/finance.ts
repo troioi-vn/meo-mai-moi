@@ -206,7 +206,11 @@ export function useCreateLedger() {
   return useMutation({
     mutationFn: (body: { title: string; currency_code: string }) =>
       postLedgers(body) as Promise<Ledger>,
-    onSuccess: async () => {
+    onSuccess: async (ledger) => {
+      qc.setQueryData<Ledger[]>([...keys.ledgers, false], (ledgers = []) => [
+        ...ledgers.filter(({ id }) => id !== ledger.id),
+        ledger,
+      ])
       await qc.invalidateQueries({ queryKey: keys.ledgers })
     },
   })

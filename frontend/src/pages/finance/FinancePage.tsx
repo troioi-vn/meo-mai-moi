@@ -30,7 +30,7 @@ export default function FinancePage() {
     ledgerId?: string
     area?: string
   }>()
-  const { data: ledgers, isPending, isError } = useLedgers()
+  const { data: ledgers, isPending, isError, isFetching, refetch } = useLedgers()
   const archived = useLedgers(true)
   const [setupOpen, setSetupOpen] = useState<boolean | null>(null)
   const [quickTransactionType, setQuickTransactionType] = useState<'income' | 'expense' | null>(
@@ -54,6 +54,24 @@ export default function FinancePage() {
       />
     ) : null
 
+  const activeListError = isError ? (
+    <div className="flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-sm text-destructive">
+        {t('common:errors.generic')}
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={isFetching}
+        onClick={() => {
+          void refetch()
+        }}
+      >
+        {t('common:status.retryConnection')}
+      </Button>
+    </div>
+  ) : null
+
   if (!ledgers?.length) {
     const loading =
       isPending && ledgerIdParam ? (
@@ -70,7 +88,7 @@ export default function FinancePage() {
             setSetupOpen(true)
           }}
           archived={archived}
-          activeListError={isError ? t('common:errors.generic') : undefined}
+          activeListError={activeListError}
           loading={isPending || (!isError && archived.isPending) ? loading : undefined}
         />
         {setupDialog}
@@ -145,6 +163,7 @@ export default function FinancePage() {
           <BanknoteArrowDown />
         </Button>
       </div>
+      {activeListError && <div className="mb-6">{activeListError}</div>}
       <FinanceWorkspace
         key={selected.id}
         ledger={selected}
@@ -186,7 +205,7 @@ function FinanceSetup({
 }: {
   onCreate: () => void
   archived: ReturnType<typeof useLedgers>
-  activeListError?: string
+  activeListError: ReactNode
   loading?: ReactNode
 }) {
   const { t } = useTranslation('finance')
@@ -211,11 +230,7 @@ function FinanceSetup({
       ) : (
         <>
           <PageHeader title={t('title')} actions={createButton} />
-          {activeListError && (
-            <p role="alert" className="mt-8 text-sm text-destructive">
-              {activeListError}
-            </p>
-          )}
+          {activeListError && <div className="mt-8">{activeListError}</div>}
           {(!activeListError || Boolean(archived.data?.length)) && (
             <ArchivedLedgers query={archived} expanded />
           )}

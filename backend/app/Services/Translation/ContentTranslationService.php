@@ -105,6 +105,29 @@ class ContentTranslationService
         }
     }
 
+    /**
+     * Stores a finished request only if its text is still the current one. The
+     * row stays locked from the check to the save, so an edit cannot slip in
+     * between and end up with a translation of the old text.
+     *
+     * @param  array{success: bool, translations: array<string, string>, error: ?string, meta: ?array<string, mixed>}  $result
+     */
+    public function storeResult(int $translationId, string $sourceHash, array $result): void
+    {
+        DB::transaction(function () use ($translationId, $sourceHash, $result): void {
+            $translation = ContentTranslation::query()->lockForUpdate()->find($translationId);
+            if (! $translation instanceof ContentTranslation || $translation->source_hash !== $sourceHash) {
+                return;
+            }
+
+            if ($result['success']) {
+                $this->markTranslated($translation, $result['translations'], $result['meta']);
+            } else {
+                $this->markFailed($translation, $result['error'] ?? 'Translation failed.');
+            }
+        });
+    }
+
     public function markFailed(ContentTranslation $translation, string $error): void
     {
         $translation->update([
@@ -224,37 +247,48 @@ class ContentTranslationService
         string $text,
         ?ContentTranslation $existing,
     ): void {
-        $isCurrent = $existing instanceof ContentTranslation && $existing->source_hash === $sourceHash;
-        $storedTexts = $isCurrent ? $existing->getTranslations('text') : [];
-
-        if ($isCurrent && (
-            $existing->status === ContentTranslation::STATUS_PENDING
-            || trim($storedTexts[$viewerLocale] ?? '') !== ''
-        )) {
+        if (! $this->needsRequest($existing, $sourceHash, $viewerLocale)) {
             return;
         }
 
-        $translation = DB::transaction(function () use ($model, $field, $sourceLocale, $sourceHash, $storedTexts): ContentTranslation {
+        $translation = DB::transaction(function () use ($model, $field, $sourceLocale, $viewerLocale, $sourceHash): ?ContentTranslation {
+            $key = [
+                'translatable_type' => $model->getMorphClass(),
+                'translatable_id' => $model->getKey(),
+                'field' => $field,
+            ];
+
+            // A job may have stored a result since the caller read the row.
+            $locked = ContentTranslation::query()->where($key)->lockForUpdate()->first();
+            if (! $this->needsRequest($locked, $sourceHash, $viewerLocale)) {
+                return null;
+            }
+
             /** @var ContentTranslation $translation */
-            $translation = ContentTranslation::query()->updateOrCreate(
-                [
-                    'translatable_type' => $model->getMorphClass(),
-                    'translatable_id' => $model->getKey(),
-                    'field' => $field,
-                ],
-                [
-                    'source_locale' => $sourceLocale,
-                    'source_hash' => $sourceHash,
-                    'text' => $storedTexts,
-                    'status' => ContentTranslation::STATUS_PENDING,
-                    'error' => null,
-                    'translated_at' => null,
-                ],
-            );
+            $translation = ContentTranslation::query()->updateOrCreate($key, [
+                'source_locale' => $sourceLocale,
+                'source_hash' => $sourceHash,
+                'text' => $locked?->source_hash === $sourceHash ? $locked->getTranslations('text') : [],
+                'status' => ContentTranslation::STATUS_PENDING,
+                'error' => null,
+                'translated_at' => null,
+            ]);
 
             return $translation;
         });
 
-        TranslateContentField::dispatch($translation->id, $text);
+        if ($translation instanceof ContentTranslation) {
+            TranslateContentField::dispatch($translation->id, $text);
+        }
+    }
+
+    private function needsRequest(?ContentTranslation $translation, string $sourceHash, string $viewerLocale): bool
+    {
+        if ($translation === null || $translation->source_hash !== $sourceHash) {
+            return true;
+        }
+
+        return $translation->status !== ContentTranslation::STATUS_PENDING
+            && trim($translation->getTranslations('text')[$viewerLocale] ?? '') === '';
     }
 }

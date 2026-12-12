@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { screen } from '@testing-library/react'
 import i18n from '@/i18n'
 import { renderWithRouter } from '@/testing'
-import { CountrySelect } from './CountrySelect'
+import { CountrySelect, getCountryName } from './CountrySelect'
 
 vi.mock('@/api/countries', () => ({ getCountries: () => Promise.resolve([]) }))
 
@@ -21,5 +21,6 @@ describe('CountrySelect', () => {
     renderWithRouter(<CountrySelect value="DE" />)
 
     expect(await screen.findByText(new RegExp(name))).toBeInTheDocument()
+    expect(getCountryName('DE', locale)).toBe(name)
   })
 })

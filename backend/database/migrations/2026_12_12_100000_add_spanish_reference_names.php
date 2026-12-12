@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Re-running the seeders would overwrite names edited in the admin panel, so
@@ -242,8 +243,8 @@ return new class extends Migration
                 $this->addSpanishName(
                     'categories',
                     $name,
-                    "name->>'en' = ? AND pet_type_id IN (SELECT id FROM pet_types WHERE slug = ?)",
-                    [$english, $petType],
+                    'slug = ? AND pet_type_id IN (SELECT id FROM pet_types WHERE slug = ?)',
+                    [Str::slug($english), $petType],
                 );
             }
         }

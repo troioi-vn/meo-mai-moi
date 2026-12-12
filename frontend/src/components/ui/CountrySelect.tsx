@@ -58,8 +58,7 @@ export function CountrySelect({
   const [countriesFromApi, setCountriesFromApi] = React.useState<CountryOption[]>([])
   const locale = i18n.resolvedLanguage ?? i18n.language
 
-  const base = locale.split('-')[0]
-  const lang = supportedLocales.find((supported) => supported === base) ?? 'en'
+  const lang = countryLanguage(locale)
 
   React.useEffect(() => {
     let active = true
@@ -176,11 +175,16 @@ export function CountrySelect({
   )
 }
 
+function countryLanguage(locale: string) {
+  const base = locale.split('-')[0]
+  return supportedLocales.find((supported) => supported === base) ?? 'en'
+}
+
 /**
- * Get country name from ISO code
+ * Get country name from ISO code in the given locale
  */
-export function getCountryName(code: string): string {
-  return countries.getName(code, 'en', { select: 'official' }) ?? code
+export function getCountryName(code: string, locale: string): string {
+  return countries.getName(code, countryLanguage(locale), { select: 'official' }) ?? code
 }
 
 /**

@@ -65,6 +65,7 @@ class SpanishLocaleTest extends TestCase
         $this->seed([PetTypeSeeder::class, CategorySeeder::class, CitySeeder::class]);
         DB::update("UPDATE cities SET name = name - 'es'");
         DB::update("UPDATE categories SET name = name - 'es'");
+        DB::table('categories')->where('slug', 'siamese')->update(['name' => json_encode(['en' => 'Siamese cat'])]);
         // Raw writes, because setTranslations() would merge with the seeded names.
         DB::table('pet_types')->where('slug', 'cat')->update(['name' => json_encode(['en' => 'Cat', 'es' => 'Michi', 'vi' => 'Edited'])]);
         DB::table('pet_types')->where('slug', 'dog')->update(['name' => json_encode(['en' => 'Dog', 'vi' => 'Edited'])]);
@@ -74,6 +75,7 @@ class SpanishLocaleTest extends TestCase
         $this->assertEquals(['en' => 'Cat', 'es' => 'Michi', 'vi' => 'Edited'], PetType::query()->where('slug', 'cat')->firstOrFail()->getTranslations('name'));
         $this->assertEquals(['en' => 'Dog', 'es' => 'Perro', 'vi' => 'Edited'], PetType::query()->where('slug', 'dog')->firstOrFail()->getTranslations('name'));
         $this->assertSame('Sevilla', City::query()->where('name->en', 'Seville')->firstOrFail()->getTranslation('name', 'es'));
+        $this->assertEquals(['en' => 'Siamese cat', 'es' => 'Siamés'], Category::query()->where('slug', 'siamese')->firstOrFail()->getTranslations('name'));
         $this->assertSame('Persa', Category::query()->where('name->en', 'Persian')->firstOrFail()->getTranslation('name', 'es'));
     }
 

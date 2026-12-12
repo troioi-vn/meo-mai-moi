@@ -83,6 +83,25 @@ class ContentTranslationNewLocaleTest extends TestCase
         $this->assertSame(ContentTranslation::STATUS_PENDING, $translation->fresh()->status);
     }
 
+    #[Test]
+    public function an_edit_during_the_request_discards_the_old_result(): void
+    {
+        Queue::fake();
+        [, $translation] = $this->translatedPet();
+
+        $this->mock(TranslationService::class, function (MockInterface $mock) use ($translation): void {
+            $mock->shouldReceive('translateToLocales')->once()->andReturnUsing(function () use ($translation): array {
+                $translation->update(['source_hash' => hash('sha256', 'Edited text'), 'text' => [], 'status' => ContentTranslation::STATUS_PENDING]);
+
+                return ['success' => true, 'translations' => ['es' => 'Texto viejo'], 'error' => null, 'meta' => []];
+            });
+        });
+        $this->runJob($translation);
+
+        $this->assertSame([], $translation->fresh()->getTranslations('text'));
+        $this->assertSame(ContentTranslation::STATUS_PENDING, $translation->fresh()->status);
+    }
+
     /** @return array{Pet, ContentTranslation} */
     private function translatedPet(): array
     {

@@ -91,6 +91,17 @@ describe('InAppBrowserPrompt', () => {
     })
   })
 
+  it('keeps what the router stored with the history entry', async () => {
+    setEnvironment(ANDROID_WEBVIEW, '')
+    window.history.replaceState({ idx: 0 }, '', '/habits?from=telegram')
+
+    render(<InAppBrowserPrompt />)
+
+    await screen.findByRole('dialog')
+    expect(window.location.search).toBe('')
+    expect(window.history.state).toEqual({ idx: 0 })
+  })
+
   it('still offers help when the browser is indistinguishable from Chrome', async () => {
     // Telegram's in-app browser sends exactly this user agent, so refusing to show the prompt
     // without positive detection would mean never showing it at all.

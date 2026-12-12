@@ -165,12 +165,6 @@ async function openEditorFromList() {
   return user
 }
 
-/** Long enough for a second, unwanted history step to land. */
-const settleHistory = () =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  })
-
 describe('HabitDetailPage', () => {
   const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
   const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
@@ -221,6 +215,7 @@ describe('HabitDetailPage', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
     window.history.replaceState(null, '', '/')
     if (originalOffsetWidth) {
       Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
@@ -416,38 +411,65 @@ describe('HabitDetailPage', () => {
 
   it('stays on the habit after saving an edit opened from the list', async () => {
     const user = await openEditorFromList()
+    // Counted, because jsdom merges two quick steps that a browser adds up.
     const historySteps = vi.spyOn(window.history, 'go')
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    await settleHistory()
 
-    // Counted, because jsdom merges two quick steps that a browser adds up.
     expect(historySteps).toHaveBeenCalledTimes(1)
-    historySteps.mockRestore()
     expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
   })
 
-  it('stays on the habit when the editor is dismissed while a save is in flight', async () => {
-    let finishSave: (habit: typeof mockHabit) => void = () => undefined
-    habitMutations.updateHabit.mockReturnValue(
-      new Promise((resolve) => {
-        finishSave = resolve
-      })
-    )
-    const user = await openEditorFromList()
+  describe('when a slow save finishes after the editor was left', () => {
+    async function startSlowSave() {
+      let resolveSave: (habit: typeof mockHabit) => void = () => undefined
+      habitMutations.updateHabit.mockReturnValue(
+        new Promise((resolve) => {
+          resolveSave = resolve
+        })
+      )
+      const user = await openEditorFromList()
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+      expect(habitMutations.updateHabit).toHaveBeenCalledTimes(1)
+      const finishSave = () =>
+        act(async () => {
+          resolveSave(mockHabit)
+          await Promise.resolve()
+        })
+      return { user, finishSave }
+    }
 
-    await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await user.keyboard('{Escape}')
-    await waitFor(() => {
+    const expectPath = (path: string) =>
+      waitFor(() => {
+        expect(screen.getByTestId('location-display').textContent).toBe(path)
+      })
+
+    it('stays on the habit', async () => {
+      const { user, finishSave } = await startSlowSave()
+      const historySteps = vi.spyOn(window.history, 'go')
+
+      await user.keyboard('{Escape}')
+      await expectPath('/habits/1')
+      await finishSave()
+
+      expect(historySteps).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
     })
-    finishSave(mockHabit)
-    await settleHistory()
 
-    expect(screen.getByTestId('location-display').textContent).toBe('/habits/1')
+    it('stays on the list the app was opened on', async () => {
+      const { finishSave } = await startSlowSave()
+
+      act(() => {
+        window.history.go(-2)
+      })
+      await expectPath('/habits')
+      await finishSave()
+
+      expect(screen.getByTestId('location-display').textContent).toBe('/habits')
+    })
   })
 
   it('submits the selected square value mode from the edit dialog', async () => {

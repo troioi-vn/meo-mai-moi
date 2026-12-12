@@ -1,10 +1,33 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-/** What the router stores with each history entry. `idx` 0 is where this tab entered the app. */
+/**
+ * What the router stores with each history entry. `idx` 0 is where this tab
+ * entered the app, and that entry has no key until it is replaced.
+ */
 interface RouterHistoryState {
   idx?: number
   key?: string
+}
+
+const FIRST_ENTRY_KEY = 'default'
+
+/**
+ * Key of the entry a step back is under way from. Shared, because a screen can
+ * have more than one back button, and cleared only once the browser has moved.
+ */
+let leavingKey: string | null = null
+
+const stepBackFrom = (key: string, stepBack: () => void) => {
+  leavingKey = key
+  window.addEventListener(
+    'popstate',
+    () => {
+      leavingKey = null
+    },
+    { once: true }
+  )
+  stepBack()
 }
 
 /**
@@ -16,21 +39,15 @@ interface RouterHistoryState {
 export function useGoBack() {
   const navigate = useNavigate()
   const { key } = useLocation()
-  const isLeaving = useRef(false)
-
-  useEffect(() => {
-    isLeaving.current = false
-  }, [key])
 
   return useCallback(
     (fallback: string) => {
       const state = window.history.state as RouterHistoryState | null
-      const hasLeft = state?.key !== undefined && state.key !== key
-      if (isLeaving.current || hasLeft) return
-      isLeaving.current = true
+      const hasLeft = state?.idx !== undefined && (state.key ?? FIRST_ENTRY_KEY) !== key
+      if (leavingKey === key || hasLeft) return
 
       if ((state?.idx ?? 0) > 0) {
-        void navigate(-1)
+        stepBackFrom(key, () => void navigate(-1))
       } else {
         void navigate(fallback, { replace: true })
       }

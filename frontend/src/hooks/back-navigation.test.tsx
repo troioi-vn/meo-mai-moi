@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -6,9 +7,16 @@ import { useGoBack } from './use-go-back'
 import { useScrollMemory } from './use-scroll-memory'
 import { clearScrollPositions, getScrollPosition } from '@/lib/scroll-positions'
 
+function LateBackButton() {
+  useGoBack()
+  return null
+}
+
 // Back navigation reads the browser's own history, so these use BrowserRouter.
 function Screen() {
   const goBack = useGoBack()
+  const goBackFromElsewhere = useGoBack()
+  const [isLoaded, setIsLoaded] = useState(false)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   useScrollMemory()
@@ -33,10 +41,19 @@ function Screen() {
         onClick={() => {
           goBack('/parent')
           goBack('/parent')
+          goBackFromElsewhere('/parent')
         }}
       >
         Back twice
       </button>
+      <button
+        onClick={() => {
+          setIsLoaded(true)
+        }}
+      >
+        Finish loading
+      </button>
+      {isLoaded && <LateBackButton />}
     </>
   )
 }
@@ -56,9 +73,10 @@ const scrollTo = (top: number) => {
   window.dispatchEvent(new Event('scroll'))
 }
 
+/** Exact, because '/' is part of every path and would end the wait before the screen changes. */
 const expectPath = (path: string) =>
   waitFor(() => {
-    expect(screen.getByTestId('path')).toHaveTextContent(path)
+    expect(screen.getByTestId('path').textContent).toBe(path)
   })
 
 describe('back navigation', () => {
@@ -71,6 +89,7 @@ describe('back navigation', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
@@ -94,12 +113,27 @@ describe('back navigation', () => {
     await user.click(screen.getByText('Back twice'))
     await expectPath('/groups/2/settings')
     expect(historySteps).toHaveBeenCalledTimes(1)
-    historySteps.mockRestore()
 
     // The next screen can be left as usual.
     await user.click(screen.getByText('Back'))
     await expectPath('/')
-    expect(window.location.pathname).toBe('/')
+  })
+
+  it('leaves a screen once when another back button appears meanwhile', async () => {
+    const user = open('/')
+    await user.click(screen.getByText('Group'))
+    await user.click(screen.getByText('Pet'))
+
+    // Held, as if the browser had not moved yet.
+    const historySteps = vi.spyOn(window.history, 'go').mockImplementation(() => undefined)
+    await user.click(screen.getByText('Back'))
+    await user.click(screen.getByText('Finish loading'))
+    await user.click(screen.getByText('Back'))
+    expect(historySteps).toHaveBeenCalledTimes(1)
+
+    historySteps.mockRestore()
+    window.history.go(-1)
+    await expectPath('/groups/2/settings')
   })
 
   it('leads to the parent when the app was opened on this screen', async () => {

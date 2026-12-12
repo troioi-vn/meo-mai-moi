@@ -263,6 +263,7 @@ export const CitySelect: React.FC<Props> = (props) => {
       <Tags className="w-full" open={open} onOpenChange={setOpen}>
         <TagsTrigger
           disabled={disabled}
+          aria-invalid={!!error}
           className={error ? 'border-destructive' : ''}
           placeholder={
             multiple ? t('common:location.selectCities') : t('common:location.selectCity')

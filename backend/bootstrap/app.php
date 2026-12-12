@@ -2,7 +2,6 @@
 
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\AppVersionHeader;
-use App\Http\Middleware\EnforceDailyApiQuota;
 use App\Http\Middleware\EnforcePhotoStorageLimit;
 use App\Http\Middleware\EnsureUserNotBanned;
 use App\Http\Middleware\HandleIdempotencyKey;
@@ -104,11 +103,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [EnforcePhotoStorageLimit::class]);
 
         // Persist API usage metadata for admin monitoring and support triage
-        // Keep this outside the quota middleware so 429 responses are logged too.
         $middleware->api(append: [LogApiRequest::class]);
-
-        // Enforce daily per-user API quota (Regular plan), reset at UTC day boundary
-        $middleware->api(append: [EnforceDailyApiQuota::class]);
 
         // Attach X-App-Version header so the frontend can detect new deploys
         $middleware->api(append: [AppVersionHeader::class]);

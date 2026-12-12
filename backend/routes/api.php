@@ -240,7 +240,7 @@ Route::get('/health', ShowHealthController::class)->middleware(ThrottleHealthChe
 // Locale routes
 Route::get('/locale', [LocaleController::class, 'show']);
 Route::put('/user/locale', [LocaleController::class, 'update'])
-    ->middleware(['auth:sanctum', 'not.banned', 'idempotent', 'require.pat.ability:update,profile:write']);
+    ->middleware(['auth:sanctum', 'not.banned', 'throttle:authenticated', 'idempotent', 'require.pat.ability:update,profile:write']);
 
 // Mailgun Webhook (public, signature-verified)
 Route::post('/webhooks/mailgun', [MailgunWebhookController::class, 'handle']);

@@ -2,11 +2,10 @@
 
 ## Strategy
 
-Rate limiting uses three complementary layers:
+Rate limiting uses two complementary layers:
 
 1. **Group-level default** — Every authenticated route group includes `throttle:authenticated` (300 req/min per user in production). This is the safety net that catches all ~60 authenticated endpoints.
 2. **Individual route throttles** — Write-heavy and abuse-attractive endpoints have tighter per-route limits (e.g., file uploads at 10/min, placement requests at 5/min).
-3. **Business-level limits** — Some resources have application-level caps independent of HTTP throttling (e.g., daily API quota by user plan).
 
 When both group and route throttles apply, both middleware run and the stricter effective limit wins.
 
@@ -14,10 +13,10 @@ When both group and route throttles apply, both middleware run and the stricter 
 
 Defined in `AppServiceProvider::boot()`:
 
-| Limiter         | Production | Dev/Test/E2E | Keyed By                           |
-| --------------- | ---------- | ------------ | ---------------------------------- |
-| `authenticated` | 300/min    | 300/min      | User ID (or IP if unauthenticated) |
-| `public-api`    | 150/min    | 300/min      | IP address                         |
+| Limiter         | Default    | `local`, `testing`, `e2e` | Keyed By                           |
+| --------------- | ---------- | ------------------------- | ---------------------------------- |
+| `authenticated` | 300/min    | 300/min                   | User ID (or IP if unauthenticated) |
+| `public-api`    | 150/min    | 300/min                   | IP address                         |
 
 Fortify also registers its own limiters for login, registration, 2FA, and password reset flows.
 
@@ -38,6 +37,8 @@ Fortify also registers its own limiters for login, registration, 2FA, and passwo
 | --------------------------------- | ------ |
 | `POST /msg/chats`                 | 10/min |
 | `POST /msg/chats/{chat}/messages` | 30/min |
+
+First contact about a placement listing the user has no relationship with also has an hourly cap: 5 new chats per user by default, set with `PLACEMENT_ENQUIRY_THREADS_PER_HOUR`. Over it the API returns `429` even when the per-minute limit has room.
 
 ### Placement & Adoption
 
@@ -93,24 +94,12 @@ Fortify also registers its own limiters for login, registration, 2FA, and passwo
 
 ## Environment-Aware Behavior
 
-In `local`, `testing`, and `e2e` environments, the named `authenticated` and `public-api` limiters use 300 req/min instead of their production values.
+In `local`, `testing`, and `e2e` environments, the named `public-api` limiter uses 300 req/min instead of 150.
 
-Minute-based route throttles also relax to 300 req/min in those environments. This keeps E2E and local workflows from tripping production-oriented write limits.
+Most minute-based route throttles also relax to 300 req/min in those environments and in `development`. This keeps E2E and local workflows from tripping production-oriented write limits.
 
 ## Frontend Handling
 
-The frontend Axios interceptor returns errors on 429 responses like any other HTTP error. This includes minute-based throttles and daily API quota errors.
+The frontend Axios interceptor returns errors on 429 responses like any other HTTP error.
 
-Daily quota denials are also written to `api_request_logs`, so support/admin tooling sees the same request trail as successful API calls.
-
-## Business-Level Limits
-
-Some limits are enforced at the application layer, not via HTTP middleware:
-
-- **Relationship invitations**: Validated by policy rules beyond just rate limiting
-- **Daily API quota (plan-aware)**:
-  - Regular users: 1000 requests/day (configurable)
-  - Premium users: unlimited
-  - Reset boundary: UTC calendar day
-  - Over-quota response: `429` with `data.error_code = API_DAILY_QUOTA_EXCEEDED` and `data.quota.reset_at_utc`
-  - Enforced in every environment, except on the browser suite's own container (`backend_e2e`), where most specs share one user. Local development can set `API_QUOTA_DISABLED=true` in `backend/.env` to switch it off; the middleware then logs a warning once a day so a deployment carrying the flag by mistake shows up in the logs
+There is no daily or monthly request cap. If abuse shows up, start from `api_request_logs`, which records the user, route and status of API requests. Requests rejected by a per-minute throttle are not in it: the throttle runs before the logging middleware.

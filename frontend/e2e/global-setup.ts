@@ -1,18 +1,15 @@
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 interface ComposeConfig {
   name?: string
   services?: { backend?: { environment?: Record<string, string | null> } }
 }
 
-const artisan = 'docker compose exec -T -u www-data backend php artisan'
+const cwd = fileURLToPath(new URL('../../', import.meta.url))
+const profiles = ['compose', '--profile', 'local-db', '--profile', 'e2e']
 
-/**
- * Does nothing unless E2E_RESET_DB=true. The reset wipes the database that the
- * Docker app uses, which every worktree shares, whatever PLAYWRIGHT_BASE_URL
- * points at. SKIP_E2E_SETUP=true always wins.
- */
-async function globalSetup() {
+function globalSetup() {
   if (process.env.SKIP_E2E_SETUP === 'true') {
     console.log('E2E setup skipped (SKIP_E2E_SETUP=true).')
     return
@@ -25,59 +22,52 @@ async function globalSetup() {
     return
   }
 
-  const { project, database } = resetTarget()
-  console.log(
-    `E2E_RESET_DB=true: recreating changed containers in Compose project "${project}", then WIPING and reseeding its database "${database}".`
-  )
-
-  run('docker compose --profile e2e up -d')
-  await waitForApp()
-
-  // -u www-data, never root: the seeders attach pet photos, and Media Library
-  // creates storage/media-library/temp on first use. Left owned by root, that
-  // directory makes every later upload fail with "mkdir(): Permission denied",
-  // because PHP-FPM runs as www-data.
-  // No --force: Laravel then refuses to wipe without a prompt in production.
-  run(`${artisan} migrate:fresh`)
-  run(`${artisan} db:seed --class=E2ETestingSeeder`)
-  // Last, so the suite sends to MailHog even if DEMO_MAILER_PROFILE says otherwise.
-  run(`${artisan} db:seed --class=E2EEmailConfigurationSeeder`)
-  run(`${artisan} queue:restart`)
-
-  console.log(`E2E setup: "${database}" wiped and reseeded.`)
-}
-
-function run(command: string) {
-  execSync(command, { stdio: 'inherit' })
-}
-
-/** What the reset would wipe, as Compose resolves it. Refuses if it cannot tell. */
-function resetTarget() {
   const config = JSON.parse(
-    execSync('docker compose --profile e2e config --format json', { encoding: 'utf8' })
+    execFileSync('docker', [...profiles, 'config', '--format', 'json'], { cwd, encoding: 'utf8' })
   ) as ComposeConfig
   const project = config.name
-  const database = config.services?.backend?.environment?.DB_DATABASE
+  const env = config.services?.backend?.environment
+  const database = env?.DB_DATABASE
 
-  if (!project || !database) {
-    throw new Error('E2E_RESET_DB: cannot tell which database would be wiped, so nothing was done.')
+  if (
+    !project ||
+    !database ||
+    env.DB_URL ||
+    env.DB_HOST !== 'db' ||
+    (env.DB_PORT ?? '5432') !== '5432' ||
+    (env.DB_CONNECTION ?? 'pgsql') !== 'pgsql'
+  ) {
+    throw new Error(
+      'E2E_RESET_DB: expected a named Compose project and a local PostgreSQL database at db:5432 without DB_URL. Nothing was started or reset.'
+    )
   }
 
-  return { project, database }
-}
-
-async function waitForApp() {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    try {
-      execSync('curl -fsI http://localhost:8000', { stdio: 'ignore' })
-      return
-    } catch {
-      // Not up yet.
-    }
-  }
-
-  throw new Error('The app did not answer on http://localhost:8000. Nothing was wiped.')
+  console.log(
+    `E2E_RESET_DB=true: preparing Compose project "${project}" to WIPE and reseed database "${database}" at db:5432.`
+  )
+  const compose = [...profiles, '--project-name', project]
+  const options = { cwd, stdio: 'inherit' } as const
+  execFileSync(
+    'docker',
+    [...compose, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
+    options
+  )
+  execFileSync(
+    'docker',
+    [
+      ...compose,
+      'exec',
+      '-T',
+      '-u',
+      'www-data',
+      'backend',
+      'php',
+      'artisan',
+      'demo:reseed',
+      `--expect-local-database=${database}`,
+    ],
+    options
+  )
 }
 
 export default globalSetup

@@ -137,8 +137,9 @@ to happen:
   nobody can reproduce.
 
 A plain `playwright test` outside the script resets nothing. It can wipe the
-local Docker database only with `E2E_RESET_DB=true`, which no CI step sets: the
-script and the smoke step both set `SKIP_E2E_SETUP=true`, and that wins. See
+local Docker database through `demo:reseed` only with `E2E_RESET_DB=true` in the
+invoking environment. Playwright ignores the reset flag in dotenv files. The
+script and the smoke step both set `SKIP_E2E_SETUP=true`, which takes precedence. See
 [plain Playwright runs](./e2e-testing-guide.md#plain-playwright-runs).
 
 Local runs use the `https` compose profile, so they hit `https://localhost`

@@ -114,10 +114,10 @@ cd frontend
 E2E_RESET_DB=true vp run e2e:direct e2e/profile.spec.ts
 ```
 
-This names the Compose project and the database, recreates that project's containers where their configuration differs, then wipes and reseeds the database.
+This names the Compose project and database, starts the local PostgreSQL, backend and MailHog services, then calls the guarded `demo:reseed` command. Use an up-to-date local image and a database already initialized for reseeding. The reset requires the local `db:5432` connection and refuses `DB_URL`.
 
 ::: danger It wipes the shared local database
-The reset always targets the Docker app on `localhost:8000`, which every worktree shares, even when `PLAYWRIGHT_BASE_URL` points at another server. There is no separate e2e database in that stack: `artisan --env=e2e` does not select one, because the container's own `DB_DATABASE` wins. Keep `E2E_RESET_DB` out of `.env` files, which Playwright loads too.
+The default Compose project is shared by every worktree. `PLAYWRIGHT_BASE_URL` selects the browser's destination independently of the database reset. Playwright ignores `E2E_RESET_DB` in the dotenv files it loads.
 :::
 
 `SKIP_E2E_SETUP=true` still works and wins if both are set. CI and `utils/e2e-run.sh` set it, and the script does its own reseeding.

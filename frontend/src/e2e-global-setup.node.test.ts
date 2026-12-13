@@ -1,67 +1,85 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import globalSetup from '../e2e/global-setup'
 
-vi.mock('node:child_process', () => ({ execSync: vi.fn() }))
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }))
 
-const exec = vi.mocked(execSync)
-const commands = () => exec.mock.calls.map(([command]) => command)
-const composeConfig = (config: object) => {
-  exec.mockImplementation((command) => (command.includes(' config ') ? JSON.stringify(config) : ''))
+const exec = vi.mocked(execFileSync)
+const commands = () => exec.mock.calls.map(([, args]) => args)
+const composeConfig = (environment: Record<string, string>) => {
+  exec.mockReturnValueOnce(
+    JSON.stringify({ name: 'stack', services: { backend: { environment } } })
+  )
 }
 
 beforeEach(() => {
   exec.mockReset()
-  vi.useFakeTimers()
   vi.spyOn(console, 'log').mockImplementation(() => undefined)
   vi.stubEnv('SKIP_E2E_SETUP', undefined)
   vi.stubEnv('E2E_RESET_DB', undefined)
 })
 
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
-it('runs no command by default and says how to opt in', async () => {
-  await globalSetup()
+it('runs no command by default and says how to opt in', () => {
+  globalSetup()
 
   expect(commands()).toEqual([])
   expect(console.log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('E2E_RESET_DB=true'))
 })
 
-it('runs no command when SKIP_E2E_SETUP is set next to the opt-in', async () => {
+it('runs no command when SKIP_E2E_SETUP is set next to the opt-in', () => {
   vi.stubEnv('SKIP_E2E_SETUP', 'true')
   vi.stubEnv('E2E_RESET_DB', 'true')
 
-  await globalSetup()
+  globalSetup()
 
   expect(commands()).toEqual([])
 })
 
-it('names the project and database before touching anything, then resets', async () => {
+it('names the project and database before starting its services and invoking the guarded reset', () => {
   vi.stubEnv('E2E_RESET_DB', 'true')
-  composeConfig({
-    name: 'stack',
-    services: { backend: { environment: { DB_DATABASE: 'some_db' } } },
-  })
+  composeConfig({ DB_DATABASE: 'some_db', DB_HOST: 'db' })
 
-  const setup = globalSetup()
-  expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/"stack".*WIPING.*"some_db"/))
+  globalSetup()
+
+  expect(console.log).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/"stack".*WIPE.*"some_db"/)
+  )
   expect(vi.mocked(console.log).mock.invocationCallOrder[0]).toBeLessThan(
     exec.mock.invocationCallOrder[1]!
   )
-  await vi.runAllTimersAsync()
-  await setup
-
-  expect(commands().some((command) => command.endsWith('migrate:fresh'))).toBe(true)
+  const profiles = ['compose', '--profile', 'local-db', '--profile', 'e2e']
+  const stack = [...profiles, '--project-name', 'stack']
+  expect(commands()).toEqual([
+    [...profiles, 'config', '--format', 'json'],
+    [...stack, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
+    [
+      ...stack,
+      'exec',
+      '-T',
+      '-u',
+      'www-data',
+      'backend',
+      'php',
+      'artisan',
+      'demo:reseed',
+      '--expect-local-database=some_db',
+    ],
+  ])
 })
 
-it('refuses the reset when it cannot name the database', async () => {
+it.each([
+  { DB_HOST: 'db' },
+  { DB_DATABASE: 'some_db', DB_HOST: 'external' },
+  { DB_DATABASE: 'some_db', DB_HOST: 'db', DB_URL: 'postgresql://other/elsewhere' },
+])('refuses an unidentified or non-local reset before starting the stack (%o)', (environment) => {
   vi.stubEnv('E2E_RESET_DB', 'true')
-  composeConfig({ name: 'stack', services: {} })
+  composeConfig(environment as Record<string, string>)
 
-  await expect(globalSetup()).rejects.toThrow('nothing was done')
+  expect(globalSetup).toThrow('Nothing was started or reset.')
   expect(commands()).toHaveLength(1)
 })

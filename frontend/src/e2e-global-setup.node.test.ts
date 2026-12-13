@@ -49,56 +49,69 @@ it('runs no command when SKIP_E2E_SETUP is set for the reset entry point', () =>
   expect(commands()).toEqual([])
 })
 
-it('pins the announced socket and target, then restarts the queue worker after reseeding', () => {
-  vi.stubEnv('DOCKER_CONTEXT', 'local-context')
-  vi.stubEnv('DOCKER_HOST', 'ssh://ignored-host')
-  exec.mockReturnValueOnce(localEndpoint + '\n')
-  composeConfig({ DB_DATABASE: 'some_db', DB_HOST: 'db' })
+it.each([['backend'], ['backend', 'backend_admin']].map((services) => ({ services })))(
+  'pins the announced target and restarts the workers after reseeding ($services)',
+  ({ services }) => {
+    vi.stubEnv('DOCKER_CONTEXT', 'local-context')
+    vi.stubEnv('DOCKER_HOST', 'ssh://ignored-host')
+    exec.mockReturnValueOnce(localEndpoint + '\n')
+    composeConfig({ DB_DATABASE: 'some_db', DB_HOST: 'db' })
+    exec.mockImplementation((_, args) => (args?.includes('ps') ? services.join('\n') + '\n' : ''))
 
-  resetSetup()
+    resetSetup()
 
-  expect(console.log).toHaveBeenCalledExactlyOnceWith(
-    expect.stringMatching(/"stack".*WIPE.*"some_db".*docker\.sock/)
-  )
-  expect(vi.mocked(console.log).mock.invocationCallOrder[0]).toBeLessThan(
-    exec.mock.invocationCallOrder[2]!
-  )
-  const profiles = ['--host', localEndpoint, 'compose', '--profile', 'local-db', '--profile', 'e2e']
-  const stack = [...profiles, '--project-name', 'stack']
-  expect(commands()).toEqual([
-    contextInspect,
-    [...profiles, 'config', '--format', 'json'],
-    [...stack, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
-    [
-      ...stack,
-      'exec',
-      '-T',
-      '-u',
-      'www-data',
-      'backend',
-      'php',
-      'artisan',
-      'demo:reseed',
-      '--expect-local-database=some_db',
-    ],
-    [
-      ...stack,
-      'exec',
-      '-T',
-      'backend',
-      'supervisorctl',
-      '-c',
-      '/etc/supervisor/conf.d/supervisord.conf',
-      'restart',
-      'queue-worker',
-    ],
-  ])
-  expect(stat).toHaveBeenCalledWith('/var/run/docker.sock', { throwIfNoEntry: false })
-  for (const [, , options] of exec.mock.calls.slice(1)) {
-    expect(options?.env).not.toHaveProperty('DOCKER_CONTEXT')
-    expect(options?.env).not.toHaveProperty('DOCKER_HOST')
+    expect(console.log).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/"stack".*WIPE.*"some_db".*docker\.sock/)
+    )
+    expect(vi.mocked(console.log).mock.invocationCallOrder[0]).toBeLessThan(
+      exec.mock.invocationCallOrder[2]!
+    )
+    const profiles = [
+      '--host',
+      localEndpoint,
+      'compose',
+      '--profile',
+      'local-db',
+      '--profile',
+      'e2e',
+    ]
+    const stack = [...profiles, '--project-name', 'stack']
+    expect(commands()).toEqual([
+      contextInspect,
+      [...profiles, 'config', '--format', 'json'],
+      [...stack, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
+      [
+        ...stack,
+        'exec',
+        '-T',
+        '-u',
+        'www-data',
+        'backend',
+        'php',
+        'artisan',
+        'demo:reseed',
+        '--expect-local-database=some_db',
+      ],
+      [...stack, 'ps', '--status', 'running', '--services'],
+      ...services.map((service) => [
+        ...stack,
+        'exec',
+        '-T',
+        service,
+        'supervisorctl',
+        '-c',
+        '/etc/supervisor/conf.d/supervisord.conf',
+        'restart',
+        'queue-worker',
+      ]),
+    ])
+    expect(stat).toHaveBeenCalledWith('/var/run/docker.sock', { throwIfNoEntry: false })
+    for (const [, , options] of exec.mock.calls.slice(1)) {
+      expect(options?.env).not.toHaveProperty('DOCKER_CONTEXT')
+      expect(options?.env).not.toHaveProperty('DOCKER_HOST')
+    }
   }
-})
+)
 
 it.each([
   { DB_HOST: 'db' },

@@ -71,21 +71,31 @@ function resetSetup() {
     ],
     options
   )
-  execFileSync(
+  const runningServices = execFileSync(
     'docker',
-    [
-      ...stack,
-      'exec',
-      '-T',
-      'backend',
-      'supervisorctl',
-      '-c',
-      '/etc/supervisor/conf.d/supervisord.conf',
-      'restart',
-      'queue-worker',
-    ],
-    options
-  )
+    [...stack, 'ps', '--status', 'running', '--services'],
+    { cwd, env: dockerEnv, encoding: 'utf8' }
+  ).split(/\s+/)
+
+  for (const service of ['backend', 'backend_admin']) {
+    if (service === 'backend_admin' && !runningServices.includes(service)) continue
+
+    execFileSync(
+      'docker',
+      [
+        ...stack,
+        'exec',
+        '-T',
+        service,
+        'supervisorctl',
+        '-c',
+        '/etc/supervisor/conf.d/supervisord.conf',
+        'restart',
+        'queue-worker',
+      ],
+      options
+    )
+  }
 }
 
 function localDockerEndpoint() {

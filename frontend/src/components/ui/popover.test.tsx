@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { Button } from './button'
 import { Dialog, DialogContent, DialogTitle } from './dialog'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 
@@ -11,7 +12,9 @@ function Picker({
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger>{name}</PopoverTrigger>
+      <PopoverTrigger asChild>
+        <Button type="button">{name}</Button>
+      </PopoverTrigger>
       <PopoverContent onCloseAutoFocus={onCloseAutoFocus}>
         <input aria-label={`Search ${name}`} />
         <button

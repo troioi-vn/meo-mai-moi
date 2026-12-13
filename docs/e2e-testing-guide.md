@@ -55,7 +55,7 @@ cd frontend && vp run e2e:report
 cd frontend && vp run e2e:direct --headed e2e/profile.spec.ts
 ```
 
-`vp run e2e:ui` is the most convenient "visual mode" for this repo. If `vp` is not on your shell `PATH` yet, run `bun run e2e:ui` from `frontend/` instead. It opens Playwright's interactive UI, and because it uses `SKIP_E2E_SETUP=true`, it expects the Docker app stack and MailHog to already be running.
+`vp run e2e:ui` is the most convenient "visual mode" for this repo. If `vp` is not on your shell `PATH` yet, run `bun run e2e:ui` from `frontend/` instead. It opens Playwright's interactive UI and never prepares anything, so it expects the Docker app stack and MailHog to already be running.
 
 If you want the full backend/test-data setup first, run `cd frontend && vp run e2e`
 once, then start `vp run e2e:ui` in another terminal.
@@ -103,6 +103,25 @@ cd frontend
 PLAYWRIGHT_WORKERS=2 vp run e2e
 ```
 
+### Plain Playwright Runs
+
+`playwright test` and `vp run e2e:direct` never start containers or touch a database by default. `frontend/e2e/global-setup.ts` prints one line saying so and stops.
+
+To reset first, ask for it on the command line:
+
+```bash
+cd frontend
+vp run e2e:reset e2e/profile.spec.ts
+```
+
+This requires a local Docker Unix socket. It names the socket, Compose project and database, starts the local PostgreSQL, backend and MailHog services, then calls the guarded `demo:reseed` command. Use an up-to-date local image and a database already initialized for reseeding. The reset requires the local `db:5432` connection and refuses `DB_URL`.
+
+::: danger It wipes the shared local database
+The default Compose project is shared by every worktree. `PLAYWRIGHT_BASE_URL` selects the browser's destination independently of the database reset. The reset requires explicitly selecting the reset configuration. `e2e:reset` is the shortcut. After seeding the MailHog configuration, the reset restarts the backend queue worker and the admin queue worker if its service is running. Both then use MailHog for test email.
+:::
+
+`SKIP_E2E_SETUP=true` still works and wins if both are set. CI and `utils/e2e-run.sh` set it, and the script does its own reseeding.
+
 ### Stable E2E Users
 
 The seeded E2E environment provides a few stable accounts that are useful for multi-user flows:
@@ -119,7 +138,7 @@ The Telegram placeholder user is especially useful for testing the account email
 `profile.spec.ts` mutates both of these and never restores them. It renames
 `user1@catarchy.space` (seeded as "Support 🐱") to `Support Cat <timestamp>`, and
 it rewrites the Telegram placeholder's email to a throwaway address, so that
-account can no longer log in. With `SKIP_E2E_SETUP=true` nothing reseeds between
+account can no longer log in. Plain Playwright runs do not reseed between
 runs, so the Telegram spec fails at login on every run after the first, and any
 spec asserting on user1's display name breaks depending on run order. Restore both
 with:
@@ -349,6 +368,8 @@ echo "debug-*.png" >> frontend/.gitignore
 
 ### Backend (.env.e2e)
 
+This file does not apply to the Docker app: the container has its own environment, so `--env=e2e` there still uses the main local database.
+
 ```env
 # E2E Testing Environment
 APP_ENV=testing
@@ -448,13 +469,13 @@ docker compose --profile e2e up -d mailhog
 
 ```bash
 # Verify email config status
-docker compose exec backend php artisan email:verify-config --env=e2e
+docker compose exec backend php artisan email:verify-config
 
 # Test email connection
-docker compose exec backend php artisan email:verify-config --test --env=e2e
+docker compose exec backend php artisan email:verify-config --test
 
 # Manually setup MailHog config
-docker compose exec backend php artisan db:seed --class=E2EEmailConfigurationSeeder --env=e2e
+docker compose exec backend php artisan db:seed --class=E2EEmailConfigurationSeeder
 ```
 
 ### Check Service Status
@@ -552,7 +573,7 @@ vp run e2e:direct --headed e2e/auth.spec.ts
 
 ### 7. **Global Setup Health Check Issues**
 
-**Problem**: `global-setup.ts` checks for `/api/health` endpoint that may not exist
+**Problem**: a health check asks for an `/api/health` endpoint that may not exist
 
 **Solutions**:
 
@@ -643,7 +664,7 @@ jobs:
           timeout 60 bash -c 'until curl -f http://localhost:8025/api/v2/messages; do sleep 2; done'
 
       - name: Setup test database
-        run: docker compose exec backend php artisan migrate:fresh --seed --env=e2e
+        run: docker compose exec backend php artisan migrate:fresh --seed
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

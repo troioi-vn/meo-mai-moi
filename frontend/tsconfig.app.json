@@ -27,6 +27,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "e2e/global-setup.ts", "e2e/reset-setup.ts"],
   "extends": "./tsconfig.json"
 }

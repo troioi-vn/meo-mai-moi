@@ -22,7 +22,8 @@ class DemoReseedCommand extends Command
 {
     protected $signature = 'demo:reseed
         {--initialize : Bootstrap a database that does not carry the sentinel yet}
-        {--dry-run : Run every guard and report the verdict without touching data}';
+        {--dry-run : Run every guard and report the verdict without touching data}
+        {--expect-local-database= : Verify the local Playwright target and use MailHog}';
 
     protected $description = 'Wipe and reseed the demo/e2e database (development only)';
 
@@ -43,6 +44,10 @@ class DemoReseedCommand extends Command
         }
 
         $this->components->warn('Dropping every table in '.$this->databaseName().' and reseeding.');
+
+        if ($this->option('expect-local-database') !== null) {
+            config(['demo.mailer_profile' => 'mailhog']);
+        }
 
         $this->call('migrate:fresh', ['--force' => true]);
         $this->call('db:seed', ['--class' => E2ETestingSeeder::class, '--force' => true]);
@@ -105,6 +110,22 @@ class DemoReseedCommand extends Command
                 $this->databaseName() ?: '<empty>',
                 $expectedDatabase
             );
+        }
+
+        $announcedDatabase = $this->option('expect-local-database');
+
+        if ($announcedDatabase !== null) {
+            $connection = config('database.connections.pgsql');
+
+            if (
+                $announcedDatabase !== $this->databaseName()
+                || config('database.default') !== 'pgsql'
+                || ($connection['url'] ?? '') !== ''
+                || ($connection['host'] ?? null) !== 'db'
+                || (string) ($connection['port'] ?? '') !== '5432'
+            ) {
+                return 'Refusing: the database does not match the announced local PostgreSQL target at db:5432 without DB_URL.';
+            }
         }
 
         if ($this->option('initialize')) {

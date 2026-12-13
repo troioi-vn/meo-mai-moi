@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import { execFileSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import globalSetup from '../e2e/global-setup'
 import resetSetup from '../e2e/reset-setup'
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }))
+vi.mock('node:fs', () => ({ statSync: vi.fn() }))
 
 const exec = vi.mocked(execFileSync)
+const stat = vi.mocked(statSync)
+const localEndpoint = 'unix:///var/run/docker.sock'
+const contextInspect = ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']
 const commands = () => exec.mock.calls.map(([, args]) => args)
 const composeConfig = (environment: Record<string, string>) => {
   exec.mockReturnValueOnce(
@@ -15,8 +20,12 @@ const composeConfig = (environment: Record<string, string>) => {
 
 beforeEach(() => {
   exec.mockReset()
+  stat.mockReset()
+  stat.mockReturnValue({ isSocket: () => true } as ReturnType<typeof statSync>)
   vi.spyOn(console, 'log').mockImplementation(() => undefined)
   vi.stubEnv('SKIP_E2E_SETUP', undefined)
+  vi.stubEnv('DOCKER_CONTEXT', undefined)
+  vi.stubEnv('DOCKER_HOST', localEndpoint)
 })
 
 afterEach(() => {
@@ -40,20 +49,24 @@ it('runs no command when SKIP_E2E_SETUP is set for the reset entry point', () =>
   expect(commands()).toEqual([])
 })
 
-it('names the project and database before starting its services and invoking the guarded reset', () => {
+it('pins the announced socket and target, then restarts the queue worker after reseeding', () => {
+  vi.stubEnv('DOCKER_CONTEXT', 'local-context')
+  vi.stubEnv('DOCKER_HOST', 'ssh://ignored-host')
+  exec.mockReturnValueOnce(localEndpoint + '\n')
   composeConfig({ DB_DATABASE: 'some_db', DB_HOST: 'db' })
 
   resetSetup()
 
   expect(console.log).toHaveBeenCalledExactlyOnceWith(
-    expect.stringMatching(/"stack".*WIPE.*"some_db"/)
+    expect.stringMatching(/"stack".*WIPE.*"some_db".*docker\.sock/)
   )
   expect(vi.mocked(console.log).mock.invocationCallOrder[0]).toBeLessThan(
-    exec.mock.invocationCallOrder[1]!
+    exec.mock.invocationCallOrder[2]!
   )
-  const profiles = ['compose', '--profile', 'local-db', '--profile', 'e2e']
+  const profiles = ['--host', localEndpoint, 'compose', '--profile', 'local-db', '--profile', 'e2e']
   const stack = [...profiles, '--project-name', 'stack']
   expect(commands()).toEqual([
+    contextInspect,
     [...profiles, 'config', '--format', 'json'],
     [...stack, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
     [
@@ -68,7 +81,23 @@ it('names the project and database before starting its services and invoking the
       'demo:reseed',
       '--expect-local-database=some_db',
     ],
+    [
+      ...stack,
+      'exec',
+      '-T',
+      'backend',
+      'supervisorctl',
+      '-c',
+      '/etc/supervisor/conf.d/supervisord.conf',
+      'restart',
+      'queue-worker',
+    ],
   ])
+  expect(stat).toHaveBeenCalledWith('/var/run/docker.sock', { throwIfNoEntry: false })
+  for (const [, , options] of exec.mock.calls.slice(1)) {
+    expect(options?.env).not.toHaveProperty('DOCKER_CONTEXT')
+    expect(options?.env).not.toHaveProperty('DOCKER_HOST')
+  }
 })
 
 it.each([
@@ -80,4 +109,27 @@ it.each([
 
   expect(resetSetup).toThrow('Nothing was started or reset.')
   expect(commands()).toHaveLength(1)
+})
+
+it('refuses a remote Docker context before running Compose', () => {
+  vi.stubEnv('DOCKER_CONTEXT', 'remote')
+  exec.mockReturnValueOnce('ssh://remote-engine\n')
+
+  expect(resetSetup).toThrow('requires a local Docker Unix socket')
+  expect(commands()).toEqual([contextInspect])
+  expect(stat).not.toHaveBeenCalled()
+})
+
+it('refuses a remote DOCKER_HOST before running Docker', () => {
+  vi.stubEnv('DOCKER_HOST', 'tcp://remote-engine:2376')
+
+  expect(resetSetup).toThrow('requires a local Docker Unix socket')
+  expect(commands()).toEqual([])
+})
+
+it('refuses a missing local socket before running Compose', () => {
+  stat.mockReturnValue(undefined)
+
+  expect(resetSetup).toThrow('requires a local Docker Unix socket')
+  expect(commands()).toEqual([])
 })

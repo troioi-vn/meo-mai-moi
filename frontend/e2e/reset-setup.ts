@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 interface ComposeConfig {
@@ -15,8 +16,17 @@ function resetSetup() {
     return
   }
 
+  const endpoint = localDockerEndpoint()
+  const dockerEnv = { ...process.env }
+  delete dockerEnv.DOCKER_CONTEXT
+  delete dockerEnv.DOCKER_HOST
+  const compose = ['--host', endpoint, ...profiles]
   const config = JSON.parse(
-    execFileSync('docker', [...profiles, 'config', '--format', 'json'], { cwd, encoding: 'utf8' })
+    execFileSync('docker', [...compose, 'config', '--format', 'json'], {
+      cwd,
+      env: dockerEnv,
+      encoding: 'utf8',
+    })
   ) as ComposeConfig
   const project = config.name
   const env = config.services?.backend?.environment
@@ -36,19 +46,19 @@ function resetSetup() {
   }
 
   console.log(
-    `E2E reset: preparing Compose project "${project}" to WIPE and reseed database "${database}" at db:5432.`
+    `E2E reset: preparing Compose project "${project}" to WIPE and reseed database "${database}" at db:5432 via ${endpoint}.`
   )
-  const compose = [...profiles, '--project-name', project]
-  const options = { cwd, stdio: 'inherit' } as const
+  const stack = [...compose, '--project-name', project]
+  const options = { cwd, env: dockerEnv, stdio: 'inherit' } as const
   execFileSync(
     'docker',
-    [...compose, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
+    [...stack, 'up', '-d', '--wait', '--wait-timeout', '90', 'db', 'backend', 'mailhog'],
     options
   )
   execFileSync(
     'docker',
     [
-      ...compose,
+      ...stack,
       'exec',
       '-T',
       '-u',
@@ -61,6 +71,43 @@ function resetSetup() {
     ],
     options
   )
+  execFileSync(
+    'docker',
+    [
+      ...stack,
+      'exec',
+      '-T',
+      'backend',
+      'supervisorctl',
+      '-c',
+      '/etc/supervisor/conf.d/supervisord.conf',
+      'restart',
+      'queue-worker',
+    ],
+    options
+  )
+}
+
+function localDockerEndpoint() {
+  const { DOCKER_CONTEXT, DOCKER_HOST } = process.env
+  // Docker gives the explicitly selected context precedence over DOCKER_HOST.
+  const endpoint =
+    !DOCKER_CONTEXT && DOCKER_HOST
+      ? DOCKER_HOST
+      : execFileSync('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], {
+          cwd,
+          encoding: 'utf8',
+        }).trim()
+  const socketPrefix = 'unix://'
+
+  if (
+    !endpoint.startsWith('unix:///') ||
+    !statSync(endpoint.slice(socketPrefix.length), { throwIfNoEntry: false })?.isSocket()
+  ) {
+    throw new Error('E2E reset requires a local Docker Unix socket. Nothing was started or reset.')
+  }
+
+  return endpoint
 }
 
 export default resetSetup

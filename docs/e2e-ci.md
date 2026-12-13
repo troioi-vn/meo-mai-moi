@@ -137,8 +137,8 @@ to happen:
   nobody can reproduce.
 
 A plain `playwright test` outside the script resets nothing. It can wipe the
-local Docker database through `demo:reseed` only when invoked with `vp run e2e:reset`. The
-script and the smoke step both set `SKIP_E2E_SETUP=true`, which also skips
+local Docker database through `demo:reseed` only when the reset configuration is explicitly
+selected. Use `vp run e2e:reset` as the shortcut. The runner and the smoke step both set `SKIP_E2E_SETUP=true`, which also skips
 setup if the reset entry point is invoked explicitly. See
 [plain Playwright runs](./e2e-testing-guide.md#plain-playwright-runs).
 

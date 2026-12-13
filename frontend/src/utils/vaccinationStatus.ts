@@ -20,14 +20,15 @@ export function getActiveVaccinations<T extends VaccinationRecord>(vaccinations:
 
 /**
  * Calculate the overall vaccination status for a pet based on their vaccination records.
- * Only considers active (non-completed) vaccination records.
- * - "overdue": At least one vaccination has a due_at date in the past
+ * Only considers active (non-completed) vaccinations with a confirmed due date.
+ * - "overdue": At least one vaccination is overdue according to the API
  * - "due_soon": At least one vaccination is due within the next 30 days
  * - "up_to_date": All vaccinations are current (no overdue, none due soon)
  * - "unknown": No vaccinations with due dates recorded
  */
 export function calculateVaccinationStatus(
-  vaccinations: VaccinationRecord[]
+  vaccinations: VaccinationRecord[],
+  getDueDateChangeStatus?: (record: VaccinationRecord) => string | undefined
 ): VaccinationStatusType {
   // Only consider active records
   const activeVaccinations = getActiveVaccinations(vaccinations)
@@ -36,7 +37,6 @@ export function calculateVaccinationStatus(
     return 'unknown'
   }
 
-  // The API considers an active vaccination overdue when its UTC calendar day has passed.
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
   const thirtyDaysFromToday = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000)
@@ -46,12 +46,12 @@ export function calculateVaccinationStatus(
   let hasAnyDueDate = false
 
   for (const v of activeVaccinations) {
-    if (!v.due_at) continue
+    if (!v.due_at || getDueDateChangeStatus?.(v)) continue
     hasAnyDueDate = true
 
     const dueDate = new Date(v.due_at)
 
-    if (dueDate < today) {
+    if (v.is_overdue) {
       hasOverdue = true
     } else if (dueDate <= thirtyDaysFromToday) {
       hasDueSoon = true

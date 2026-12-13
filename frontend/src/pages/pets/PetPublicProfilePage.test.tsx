@@ -116,6 +116,32 @@ describe('PetPublicProfilePage', () => {
     })
   })
 
+  it('shows zero days for a newborn whose birthday is already today in Vietnam', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.stubEnv('TZ', 'UTC')
+    vi.setSystemTime(new Date('2024-12-31T17:30:00Z'))
+    try {
+      server.use(
+        http.get('http://localhost:3000/api/pets/:id/view', () =>
+          HttpResponse.json({
+            data: {
+              ...mockPublicPet,
+              birthday_precision: 'day',
+              birthday_year: 2025,
+              birthday_month: 1,
+              birthday_day: 1,
+            },
+          })
+        )
+      )
+      renderPetPublicProfilePage('1')
+      expect(await screen.findByText('0 days')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('shows lost pet banner for lost pets', async () => {
     server.use(
       http.get('http://localhost:3000/api/pets/:id/view', () => {

@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\City;
 use App\Models\Pet;
 use App\Models\User;
+use App\Services\Pet\BirthdayValidationService;
 use App\Services\PetAccessService;
 use App\Services\PetRelationshipService;
 use App\Traits\ApiResponseTrait;
@@ -17,7 +18,6 @@ use App\Traits\HandlesAuthentication;
 use App\Traits\HandlesOfflineVersionChecks;
 use App\Traits\HandlesValidation;
 use Carbon\Carbon;
-use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -88,7 +88,7 @@ class UpdatePetController extends Controller
         protected PetAccessService $petAccess,
     ) {}
 
-    public function __invoke(Request $request, Pet $pet): JsonResponse
+    public function __invoke(Request $request, Pet $pet, BirthdayValidationService $birthdayValidation): JsonResponse
     {
         /** @var User $user */
         $user = $this->requireAuth($request);
@@ -132,76 +132,12 @@ class UpdatePetController extends Controller
             'editor_user_ids' => 'nullable|array',
             'editor_user_ids.*' => 'integer|distinct|exists:users,id',
             'birthday' => $this->dateValidationRules(required: false, allowFuture: false),
-            'birthday_precision' => 'nullable|in:day,month,year,unknown',
-            'birthday_year' => 'nullable|integer|min:1900|max:'.$latestBirthday->year,
-            'birthday_month' => 'nullable|integer|min:1|max:12',
-            'birthday_day' => 'nullable|integer|min:1|max:31',
+            ...$birthdayValidation->componentRules($latestBirthday),
         ];
 
         $validator = Validator::make($request->all(), $rules);
-        $validator->after(function ($v) use ($request, $latestBirthday): void {
-            $precision = $request->input('birthday_precision');
-            $legacyBirthday = $request->input('birthday');
-            $year = $request->input('birthday_year');
-            $month = $request->input('birthday_month');
-            $day = $request->input('birthday_day');
-
-            if (! $precision) {
-                if ($legacyBirthday || $year || $month || $day) {
-                    $v->errors()->add('birthday_precision', 'birthday_precision is required when providing birthday components.');
-                }
-
-                return;
-            }
-            switch ($precision) {
-                case 'unknown':
-                    if ($legacyBirthday || $year || $month || $day) {
-                        $v->errors()->add('birthday_precision', 'No date components allowed when precision is unknown.');
-                    }
-                    break;
-                case 'year':
-                    if (! $year) {
-                        $v->errors()->add('birthday_year', 'birthday_year is required for year precision.');
-                    }
-                    if ($month || $day) {
-                        $v->errors()->add('birthday_month', 'Remove month/day for year precision.');
-                    }
-                    if ($year && $year > $latestBirthday->year) {
-                        $v->errors()->add('birthday_year', 'Year cannot be in the future.');
-                    }
-                    break;
-                case 'month':
-                    if (! $year || ! $month) {
-                        $v->errors()->add('birthday_month', 'birthday_year and birthday_month are required for month precision.');
-                    }
-                    if ($day) {
-                        $v->errors()->add('birthday_day', 'Remove day for month precision.');
-                    }
-                    if ($year && $month) {
-                        $date = Carbon::create($year, $month, 1, 0, 0, 0);
-                        if ($date->toDateString() > $latestBirthday->toDateString()) {
-                            $v->errors()->add('birthday_month', 'Month cannot be in the future.');
-                        }
-                    }
-                    break;
-                case 'day':
-                    if ($legacyBirthday) {
-                        break;
-                    }
-                    if (! ($year && $month && $day)) {
-                        $v->errors()->add('birthday_day', 'birthday_year, birthday_month and birthday_day are required for day precision.');
-                        break;
-                    }
-                    try {
-                        $date = Carbon::create($year, $month, $day, 0, 0, 0);
-                        if ($date->toDateString() > $latestBirthday->toDateString()) {
-                            $v->errors()->add('birthday_day', 'Birthday cannot be in the future.');
-                        }
-                    } catch (Exception $e) {
-                        $v->errors()->add('birthday_day', 'Invalid date combination.');
-                    }
-                    break;
-            }
+        $validator->after(function ($v) use ($request, $latestBirthday, $birthdayValidation): void {
+            $birthdayValidation->validatePrecision($request->all(), $latestBirthday, $v->errors());
         });
         $validator->validate();
         $data = $validator->validated();

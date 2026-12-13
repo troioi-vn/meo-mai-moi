@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Pet;
 use App\Models\PetType;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -30,13 +31,8 @@ class MedicalRecordsFeatureTest extends TestCase
         $this->owner = User::factory()->create();
         $this->otherUser = User::factory()->create();
 
-        $this->catType = PetType::create([
-            'id' => 1,
-            'name' => 'Cat',
-            'slug' => 'cat',
-            'is_system' => true,
-            'display_order' => 1,
-        ]);
+        $this->seed(PetTypeSeeder::class);
+        $this->catType = PetType::where('slug', 'cat')->firstOrFail();
 
         $this->cat = Pet::factory()->create([
             'created_by' => $this->owner->id,

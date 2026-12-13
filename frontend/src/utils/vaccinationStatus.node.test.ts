@@ -50,7 +50,7 @@ describe('vaccinationStatus', () => {
 
     it('returns "overdue" when any vaccination is past due', () => {
       const vaccinations = [
-        createVaccination({ due_at: '2024-06-01' }), // Past due
+        createVaccination({ due_at: '2024-06-01', is_overdue: true }),
         createVaccination({ id: 2, due_at: '2024-12-01' }), // Future
       ]
       expect(calculateVaccinationStatus(vaccinations)).toBe('overdue')
@@ -63,9 +63,18 @@ describe('vaccinationStatus', () => {
       expect(calculateVaccinationStatus(vaccinations)).toBe('due_soon')
     })
 
-    it('keeps a vaccination due today in "due_soon" after midnight UTC', () => {
-      const vaccination = createVaccination({ due_at: '2024-06-15' })
-      expect(calculateVaccinationStatus([vaccination])).toBe('due_soon')
+    it.each([
+      ['2024-06-14', false, 'due_soon'],
+      ['2024-06-15', false, 'due_soon'],
+      ['2024-06-16', true, 'overdue'],
+    ])('uses the server flag for %s (overdue: %j)', (due_at, is_overdue, status) => {
+      const vaccination = createVaccination({ due_at, is_overdue })
+      expect(calculateVaccinationStatus([vaccination])).toBe(status)
+    })
+
+    it('does not use an overdue flag for a date that is still queued', () => {
+      const vaccination = createVaccination({ due_at: '2024-06-14', is_overdue: true })
+      expect(calculateVaccinationStatus([vaccination], () => 'pending')).toBe('unknown')
     })
 
     it('returns "up_to_date" when all vaccinations are current', () => {
@@ -78,7 +87,7 @@ describe('vaccinationStatus', () => {
 
     it('prioritizes "overdue" over "due_soon"', () => {
       const vaccinations = [
-        createVaccination({ due_at: '2024-06-01' }), // Overdue
+        createVaccination({ due_at: '2024-06-01', is_overdue: true }),
         createVaccination({ id: 2, due_at: '2024-06-20' }), // Due soon
       ]
       expect(calculateVaccinationStatus(vaccinations)).toBe('overdue')

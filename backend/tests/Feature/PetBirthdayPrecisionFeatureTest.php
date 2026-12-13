@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\City;
 use App\Models\PetType;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
@@ -22,12 +23,8 @@ class PetBirthdayPrecisionFeatureTest extends TestCase
     {
         parent::setUp();
         $this->user = User::factory()->create();
-        $this->catType = PetType::create([
-            'name' => 'Cat',
-            'slug' => 'cat',
-            'is_system' => true,
-            'display_order' => 1,
-        ]);
+        $this->seed(PetTypeSeeder::class);
+        $this->catType = PetType::where('slug', 'cat')->firstOrFail();
         Sanctum::actingAs($this->user);
     }
 

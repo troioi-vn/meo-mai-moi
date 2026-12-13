@@ -11,6 +11,7 @@ use App\Models\PetType;
 use App\Models\User;
 use App\Models\WeightHistory;
 use App\Services\PetRelationshipService;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,7 +36,8 @@ class LitterFeatureTest extends TestCase
     public function creating_a_litter_accepts_the_vietnam_calendar_day_for_member_birthdays(): void
     {
         $this->travelTo(Carbon::parse('2025-01-01 00:30:00', 'Asia/Ho_Chi_Minh'));
-        $cat = $this->createPetType('Cat', 'cat');
+        $this->seed(PetTypeSeeder::class);
+        $cat = PetType::where('slug', 'cat')->firstOrFail();
         $city = City::factory()->create(['country' => 'VN']);
         $this->actingAs(User::factory()->create());
         $birthday = now('Asia/Ho_Chi_Minh')->toDateString();

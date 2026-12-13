@@ -238,11 +238,11 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
 }
 
 function PetVaccinationStatusBadgeCompact({ petId }: { petId: number }) {
-  const { items, loading, getDueDateChangeStatus } = useVaccinations(petId)
+  const { items, loading } = useVaccinations(petId)
 
   if (loading) return null
 
-  const status = calculateVaccinationStatus(items, getDueDateChangeStatus)
+  const status = calculateVaccinationStatus(items)
   return (
     <VaccinationStatusBadge
       status={status}

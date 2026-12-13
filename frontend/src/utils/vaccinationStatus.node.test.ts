@@ -8,6 +8,7 @@ import {
   calculateNextDueDate,
 } from './vaccinationStatus'
 import type { VaccinationRecord } from '@/api/generated/model'
+import { projectVaccinations } from '@/offline/projections/vaccinations'
 
 const createVaccination = (overrides: Partial<VaccinationRecord> = {}): VaccinationRecord => ({
   id: 1,
@@ -50,7 +51,7 @@ describe('vaccinationStatus', () => {
 
     it('returns "overdue" when any vaccination is past due', () => {
       const vaccinations = [
-        createVaccination({ due_at: '2024-06-01', is_overdue: true }),
+        createVaccination({ due_at: '2024-06-01' }), // Past due
         createVaccination({ id: 2, due_at: '2024-12-01' }), // Future
       ]
       expect(calculateVaccinationStatus(vaccinations)).toBe('overdue')
@@ -63,26 +64,23 @@ describe('vaccinationStatus', () => {
       expect(calculateVaccinationStatus(vaccinations)).toBe('due_soon')
     })
 
-    it.each([
-      ['2024-06-14', false, 'unconfirmed'],
-      ['2024-06-15', false, 'due_soon'],
-      ['2024-06-16', true, 'overdue'],
-    ])('uses the server flag for %s (overdue: %j)', (due_at, is_overdue, status) => {
-      const vaccination = createVaccination({ due_at, is_overdue })
-      expect(calculateVaccinationStatus([vaccination])).toBe(status)
+    it('treats a vaccination due today as due soon', () => {
+      const vaccination = createVaccination({ due_at: '2024-06-15T00:00:00.000000Z' })
+      expect(calculateVaccinationStatus([vaccination])).toBe('due_soon')
     })
 
-    it('does not say all vaccinations are up to date while a past date needs refresh', () => {
-      const vaccinations = [
-        createVaccination({ due_at: '2024-06-14', is_overdue: false }),
-        createVaccination({ id: 2, due_at: '2024-12-01', is_overdue: false }),
-      ]
-      expect(calculateVaccinationStatus(vaccinations)).toBe('unconfirmed')
-    })
+    it('uses the queued due-date edit immediately', () => {
+      const original = createVaccination({ due_at: '2024-06-14', is_overdue: true })
+      const projected = projectVaccinations(
+        [original],
+        [],
+        [{ recordId: 1, due_at: '2024-06-20', status: 'pending' }],
+        [],
+        1
+      )
 
-    it('does not use an overdue flag for a date that is still queued', () => {
-      const vaccination = createVaccination({ due_at: '2024-06-14', is_overdue: true })
-      expect(calculateVaccinationStatus([vaccination], () => 'pending')).toBe('unknown')
+      expect(calculateVaccinationStatus([original])).toBe('overdue')
+      expect(calculateVaccinationStatus(projected)).toBe('due_soon')
     })
 
     it('returns "up_to_date" when all vaccinations are current', () => {
@@ -95,7 +93,7 @@ describe('vaccinationStatus', () => {
 
     it('prioritizes "overdue" over "due_soon"', () => {
       const vaccinations = [
-        createVaccination({ due_at: '2024-06-01', is_overdue: true }),
+        createVaccination({ due_at: '2024-06-01' }), // Overdue
         createVaccination({ id: 2, due_at: '2024-06-20' }), // Due soon
       ]
       expect(calculateVaccinationStatus(vaccinations)).toBe('overdue')

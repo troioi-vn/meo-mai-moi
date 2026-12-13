@@ -544,13 +544,13 @@ function PetInfoCardEditor({
 
 // Helper component to fetch vaccination status for a pet
 function PetVaccinationStatusBadge({ petId, onClick }: { petId: number; onClick?: () => void }) {
-  const { items, loading, getDueDateChangeStatus } = useVaccinations(petId)
+  const { items, loading } = useVaccinations(petId)
 
   if (loading) {
     return null
   }
 
-  const status = calculateVaccinationStatus(items, getDueDateChangeStatus)
+  const status = calculateVaccinationStatus(items)
   return (
     <a
       href="#vaccinations"

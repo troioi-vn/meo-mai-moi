@@ -1,11 +1,6 @@
 import type { VaccinationRecord } from '@/api/generated/model'
 
-export type VaccinationStatusType =
-  | 'up_to_date'
-  | 'overdue'
-  | 'due_soon'
-  | 'unconfirmed'
-  | 'unknown'
+export type VaccinationStatusType = 'up_to_date' | 'overdue' | 'due_soon' | 'unknown'
 // Type alias for compatibility with VaccinationStatusBadge component
 export type VaccinationStatus = VaccinationStatusType
 
@@ -24,55 +19,33 @@ export function getActiveVaccinations<T extends VaccinationRecord>(vaccinations:
 }
 
 /**
- * Calculate the overall vaccination status for a pet based on their vaccination records.
- * Only considers active (non-completed) vaccinations with a confirmed due date.
- * - "overdue": At least one vaccination is overdue according to the API
- * - "due_soon": At least one vaccination is due within the next 30 days
- * - "up_to_date": All vaccinations are current (no overdue, none due soon)
- * - "unconfirmed": A past date needs a fresh status from the API
- * - "unknown": No confirmed due dates are recorded
+ * Summarize active vaccinations using the same UTC calendar day as the server.
+ * Projected records carry any due-date edits still waiting to sync.
  */
 export function calculateVaccinationStatus(
-  vaccinations: VaccinationRecord[],
-  getDueDateChangeStatus?: (record: VaccinationRecord) => string | undefined
+  vaccinations: VaccinationRecord[]
 ): VaccinationStatusType {
-  // Only consider active records
-  const activeVaccinations = getActiveVaccinations(vaccinations)
-
-  if (activeVaccinations.length === 0) {
-    return 'unknown'
-  }
-
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
   const thirtyDaysFromToday = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000)
 
+  let hasDueDate = false
   let hasDueSoon = false
-  let hasFutureDueDate = false
-  let hasUnconfirmedDate = false
 
-  for (const v of activeVaccinations) {
-    if (!v.due_at || getDueDateChangeStatus?.(v)) continue
-    if (v.is_overdue) return 'overdue'
+  for (const record of getActiveVaccinations(vaccinations)) {
+    if (!record.due_at) continue
 
-    const dueDate = new Date(v.due_at)
+    const dueDate = new Date(record.due_at.slice(0, 10))
+    if (Number.isNaN(dueDate.getTime())) continue
+    if (dueDate < today) return 'overdue'
 
-    if (dueDate >= today && dueDate <= thirtyDaysFromToday) {
-      hasDueSoon = true
-    } else if (dueDate > thirtyDaysFromToday) {
-      hasFutureDueDate = true
-    } else {
-      hasUnconfirmedDate = true
-    }
+    hasDueDate = true
+    if (dueDate <= thirtyDaysFromToday) hasDueSoon = true
   }
 
-  if (hasDueSoon) {
-    return 'due_soon'
-  }
+  if (hasDueSoon) return 'due_soon'
 
-  if (hasUnconfirmedDate) return 'unconfirmed'
-
-  return hasFutureDueDate ? 'up_to_date' : 'unknown'
+  return hasDueDate ? 'up_to_date' : 'unknown'
 }
 
 /** Older cached records may not have the server's overdue flag. */

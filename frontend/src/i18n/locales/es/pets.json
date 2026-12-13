@@ -613,14 +613,12 @@
       "up_to_date": "Vacunas al día",
       "due_soon": "Vacunas próximas",
       "overdue": "Vacunas atrasadas",
-      "unconfirmed": "Estado de vacunación pendiente de actualizar",
       "unknown": "Sin fechas de próximas vacunas"
     },
     "compactStatus": {
       "up_to_date": "Al día",
       "due_soon": "Próximas",
       "overdue": "Atrasadas",
-      "unconfirmed": "Pendiente de actualizar",
       "unknown": "Sin registros"
     }
   }

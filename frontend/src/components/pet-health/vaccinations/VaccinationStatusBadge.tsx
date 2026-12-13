@@ -9,8 +9,6 @@ interface VaccinationStatusBadgeProps {
   contextual?: boolean
 }
 
-const mutedStatusClass = 'bg-muted text-muted-foreground hover:bg-muted'
-
 const statusConfig: Record<VaccinationStatus, { className: string }> = {
   up_to_date: {
     className:
@@ -23,8 +21,9 @@ const statusConfig: Record<VaccinationStatus, { className: string }> = {
   overdue: {
     className: 'bg-red-100 text-red-800 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400',
   },
-  unconfirmed: { className: mutedStatusClass },
-  unknown: { className: mutedStatusClass },
+  unknown: {
+    className: 'bg-muted text-muted-foreground hover:bg-muted',
+  },
 }
 
 export function VaccinationStatusBadge({

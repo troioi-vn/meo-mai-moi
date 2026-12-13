@@ -397,7 +397,7 @@ export const useVaccinations = (
         data: {
           vaccine_name: payload.vaccine_name,
           administered_at: payload.administered_at,
-          due_at: payload.due_at ?? undefined,
+          due_at: payload.due_at,
           notes: payload.notes ?? undefined,
         },
       })

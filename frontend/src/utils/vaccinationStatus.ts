@@ -19,56 +19,33 @@ export function getActiveVaccinations<T extends VaccinationRecord>(vaccinations:
 }
 
 /**
- * Calculate the overall vaccination status for a pet based on their vaccination records.
- * Only considers active (non-completed) vaccination records.
- * - "overdue": At least one vaccination has a due_at date in the past
- * - "due_soon": At least one vaccination is due within the next 30 days
- * - "up_to_date": All vaccinations are current (no overdue, none due soon)
- * - "unknown": No vaccinations with due dates recorded
+ * Summarize active vaccinations using the same UTC calendar day as the server.
+ * Projected records carry any due-date edits still waiting to sync.
  */
 export function calculateVaccinationStatus(
   vaccinations: VaccinationRecord[]
 ): VaccinationStatusType {
-  // Only consider active records
-  const activeVaccinations = getActiveVaccinations(vaccinations)
+  const today = new Date()
+  today.setUTCHours(0, 0, 0, 0)
+  const thirtyDaysFromToday = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000)
 
-  if (activeVaccinations.length === 0) {
-    return 'unknown'
-  }
-
-  const now = new Date()
-  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-
-  let hasOverdue = false
+  let hasDueDate = false
   let hasDueSoon = false
-  let hasAnyDueDate = false
 
-  for (const v of activeVaccinations) {
-    if (!v.due_at) continue
-    hasAnyDueDate = true
+  for (const record of getActiveVaccinations(vaccinations)) {
+    if (!record.due_at) continue
 
-    const dueDate = new Date(v.due_at)
+    const dueDate = new Date(record.due_at.slice(0, 10))
+    if (Number.isNaN(dueDate.getTime())) continue
+    if (dueDate < today) return 'overdue'
 
-    if (dueDate < now) {
-      hasOverdue = true
-    } else if (dueDate <= thirtyDaysFromNow) {
-      hasDueSoon = true
-    }
+    hasDueDate = true
+    if (dueDate <= thirtyDaysFromToday) hasDueSoon = true
   }
 
-  if (!hasAnyDueDate) {
-    return 'unknown'
-  }
+  if (hasDueSoon) return 'due_soon'
 
-  if (hasOverdue) {
-    return 'overdue'
-  }
-
-  if (hasDueSoon) {
-    return 'due_soon'
-  }
-
-  return 'up_to_date'
+  return hasDueDate ? 'up_to_date' : 'unknown'
 }
 
 /** Older cached records may not have the server's overdue flag. */

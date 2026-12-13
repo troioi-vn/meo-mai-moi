@@ -22,6 +22,7 @@ import {
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
 import { useDirtyFormState } from '@/hooks/use-app-update'
+import { getLocalToday } from '@/lib/format-date'
 
 export interface MedicalRecordFormValues {
   record_type: string
@@ -51,7 +52,7 @@ const isKnownType = (value: string) =>
 
 // Normalize date string to YYYY-MM-DD format for HTML date input
 const normalizeDate = (dateStr: string | undefined | null): string => {
-  if (!dateStr) return new Date().toISOString().split('T')[0] ?? ''
+  if (!dateStr) return getLocalToday()
   // If already in YYYY-MM-DD format, return as-is
   if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr
   // Otherwise parse and convert

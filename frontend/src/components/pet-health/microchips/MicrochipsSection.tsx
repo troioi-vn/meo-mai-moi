@@ -1,6 +1,6 @@
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import React, { useMemo, useState } from 'react'
-import { formatDate } from '@/lib/format-date'
+import { formatDate, getLocalToday } from '@/lib/format-date'
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -58,9 +58,7 @@ const MicrochipForm: React.FC<{
   const [chipNumber, setChipNumber] = useState(initial?.chip_number ?? '')
   const [issuer, setIssuer] = useState(initial?.issuer ?? '')
   const [implantedAt, setImplantedAt] = useState(() =>
-    initial
-      ? normalizeDateInput(initial.implanted_at)
-      : (new Date().toISOString().split('T')[0] ?? '')
+    initial ? normalizeDateInput(initial.implanted_at) : getLocalToday()
   )
   const [errors, setErrors] = useState<{ chip_number?: string }>({})
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)

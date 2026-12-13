@@ -7,6 +7,7 @@ import { DialogClose } from '@/components/ui/dialog'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { getLocalToday } from '@/lib/format-date'
 
 export interface WeightFormValues {
   weight_kg: number | ''
@@ -15,7 +16,7 @@ export interface WeightFormValues {
 
 // Normalize date string to YYYY-MM-DD format for HTML date input
 const normalizeDate = (dateStr: string | undefined | null): string => {
-  if (!dateStr) return new Date().toISOString().split('T')[0] ?? ''
+  if (!dateStr) return getLocalToday()
   // If already in YYYY-MM-DD format, return as-is
   if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr
   // Otherwise parse and convert

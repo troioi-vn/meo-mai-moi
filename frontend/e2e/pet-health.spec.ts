@@ -82,9 +82,24 @@ test.describe('Pet Health', () => {
     await vaccinationItem.getByRole('button').last().click()
     const vaccinationEditForm = page.locator('form').last()
     await vaccinationEditForm.getByPlaceholder('e.g. Rabies').fill(updatedVaccineName)
+    await vaccinationEditForm.getByRole('button', { name: 'Clear due date' }).click()
+    const updatedVaccinationResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        /\/api\/pets\/\d+\/vaccinations\/\d+$/.test(response.url())
+    )
     await vaccinationEditForm.getByRole('button', { name: 'Save', exact: true }).click()
 
+    const updatedVaccination = await updatedVaccinationResponse
+    expect(updatedVaccination.ok()).toBeTruthy()
+    expect(await updatedVaccination.json()).toMatchObject({ data: { due_at: null } })
+
     await expect(page.getByText('Vaccination updated')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('No upcoming vaccinations scheduled.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Vaccination display options' }).click()
+    await page.getByRole('switch', { name: 'Show history' }).click()
+    await page.keyboard.press('Escape')
 
     const updatedVaccinationItem = page
       .locator('li')

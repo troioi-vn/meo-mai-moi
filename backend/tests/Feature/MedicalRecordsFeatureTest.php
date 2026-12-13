@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Pet;
 use App\Models\PetType;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -29,13 +31,8 @@ class MedicalRecordsFeatureTest extends TestCase
         $this->owner = User::factory()->create();
         $this->otherUser = User::factory()->create();
 
-        $this->catType = PetType::create([
-            'id' => 1,
-            'name' => 'Cat',
-            'slug' => 'cat',
-            'is_system' => true,
-            'display_order' => 1,
-        ]);
+        $this->seed(PetTypeSeeder::class);
+        $this->catType = PetType::where('slug', 'cat')->firstOrFail();
 
         $this->cat = Pet::factory()->create([
             'created_by' => $this->owner->id,
@@ -74,6 +71,44 @@ class MedicalRecordsFeatureTest extends TestCase
             'description' => 'Annual checkup',
             'record_date' => '2024-06-01',
         ])->assertStatus(403);
+    }
+
+    public function test_record_date_can_be_today_in_vietnam_while_it_is_yesterday_in_utc(): void
+    {
+        $this->travelTo(Carbon::parse('2025-01-01 00:30:00', 'Asia/Ho_Chi_Minh'));
+        Sanctum::actingAs($this->owner);
+
+        $endpoint = "/api/pets/{$this->cat->id}/medical-records";
+        $dateInVietnam = now('Asia/Ho_Chi_Minh')->toDateString();
+
+        $this->postJson($endpoint, [
+            'record_type' => 'vet_visit',
+            'record_date' => $dateInVietnam,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('medical_records', [
+            'pet_id' => $this->cat->id,
+            'record_date' => $dateInVietnam,
+        ]);
+    }
+
+    public function test_record_date_cannot_be_later_than_today_in_utc_plus_14(): void
+    {
+        $this->travelTo(Carbon::parse('2025-01-01 00:30:00', 'Pacific/Kiritimati'));
+        Sanctum::actingAs($this->owner);
+
+        $endpoint = "/api/pets/{$this->cat->id}/medical-records";
+        $latestDate = now('Pacific/Kiritimati');
+
+        $this->postJson($endpoint, [
+            'record_type' => 'vet_visit',
+            'record_date' => $latestDate->toDateString(),
+        ])->assertCreated();
+
+        $this->postJson($endpoint, [
+            'record_type' => 'vet_visit',
+            'record_date' => $latestDate->addDay()->toDateString(),
+        ])->assertUnprocessable()->assertJsonValidationErrors('record_date');
     }
 
     public function test_medical_record_create_replays_without_creating_a_duplicate()

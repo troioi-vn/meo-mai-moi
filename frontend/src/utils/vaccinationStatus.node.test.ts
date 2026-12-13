@@ -8,6 +8,7 @@ import {
   calculateNextDueDate,
 } from './vaccinationStatus'
 import type { VaccinationRecord } from '@/api/generated/model'
+import { projectVaccinations } from '@/offline/projections/vaccinations'
 
 const createVaccination = (overrides: Partial<VaccinationRecord> = {}): VaccinationRecord => ({
   id: 1,
@@ -61,6 +62,25 @@ describe('vaccinationStatus', () => {
         createVaccination({ due_at: '2024-06-20' }), // 5 days from now
       ]
       expect(calculateVaccinationStatus(vaccinations)).toBe('due_soon')
+    })
+
+    it('treats a vaccination due today as due soon', () => {
+      const vaccination = createVaccination({ due_at: '2024-06-15T00:00:00.000000Z' })
+      expect(calculateVaccinationStatus([vaccination])).toBe('due_soon')
+    })
+
+    it('uses the queued due-date edit immediately', () => {
+      const original = createVaccination({ due_at: '2024-06-14', is_overdue: true })
+      const projected = projectVaccinations(
+        [original],
+        [],
+        [{ recordId: 1, due_at: '2024-06-20', status: 'pending' }],
+        [],
+        1
+      )
+
+      expect(calculateVaccinationStatus([original])).toBe('overdue')
+      expect(calculateVaccinationStatus(projected)).toBe('due_soon')
     })
 
     it('returns "up_to_date" when all vaccinations are current', () => {

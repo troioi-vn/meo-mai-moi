@@ -237,6 +237,7 @@
       "scheduleEarly": "Programar con anticipación",
       "scheduleEarlyUnit": "días",
       "dueAt": "Próxima dosis (opcional)",
+      "clearDueDate": "Quitar fecha",
       "notes": "Notas (opcional)",
       "photo": "Foto",
       "optional": "opcional",

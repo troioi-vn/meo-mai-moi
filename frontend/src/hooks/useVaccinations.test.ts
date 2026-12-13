@@ -749,6 +749,26 @@ describe('useVaccinations', () => {
   })
 
   describe('update', () => {
+    it('sends an explicit null due date to clear a saved date', async () => {
+      let sent: unknown
+      server.use(
+        http.get(`http://localhost:3000/api/pets/${petId}/vaccinations`, () =>
+          HttpResponse.json({ data: { data: [createVaccinationRecord()] } })
+        ),
+        http.put(`http://localhost:3000/api/pets/${petId}/vaccinations/1`, async ({ request }) => {
+          sent = await request.json()
+          return HttpResponse.json({ data: createVaccinationRecord() })
+        })
+      )
+
+      const { result } = renderHook(() => useVaccinations(petId), { wrapper })
+      await act(async () => {
+        await result.current.update(1, { due_at: null })
+      })
+
+      expect(sent).toEqual({ due_at: null })
+    })
+
     it('updates vaccination in place', async () => {
       const originalItem: VaccinationRecord = createVaccinationRecord({
         id: 1,

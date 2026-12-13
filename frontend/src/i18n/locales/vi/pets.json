@@ -236,6 +236,7 @@
       "scheduleEarly": "Lên lịch sớm",
       "scheduleEarlyUnit": "ngày",
       "dueAt": "Ngày đến hạn tiêm (không bắt buộc)",
+      "clearDueDate": "Xóa ngày đến hạn",
       "notes": "Ghi chú (tùy chọn)",
       "photo": "Ảnh",
       "optional": "tùy chọn",

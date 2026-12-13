@@ -237,6 +237,7 @@
       "scheduleEarly": "Schedule early",
       "scheduleEarlyUnit": "days",
       "dueAt": "Due at (optional)",
+      "clearDueDate": "Clear due date",
       "notes": "Notes (optional)",
       "photo": "Photo",
       "optional": "optional",

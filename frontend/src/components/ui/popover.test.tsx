@@ -1,15 +1,18 @@
-import { useState } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vite-plus/test'
+import { useState, type ComponentProps } from 'react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { Dialog, DialogContent, DialogTitle } from './dialog'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 
-function Picker({ name }: { name: string }) {
+function Picker({
+  name,
+  onCloseAutoFocus,
+}: { name: string } & Pick<ComponentProps<typeof PopoverContent>, 'onCloseAutoFocus'>) {
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger>{name}</PopoverTrigger>
-      <PopoverContent>
+      <PopoverContent onCloseAutoFocus={onCloseAutoFocus}>
         <input aria-label={`Search ${name}`} />
         <button
           type="button"
@@ -26,31 +29,43 @@ function Picker({ name }: { name: string }) {
 
 const trigger = (name: string) => screen.getByRole('button', { name })
 
-/** Radix hands focus back on a timer after the popover unmounts. */
-const letFocusSettle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-
 describe('Popover focus on close', () => {
-  it('keeps a second popover open when the first one finishes closing', async () => {
-    render(
-      <>
-        <Picker name="country" />
-        <Picker name="city" />
-      </>
-    )
-    fireEvent.click(trigger('country'))
-    await waitFor(() => {
-      expect(screen.getByLabelText('Search country')).toHaveFocus()
-    })
+  it.each([false, true])(
+    'keeps focus with City when Country finishes closing (Escape: %s)',
+    async (escape) => {
+      const countryClosed = vi.fn()
+      const cityClosed = vi.fn()
+      render(
+        <>
+          <Picker name="country" onCloseAutoFocus={countryClosed} />
+          <Picker name="city" onCloseAutoFocus={cityClosed} />
+        </>
+      )
+      fireEvent.click(trigger('country'))
+      await waitFor(() => {
+        expect(screen.getByLabelText('Search country')).toHaveFocus()
+      })
 
-    // No await between these: the second click lands before focus is handed back.
-    fireEvent.click(trigger('Pick country'))
-    expect(screen.queryByLabelText('Search country')).toBeNull()
-    fireEvent.click(trigger('city'))
-    expect(screen.getByLabelText('Search city')).toHaveFocus()
-    await letFocusSettle()
+      // No await between these: the second click lands before focus is handed back.
+      fireEvent.click(trigger('Pick country'))
+      expect(screen.queryByLabelText('Search country')).toBeNull()
+      fireEvent.click(trigger('city'))
+      const cityInput = screen.getByLabelText('Search city')
+      expect(cityInput).toHaveFocus()
 
-    expect(screen.getByLabelText('Search city')).toHaveFocus()
-  })
+      if (escape) {
+        fireEvent.keyDown(cityInput, { key: 'Escape' })
+        expect(cityInput).not.toBeInTheDocument()
+      }
+      expect(countryClosed).not.toHaveBeenCalled()
+
+      await waitFor(() => {
+        expect(countryClosed).toHaveBeenCalledOnce()
+        if (escape) expect(cityClosed).toHaveBeenCalledOnce()
+        expect(escape ? trigger('city') : cityInput).toHaveFocus()
+      })
+    }
+  )
 
   it.each([
     [
@@ -73,10 +88,10 @@ describe('Popover focus on close', () => {
     })
 
     close()
-    await letFocusSettle()
-
     expect(screen.queryByLabelText('Search country')).toBeNull()
-    expect(trigger('country')).toHaveFocus()
+    await waitFor(() => {
+      expect(trigger('country')).toHaveFocus()
+    })
   })
 
   it('returns focus to the trigger inside a dialog that traps focus', async () => {
@@ -94,8 +109,8 @@ describe('Popover focus on close', () => {
     })
 
     fireEvent.click(trigger('Pick country'))
-    await letFocusSettle()
-
-    expect(trigger('country')).toHaveFocus()
+    await waitFor(() => {
+      expect(trigger('country')).toHaveFocus()
+    })
   })
 })

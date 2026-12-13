@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 
 const PopoverTriggerRefContext =
   React.createContext<React.RefObject<HTMLButtonElement | null> | null>(null)
+const finishFocusTracking = new WeakMap<EventTarget, () => boolean>()
 
 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -24,21 +25,35 @@ function PopoverTrigger(props: React.ComponentProps<typeof PopoverPrimitive.Trig
   )
 }
 
-/**
- * Radix returns focus to the trigger once the close animation has ended. If the
- * user has opened another popover by then, that popover sees focus leave and
- * closes. Focus left on the page body, or on a dialog around the trigger, means
- * the user has not moved on.
- */
-function hasFocusMovedOn(trigger: HTMLElement | null | undefined) {
-  const active = trigger?.ownerDocument.activeElement
-  return Boolean(trigger && active && !active.contains(trigger))
+function trackFocus(content: HTMLElement, trigger: HTMLElement) {
+  const { ownerDocument } = content
+  let movedOn = false
+  const handleFocus = (event: FocusEvent) => {
+    const target = event.target
+    if (!(target instanceof Node)) return
+    if (content.contains(target) || target === trigger) {
+      movedOn = false
+    } else if (!target.contains(trigger)) {
+      // The body or a dialog containing the trigger can receive fallback focus.
+      movedOn = true
+    }
+  }
+
+  // Keep listening until Radix's deferred close callback, even after the
+  // content unmounts. Focus can move to a control that also closes in that gap.
+  ownerDocument.addEventListener('focusin', handleFocus, true)
+  finishFocusTracking.set(content, () => {
+    ownerDocument.removeEventListener('focusin', handleFocus, true)
+    finishFocusTracking.delete(content)
+    return movedOn
+  })
 }
 
 function PopoverContent({
   className,
   align = 'center',
   sideOffset = 4,
+  onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
@@ -53,9 +68,22 @@ function PopoverContent({
           'z-50 flex w-72 origin-(--radix-popover-content-transform-origin) flex-col gap-4 rounded-md bg-popover p-4 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className
         )}
+        onOpenAutoFocus={(event) => {
+          const content = event.currentTarget
+          const trigger = triggerRef?.current
+          if (content instanceof HTMLElement && trigger) {
+            finishFocusTracking.get(content)?.()
+            trackFocus(content, trigger)
+          }
+          onOpenAutoFocus?.(event)
+        }}
         onCloseAutoFocus={(event) => {
+          const content = event.currentTarget
+          const movedOn = content && finishFocusTracking.get(content)?.()
           onCloseAutoFocus?.(event)
-          if (hasFocusMovedOn(triggerRef?.current)) event.preventDefault()
+          const trigger = triggerRef?.current
+          const active = trigger?.ownerDocument.activeElement
+          if (movedOn || (trigger && active && !active.contains(trigger))) event.preventDefault()
         }}
         {...props}
       />

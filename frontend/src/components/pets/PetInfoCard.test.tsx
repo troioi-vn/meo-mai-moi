@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { act, render, renderWithRouter, screen, testQueryClient } from '@/testing'
 import { getGetPetsIdQueryKey } from '@/api/generated/pets/pets'
 import { mockCatWithFosterRequest } from '@/testing/mocks/data/pets'
+import type { Pet as GeneratedPet } from '@/api/generated/model'
 import type { Pet } from '@/types/pet'
 import { PetInfoCard } from './PetInfoCard'
 
@@ -69,7 +70,7 @@ describe('pet profile identity and care navigation', () => {
 describe('pet profile editor', () => {
   it('keeps typed edits when the pet refetches mid-edit', async () => {
     const pet = mockCatWithFosterRequest
-    testQueryClient.setQueryData(getGetPetsIdQueryKey(pet.id), pet)
+    testQueryClient.setQueryData(getGetPetsIdQueryKey(pet.id), pet as GeneratedPet)
     const { user } = renderWithRouter(
       <PetInfoCard
         pet={pet}
@@ -90,7 +91,7 @@ describe('pet profile editor', () => {
       testQueryClient.setQueryData(getGetPetsIdQueryKey(pet.id), {
         ...pet,
         updated_at: new Date().toISOString(),
-      })
+      } as GeneratedPet)
       // React Query notifies observers on a timer; let the re-render land.
       await new Promise((resolve) => setTimeout(resolve, 0))
     })

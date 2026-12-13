@@ -110,7 +110,7 @@ describe('LoginPage', () => {
     await userEvent.click(loginButton)
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/')
+      expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
     })
   })
 
@@ -125,7 +125,7 @@ describe('LoginPage', () => {
     })
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/')
+      expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
     })
   })
 
@@ -145,7 +145,9 @@ describe('LoginPage', () => {
     })
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/settings/notifications?unsubscribe=1')
+      expect(mockNavigate).toHaveBeenCalledWith('/settings/notifications?unsubscribe=1', {
+        replace: true,
+      })
     })
   })
 

@@ -18,9 +18,11 @@ export default function DeveloperPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Wrench className="h-5 w-5" />
-            {t('developer.title')}
+          <CardTitle>
+            <h1 className="flex items-center gap-2">
+              <Wrench className="h-5 w-5" />
+              {t('developer.title')}
+            </h1>
           </CardTitle>
           <CardDescription>{t('developer.description')}</CardDescription>
         </CardHeader>

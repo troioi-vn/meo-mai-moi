@@ -14,7 +14,13 @@ function sectionByTitle(page: Page, title: string, actionText: string) {
 }
 
 async function openWeightEditMode(section: Locator) {
-  await section.locator('button').first().click()
+  const edit = section.getByRole('button', { name: 'Edit weight history', exact: true })
+  // Keep the click clear of the sticky header and the entering “Weight added” toast.
+  await edit.evaluate((button) => {
+    button.scrollIntoView({ block: 'center', behavior: 'instant' })
+  })
+  await edit.click()
+  await expect(section.getByRole('button', { name: 'Show weight chart' })).toBeVisible()
 }
 
 test.describe('Pet Health', () => {
@@ -28,7 +34,9 @@ test.describe('Pet Health', () => {
 
     await weightSection.getByRole('button', { name: 'Add new weight entry', exact: true }).click()
 
-    const weightCreateForm = page.locator('form').last()
+    const weightCreateForm = page
+      .getByRole('dialog')
+      .filter({ has: page.getByPlaceholder('e.g., 4.20') })
     await weightCreateForm.getByPlaceholder('e.g., 4.20').fill('4.20')
     await weightCreateForm.getByRole('button', { name: 'Save', exact: true }).click()
 
@@ -74,9 +82,24 @@ test.describe('Pet Health', () => {
     await vaccinationItem.getByRole('button').last().click()
     const vaccinationEditForm = page.locator('form').last()
     await vaccinationEditForm.getByPlaceholder('e.g. Rabies').fill(updatedVaccineName)
+    await vaccinationEditForm.getByRole('button', { name: 'Clear due date' }).click()
+    const updatedVaccinationResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        /\/api\/pets\/\d+\/vaccinations\/\d+$/.test(response.url())
+    )
     await vaccinationEditForm.getByRole('button', { name: 'Save', exact: true }).click()
 
+    const updatedVaccination = await updatedVaccinationResponse
+    expect(updatedVaccination.ok()).toBeTruthy()
+    expect(await updatedVaccination.json()).toMatchObject({ data: { due_at: null } })
+
     await expect(page.getByText('Vaccination updated')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('No upcoming vaccinations scheduled.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Vaccination display options' }).click()
+    await page.getByRole('switch', { name: 'Show history' }).click()
+    await page.keyboard.press('Escape')
 
     const updatedVaccinationItem = page
       .locator('li')

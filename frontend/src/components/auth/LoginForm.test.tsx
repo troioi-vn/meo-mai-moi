@@ -81,7 +81,6 @@ describe('LoginForm', () => {
         await new Promise((resolve) => setTimeout(resolve, 200))
         return HttpResponse.json({
           data: {
-            invite_only_enabled: false,
             email_verification_required: true,
             telegram_bot_username: 'api_test_bot',
           },
@@ -105,7 +104,6 @@ describe('LoginForm', () => {
       http.get('http://localhost:3000/api/settings/public', () => {
         return HttpResponse.json({
           data: {
-            invite_only_enabled: false,
             email_verification_required: true,
             telegram_bot_username: 'api_test_bot',
           },
@@ -229,33 +227,6 @@ describe('LoginForm', () => {
       'href',
       '/auth/google/redirect?redirect=%2Faccount%2Fpets'
     )
-  })
-
-  it('includes invitation_code param on Google login button when provided', async () => {
-    renderWithRouter(<LoginForm />, { initialEntries: ['/login?invitation_code=CODE123'] })
-
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in with google/i })).toBeInTheDocument()
-    })
-
-    expect(screen.getByRole('link', { name: /sign in with google/i })).toHaveAttribute(
-      'href',
-      '/auth/google/redirect?invitation_code=CODE123'
-    )
-  })
-
-  it('includes both redirect and invitation_code params on Google login button', async () => {
-    renderWithRouter(<LoginForm />, {
-      initialEntries: ['/login?redirect=/account/pets&invitation_code=CODE123'],
-    })
-
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in with google/i })).toBeInTheDocument()
-    })
-
-    const href = screen.getByRole('link', { name: /sign in with google/i }).getAttribute('href')
-    expect(href).toContain('redirect=%2Faccount%2Fpets')
-    expect(href).toContain('invitation_code=CODE123')
   })
 
   it('displays an initial error message when provided', async () => {

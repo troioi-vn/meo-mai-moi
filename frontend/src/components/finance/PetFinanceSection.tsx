@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDate } from '@/lib/format-date'
+import { formatDate, getLocalToday } from '@/lib/format-date'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useTranslation } from 'react-i18next'
 import {
@@ -48,7 +48,7 @@ export function PetFinanceSection({ petId }: { petId: number }) {
     await create.mutateAsync({
       type: 'expense',
       amount,
-      occurred_on: new Date().toISOString().slice(0, 10),
+      occurred_on: getLocalToday(),
       account_id: accountId,
       category_id: categoryId,
       pet_ids: [petId],

@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog'
 import { VaccinationForm, type VaccinationFormValues } from './VaccinationForm'
 import type { VaccinationRecordWithId } from './vaccinationPhoto'
+import { getLocalToday } from '@/lib/format-date'
 
 interface VaccinationRenewDialogProps {
   record: VaccinationRecordWithId | null
@@ -19,11 +20,9 @@ interface VaccinationRenewDialogProps {
 }
 
 function getRenewInitialValues(record: VaccinationRecordWithId): Partial<VaccinationFormValues> {
-  const today = new Date().toISOString().split('T')[0] ?? ''
-
   return {
     vaccine_name: record.vaccine_name ?? '',
-    administered_at: today,
+    administered_at: getLocalToday(),
     notes: null,
   }
 }

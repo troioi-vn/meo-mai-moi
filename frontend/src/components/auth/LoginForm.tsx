@@ -50,11 +50,9 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
 
   const redirectPath = getRedirectPath()
   const params = new URLSearchParams(location.search)
-  const invitationCode = params.get('invitation_code')
 
   const googleQueryParams = new URLSearchParams()
   if (redirectPath !== '/') googleQueryParams.set('redirect', redirectPath)
-  if (invitationCode) googleQueryParams.set('invitation_code', invitationCode)
   const googleQueryString = googleQueryParams.toString()
   const googleLoginHref = `/auth/google/redirect${googleQueryString ? `?${googleQueryString}` : ''}`
 
@@ -73,7 +71,7 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
 
       if (response.user.email_verified_at) {
         // User is verified, proceed to dashboard
-        void navigate(getRedirectPath())
+        void navigate(getRedirectPath(), { replace: true })
       } else {
         // User needs to verify email
         setLoginResponse(response)
@@ -89,7 +87,7 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
   const handleVerificationComplete = async () => {
     // Reload user data and redirect to dashboard
     await loadUser()
-    void navigate(getRedirectPath())
+    void navigate(getRedirectPath(), { replace: true })
   }
 
   // Show email verification prompt if user needs to verify

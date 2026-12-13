@@ -237,6 +237,7 @@
       "scheduleEarly": "Schedule early",
       "scheduleEarlyUnit": "days",
       "dueAt": "Due at (optional)",
+      "clearDueDate": "Clear due date",
       "notes": "Notes (optional)",
       "photo": "Photo",
       "optional": "optional",
@@ -577,6 +578,18 @@
     }
   },
   "profile": {
+    "healthTiles": {
+      "weight": "Latest weight",
+      "noWeight": "No weight recorded",
+      "weightUp": "Up since the previous entry",
+      "weightDown": "Down since the previous entry",
+      "weightSteady": "Unchanged since the previous entry",
+      "vaccination": "Next vaccination",
+      "noneScheduled": "None scheduled",
+      "vetVisit": "Last vet visit",
+      "lastKnownVetVisit": "Last known vet visit",
+      "noVisit": "No visits recorded"
+    },
     "navigation": "Profile sections",
     "health": "Health",
     "finances": "Finances",

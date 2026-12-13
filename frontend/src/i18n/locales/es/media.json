@@ -1,0 +1,52 @@
+{
+  "image": {
+    "loadFailed": "No se pudo cargar la imagen"
+  },
+  "alt": {
+    "petPhoto": "Foto de {{name}}",
+    "petPhotoIndexed": "Foto {{index}} de {{total}} de {{name}}",
+    "avatar": "Avatar de {{name}}",
+    "helperPhoto": "Foto del perfil de ayudante",
+    "healthPhoto": "Foto del registro de salud",
+    "chatImage": "Imagen enviada en el chat",
+    "thumbnailIndexed": "Mostrar foto {{index}} de {{total}}",
+    "placeholder": "No hay foto disponible"
+  },
+  "crop": {
+    "title": "Ajustar foto",
+    "zoom": "Zoom",
+    "rotate": "Girar",
+    "apply": "Aplicar",
+    "cancel": "Cancelar",
+    "instructions": "Arrastra para mover; pellizca o usa el control deslizante para hacer zoom",
+    "instructionsFree": "Arrastra el área de recorte para moverla y las esquinas para cambiar su tamaño"
+  },
+  "validation": {
+    "notImage": "Selecciona un archivo de imagen",
+    "tooLarge": "El archivo es demasiado grande (máx. {{size}} MB)",
+    "tooMany": "Puedes subir {{count}} fotos como máximo"
+  },
+  "upload": {
+    "choose": "Seleccionar foto",
+    "change": "Cambiar foto",
+    "remove": "Quitar",
+    "dropHint": "Arrastra y suelta, o haz clic para subir",
+    "dropActive": "Suelta la imagen aquí",
+    "pasteHint": "También puedes pegar una imagen",
+    "failed": "No se pudo subir",
+    "progress": "Subiendo... {{percent}}%",
+    "pending": "En espera para subir...",
+    "uploading": "Subiendo...",
+    "synced": "Fotos subidas",
+    "failedPermanent": "No se pudo subir esta foto"
+  },
+  "healthPhotos": {
+    "title": "Foto {{index}} de {{total}}",
+    "description": "Ver fotos del registro de salud",
+    "deleting": "Eliminando...",
+    "deletePhoto": "Eliminar foto",
+    "confirmDelete": "¿Seguro que quieres eliminar esta foto? Esta acción no se puede deshacer.",
+    "cancel": "Cancelar",
+    "delete": "Eliminar"
+  }
+}

@@ -28,14 +28,6 @@ export default function LoginPage() {
       return t('auth:login.errors.email_not_verified')
     }
 
-    if (error === 'invalid_invitation') {
-      return t('auth:login.errors.invalid_invitation')
-    }
-
-    if (error === 'invite_only') {
-      return t('auth:login.errors.invite_only')
-    }
-
     return null
   }, [location.search, t])
 
@@ -56,7 +48,7 @@ export default function LoginPage() {
       }
       const verifiedAt = (auth.user as MaybeVerifiedUser | null)?.email_verified_at
       if (verifiedAt !== null) {
-        void navigate(redirectPath)
+        void navigate(redirectPath, { replace: true })
       }
     }
   }, [auth, navigate, redirectPath])

@@ -5,14 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\NotificationType;
-use App\Events\InvitationEmailRequested;
-use App\Models\Invitation;
 use App\Models\Notification;
 use App\Models\NotificationPreference;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -185,71 +182,5 @@ class McpPhase4B3WriteTest extends TestCase
                 'expected_avatar_url' => $avatarUrl,
                 'base_version' => $avatarDeleteVersion,
             ])->assertNoContent();
-    }
-
-    public function test_account_invitation_write_is_narrow_versioned_and_replay_safe(): void
-    {
-        Event::fake([InvitationEmailRequested::class]);
-        $user = User::factory()->create();
-        $token = $user->createToken('MCP invitations write', ['invitations:write'])->plainTextToken;
-
-        $generic = $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-generic')
-            ->postJson('/api/invitations')
-            ->assertCreated();
-        $genericId = (int) $generic->json('data.id');
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-generic')
-            ->postJson('/api/invitations')
-            ->assertCreated()
-            ->assertJsonPath('data.id', $genericId);
-
-        $emailPayload = ['email' => 'invitee@example.test'];
-        $targeted = $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-email')
-            ->postJson('/api/invitations', $emailPayload)
-            ->assertCreated();
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-email-duplicate')
-            ->postJson('/api/invitations', $emailPayload)
-            ->assertConflict()
-            ->assertJsonPath('data.code', 'duplicate_candidate');
-
-        $targetId = (int) $targeted->json('data.id');
-        $version = (string) Invitation::query()->findOrFail($targetId)->updated_at?->toISOString();
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-revoke-stale')
-            ->deleteJson("/api/invitations/{$targetId}", [
-                'base_version' => '2000-01-01T00:00:00.000000Z',
-            ])->assertConflict();
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-revoke-wrong-target')
-            ->deleteJson("/api/invitations/{$targetId}", [
-                'base_version' => $version,
-                'expected_target_email' => 'someone-else@example.test',
-            ])->assertConflict();
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-revoke')
-            ->deleteJson("/api/invitations/{$targetId}", [
-                'base_version' => $version,
-                'expected_target_email' => 'invitee@example.test',
-            ])
-            ->assertOk();
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-account-invitation-revoke')
-            ->deleteJson("/api/invitations/{$targetId}", [
-                'base_version' => $version,
-                'expected_target_email' => 'invitee@example.test',
-            ])
-            ->assertOk();
-
-        $this->assertDatabaseHas('invitations', [
-            'id' => $targetId,
-            'status' => 'revoked',
-        ]);
-        $this->withToken($token)
-            ->withHeader('Idempotency-Key', 'phase-four-invitations-cross-domain')
-            ->postJson('/api/notifications/mark-all-read', ['expected_unread_count' => 0])
-            ->assertForbidden();
     }
 }

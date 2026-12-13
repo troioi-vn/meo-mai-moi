@@ -130,6 +130,22 @@ class McpAgentClientTest extends TestCase
             ->assertJsonPath('message', 'invalid_scope');
     }
 
+    public function test_scopes_removed_from_the_catalog_are_ignored(): void
+    {
+        $user = User::factory()->create();
+        $created = $this->createClient($user);
+        $client = McpAgentClient::findOrFail($created['id']);
+
+        $client->update(['scopes' => ['invitations:read', 'pets:read']]);
+        $this->issue($created['client_id'], $created['secret'])
+            ->assertOk()
+            ->assertJsonPath('data.scopes', ['pets:read']);
+        $this->issue($created['client_id'], $created['secret'], ['invitations:read'])->assertStatus(400);
+
+        $client->update(['scopes' => ['invitations:read']]);
+        $this->issue($created['client_id'], $created['secret'])->assertStatus(400);
+    }
+
     public function test_revoking_deletes_client_and_its_tokens(): void
     {
         $user = User::factory()->create();

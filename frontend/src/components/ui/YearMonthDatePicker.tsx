@@ -103,6 +103,7 @@ export function YearMonthDatePicker({
         <Button
           id={id}
           variant="outline"
+          aria-invalid={!!error}
           data-empty={!date}
           className={cn(
             'w-full justify-start text-left font-normal data-[empty=true]:text-muted-foreground',

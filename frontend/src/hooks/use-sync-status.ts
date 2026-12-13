@@ -1,17 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
-import { useNetworkStatus } from '@/hooks/use-network-status'
 import { toast } from '@/lib/i18n-toast'
 import { processQueue, subscribe as subscribeUploads } from '@/lib/media-upload-queue'
-import { buildSyncSnapshot } from '@/lib/sync-snapshot'
+import { buildSyncSnapshot, getSyncIssueIdsSnapshot } from '@/lib/sync-snapshot'
 import { initializeOperationsStore, subscribe as subscribeOperations } from '@/offline/operations'
 import { replayPendingOfflineOperations } from '@/offline/sync'
 
 export function useSyncStatus() {
-  const isOnline = useNetworkStatus()
   const queryClient = useQueryClient()
-  const prevOnline = useRef(isOnline)
-  const wasSyncing = useRef(false)
+  const syncAttempt = useRef<{ issueIds: Set<string>; hadIssue: boolean } | null>(null)
 
   useEffect(() => {
     // Cold-start recovery: the transition effect below only fires on an
@@ -26,18 +23,19 @@ export function useSyncStatus() {
   }, [queryClient])
 
   useEffect(() => {
-    if (isOnline && !prevOnline.current) {
-      void processQueue()
-      void replayPendingOfflineOperations(queryClient)
+    // Capture existing issues on the reconnect event before replay can publish queue updates.
+    return onlineManager.subscribe((isOnline) => {
+      if (!isOnline) return
 
       if (buildSyncSnapshot(queryClient).hasActiveWork) {
-        wasSyncing.current = true
+        syncAttempt.current ??= { issueIds: new Set(getSyncIssueIdsSnapshot()), hadIssue: false }
         toast.info('common:status.syncing')
       }
-    }
 
-    prevOnline.current = isOnline
-  }, [isOnline, queryClient])
+      void processQueue()
+      void replayPendingOfflineOperations(queryClient)
+    })
+  }, [queryClient])
 
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
@@ -55,11 +53,18 @@ export function useSyncStatus() {
 
   useEffect(() => {
     const processState = () => {
-      const snapshot = buildSyncSnapshot(queryClient)
+      const attempt = syncAttempt.current
+      if (!attempt) return
 
-      if (wasSyncing.current && snapshot.isDrained) {
-        wasSyncing.current = false
-        toast.success('common:status.syncComplete')
+      const snapshot = buildSyncSnapshot(queryClient)
+      const issueIds = snapshot.hasIssues ? getSyncIssueIdsSnapshot() : []
+      // Retain failures even if they are dismissed before the other work completes.
+      attempt.hadIssue ||= issueIds.some((id) => !attempt.issueIds.has(id))
+      attempt.issueIds = new Set(issueIds)
+
+      if (snapshot.isDrained) {
+        syncAttempt.current = null
+        if (!attempt.hadIssue) toast.success('common:status.syncComplete')
       }
     }
 

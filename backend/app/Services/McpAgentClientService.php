@@ -113,8 +113,10 @@ class McpAgentClientService
             throw McpAgentClientException::accountNotAllowed();
         }
 
-        $scopes = $requestedScopes ?? $client->scopes;
-        if ($scopes === [] || array_diff($scopes, $client->scopes) !== []) {
+        // A client can still hold a scope that has since been removed from the catalog.
+        $heldScopes = array_intersect($client->scopes, $this->connector->supportedScopes());
+        $scopes = $requestedScopes ?? $heldScopes;
+        if ($scopes === [] || array_diff($scopes, $heldScopes) !== []) {
             throw McpAgentClientException::invalidScope();
         }
         $scopes = array_values(array_unique($scopes));

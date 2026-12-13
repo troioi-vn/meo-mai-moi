@@ -24,13 +24,11 @@ use OpenApi\Attributes as OA;
             required: ['init_data'],
             properties: [
                 new OA\Property(property: 'init_data', type: 'string'),
-                new OA\Property(property: 'invitation_code', type: 'string', nullable: true),
             ]
         )
     ),
     responses: [
         new OA\Response(response: 200, description: 'Authenticated successfully'),
-        new OA\Response(response: 403, description: 'Invite-only restriction'),
         new OA\Response(response: 422, description: 'Invalid Telegram auth payload'),
     ]
 )]
@@ -45,7 +43,6 @@ class TelegramMiniAppAuthController extends Controller
     ): JsonResponse {
         $validated = $request->validate([
             'init_data' => ['required', 'string', 'max:8192'],
-            'invitation_code' => ['nullable', 'string', 'max:255'],
         ]);
 
         try {
@@ -60,17 +57,7 @@ class TelegramMiniAppAuthController extends Controller
             return $this->sendError($e->getMessage(), 422);
         }
 
-        $result = $userAuthService->findOrCreateAndLogin(
-            $telegramData,
-            $validated['invitation_code'] ?? null,
-            $request
-        );
-
-        if ($result['invite_only_blocked']) {
-            Log::info('Telegram miniapp auth: blocked by invite-only');
-
-            return $this->sendError('Account creation is invite-only. Please provide a valid invitation code.', 403);
-        }
+        $result = $userAuthService->findOrCreateAndLogin($telegramData, $request);
 
         $user = $result['user'];
         $created = $result['created'];

@@ -36,8 +36,6 @@ class ApiTokenJsonEndpointsTest extends TestCase
                 'health:write',
                 'helpers:read',
                 'helpers:write',
-                'invitations:read',
-                'invitations:write',
                 'messages:read',
                 'messages:write',
                 'microchips:read',

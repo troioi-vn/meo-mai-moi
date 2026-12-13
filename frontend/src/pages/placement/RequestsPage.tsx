@@ -43,10 +43,8 @@ import { getCountryName } from '@/components/ui/CountrySelect'
 import { PetCardGrid, PetCardGridSkeleton } from '@/components/pets/PetCardGrid'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FilterChip, ToggleButton } from '@/components/ui/filter-controls'
-import { setStoredDiscoverPage } from '@/lib/discover-page'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageLayout'
-import { consumeListScrollPosition } from '@/lib/scroll-restoration'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 
 type PlacementRequestType = 'all' | 'foster_paid' | 'foster_free' | 'permanent' | 'pet_sitting'
@@ -140,10 +138,6 @@ const RequestsPage = () => {
     searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest'
 
   useEffect(() => {
-    setStoredDiscoverPage('requests')
-  }, [])
-
-  useEffect(() => {
     const sortParam = searchParams.get('sort')
     if (sortParam === 'newest' || sortParam === 'oldest') return
 
@@ -157,15 +151,6 @@ const RequestsPage = () => {
     )
   }, [searchParams, setSearchParams])
 
-  useEffect(() => {
-    if (loadingResults) return
-    const savedY = consumeListScrollPosition('/requests')
-    if (savedY === null) return
-    requestAnimationFrame(() => {
-      window.scrollTo(0, savedY)
-    })
-  }, [loadingResults])
-
   const cityNotFound = isCityPage && cityPage.data === null
   const pageTitle = isCityPage
     ? (cityPage.data?.title ?? (cityNotFound || cityPage.isError ? BRAND_TITLE : undefined))
@@ -178,9 +163,9 @@ const RequestsPage = () => {
       if (pet.country) countryCodes.add(pet.country)
     })
     return Array.from(countryCodes).sort((a, b) =>
-      getCountryName(a).localeCompare(getCountryName(b))
+      getCountryName(a, locale).localeCompare(getCountryName(b, locale), locale)
     )
-  }, [pets])
+  }, [pets, locale])
 
   const cityId = cityPage.data?.city_id
   const filteredPets = useMemo(() => {
@@ -304,11 +289,14 @@ const RequestsPage = () => {
   }
 
   const setSortDirection = (dir: SortDirection) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('sort', dir)
-      return next
-    })
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('sort', dir)
+        return next
+      },
+      { replace: true }
+    )
   }
 
   const toggleRequestType = (type: Exclude<PlacementRequestType, 'all'>) => {
@@ -343,11 +331,7 @@ const RequestsPage = () => {
         ) : (
           <h1 className="text-2xl font-bold">{isCityPage ? pageTitle : t('requests.title')}</h1>
         )}
-        <DiscoverPageSwitch
-          target="helpers"
-          label={t('nav.helpers')}
-          onSelect={setStoredDiscoverPage}
-        />
+        <DiscoverPageSwitch target="helpers" label={t('nav.helpers')} />
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -482,7 +466,7 @@ const RequestsPage = () => {
                     <SelectItem value="all">{t('requests.filters.allCountries')}</SelectItem>
                     {availableCountries.map((code) => (
                       <SelectItem key={code} value={code}>
-                        {getCountryName(code)}
+                        {getCountryName(code, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>

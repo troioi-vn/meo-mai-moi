@@ -76,8 +76,6 @@ Token permissions currently available:
 - `notifications:write`
 - `profile:read`
 - `profile:write`
-- `invitations:read`
-- `invitations:write`
 - `create`
 - `read`
 - `update`
@@ -91,8 +89,7 @@ independently consented domain abilities: `pets:read`, `health:read`,
 `sharing:write`, `placement:read`, `placement:write`, `helpers:read`,
 `helpers:write`, `messages:read`, `messages:write`, `groups:read`,
 `groups:write`, `finance:read`, `finance:write`, `notifications:read`,
-`notifications:write`, `profile:read`, `profile:write`, `invitations:read`,
-and/or `invitations:write`.
+`notifications:write`, `profile:read`, and/or `profile:write`.
 
 ### Token Management (SPA)
 
@@ -191,9 +188,6 @@ The currently enforced programmatic contract is:
 - `read` or `profile:read` for the self-profile and owner-weight history reads
 - `create`, `update`, or `delete` (according to the legacy route) or
   `profile:write` for display-name/avatar and own weight-history mutations
-- `read` or `invitations:read` for sent onboarding-invitation and statistics reads
-- `create` or `delete` (according to the legacy route) or `invitations:write`
-  for onboarding-invitation creation and revocation
 
 Message listing is side-effect free. Clients use the explicit chat-read route
 when they intend to update read receipts. Message list/create responses expose
@@ -239,10 +233,7 @@ idempotent and can compare the previewed unread count or current delivery
 booleans before mutation. Profile writes accept `base_version` for display-name,
 avatar, and owner-weight targets; the stable owner-weight detail route supports
 read-before-write and verification. A distinct idempotency key for an existing
-owner-weight date returns `duplicate_candidate`. Email-targeted onboarding
-invitation creates detect a pending invitation for the same normalized address
-unless `allow_duplicate: true` records distinct intent. Invitation revocation
-accepts the invitation `base_version`. These abilities do not cover password
+owner-weight date returns `duplicate_candidate`. These abilities do not cover password
 change, account deletion, or notification action execution.
 
 For tokens with `pet:write`, `POST /api/pets` serializes creates per user and
@@ -265,7 +256,7 @@ invitation version. Ledger membership, pet, invitation, configuration, and
 transaction mutations advance the ledger version similarly.
 
 Phase 4A treats the documented notification, group, finance, self-profile,
-owner-weight, and sent onboarding-invitation reads as stable programmatic
+and owner-weight reads as stable programmatic
 contracts. Phase 4B1 additionally makes the documented group and group-
 invitation mutations stable. Phase 4B2 makes the documented finance/ledger and
 ledger-invitation mutations stable. Other Phase 4 mutations remain outside MCP
@@ -292,27 +283,13 @@ boolean `is_overdue` — do not recompute overdue from local clocks or prose.
 
 ## Rate Limits
 
-Rate limiting has two layers:
+Requests are throttled per minute, with no daily cap:
 
-1. Minute-based throttles (middleware)
-2. Daily user quota (business rule)
+- Authenticated API group: `throttle:authenticated` (300/min per user)
+- Public listing endpoints: `throttle:public-api` (150/min per IP; 300/min when `APP_ENV` is `local`, `testing` or `e2e`)
+- Some write endpoints have tighter limits of their own, and opening placement enquiries also has an hourly one; see [Rate Limiting](./rate-limiting.md)
 
-Minute-based examples:
-
-- Authenticated API group: `throttle:authenticated` (prod 60/min, dev/test/e2e 300/min)
-- Public listing endpoints: `throttle:public-api` (prod 30/min, dev/test/e2e 300/min)
-
-Daily quota:
-
-- Regular users: `1000` requests/day by default (configurable)
-- Premium users: unlimited
-- Window boundary: UTC day (`00:00:00` to `23:59:59` UTC)
-
-Over-quota response:
-
-- Status: `429`
-- Error code: `API_DAILY_QUOTA_EXCEEDED`
-- Includes machine-readable quota metadata and `reset_at_utc`
+Throttled requests get a `429`.
 
 ## API Request Logging
 
@@ -325,7 +302,6 @@ Logged fields include:
 - Status code
 - Auth mode (`pat`, `session`, `none`)
 - User id (nullable)
-- Quota-denied `429` responses from the daily API quota middleware
 
 Retention:
 
@@ -341,7 +317,6 @@ Config defaults:
 
 Runtime-configurable settings (via system settings UI):
 
-- `api_daily_quota_regular`
 - `api_request_logs_retention_days`
 
 ## Related Docs

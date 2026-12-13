@@ -60,7 +60,7 @@ The result is a Laravel 13 + React 19 monorepo with PostgreSQL, Filament admin, 
 - What crawlers and link previews see: [Discoverability](./discoverability.md)
 - Taxonomy and classifications: [Categories](./categories.md)
 - Notifications and delivery channels: [Notifications](./notifications.md), [Push Notifications](./push-notifications.md)
-- Invitations and collaboration: [Invites](./invites.md)
+- Invitations and collaboration: [Pet Relationship System](./pet-relationship-system.md), [Groups](./groups.md), [Finance](./finance.md)
 
 ## Platform Reference
 
@@ -68,7 +68,7 @@ The result is a Laravel 13 + React 19 monorepo with PostgreSQL, Filament admin, 
 - PWA launch, installation, and icon updates: [PWA](./pwa.md)
 - Offline behavior and sync boundaries: [Offline Mode](./offline-mode.md)
 - API envelope and conventions: [API Conventions](./api-conventions.md)
-- External API contract and quotas: [API Integration](./api-integration.md)
+- External API contract: [API Integration](./api-integration.md)
 - Localization strategy: [i18n](./i18n.md)
 - Test coverage map for main user journeys: [E2E Coverage Map](./e2e-coverage.md)
 - Rate limits: [Rate Limiting](./rate-limiting.md)

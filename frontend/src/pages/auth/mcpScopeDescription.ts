@@ -27,8 +27,6 @@ export const mcpScopeDescription = (scope: string, t: TFunction = i18n.t) => {
     'notifications:write': t('auth:mcp.scopes.notifications_write'),
     'profile:read': t('auth:mcp.scopes.profile_read'),
     'profile:write': t('auth:mcp.scopes.profile_write'),
-    'invitations:read': t('auth:mcp.scopes.invitations_read'),
-    'invitations:write': t('auth:mcp.scopes.invitations_write'),
   }
 
   return descriptions[scope] ?? scope

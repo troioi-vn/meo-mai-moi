@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\NotificationType;
-use App\Models\Invitation;
 use App\Models\NotificationPreference;
-use App\Models\Settings;
 use App\Models\User;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
@@ -120,65 +118,6 @@ class TelegramMiniAppAuthTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('success', false)
             ->assertJsonPath('message', 'Telegram auth data expired.');
-    }
-
-    public function test_it_requires_invitation_code_when_invite_only_is_enabled(): void
-    {
-        Settings::set('invite_only_enabled', 'true');
-
-        $initData = $this->buildInitData([
-            'id' => 515151,
-            'username' => 'invite_required',
-        ]);
-
-        $response = $this->postJson('/api/auth/telegram/miniapp', [
-            'init_data' => $initData,
-        ]);
-
-        $response
-            ->assertStatus(403)
-            ->assertJsonPath('success', false)
-            ->assertJsonPath('message', 'Account creation is invite-only. Please provide a valid invitation code.');
-
-        $this->assertDatabaseMissing('users', [
-            'telegram_user_id' => 515151,
-        ]);
-    }
-
-    public function test_it_accepts_valid_invitation_code_in_invite_only_mode(): void
-    {
-        Settings::set('invite_only_enabled', 'true');
-
-        $inviter = User::factory()->create();
-        $invitation = Invitation::create([
-            'code' => 'TG_VALID_INVITE',
-            'inviter_user_id' => $inviter->id,
-            'status' => 'pending',
-        ]);
-
-        $initData = $this->buildInitData([
-            'id' => 616161,
-            'username' => 'invite_ok',
-            'first_name' => 'Invite',
-            'last_name' => 'User',
-        ]);
-
-        $response = $this->postJson('/api/auth/telegram/miniapp', [
-            'init_data' => $initData,
-            'invitation_code' => 'TG_VALID_INVITE',
-        ]);
-
-        $response
-            ->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.created', true);
-
-        $user = User::where('telegram_user_id', 616161)->first();
-        $this->assertNotNull($user);
-
-        $invitation->refresh();
-        $this->assertSame('accepted', $invitation->status->value);
-        $this->assertSame($user->id, $invitation->recipient_user_id);
     }
 
     public function test_it_rejects_rapid_replay_payload(): void

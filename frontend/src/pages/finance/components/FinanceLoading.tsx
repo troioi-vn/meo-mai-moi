@@ -1,22 +1,39 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
+import { cn } from '@/lib/utils'
 import { financeAreas, type FinanceArea } from '../finance-route'
+import { financeSummaryLayout } from './finance-summary-layout'
 
 export function FinanceOverviewSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Card key={index}>
-            <CardContent className="space-y-2">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-6 w-32" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <Skeleton className="h-4 w-3/4 max-w-sm" />
+      <Card size="sm" className={financeSummaryLayout.card}>
+        <CardContent className={financeSummaryLayout.content}>
+          <div className={financeSummaryLayout.totals}>
+            <div className={cn(financeSummaryLayout.net, 'space-y-2 py-1')}>
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-4 w-32 min-[360px]:h-6" />
+            </div>
+            {Array.from({ length: 2 }, (_, index) => (
+              <div key={index} className="space-y-1 py-1">
+                <Skeleton className="h-2.5 w-24 max-w-full" />
+                <Skeleton className="h-2.5 w-20 max-w-full min-[360px]:h-3.5" />
+              </div>
+            ))}
+          </div>
+          <div
+            className={cn(
+              financeSummaryLayout.previousMonth,
+              'flex flex-col gap-1 pb-1 sm:pb-0 lg:pb-1'
+            )}
+          >
+            <Skeleton className="h-3 w-24 sm:hidden lg:block" />
+            <Skeleton className="h-3 w-3/4 max-w-sm sm:h-4 lg:h-3" />
+            <Skeleton className="h-3 w-2/3 min-[360px]:hidden" />
+          </div>
+        </CardContent>
+      </Card>
       <Card>
         <CardContent className="space-y-4">
           <Skeleton className="h-5 w-32" />

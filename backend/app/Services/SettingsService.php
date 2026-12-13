@@ -14,22 +14,9 @@ class SettingsService
 
     private const PREMIUM_STORAGE_LIMIT_MB = 5120;
 
-    private const DEFAULT_REGULAR_DAILY_API_QUOTA = 1000;
-
     private const DEFAULT_API_REQUEST_LOG_RETENTION_DAYS = 30;
 
     private const DEFAULT_ERROR_EVENT_RETENTION_DAYS = 90;
-
-    /**
-     * Check if invite-only mode is enabled
-     */
-    public function isInviteOnlyEnabled(): bool
-    {
-        return filter_var(
-            $this->getCachedSetting('invite_only_enabled', 'false'),
-            FILTER_VALIDATE_BOOLEAN
-        );
-    }
 
     /**
      * Check if email verification is required
@@ -40,27 +27,6 @@ class SettingsService
             $this->getCachedSetting('email_verification_required', 'true'),
             FILTER_VALIDATE_BOOLEAN
         );
-    }
-
-    /**
-     * Toggle invite-only mode and return new state
-     */
-    public function toggleInviteOnly(): bool
-    {
-        $currentValue = $this->isInviteOnlyEnabled();
-        $newValue = ! $currentValue;
-
-        $this->updateCachedSetting('invite_only_enabled', $newValue ? 'true' : 'false');
-
-        return $newValue;
-    }
-
-    /**
-     * Enable or disable invite-only mode
-     */
-    public function configureInviteOnlyMode(bool $enabled): void
-    {
-        $this->updateCachedSetting('invite_only_enabled', $enabled ? 'true' : 'false');
     }
 
     /**
@@ -108,21 +74,6 @@ class SettingsService
         return max(0, $bytes);
     }
 
-    public function getRegularDailyApiQuota(): int
-    {
-        $configuredDefault = (int) config('api.daily_quota.regular', self::DEFAULT_REGULAR_DAILY_API_QUOTA);
-
-        return $this->getPositiveIntegerSetting(
-            'api_daily_quota_regular',
-            max(1, $configuredDefault)
-        );
-    }
-
-    public function configureRegularDailyApiQuota(int $requestsPerDay): void
-    {
-        $this->updateCachedSetting('api_daily_quota_regular', (string) max(1, $requestsPerDay));
-    }
-
     public function getApiRequestLogsRetentionDays(): int
     {
         $configuredDefault = (int) config('api.request_logs.retention_days', self::DEFAULT_API_REQUEST_LOG_RETENTION_DAYS);
@@ -156,12 +107,11 @@ class SettingsService
     /**
      * Get public settings that can be exposed to frontend
      *
-     * @return array{invite_only_enabled: bool, email_verification_required: bool, telegram_bot_username: ?string, litter_min_members: int, litter_max_members: int}
+     * @return array{email_verification_required: bool, telegram_bot_username: ?string, litter_min_members: int, litter_max_members: int}
      */
     public function getPublicSettings(): array
     {
         return [
-            'invite_only_enabled' => $this->isInviteOnlyEnabled(),
             'email_verification_required' => $this->isEmailVerificationRequired(),
             'telegram_bot_username' => $this->getTelegramBotUsername(),
             'litter_min_members' => (int) config('litters.min_members'),
@@ -207,11 +157,9 @@ class SettingsService
     public function clearCache(): void
     {
         $keys = [
-            'invite_only_enabled',
             'email_verification_required',
             'storage_limit_default_mb',
             'storage_limit_premium_mb',
-            'api_daily_quota_regular',
             'api_request_logs_retention_days',
             'error_events_retention_days',
         ];

@@ -634,12 +634,11 @@ const placementRequestHandlers = [
   }),
 ]
 
-const inviteSystemHandlers = [
+const publicSettingsHandlers = [
   // Public settings endpoint
   http.get('http://localhost:3000/api/settings/public', () => {
     return HttpResponse.json({
       data: {
-        invite_only_enabled: false,
         email_verification_required: true,
         telegram_bot_username: null,
         litter_min_members: 2,
@@ -648,7 +647,7 @@ const inviteSystemHandlers = [
     })
   }),
 
-  // Auth endpoints for invite system
+  // Auth endpoints
   http.get('http://localhost:3000/api/user', () => {
     return HttpResponse.json({
       data: {
@@ -660,101 +659,6 @@ const inviteSystemHandlers = [
         updated_at: new Date().toISOString(),
       },
     })
-  }),
-
-  // Invitation endpoints
-  http.get('http://localhost:3000/api/invitations', () => {
-    // In test environment, be more lenient with auth
-    // Return mock invitations for testing
-    return HttpResponse.json({
-      data: [
-        {
-          id: 1,
-          code: 'abc123',
-          status: 'pending',
-          expires_at: null,
-          created_at: new Date().toISOString(),
-          invitation_url: 'http://localhost:3000/register?invitation_code=abc123',
-        },
-        {
-          id: 2,
-          code: 'def456',
-          status: 'accepted',
-          expires_at: null,
-          created_at: new Date().toISOString(),
-          invitation_url: 'http://localhost:3000/register?invitation_code=def456',
-        },
-        {
-          id: 3,
-          code: 'ghi789',
-          status: 'expired',
-          expires_at: new Date(Date.now() - 86400000).toISOString(), // 1 day ago
-          created_at: new Date().toISOString(),
-          invitation_url: 'http://localhost:3000/register?invitation_code=ghi789',
-        },
-      ],
-    })
-  }),
-
-  http.get('http://localhost:3000/api/invitations/stats', () => {
-    // In test environment, be more lenient with auth
-    return HttpResponse.json({
-      data: {
-        total: 3,
-        pending: 1,
-        accepted: 1,
-        expired: 1,
-        revoked: 0,
-      },
-    })
-  }),
-
-  http.post('http://localhost:3000/api/invitations', () => {
-    // In test environment, be more lenient with auth
-    return HttpResponse.json(
-      {
-        data: {
-          id: Date.now(),
-          code: 'mock-code-' + String(Date.now()),
-          status: 'pending',
-          expires_at: null,
-          created_at: new Date().toISOString(),
-          invitation_url: `http://localhost:3000/register?invitation_code=mock-code-${String(Date.now())}`,
-        },
-      },
-      { status: 201 }
-    )
-  }),
-
-  http.delete('http://localhost:3000/api/invitations/:id', () => {
-    // In test environment, be more lenient with auth
-    return HttpResponse.json({
-      data: [],
-    })
-  }),
-
-  http.post('http://localhost:3000/api/invitations/validate', async ({ request }) => {
-    const raw = await request.json()
-    const body = raw && typeof raw === 'object' ? (raw as { code?: string }) : {}
-
-    if (body.code === 'valid-code-123') {
-      return HttpResponse.json({
-        data: {
-          valid: true,
-          inviter: {
-            name: 'John Doe',
-          },
-          expires_at: null,
-        },
-      })
-    }
-
-    return HttpResponse.json(
-      {
-        error: 'Invalid or expired invitation code',
-      },
-      { status: 404 }
-    )
   }),
 ]
 
@@ -869,7 +773,7 @@ export const handlers = [
   ...microchipHandlers,
   ...placementRequestHandlers,
   ...helperProfileHandlers,
-  ...inviteSystemHandlers,
+  ...publicSettingsHandlers,
   ...resourceInvitationHandlers,
   ...groupHandlers,
   ...notificationHandlers,

@@ -84,7 +84,6 @@ export default defineConfig({
           { text: "Categories", link: "/categories" },
           { text: "Notifications", link: "/notifications" },
           { text: "Push Notifications", link: "/push-notifications" },
-          { text: "Invites", link: "/invites" },
         ],
       },
     ],

@@ -32,7 +32,7 @@ use OpenApi\Attributes as OA;
             properties: [
                 new OA\Property(property: 'vaccine_name', type: 'string'),
                 new OA\Property(property: 'administered_at', type: 'string', format: 'date'),
-                new OA\Property(property: 'due_at', type: 'string', format: 'date'),
+                new OA\Property(property: 'due_at', type: 'string', format: 'date', nullable: true),
                 new OA\Property(property: 'notes', type: 'string'),
             ]
         )

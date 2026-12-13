@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
 #[OA\Get(
     path: '/api/settings/public',
     summary: 'Get public settings',
-    description: 'Retrieve public settings that can be exposed to frontend, such as invite-only mode status.',
+    description: 'Retrieve public settings that can be exposed to frontend, such as whether email verification is required.',
     tags: ['Settings'],
     responses: [
         new OA\Response(
@@ -23,7 +23,6 @@ use OpenApi\Attributes as OA;
             content: new OA\JsonContent(
                 properties: [
                     new OA\Property(property: 'data', type: 'object', properties: [
-                        new OA\Property(property: 'invite_only_enabled', type: 'boolean', example: true),
                         new OA\Property(property: 'email_verification_required', type: 'boolean', example: true),
                         new OA\Property(property: 'telegram_bot_username', type: 'string', nullable: true, example: 'meo_mai_moi_bot'),
                         new OA\Property(property: 'litter_min_members', type: 'integer', example: 2),

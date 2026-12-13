@@ -15,12 +15,15 @@ import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { toast } from '@/lib/i18n-toast'
 import { Toaster } from '@/components/ui/sonner'
 import MainNav from '@/components/layout/MainNav'
+import { BottomNav } from '@/components/layout/BottomNav'
+import { VerifiedEmailGate } from '@/components/auth/VerifiedEmailGate'
 import { Footer } from '@/components/layout/Footer'
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary'
 import { OfflineAwareRoute } from '@/components/layout/OfflineAwareRoute'
 import { BannedReadOnlyBanner } from '@/components/layout/BannedReadOnlyBanner'
 import { InAppBrowserPrompt } from '@/components/layout/InAppBrowserPrompt'
 import { usePwaUpdate } from '@/hooks/use-pwa-update'
+import { useScrollMemory } from '@/hooks/use-scroll-memory'
 import { useVersionCheck } from '@/hooks/use-version-check'
 import { useTelegramMiniAppAuth } from '@/hooks/use-telegram-miniapp-auth'
 import { PageLoadingSpinner } from '@/components/ui/page-loading-spinner'
@@ -56,7 +59,6 @@ const PlacementPosterPage = lazy(
 )
 /** Declared once: the <Route> below and the chrome check both read it. */
 const POSTER_ROUTE_PATH = '/requests/:id/poster'
-const InvitationsPage = lazy(() => import('./pages/invitations/InvitationsPage'))
 const ResourceInvitationPage = lazy(() => import('./pages/invitations/ResourceInvitationPage'))
 const GroupsListPage = lazy(() => import('./pages/groups/GroupsListPage'))
 const GroupDetailPage = lazy(() => import('./pages/groups/GroupDetailPage'))
@@ -125,7 +127,13 @@ function HomePage() {
     return <PageLoadingSpinner />
   }
 
-  return showMyPets ? <MyPetsPage /> : <LandingPage />
+  return showMyPets ? (
+    <VerifiedEmailGate>
+      <MyPetsPage />
+    </VerifiedEmailGate>
+  ) : (
+    <LandingPage />
+  )
 }
 
 function ResetRouteTitle() {
@@ -242,14 +250,6 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/invitations"
-        element={
-          <OfflinePrivateRoute>
-            <InvitationsPage />
-          </OfflinePrivateRoute>
-        }
-      />
-      <Route
         path="/groups"
         element={
           <OfflinePrivateRoute>
@@ -260,9 +260,11 @@ export function AppRoutes() {
       <Route
         path="/finance/:ledgerId?/:area?"
         element={
-          <OfflinePrivateRoute>
-            <FinancePage />
-          </OfflinePrivateRoute>
+          <PrivateRoute>
+            <VerifiedEmailGate>
+              <FinancePage />
+            </VerifiedEmailGate>
+          </PrivateRoute>
         }
       />
       <Route
@@ -296,7 +298,9 @@ export function AppRoutes() {
         path="/habits"
         element={
           <PrivateRoute>
-            <HabitsPage />
+            <VerifiedEmailGate>
+              <HabitsPage />
+            </VerifiedEmailGate>
           </PrivateRoute>
         }
       />
@@ -304,7 +308,9 @@ export function AppRoutes() {
         path="/habits/:id"
         element={
           <PrivateRoute>
-            <HabitDetailPage />
+            <VerifiedEmailGate>
+              <HabitDetailPage />
+            </VerifiedEmailGate>
           </PrivateRoute>
         }
       />
@@ -312,7 +318,9 @@ export function AppRoutes() {
         path="/habits/:id/edit"
         element={
           <PrivateRoute>
-            <HabitDetailPage />
+            <VerifiedEmailGate>
+              <HabitDetailPage />
+            </VerifiedEmailGate>
           </PrivateRoute>
         }
       />
@@ -380,6 +388,8 @@ function AppContent() {
   const location = useLocation()
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
+  const { hasOfflinePetSession } = useOfflinePetSession()
+  const [main, setMain] = useState<HTMLElement | null>(null)
   const { t } = useTranslation()
   const isMessagesRoute = location.pathname.startsWith('/messages')
   const isConnectorRoute = location.pathname.startsWith('/mcp-connect')
@@ -402,6 +412,8 @@ function AppContent() {
     wasAuthenticated.current = isAuthenticated
   }, [isAuthenticated, location.pathname, navigate])
 
+  useScrollMemory()
+
   // PWA update notification handler
   usePwaUpdate()
 
@@ -423,7 +435,8 @@ function AppContent() {
       params.delete('verified')
       const hash = location.hash || ''
       const newUrl = `${location.pathname}${params.toString() ? `?${params.toString()}` : ''}${hash}`
-      window.history.replaceState({}, '', newUrl)
+      // Keep the state: the router stores its position in the history there.
+      window.history.replaceState(window.history.state, '', newUrl)
     }
   }, [location.pathname, location.search, location.hash, t])
 
@@ -443,12 +456,12 @@ function AppContent() {
   }, [user])
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pb-(--app-bottom-nav-clearance)">
       <UmamiAnalytics />
-      {!hideChrome && <MainNav />}
+      {!hideChrome && <MainNav main={main} showAuthenticatedChrome={hasOfflinePetSession} />}
       {!hideChrome && <BannedReadOnlyBanner />}
       {!hideChrome && <InAppBrowserPrompt />}
-      <main className={`flex-1 ${hideChrome ? '' : 'pt-16'}`}>
+      <main ref={setMain} className={`flex-1 ${hideChrome ? '' : 'pt-(--app-header-height)'}`}>
         <ResetRouteTitle />
         <RouteErrorBoundary>
           <Suspense fallback={<PageLoadingSpinner />}>
@@ -456,12 +469,18 @@ function AppContent() {
           </Suspense>
         </RouteErrorBoundary>
       </main>
-      {!isMessagesRoute && !hideChrome && <Footer />}
+      {!isMessagesRoute && !hideChrome && (
+        <Footer className={hasOfflinePetSession ? 'hidden md:block' : undefined} />
+      )}
+      {!hideChrome && <BottomNav showAuthenticatedChrome={hasOfflinePetSession} />}
       <StorageUpgradeDialog
         open={isStorageUpgradeDialogOpen}
         onOpenChange={setIsStorageUpgradeDialogOpen}
       />
-      <Toaster />
+      <Toaster
+        offset={{ bottom: 'calc(var(--app-bottom-nav-clearance) + 1.5rem)' }}
+        mobileOffset={{ bottom: 'calc(var(--app-bottom-nav-clearance) + 1rem)' }}
+      />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import React, { useRef, useState } from 'react'
+import { addMonths, parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
@@ -29,6 +30,7 @@ import {
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
 import { useDirtyFormState } from '@/hooks/use-app-update'
+import { getLocalToday } from '@/lib/format-date'
 
 const VACCINATION_TYPES = [
   'Rabies',
@@ -63,26 +65,15 @@ const normalizeDate = (dateStr: string | undefined | null, defaultDate?: string)
   return d.toISOString().split('T')[0] ?? ''
 }
 
-/** Calculate pet age in months at the given reference date */
-const getPetAgeMonths = (
-  petBirthday: string | null | undefined,
-  referenceDate: string
-): number | null => {
-  if (!petBirthday) return null
-  const birth = new Date(petBirthday)
-  const ref = new Date(referenceDate)
-  if (Number.isNaN(birth.getTime()) || Number.isNaN(ref.getTime())) return null
-  return (ref.getFullYear() - birth.getFullYear()) * 12 + (ref.getMonth() - birth.getMonth())
-}
-
 /** Default booster interval: pet age < 6 months => 1 month, otherwise 12 months */
 const getDefaultBoosterInterval = (
   petBirthday: string | null | undefined,
   administeredAt: string
 ): number => {
-  const ageMonths = getPetAgeMonths(petBirthday, administeredAt)
-  if (ageMonths !== null && ageMonths < 6) return 1
-  return 12
+  if (!petBirthday) return 12
+  const birthday = parseISO(petBirthday.slice(0, 10))
+  const sixMonthsOld = addMonths(birthday, 6)
+  return parseISO(administeredAt) < sixMonthsOld ? 1 : 12
 }
 
 /** Calculate due date: administered_at + booster months - early days */
@@ -94,8 +85,9 @@ const computeDueDate = (
   if (!administeredAt) return ''
   const date = new Date(administeredAt)
   if (Number.isNaN(date.getTime())) return ''
-  date.setMonth(date.getMonth() + boosterMonths)
-  date.setDate(date.getDate() - earlyDays)
+  // The date-only input parses at UTC midnight. Keep the arithmetic in UTC through DST changes.
+  date.setUTCMonth(date.getUTCMonth() + boosterMonths)
+  date.setUTCDate(date.getUTCDate() - earlyDays)
   return date.toISOString().split('T')[0] ?? ''
 }
 
@@ -141,18 +133,23 @@ export const VaccinationForm: React.FC<{
   const { t } = useTranslation(['pets', 'common'])
   const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
   const [initialAdministeredAt] = useState(() =>
-    normalizeDate(initial?.administered_at, new Date().toISOString().split('T')[0])
+    normalizeDate(initial?.administered_at, getLocalToday())
   )
   const [administeredAt, setAdministeredAt] = useState<string>(initialAdministeredAt)
-  const defaultBooster = getDefaultBoosterInterval(petBirthday, initialAdministeredAt)
-
-  const [boosterInterval, setBoosterInterval] = useState(String(defaultBooster))
+  const [customBoosterInterval, setCustomBoosterInterval] = useState<string | null>(null)
+  const boosterInterval =
+    customBoosterInterval ?? String(getDefaultBoosterInterval(petBirthday, administeredAt))
   const [scheduleEarly, setScheduleEarly] = useState(String(DEFAULT_SCHEDULE_EARLY_DAYS))
-
-  const [dueAt, setDueAt] = useState<string>(() => {
-    if (initial?.due_at) return normalizeDate(initial.due_at)
-    return computeDueDate(initialAdministeredAt, defaultBooster, DEFAULT_SCHEDULE_EARLY_DAYS)
-  })
+  const [dueDateOverride, setDueDateOverride] = useState<string | null>(() =>
+    initial?.due_at === undefined ? null : normalizeDate(initial.due_at)
+  )
+  const dueAt =
+    dueDateOverride ??
+    computeDueDate(
+      administeredAt,
+      parseNumericInput(boosterInterval, 0, 120),
+      parseNumericInput(scheduleEarly, 0, 365)
+    )
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [photo, setPhoto] = useState<File | null>(null)
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
@@ -192,37 +189,14 @@ export const VaccinationForm: React.FC<{
     due_at?: string
   }>({})
 
-  const recalculateDueAt = (adminAt: string, months: number, days: number) => {
-    setDueAt(computeDueDate(adminAt, months, days))
-  }
-
-  const handleAdministeredAtChange = (value: string) => {
-    setAdministeredAt(value)
-    recalculateDueAt(
-      value,
-      parseNumericInput(boosterInterval, 0, 120),
-      parseNumericInput(scheduleEarly, 0, 365)
-    )
-  }
-
   const handleBoosterIntervalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value.replace(/\D/g, '')
-    setBoosterInterval(val)
-    recalculateDueAt(
-      administeredAt,
-      parseNumericInput(val, 0, 120),
-      parseNumericInput(scheduleEarly, 0, 365)
-    )
+    setCustomBoosterInterval(e.target.value.replace(/\D/g, ''))
+    setDueDateOverride(null)
   }
 
   const handleScheduleEarlyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value.replace(/\D/g, '')
-    setScheduleEarly(val)
-    recalculateDueAt(
-      administeredAt,
-      parseNumericInput(boosterInterval, 0, 120),
-      parseNumericInput(val, 0, 365)
-    )
+    setScheduleEarly(e.target.value.replace(/\D/g, ''))
+    setDueDateOverride(null)
   }
 
   const handleNumericBlur = (
@@ -320,7 +294,7 @@ export const VaccinationForm: React.FC<{
           <div className="mt-1">
             <YearMonthDatePicker
               value={administeredAt}
-              onChange={handleAdministeredAtChange}
+              onChange={setAdministeredAt}
               placeholder={t('vaccinations.form.selectDate')}
               className="w-full"
             />
@@ -340,7 +314,9 @@ export const VaccinationForm: React.FC<{
               value={boosterInterval}
               onChange={handleBoosterIntervalChange}
               onBlur={() => {
-                handleNumericBlur(setBoosterInterval, boosterInterval, 0, 120)
+                if (customBoosterInterval !== null) {
+                  handleNumericBlur(setCustomBoosterInterval, customBoosterInterval, 0, 120)
+                }
               }}
               className="w-full rounded-md border px-3 py-2 pr-20 text-sm"
             />
@@ -374,12 +350,23 @@ export const VaccinationForm: React.FC<{
           <div className="mt-1">
             <YearMonthDatePicker
               value={dueAt}
-              onChange={setDueAt}
+              onChange={setDueDateOverride}
               placeholder={t('vaccinations.form.selectDate')}
               className="w-full"
               allowFuture
             />
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!dueAt}
+            onClick={() => {
+              setDueDateOverride('')
+            }}
+          >
+            {t('vaccinations.form.clearDueDate')}
+          </Button>
           {errors.due_at && <p className="text-xs text-destructive mt-1">{errors.due_at}</p>}
         </div>
         <div className="sm:col-span-2">

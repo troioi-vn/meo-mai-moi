@@ -2,7 +2,6 @@
 
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\AppVersionHeader;
-use App\Http\Middleware\EnforceDailyApiQuota;
 use App\Http\Middleware\EnforcePhotoStorageLimit;
 use App\Http\Middleware\EnsureUserNotBanned;
 use App\Http\Middleware\HandleIdempotencyKey;
@@ -14,7 +13,6 @@ use App\Http\Middleware\RequireApiTokenAbility;
 use App\Http\Middleware\SetLocaleFromPath;
 use App\Http\Middleware\SetLocaleMiddleware;
 use App\Http\Middleware\ThrottlePasswordResetRequests;
-use App\Http\Middleware\ValidateInvitationRequest;
 use App\Http\Middleware\ValidateMcpConnectorApiKey;
 use App\Http\Middleware\VaryAcceptLanguage;
 use App\Models\User;
@@ -80,7 +78,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'reject.pat' => RejectPersonalAccessTokenAuth::class,
             'require.pat.ability' => RequireApiTokenAbility::class,
             'throttle.password-reset-web' => ThrottlePasswordResetRequests::class,
-            'validate.invitation' => ValidateInvitationRequest::class,
             'verified' => EnsureEmailIsVerified::class,
         ]);
 
@@ -106,11 +103,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [EnforcePhotoStorageLimit::class]);
 
         // Persist API usage metadata for admin monitoring and support triage
-        // Keep this outside the quota middleware so 429 responses are logged too.
         $middleware->api(append: [LogApiRequest::class]);
-
-        // Enforce daily per-user API quota (Regular plan), reset at UTC day boundary
-        $middleware->api(append: [EnforceDailyApiQuota::class]);
 
         // Attach X-App-Version header so the frontend can detect new deploys
         $middleware->api(append: [AppVersionHeader::class]);

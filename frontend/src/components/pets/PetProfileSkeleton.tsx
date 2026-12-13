@@ -3,12 +3,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import { cn } from '@/lib/utils'
 
-function ProfileHeading({ publicView }: { publicView: boolean }) {
+function ProfileHeading() {
   return (
     <div className="flex items-center gap-4">
-      <Skeleton
-        className={cn('shrink-0 rounded-full', publicView ? 'size-24' : 'size-20 sm:size-24')}
-      />
+      <Skeleton className="size-24 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1 space-y-2">
         <Skeleton className="h-7 w-3/4 max-w-40" />
         <Skeleton className="h-4 w-1/2 max-w-24" />
@@ -33,14 +31,18 @@ export function PetProfileSkeleton({
         </div>
         <div className="space-y-6">
           {publicView ? (
-            <ProfileHeading publicView />
+            <ProfileHeading />
           ) : (
             <>
-              <Card>
-                <CardContent>
-                  <ProfileHeading publicView={false} />
-                </CardContent>
-              </Card>
+              <div className="grid items-start gap-4 md:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] md:gap-6">
+                <Skeleton className="aspect-[4/3] rounded-xl md:aspect-[5/4]" />
+                <div className="space-y-3 md:px-2 md:py-4">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+              </div>
               <div className="flex h-11 items-center gap-4 border-b px-2">
                 <Skeleton className="h-4 w-14" />
                 <Skeleton className="h-4 w-14" />

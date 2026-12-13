@@ -21,7 +21,7 @@ use App\Services\Translation\ContentTranslationService;
  *    looking broken to a reader who cannot read it.
  *
  * Everything it emits is flagged unreviewed, because the person who approved
- * the pair only ever read one of the four languages it publishes in.
+ * the pair only ever read one of the languages it publishes in.
  */
 class PlacementQuestionTranslator
 {

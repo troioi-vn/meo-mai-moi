@@ -15,7 +15,6 @@ import { Badge } from '@/components/ui/badge'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { DiscoverPageSwitch } from '@/components/navigation/DiscoverPageSwitch'
-import { setStoredDiscoverPage } from '@/lib/discover-page'
 import { cn } from '@/lib/utils'
 import {
   Select,
@@ -35,7 +34,8 @@ const REQUEST_TYPE_OPTIONS: PlacementRequestType[] = [
 ]
 
 export default function PublicHelperProfilesPage() {
-  const { t } = useTranslation(['common', 'helper', 'placement'])
+  const { t, i18n } = useTranslation(['common', 'helper', 'placement'])
+  const locale = i18n.resolvedLanguage ?? i18n.language
   usePageTitle(t('seo.helpers'))
   const [searchParams, setSearchParams] = useSearchParams()
   const [profiles, setProfiles] = useState<HelperProfile[]>([])
@@ -49,10 +49,6 @@ export default function PublicHelperProfilesPage() {
   const city = searchParams.get('city') ?? ''
   const requestType = searchParams.get('request_type') ?? 'all'
   const petTypeId = searchParams.get('pet_type_id') ?? 'all'
-
-  useEffect(() => {
-    setStoredDiscoverPage('helpers')
-  }, [])
 
   useEffect(() => {
     void (async () => {
@@ -86,8 +82,10 @@ export default function PublicHelperProfilesPage() {
       if (profile.country) countries.add(profile.country)
     })
 
-    return Array.from(countries).sort((a, b) => getCountryName(a).localeCompare(getCountryName(b)))
-  }, [profiles])
+    return Array.from(countries).sort((a, b) =>
+      getCountryName(a, locale).localeCompare(getCountryName(b, locale), locale)
+    )
+  }, [profiles, locale])
 
   const updateFilter = (key: string, value: string) => {
     setSearchParams(
@@ -136,11 +134,7 @@ export default function PublicHelperProfilesPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <h1 className="text-3xl font-bold tracking-tight">{t('helper:public.title')}</h1>
-            <DiscoverPageSwitch
-              target="requests"
-              label={t('nav.requests')}
-              onSelect={setStoredDiscoverPage}
-            />
+            <DiscoverPageSwitch target="requests" label={t('nav.requests')} />
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -238,7 +232,7 @@ export default function PublicHelperProfilesPage() {
                   <SelectItem value="all">{t('helper:public.allCountries')}</SelectItem>
                   {availableCountries.map((code) => (
                     <SelectItem key={code} value={code}>
-                      {getCountryName(code)}
+                      {getCountryName(code, locale)}
                     </SelectItem>
                   ))}
                 </SelectContent>

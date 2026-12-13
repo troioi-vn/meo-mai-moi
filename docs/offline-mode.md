@@ -98,6 +98,7 @@ The following behavior is in production code now (Phase 0 correctness work is la
 - **Medical record photo upload** queues through the media upload queue when offline. Photos for pending local records promote after the record create replay returns a real server ID. Photo delete remains online-only.
 - **Medical record reconnect replay** (`frontend/src/offline/sync/`) replays pending medical-record creates, updates, then deletes, sends `Idempotency-Key` headers where supported, invalidates the pet medical-records query on success, promotes queued photos after successful creates, and classifies errors as retryable (`pending`), failed (validation/permanent), or conflicted.
 - **Habit day check-ins and edits** (`frontend/src/pages/habits/`, `frontend/src/components/habits/HabitDayDialog.tsx`) enqueue durable operations when offline. Heatmaps and day dialogs merge pending entries via projection helpers; reconnect replay uses idempotent day-level semantics.
+- **Habit edit versions** use the server timestamp the draft is based on. Replay checks that version under a row lock. Habit timestamps have one-second precision, so two changes in the same second can share a version.
 - **Habit reconnect replay** (`frontend/src/offline/sync/`) replays pending habit operations, invalidates habit activity queries on success, and classifies errors as retryable (`pending`), failed, or conflicted.
 - **Media upload queue** (`frontend/src/lib/media-upload-queue.ts`) durably stores photo uploads with `queued | uploading | error` states, exponential backoff, and online resubscription. Retryable failures stay queued for another attempt; permanent failures show an error and are removed.
 - **Reconnect handling** (`use-sync-status.ts`) replays pending offline operations, processes the upload queue, shows syncing/complete toasts, promotes pending photos after offline pet create, and warns on `beforeunload` when uploads or operations are still pending.
@@ -133,8 +134,8 @@ The following behavior is in production code now (Phase 0 correctness work is la
   of one build and the next deploy deletes those chunks, so a shell held in the browser cache
   boots an app whose lazy routes 404. `deployment.spec.ts` asserts this on every deployed
   environment.
-- Only the app shell and its statically imported chunks are precached; route chunks are fetched
-  at runtime. A client that is one build behind therefore cannot load a route it has not visited
+- Only the app shell, its statically imported chunks and the `locale-*` language chunks are
+  precached, so switching language works offline; route chunks are fetched at runtime. A client that is one build behind therefore cannot load a route it has not visited
   yet, unless the server still has it: `backend/scripts/archive-build-assets.sh` copies the
   `build/assets/` of each container that serves the SPA (`backend` and the `backend_a`/`backend_b`
   slots; admin and E2E do not mount the archive) into the shared `build_assets_archive` volume on start and daily, so a
@@ -179,6 +180,7 @@ On logout, account deletion, or authenticated user switch, `clearAuthenticatedAp
 - Cached auth identity
 - Media upload queue (including blob previews)
 - Offline operation queue (`meo-offline-operations`)
+- Last opened ledger (`finance-last-ledger`) and scroll positions
 
 TanStack Query **mutations are not persisted**; durable writes live only in the operation and media queues.
 
@@ -294,7 +296,7 @@ When adding or changing offline behavior:
 1. Classify the feature in the matrix above (today vs target vs online-required).
 2. If it writes data, decide whether it belongs in the media queue, mutation persistence, or the future operation queue — not ad hoc `localStorage`.
 3. Use Orval-generated query keys and domain invalidation helpers; avoid handwritten cache keys.
-4. Subscribe to `onlineManager` through `useNetworkStatus()` for UI and replay gating.
+4. Use `useNetworkStatus()` for reactive UI and replay gating. The sync toast subscribes directly to `onlineManager` so it captures existing issues on reconnect before queued work can update the stores.
 5. Update pending counts through `useUnifiedPendingCount()` or its successors so badge, toasts, and sync center stay aligned.
 6. Add tests at the appropriate layer: unit mocks for queue/PWA logic, integration in `frontend/src/offline/offline-mode.integration.test.tsx` for reconnect replay and real IndexedDB cleanup, E2E in `frontend/e2e/offline-mode.spec.ts` where browser persistence is essential.
 

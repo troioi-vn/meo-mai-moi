@@ -1,5 +1,5 @@
 import React from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Mars, Venus, ChevronUp, ChevronDown, Pencil, Clock } from 'lucide-react'
 import type { Pet, PetHealthSummary } from '@/types/pet'
 import { useAuth } from '@/hooks/use-auth'
@@ -25,9 +25,9 @@ import {
   getActivePlacementRequest,
   petSupportsCapability,
 } from '@/types/pet'
+import { formatRequestType } from '@/types/placement'
 import { VaccinationStatusBadge } from '@/components/pet-health/vaccinations/VaccinationStatusBadge'
 import { useTranslation } from 'react-i18next'
-import { saveListScrollPosition } from '@/lib/scroll-restoration'
 import { MediaImage } from '@/components/ui/MediaImage'
 import { deriveImageUrl, deriveThumbUrl } from '@/utils/petImages'
 import { usePendingUploads } from '@/hooks/use-pending-uploads'
@@ -66,10 +66,9 @@ export const PetCard: React.FC<PetCardProps> = ({
   onToggleSelect,
   onLongPressEnterSelection,
 }) => {
-  const { t, i18n } = useTranslation(['pets', 'common', 'media', 'groups'])
+  const { t, i18n } = useTranslation(['pets', 'common', 'media', 'groups', 'placement'])
   const { isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [isLoginPromptOpen, setIsLoginPromptOpen] = React.useState(false)
   const longPressTimer = React.useRef<number | null>(null)
   const longPressTriggered = React.useRef(false)
@@ -147,9 +146,6 @@ export const PetCard: React.FC<PetCardProps> = ({
 
   const birthDateStr = formatBirthDate(pet, i18n.language)
   const ageStr = formatPetAge(pet, t)
-  const handleEnterDetail = () => {
-    saveListScrollPosition(location.pathname)
-  }
 
   const clearLongPress = () => {
     if (longPressTimer.current != null) {
@@ -240,7 +236,6 @@ export const PetCard: React.FC<PetCardProps> = ({
               longPressTriggered.current = false
               return
             }
-            handleEnterDetail()
           }}
         >
           <MediaImage
@@ -270,17 +265,12 @@ export const PetCard: React.FC<PetCardProps> = ({
       <CardHeader className="pb-2">
         {/* Pet name + optional edit icon */}
         <CardTitle className="flex items-center gap-2 text-2xl font-bold">
-          <Link
-            to={primaryRoute}
-            className="text-primary hover:underline leading-tight"
-            onClick={handleEnterDetail}
-          >
+          <Link to={primaryRoute} className="text-primary hover:underline leading-tight">
             {pet.name}
           </Link>
           {canEdit && (
             <Link
               to={petEditRoute}
-              onClick={handleEnterDetail}
               className="text-muted-foreground/60 hover:text-foreground transition-colors"
               aria-label={t('pets:actions.editProfile')}
             >
@@ -346,7 +336,9 @@ export const PetCard: React.FC<PetCardProps> = ({
             const key = `${String(pet.id)}-${String(request.id)}-${request.expires_at ?? request.start_date ?? ''}`
             return (
               <Badge key={key} variant="secondary" className="rounded-full">
-                {request.request_type.replace('_', ' ').toUpperCase()}
+                {t(`placement:requestTypes.${request.request_type}`, {
+                  defaultValue: formatRequestType(request.request_type),
+                })}
               </Badge>
             )
           })}
@@ -366,7 +358,6 @@ export const PetCard: React.FC<PetCardProps> = ({
                 size="sm"
                 className="w-full"
                 onClick={() => {
-                  handleEnterDetail()
                   void navigate(`/requests/${String(activePlacementRequestId)}`)
                 }}
               >
@@ -378,7 +369,6 @@ export const PetCard: React.FC<PetCardProps> = ({
               className="w-full"
               onClick={() => {
                 if (isAuthenticated || placementRequestHref) {
-                  handleEnterDetail()
                   void navigate(
                     placementRequestHref ?? `/requests/${String(activePlacementRequestId)}`
                   )

@@ -3,6 +3,7 @@ import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageContainer } from '@/components/layout/PageLayout'
+import { ProjectLinks } from '@/components/layout/Footer'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
@@ -136,8 +137,8 @@ function AccountTabContent() {
   const nameSchema = z.object({
     name: z
       .string()
-      .min(1, { message: t('profile.nameRequired') })
-      .max(255, { message: t('profile.nameMaxLength') }),
+      .min(1, { error: t('profile.nameRequired') })
+      .max(255, { error: t('profile.nameMaxLength') }),
   })
 
   type NameFormValues = z.infer<typeof nameSchema>
@@ -145,10 +146,10 @@ function AccountTabContent() {
   const emailSchema = z.object({
     email: z
       .string()
-      .min(1, { message: t('profile.emailRequired') })
-      .max(255, { message: t('profile.emailMaxLength') })
+      .min(1, { error: t('profile.emailRequired') })
+      .max(255, { error: t('profile.emailMaxLength') })
       .refine((value) => z.email().safeParse(value).success, {
-        message: t('profile.emailInvalid'),
+        error: t('profile.emailInvalid'),
       }),
   })
 
@@ -747,12 +748,15 @@ export default function SettingsPage() {
 
   const handleTabChange = (nextValue: string) => {
     if (isTabValue(nextValue) && nextValue !== activeTab) {
-      void navigate(`/settings/${nextValue}`)
+      void navigate(`/settings/${nextValue}`, { replace: true })
     }
   }
 
   return (
     <PageContainer width="narrow" className="py-6 md:py-10">
+      <h1 className="sr-only" data-screen-title-always>
+        {t('title')}
+      </h1>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="account">{t('tabs.account')}</TabsTrigger>
@@ -788,7 +792,7 @@ export default function SettingsPage() {
               </CardTitle>
               <CardDescription>{t('contactUs.description')}</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <Button
                 onClick={() => {
                   void (async () => {
@@ -804,6 +808,7 @@ export default function SettingsPage() {
                 <MessageCircle className="h-4 w-4" />
                 {creating ? t('contactUs.starting') : t('contactUs.chatWithSupport')}
               </Button>
+              <ProjectLinks />
             </CardContent>
           </Card>
         </TabsContent>

@@ -25,7 +25,7 @@ class SettingsControllerTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonStructure([
                 'data' => [
-                    'invite_only_enabled',
+                    'email_verification_required',
                     'litter_min_members',
                     'litter_max_members',
                 ],
@@ -34,26 +34,29 @@ class SettingsControllerTest extends TestCase
 
     public function test_public_settings_returns_default_values()
     {
+        // TestCase switches verification off; drop the row to see the default.
+        Settings::where('key', 'email_verification_required')->delete();
+
         $response = $this->getJson('/api/settings/public');
 
         $response->assertStatus(200)
             ->assertJson([
                 'data' => [
-                    'invite_only_enabled' => false,
+                    'email_verification_required' => true,
                 ],
             ]);
     }
 
     public function test_public_settings_returns_configured_values()
     {
-        Settings::set('invite_only_enabled', 'true');
+        Settings::set('email_verification_required', 'true');
 
         $response = $this->getJson('/api/settings/public');
 
         $response->assertStatus(200)
             ->assertJson([
                 'data' => [
-                    'invite_only_enabled' => true,
+                    'email_verification_required' => true,
                 ],
             ]);
     }
@@ -65,8 +68,8 @@ class SettingsControllerTest extends TestCase
         $response1->assertStatus(200);
 
         // Change setting in database directly (bypassing cache)
-        Settings::where('key', 'invite_only_enabled')->delete();
-        Settings::create(['key' => 'invite_only_enabled', 'value' => 'true']);
+        Settings::where('key', 'email_verification_required')->delete();
+        Settings::create(['key' => 'email_verification_required', 'value' => 'true']);
 
         // Second request should still return cached value
         $response2 = $this->getJson('/api/settings/public');
@@ -120,14 +123,14 @@ class SettingsControllerTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonStructure([
                 'data' => [
-                    'invite_only_enabled',
+                    'email_verification_required',
                     'litter_min_members',
                     'litter_max_members',
                 ],
             ]);
 
         $data = $response->json('data');
-        $this->assertIsBool($data['invite_only_enabled']);
+        $this->assertIsBool($data['email_verification_required']);
     }
 
     public function test_public_settings_handles_different_boolean_representations()
@@ -145,7 +148,7 @@ class SettingsControllerTest extends TestCase
         ];
 
         foreach ($testCases as [$dbValue, $expectedResponse]) {
-            Settings::set('invite_only_enabled', $dbValue);
+            Settings::set('email_verification_required', $dbValue);
             Cache::flush(); // Clear cache to ensure fresh read
 
             $response = $this->getJson('/api/settings/public');
@@ -153,7 +156,7 @@ class SettingsControllerTest extends TestCase
             $response->assertStatus(200)
                 ->assertJson([
                     'data' => [
-                        'invite_only_enabled' => $expectedResponse,
+                        'email_verification_required' => $expectedResponse,
                     ],
                 ]);
         }

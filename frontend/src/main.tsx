@@ -4,7 +4,7 @@ import { routerBasename } from '@/lib/locale-url'
 import App from './App'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './components/shared/theme-provider'
-import './i18n' // Initialize i18n before rendering
+import { i18nReady } from './i18n'
 import './lib/pwa-install-prompt' // Must listen before Chrome fires beforeinstallprompt
 import './index.css'
 // Note: Echo is lazy-loaded in useMessaging hook to avoid WebSocket errors when Reverb isn't running
@@ -18,6 +18,7 @@ import { NotificationsProvider } from './contexts/NotificationProvider'
 import { initPwaServiceWorker, stripFreshLoadMarker } from './pwa'
 import { initializeGooglePlayTwaContext } from '@/lib/google-play-twa'
 import { installGlobalErrorHandlers } from '@/lib/error-reporter'
+import { installBrowserHistoryGuard } from '@/lib/browser-history-guard'
 
 installGlobalErrorHandlers()
 // Before the router reads the URL.
@@ -32,26 +33,29 @@ setupHtmlLangSync()
 
 const rootElement = document.getElementById('root')
 if (rootElement) {
-  // A locale prefix is absorbed as the router basename, so every route path and
-  // every <Link to="/..."> stays written unprefixed while the browser URL keeps
-  // its /vi.
-  ReactDOM.createRoot(rootElement).render(
-    <BrowserRouter basename={routerBasename(window.location.pathname)}>
-      <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
-        <PersistQueryClientProvider
-          client={queryClient}
-          persistOptions={persistOptions}
-          onSuccess={() => {
-            void processQueue()
-          }}
-        >
-          <AuthProvider>
-            <NotificationsProvider>
-              <App />
-            </NotificationsProvider>
-          </AuthProvider>
-        </PersistQueryClientProvider>
-      </ThemeProvider>
-    </BrowserRouter>
-  )
+  void i18nReady.then(() => {
+    installBrowserHistoryGuard()
+    // A locale prefix is absorbed as the router basename, so every route path and
+    // every <Link to="/..."> stays written unprefixed while the browser URL keeps
+    // its /vi.
+    ReactDOM.createRoot(rootElement).render(
+      <BrowserRouter basename={routerBasename(window.location.pathname)}>
+        <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
+          <PersistQueryClientProvider
+            client={queryClient}
+            persistOptions={persistOptions}
+            onSuccess={() => {
+              void processQueue()
+            }}
+          >
+            <AuthProvider>
+              <NotificationsProvider>
+                <App />
+              </NotificationsProvider>
+            </AuthProvider>
+          </PersistQueryClientProvider>
+        </ThemeProvider>
+      </BrowserRouter>
+    )
+  })
 }

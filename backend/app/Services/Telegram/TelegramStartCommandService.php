@@ -82,16 +82,9 @@ class TelegramStartCommandService
         $telegramData['telegram_chat_id'] = $chatId;
         $result = $this->userAuthService->findOrCreateAndLogin(
             $telegramData,
-            $context['invitation_code'],
             new Request,
             $locale,
         );
-
-        if ($result['invite_only_blocked']) {
-            $this->botApi->sendMessage($chatId, $this->localeService->trans('invite_only', [], $locale));
-
-            return;
-        }
 
         $user = $result['user'];
         $this->identityService->unlinkFromOtherUsers($user, $chatId, (int) $telegramFrom['id']);
@@ -107,7 +100,7 @@ class TelegramStartCommandService
         );
     }
 
-    /** @return array{locale: ?string, redirect_path: ?string, invitation_code: ?string}|false */
+    /** @return array{locale: ?string, redirect_path: ?string}|false */
     private function contextFor(?string $param): array|false
     {
         if (is_string($param) && preg_match('/^hs_([A-Za-z0-9]{32})$/', $param, $matches) === 1) {
@@ -117,7 +110,6 @@ class TelegramStartCommandService
         return [
             'locale' => null,
             'redirect_path' => null,
-            'invitation_code' => null,
         ];
     }
 

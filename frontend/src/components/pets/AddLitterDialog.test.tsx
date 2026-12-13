@@ -227,7 +227,6 @@ describe('AddLitterDialog', () => {
       http.get('http://localhost:3000/api/settings/public', () => {
         return HttpResponse.json({
           data: {
-            invite_only_enabled: false,
             email_verification_required: true,
             telegram_bot_username: null,
             litter_min_members: 6,

@@ -41,7 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->plugin(FilamentUsersPlugin::make()->useUserResource(false))
             ->plugin(
                 SpatieTranslatablePlugin::make()
-                    ->defaultLocales(config('locales.supported', ['en', 'ru', 'vi']))
+                    ->defaultLocales(config('locales.supported', ['en']))
             );
 
         if (is_string($adminDomain) && $adminDomain !== '' && ! str_contains($adminDomain, ':')) {

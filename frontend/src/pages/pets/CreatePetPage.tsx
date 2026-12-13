@@ -149,7 +149,7 @@ const CreatePetPage: React.FC = () => {
   return (
     <div className="min-h-[calc(100vh-4rem)]">
       {/* Navigation */}
-      <div className="px-4 py-3">
+      <div className="hidden px-4 py-3 md:block">
         <div className="max-w-2xl mx-auto">
           <Breadcrumb>
             <BreadcrumbList>

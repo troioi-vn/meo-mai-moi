@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { isAxiosError } from 'axios'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   getGetHabitsQueryKey,
@@ -38,21 +39,24 @@ import { cn } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { addDays, addWeeks, format, startOfWeek, subWeeks } from 'date-fns'
 import { useTranslation } from 'react-i18next'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
+import { useGoBack } from '@/hooks/use-go-back'
 import { Bell, CalendarPlus, CircleHelp, Pencil } from 'lucide-react'
 import { toast } from '@/lib/i18n-toast'
 import { useProjectedHabitHeatmap } from '@/hooks/use-projected-habit-heatmap'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
-import { useOfflineOperationsSnapshot } from '@/hooks/use-offline-operation-markers'
-import { buildHabitDayMarkerMap } from '@/offline/projections'
+import { useOfflineOperations } from '@/hooks/use-offline-operations'
+import { buildHabitDayMarkerMap, projectHabit } from '@/offline/projections'
 import {
   enqueueOperation,
-  isPendingHabitUpdateOperation,
+  isHabitUpdatePayload,
+  type OfflineOperation,
   listOperations,
   updateOperation,
 } from '@/offline/operations'
+import { replayHabitUpdateOperation } from '@/offline/sync/replay-habit-updates'
 import { generateQueueId } from '@/offline/queue-core'
-import { entityVersionFromRecord } from '@/offline/entity-version'
 
 const GRID_ROWS = 7
 const MAX_HEATMAP_WEEKS = 104
@@ -122,13 +126,18 @@ function getMonthLabel(date: Date, locale: string, withYear: boolean) {
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const location = useLocation()
   const habitId = Number(id)
   const { t, i18n } = useTranslation(['habits', 'common'])
   const queryClient = useQueryClient()
   const isOnline = useNetworkStatus()
   const [dayDialogDate, setDayDialogDate] = useState<string | null>(null)
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteDraft, setDeleteDraft] = useState<{ dirty: boolean } | null>(null)
+  if (useInputsChanged([location.key])) {
+    setDayDialogDate(null)
+    setDeleteDraft(null)
+  }
   const [gridContainerNode, setGridContainerNode] = useState<HTMLDivElement | null>(null)
   const [weekdayLabelsMeasureNode, setWeekdayLabelsMeasureNode] = useState<HTMLDivElement | null>(
     null
@@ -151,7 +160,18 @@ export default function HabitDetailPage() {
     { query: { enabled: habitId > 0 } }
   )
   const projectedHeatmapDays = useProjectedHabitHeatmap(habit, heatmapQuery.data ?? [])
-  const offlineOperations = useOfflineOperationsSnapshot()
+  const offlineOperations = useOfflineOperations(true)
+  const queuedUpdate = findHabitUpdate(offlineOperations, habitId)
+  useEffect(() => {
+    if (queuedUpdate?.status === 'conflicted') {
+      void queryClient.invalidateQueries({ queryKey: getGetHabitsHabitQueryKey(habitId) })
+    }
+  }, [habitId, queryClient, queuedUpdate?.status])
+  const editorHabit = useMemo(() => {
+    if (!habit || !queuedUpdate || !isHabitUpdatePayload(queuedUpdate.payload)) return habit
+    const projected = projectHabit(habit, queuedUpdate.payload)
+    return { ...projected, updated_at: queuedUpdate.baseVersion ?? habit.updated_at }
+  }, [habit, queuedUpdate])
   const dayMarkers = useMemo(
     () => buildHabitDayMarkerMap(habitId, offlineOperations),
     [habitId, offlineOperations]
@@ -186,6 +206,11 @@ export default function HabitDetailPage() {
   })
   const updateHabit = usePutHabitsHabit({
     mutation: {
+      onError: (error) => {
+        if (isAxiosError(error) && error.response?.status === 409) {
+          void queryClient.invalidateQueries({ queryKey: getGetHabitsHabitQueryKey(habitId) })
+        }
+      },
       onSuccess: () => {
         void queryClient.invalidateQueries({
           queryKey: getGetHabitsHabitQueryKey(habitId),
@@ -204,8 +229,8 @@ export default function HabitDetailPage() {
           queryKey: getGetHabitsQueryKey(),
         })
         toast.success('habits:messages.deleted')
-        setDeleteDialogOpen(false)
-        void navigate('/habits')
+        setDeleteDraft(null)
+        void navigate('/habits', { replace: true })
       },
     },
   })
@@ -372,11 +397,11 @@ export default function HabitDetailPage() {
     }
 
     if (isEditRoute) {
-      void navigate(`/habits/${String(habitId)}`, { replace: true })
+      goBack(`/habits/${String(habitId)}`)
     }
   }
 
-  if (habitQuery.isLoading || heatmapQuery.isLoading) {
+  if (habitQuery.isLoading) {
     return <LoadingState message={t('loadingDetail')} />
   }
 
@@ -425,6 +450,7 @@ export default function HabitDetailPage() {
             {habit.capabilities?.can_archive && habit.archived_at ? (
               <Button
                 variant="outline"
+                disabled={!isOnline || restoreHabit.isPending}
                 onClick={() => {
                   void restoreHabit.mutateAsync({ habit: habitId })
                 }}
@@ -461,7 +487,16 @@ export default function HabitDetailPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="w-full min-w-0" ref={setGridContainerNode}>
+          {heatmapQuery.isLoading && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('loadingDetail')}
+            </p>
+          )}
+          <div
+            className="w-full min-w-0"
+            ref={setGridContainerNode}
+            hidden={heatmapQuery.isLoading}
+          >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute invisible"
@@ -571,7 +606,11 @@ export default function HabitDetailPage() {
       <HabitFormDialog
         open={editOpen}
         onOpenChange={handleEditDialogOpenChange}
-        initialHabit={habit}
+        initialHabit={editorHabit}
+        onRetrySync={(operation) => void replayHabitUpdateOperation(queryClient, operation)}
+        blockedUpdate={
+          queuedUpdate && (isOnline || !canAmend(queuedUpdate)) ? queuedUpdate : undefined
+        }
         ownedPets={ownedPets}
         allowPetSelection={Boolean(habit.capabilities?.can_delete)}
         canArchive={Boolean(habit.capabilities?.can_archive && !habit.archived_at)}
@@ -579,21 +618,19 @@ export default function HabitDetailPage() {
         archiveDisabled={archiveHabit.isPending}
         deleteDisabled={deleteHabit.isPending}
         onArchive={async () => {
-          handleEditDialogOpenChange(false)
           await archiveHabit.mutateAsync({ habit: habitId })
         }}
-        onDelete={() => {
-          handleEditDialogOpenChange(false)
-          setDeleteDialogOpen(true)
+        onDelete={(dirty) => {
+          setDeleteDraft({ dirty })
         }}
-        onSubmit={async (payload) => {
+        onSubmit={async (payload, baseVersion) => {
           if (isOnline) {
-            await updateHabit.mutateAsync({ habit: habitId, data: payload })
+            const data = baseVersion ? { ...payload, base_version: baseVersion } : payload
+            await updateHabit.mutateAsync({ habit: habitId, data })
           } else {
-            await enqueueOrReplaceHabitUpdate(habitId, payload, entityVersionFromRecord(habit))
+            await enqueueOrReplaceHabitUpdate(habitId, payload, baseVersion)
             toast.success('habits:messages.updated')
           }
-          handleEditDialogOpenChange(false)
         }}
       />
 
@@ -622,11 +659,19 @@ export default function HabitDetailPage() {
         />
       )}
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <AlertDialog
+        open={deleteDraft !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteHabit.isPending) setDeleteDraft(null)
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('deleteConfirm.title')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('deleteConfirm.description')}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {t('deleteConfirm.description')}
+              {deleteDraft?.dirty && ` ${t('common:discardChanges.description')}`}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteHabit.isPending}>
@@ -635,9 +680,11 @@ export default function HabitDetailPage() {
             <Button
               variant="destructive"
               onClick={() => {
-                void deleteHabit.mutateAsync({ habit: habitId })
+                void deleteHabit.mutateAsync({ habit: habitId }).catch(() => {
+                  toast.error('common:errors.generic')
+                })
               }}
-              disabled={deleteHabit.isPending}
+              disabled={!isOnline || deleteHabit.isPending}
             >
               {t('delete')}
             </Button>
@@ -648,28 +695,45 @@ export default function HabitDetailPage() {
   )
 }
 
+function findHabitUpdate(operations: readonly OfflineOperation[], habitId: number) {
+  return operations.find(
+    ({ status, payload }) =>
+      status !== 'synced' && isHabitUpdatePayload(payload) && payload.habitId === habitId
+  )
+}
+
+function canAmend(operation: OfflineOperation) {
+  return operation.status === 'pending' && operation.attempts === 0
+}
+
 async function enqueueOrReplaceHabitUpdate(
   habitId: number,
   payload: PutHabitsHabitBody,
   baseVersion?: string
 ) {
-  const operations = await listOperations()
-  const existingOperation = operations.find((operation) =>
-    isPendingHabitUpdateOperation(operation, habitId)
-  )
+  const existingOperation = findHabitUpdate(await listOperations(), habitId)
   const nextPayload = {
     kind: 'habit-update',
     habitId,
     data: payload as Record<string, unknown>,
   }
 
-  if (existingOperation) {
-    await updateOperation(existingOperation.id, {
-      status: 'pending',
-      payload: nextPayload,
-      baseVersion,
-      lastError: undefined,
-    })
+  if (existingOperation && isHabitUpdatePayload(existingOperation.payload)) {
+    // Replay can claim the operation between the snapshot and this serialized write.
+    const amended = await updateOperation(
+      existingOperation.id,
+      {
+        status: 'pending',
+        payload: {
+          ...nextPayload,
+          data: { ...existingOperation.payload.data, ...nextPayload.data },
+        },
+        baseVersion: existingOperation.baseVersion ?? baseVersion,
+        lastError: undefined,
+      },
+      canAmend
+    )
+    if (!amended) throw new Error('Habit update already claimed for replay')
     return existingOperation.id
   }
 

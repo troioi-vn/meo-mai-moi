@@ -206,6 +206,8 @@ const calculateAgeComponents = (
   birthday: Date,
   today: Date
 ): { years: number; months: number; days: number } => {
+  if (birthday > today) return { years: 0, months: 0, days: 0 }
+
   let years = today.getFullYear() - birthday.getFullYear()
   let months = today.getMonth() - birthday.getMonth()
   let days = today.getDate() - birthday.getDate()
@@ -258,18 +260,22 @@ export function formatBirthDate(
 
 // Returns a human friendly age/approximation string based on precision fields
 export const formatPetAge = (
-  pet: Pick<
-    Pet,
-    'birthday' | 'birthday_precision' | 'birthday_year' | 'birthday_month' | 'birthday_day'
-  >,
+  pet: Pick<Pet, 'birthday' | 'birthday_year' | 'birthday_month' | 'birthday_day'> & {
+    birthday_precision?: string
+  },
   t: TFunction
 ): string => {
   const precision = pet.birthday_precision ?? (pet.birthday ? 'day' : 'unknown')
   const today = new Date()
   switch (precision) {
-    case 'day':
-      if (pet.birthday) {
-        const birthDate = new Date(pet.birthday)
+    case 'day': {
+      const { birthday, birthday_year: year, birthday_month: month, birthday_day: day } = pet
+      const birthDate = birthday
+        ? parseISO(birthday.slice(0, 10))
+        : year && month && day
+          ? new Date(year, month - 1, day)
+          : null
+      if (birthDate) {
         if (Number.isNaN(birthDate.getTime())) return t('pets:age.unknown')
         const { years, months, days } = calculateAgeComponents(birthDate, today)
 
@@ -293,6 +299,7 @@ export const formatPetAge = (
         return t('pets:age.day', { count: days })
       }
       return t('pets:age.unknown')
+    }
     case 'month': {
       if (!pet.birthday_year || !pet.birthday_month) return t('pets:age.unknown')
       const years =
@@ -304,7 +311,7 @@ export const formatPetAge = (
         const monthsDiff =
           (today.getFullYear() - pet.birthday_year) * 12 +
           (today.getMonth() + 1 - pet.birthday_month)
-        const text = t('pets:age.month', { count: monthsDiff })
+        const text = t('pets:age.month', { count: Math.max(0, monthsDiff) })
         return t('pets:age.approx', { text })
       }
       const text = t('pets:age.year', { count: years })

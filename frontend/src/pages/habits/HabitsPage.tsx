@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { customInstance } from '@/api/orval-mutator'
+import { generateQueueId } from '@/offline/queue-core'
+import { useInputsChanged } from '@/hooks/use-inputs-changed'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   getGetHabitsHabitHeatmapQueryKey,
   getGetHabitsHabitHeatmapQueryOptions,
@@ -13,18 +16,20 @@ import { HabitDayDialog } from '@/components/habits/HabitDayDialog'
 import { HabitFormDialog } from '@/components/habits/HabitFormDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { ConnectionLostState } from '@/components/ui/ConnectionLostState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import { PageContainer, PageHeader } from '@/components/layout/PageLayout'
+import { PageEmptyState } from '@/components/layout/PageEmptyState'
 import { getHabitDateKey } from '@/lib/habit-timezone'
 import { cn } from '@/lib/utils'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { format, subDays } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/i18n-toast'
-import { PlusCircle } from 'lucide-react'
+import { ListChecks, PlusCircle } from 'lucide-react'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useOfflineOperationsSnapshot } from '@/hooks/use-offline-operation-markers'
 import { buildHabitDayMarkerMap, projectHabitHeatmapDays } from '@/offline/projections'
 import type { OfflineEntityMarker } from '@/offline/projections'
@@ -62,16 +67,33 @@ function getTrackingTypeLabel(t: ReturnType<typeof useTranslation>['t'], habit: 
 }
 
 export default function HabitsPage() {
-  const { t, i18n } = useTranslation('habits')
+  const { t, i18n } = useTranslation(['habits', 'common'])
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [createOpen, setCreateOpen] = useState(false)
+  const { key } = useLocation()
+  const [createKey, setCreateKey] = useState<string | null>(null)
   const [dayDialogHabit, setDayDialogHabit] = useState<Habit | null>(null)
   const [dayDialogDate, setDayDialogDate] = useState<string | null>(null)
-  const { data: habits, isLoading } = useGetHabits()
-  const { data: myPetsSections } = useGetMyPetsSections()
+  if (useInputsChanged([key])) {
+    setCreateKey(null)
+    setDayDialogHabit(null)
+    setDayDialogDate(null)
+  }
+  const { data: habits, isPending, isError } = useGetHabits()
+  const isOnline = useNetworkStatus()
+  const { data: myPetsSections } = useGetMyPetsSections(undefined, {
+    query: { enabled: createKey !== null, staleTime: 0 },
+  })
   const createHabit = usePostHabits({
     mutation: {
+      // The generated POST does not take headers. One key belongs to one open draft.
+      mutationFn: ({ data }) =>
+        customInstance<Habit>({
+          url: '/habits',
+          method: 'POST',
+          data,
+          headers: { 'Idempotency-Key': createKey },
+        }),
       onSuccess: async () => {
         await queryClient.invalidateQueries({
           queryKey: getGetHabitsQueryKey(),
@@ -135,32 +157,48 @@ export default function HabitsPage() {
     )
   }, [activeHabits, offlineOperations])
 
+  const listUnavailable = !habits?.length && (!isOnline || isError)
+  const openCreate = () => {
+    setCreateKey(generateQueueId())
+  }
+
   return (
     <PageContainer className="space-y-8">
-      <PageHeader
-        className="flex-row flex-wrap items-center sm:items-center [&>div:last-child]:ms-auto [&>div:last-child]:max-w-full"
-        title={t('title')}
-        actions={
-          <Button
-            className="h-auto min-h-9 max-w-full whitespace-normal py-1.5"
-            onClick={() => {
-              setCreateOpen(true)
-            }}
-          >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {t('addHabit')}
-          </Button>
-        }
-      />
+      {listUnavailable &&
+        (isOnline ? (
+          <p role="alert" className="text-destructive">
+            {t('common:errors.generic')}
+          </p>
+        ) : (
+          <ConnectionLostState />
+        ))}
 
-      {!isLoading && activeHabits.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t('empty.title')}</EmptyTitle>
-            <EmptyDescription>{t('empty.description')}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
+      {!!habits?.length && (
+        <PageHeader
+          className="flex-row flex-wrap items-center sm:items-center [&>div:last-child]:ms-auto [&>div:last-child]:max-w-full"
+          title={t('title')}
+          actions={
+            <Button
+              className="h-auto min-h-9 max-w-full whitespace-normal py-1.5"
+              onClick={openCreate}
+            >
+              <PlusCircle className="mr-2 h-4 w-4" />
+              {t('addHabit')}
+            </Button>
+          }
+        />
+      )}
+
+      {!listUnavailable && habits?.length === 0 && (
+        <PageEmptyState
+          icon={ListChecks}
+          title={t('empty.title')}
+          description={t('empty.description')}
+          action={<Button onClick={openCreate}>{t('addHabit')}</Button>}
+        />
+      )}
+
+      {!listUnavailable && (isPending || activeHabits.length > 0) && (
         <Card className="py-0">
           <CardHeader className="border-b border-border/60 py-3 md:py-5">
             <div className={cn(HABIT_GRID_COLUMNS, 'items-end')}>
@@ -181,7 +219,7 @@ export default function HabitsPage() {
             </div>
           </CardHeader>
           <CardContent className="px-0">
-            {isLoading && (
+            {isPending && (
               <SkeletonRegion label={t('loading')}>
                 {Array.from({ length: 3 }, (_, index) => (
                   <div key={index} className={cn(HABIT_GRID_COLUMNS, HABIT_ROW)}>
@@ -339,8 +377,10 @@ export default function HabitsPage() {
       )}
 
       <HabitFormDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
+        open={createKey !== null}
+        onOpenChange={(open) => {
+          if (!open) setCreateKey(null)
+        }}
         ownedPets={ownedPets}
         onSubmit={async (payload) => {
           const habit = await createHabit.mutateAsync({ data: payload as PostHabitsBody })

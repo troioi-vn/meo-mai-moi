@@ -23,7 +23,6 @@
   "/account/pets",
   "/account/pets/create",
   "/account/password",
-  "/invitations",
   "/groups",
   "/finance/:ledgerId?/:area?",
   "/groups/:groupId/settings",

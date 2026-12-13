@@ -46,11 +46,9 @@ class SystemSettings extends Page
 
         // Initialize form data with current settings
         $this->form->fill([
-            'invite_only_enabled' => $this->settingsService->isInviteOnlyEnabled(),
             'email_verification_required' => $this->settingsService->isEmailVerificationRequired(),
             'storage_limit_default_mb' => $this->settingsService->getDefaultStorageLimitMb(),
             'storage_limit_premium_mb' => $this->settingsService->getPremiumStorageLimitMb(),
-            'api_daily_quota_regular' => $this->settingsService->getRegularDailyApiQuota(),
             'api_request_logs_retention_days' => $this->settingsService->getApiRequestLogsRetentionDays(),
             'error_events_retention_days' => $this->settingsService->getErrorEventRetentionDays(),
         ]);
@@ -63,24 +61,6 @@ class SystemSettings extends Page
                 Section::make('Registration Settings')
                     ->description('Control how users can register for the platform')
                     ->schema([
-                        Toggle::make('invite_only_enabled')
-                            ->label('Enable Invite-Only Registration')
-                            ->helperText('When enabled, only users with valid invitation codes can register.')
-                            ->live()
-                            ->afterStateUpdated(function (bool $state): void {
-                                $this->settingsService->configureInviteOnlyMode($state);
-
-                                $message = $state
-                                    ? 'Invite-only registration enabled. New users must have invitation codes.'
-                                    : 'Open registration enabled. Anyone can register freely.';
-
-                                Notification::make()
-                                    ->title('Registration Mode Updated')
-                                    ->body($message)
-                                    ->success()
-                                    ->send();
-                            }),
-
                         Toggle::make('email_verification_required')
                             ->label('Require Email Verification')
                             ->helperText('When enabled, users must verify their email address before accessing the application.')
@@ -139,26 +119,9 @@ class SystemSettings extends Page
                             }),
                     ])
                     ->columns(1),
-                Section::make('API Limits & Retention')
-                    ->description('Configure daily API quota for regular users and API request log retention.')
+                Section::make('Log Retention')
+                    ->description('Configure how long API request logs and error events are kept.')
                     ->schema([
-                        TextInput::make('api_daily_quota_regular')
-                            ->label('Regular user daily API quota')
-                            ->helperText('Requests per UTC day for users without premium role.')
-                            ->numeric()
-                            ->minValue(1)
-                            ->suffix('req/day')
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(function ($state): void {
-                                $value = max(1, (int) $state);
-                                $this->settingsService->configureRegularDailyApiQuota($value);
-
-                                Notification::make()
-                                    ->title('API Quota Updated')
-                                    ->body("Regular users can now make {$value} API requests per day.")
-                                    ->success()
-                                    ->send();
-                            }),
                         TextInput::make('api_request_logs_retention_days')
                             ->label('API request logs retention')
                             ->helperText('Logs older than this are pruned by scheduled task.')
@@ -207,35 +170,6 @@ class SystemSettings extends Page
         return auth()->check() && auth()->user()->hasRole('super_admin');
     }
 
-    /**
-     * Get navigation badge (show current status)
-     */
-    public static function getNavigationBadge(): ?string
-    {
-        $settingsService = app(SettingsService::class);
-
-        return $settingsService->isInviteOnlyEnabled() ? 'Invite Only' : 'Open';
-    }
-
-    /**
-     * Get navigation badge color
-     */
-    public static function getNavigationBadgeColor(): ?string
-    {
-        $settingsService = app(SettingsService::class);
-
-        return $settingsService->isInviteOnlyEnabled() ? 'warning' : 'success';
-    }
-
-    /**
-     * Check if invite-only mode is currently enabled
-     * This method is used in the Blade view
-     */
-    public function getInviteOnlyEnabledProperty(): bool
-    {
-        return $this->settingsService->isInviteOnlyEnabled();
-    }
-
     protected function getHeaderActions(): array
     {
         return [
@@ -244,11 +178,9 @@ class SystemSettings extends Page
                 ->icon('heroicon-m-arrow-path')
                 ->action(function (): void {
                     $this->form->fill([
-                        'invite_only_enabled' => $this->settingsService->isInviteOnlyEnabled(),
                         'email_verification_required' => $this->settingsService->isEmailVerificationRequired(),
                         'storage_limit_default_mb' => $this->settingsService->getDefaultStorageLimitMb(),
                         'storage_limit_premium_mb' => $this->settingsService->getPremiumStorageLimitMb(),
-                        'api_daily_quota_regular' => $this->settingsService->getRegularDailyApiQuota(),
                         'api_request_logs_retention_days' => $this->settingsService->getApiRequestLogsRetentionDays(),
                         'error_events_retention_days' => $this->settingsService->getErrorEventRetentionDays(),
                     ]);

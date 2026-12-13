@@ -1,4 +1,4 @@
-import { renderWithRouter, screen, waitFor } from '@/testing'
+import { act, renderWithRouter, screen, waitFor, within } from '@/testing'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
 import HabitsPage from './HabitsPage'
 import { getHabitDateKey } from '@/lib/habit-timezone'
@@ -7,6 +7,7 @@ import { onlineManager } from '@tanstack/react-query'
 import { listOperations, resetOperationsStoreForTests } from '@/offline/operations'
 
 const habitsApi = vi.hoisted(() => ({
+  useGetHabits: vi.fn(),
   getHeatmapQueryOptions: vi.fn((habitId: number) => ({
     queryKey: [`/habits/${String(habitId)}/heatmap`],
     queryFn: async () => mockHeatmapByHabitId[habitId] ?? [],
@@ -70,10 +71,7 @@ vi.mock('@/api/generated/habits/habits', () => ({
     params,
   ],
   getGetHabitsHabitHeatmapQueryOptions: habitsApi.getHeatmapQueryOptions,
-  useGetHabits: () => ({
-    data: [mockHabit],
-    isLoading: false,
-  }),
+  useGetHabits: habitsApi.useGetHabits,
   usePostHabits: () => ({
     mutateAsync: habitsApi.createHabit,
     isPending: false,
@@ -102,6 +100,7 @@ describe('HabitsPage', () => {
     Object.assign(mockHabit, defaultMockHabit, {
       pets: [{ id: 101, name: 'Tets' }],
     })
+    habitsApi.useGetHabits.mockReturnValue({ data: [mockHabit] })
     mockHeatmapByHabitId[1] = [
       {
         date: todayKey,
@@ -127,6 +126,35 @@ describe('HabitsPage', () => {
     vi.useRealTimers()
   })
 
+  it('keeps the first habit draft through a disconnect and a failed list refresh', async () => {
+    habitsApi.useGetHabits.mockReturnValue({ data: [] })
+    const { user } = renderWithRouter(<HabitsPage />, { route: '/habits' })
+
+    await user.click(screen.getByRole('button', { name: 'Add habit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(screen.getByLabelText('Habit name'), 'Morning play')
+
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    expect(dialog.getByRole('status')).toHaveTextContent('Connection lost')
+    expect(screen.getByLabelText('Habit name')).toHaveValue('Morning play')
+    await user.click(dialog.getByRole('button', { name: 'Continue' }))
+    await user.click(dialog.getByText('Tets'))
+    const create = dialog.getByRole('button', { name: 'Create habit' })
+    expect(create).toBeDisabled()
+    expect(habitsApi.createHabit).not.toHaveBeenCalled()
+
+    habitsApi.useGetHabits.mockReturnValue({ data: [], isError: true })
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+    expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument()
+    expect(create).toBeEnabled()
+    await user.click(dialog.getByRole('button', { name: 'Back' }))
+    expect(screen.getByLabelText('Habit name')).toHaveValue('Morning play')
+  })
+
   it('renders the recent activity board and keeps the habit name as a detail link', async () => {
     renderWithRouter(<HabitsPage />, {
       route: '/habits',
@@ -138,11 +166,17 @@ describe('HabitsPage', () => {
     const habitLink = await screen.findByRole('link', { name: 'Yoga / Activities' })
     expect(habitLink).toHaveAttribute('href', '/habits/1')
 
-    expect(await screen.findByText('10')).toBeInTheDocument()
+    const today = await screen.findByRole('button', { name: getTodayKey() })
+    expect(within(today).getByText('10')).toBeInTheDocument()
   })
 
   it('opens the tracking modal when a recent day cell is clicked', async () => {
     const todayKey = getTodayKey()
+    habitsDayApi.getHabitDayEntries.mockResolvedValue({
+      habit: mockHabit,
+      date: todayKey,
+      entries: [{ pet_id: 101, pet_name: 'Tets', value_int: 9, is_current_pet: true }],
+    })
     const { user } = renderWithRouter(<HabitsPage />, {
       route: '/habits',
     })
@@ -152,6 +186,7 @@ describe('HabitsPage', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(await screen.findByText('Tets')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Tets: 10' }))
     await user.click(screen.getByRole('button', { name: 'Save day' }))
 
     await waitFor(() => {
@@ -193,7 +228,7 @@ describe('HabitsPage', () => {
     habitsDayApi.getHabitDayEntries.mockResolvedValue({
       habit: mockHabit,
       date: todayKey,
-      entries: [{ pet_id: 101, pet_name: 'Tets', value_int: null, is_current_pet: true }],
+      entries: [{ pet_id: 101, pet_name: 'Tets', value_int: 1, is_current_pet: true }],
     })
 
     const { user } = renderWithRouter(<HabitsPage />, {
@@ -205,6 +240,7 @@ describe('HabitsPage', () => {
     expect(await screen.findByRole('switch', { name: 'Tets: Yes' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Not set' })).not.toBeInTheDocument()
 
+    await user.click(screen.getByRole('switch', { name: 'Tets: Yes' }))
     await user.click(screen.getByRole('button', { name: 'Save day' }))
 
     await waitFor(() => {

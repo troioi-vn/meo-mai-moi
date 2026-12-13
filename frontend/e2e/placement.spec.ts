@@ -33,7 +33,7 @@ test.describe('Placement requests', () => {
     await expect(
       requestCard.getByRole('link', { name: petName, exact: true }).first()
     ).toBeVisible()
-    await expect(requestCard.getByText('PERMANENT', { exact: true })).toBeVisible()
+    await expect(requestCard.getByText('Permanent', { exact: true })).toBeVisible()
 
     // The landing page shows the same discovery card to anonymous visitors, and
     // it must open the request rather than the pet profile behind it.

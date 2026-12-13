@@ -21,8 +21,8 @@ export function HelperProfileViewHeader({
 
   return (
     <div className="px-4 py-3">
-      <div className="max-w-lg mx-auto flex items-center justify-between">
-        <Breadcrumb>
+      <div className="max-w-lg mx-auto flex items-center justify-end md:justify-between">
+        <Breadcrumb className="hidden md:block">
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>

@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { seoLocation } from '@/lib/seo-location'
-import type { TFunction } from 'i18next'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { Info, Eye, Mars, Venus, LogOut, Images } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -33,7 +32,7 @@ import type { PublicPetResponse as PublicPet } from '@/api/generated/model'
 import axios from 'axios'
 import type { ErrorType } from '@/api/orval-mutator'
 import placeholderImage from '@/assets/images/default-avatar.webp'
-import type { PetPhoto } from '@/types/pet'
+import { formatPetAge, type PetPhoto } from '@/types/pet'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -67,55 +66,6 @@ const getPublicCategory = (category: unknown): { id: React.Key; name: string } |
   return {
     id: categoryId,
     name: category.name,
-  }
-}
-
-// Helper function to format pet age from public pet data
-const formatPublicPetAge = (pet: PublicPet, t: TFunction): string => {
-  const precision = pet.birthday_precision ?? 'unknown'
-  const today = new Date()
-
-  switch (precision) {
-    case 'day': {
-      if (pet.birthday_year && pet.birthday_month && pet.birthday_day) {
-        const birthDate = new Date(pet.birthday_year, pet.birthday_month - 1, pet.birthday_day)
-        let years = today.getFullYear() - birthDate.getFullYear()
-        const monthDiff = today.getMonth() - birthDate.getMonth()
-        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-          years--
-        }
-        return t('pets:age.year', { count: years })
-      }
-      return t('pets:age.unknown')
-    }
-    case 'month': {
-      if (!pet.birthday_year || !pet.birthday_month) return t('pets:age.unknown')
-      const years =
-        today.getFullYear() -
-        pet.birthday_year -
-        (today.getMonth() + 1 < pet.birthday_month ? 1 : 0)
-      if (years <= 0) {
-        const monthsDiff =
-          (today.getFullYear() - pet.birthday_year) * 12 +
-          (today.getMonth() + 1 - pet.birthday_month)
-        const monthText = t('pets:age.month', { count: monthsDiff })
-        return t('pets:age.approx', { text: monthText })
-      }
-      const yearText = t('pets:age.year', { count: years })
-      return t('pets:age.approxSymbol', { text: yearText })
-    }
-    case 'year': {
-      if (!pet.birthday_year) return t('pets:age.unknown')
-      const years = today.getFullYear() - pet.birthday_year
-      if (years <= 0) {
-        return t('pets:age.lessThanYearApprox')
-      }
-      const yearText = t('pets:age.year', { count: years })
-      return t('pets:age.approxSymbol', { text: yearText })
-    }
-    case 'unknown':
-    default:
-      return t('pets:age.unknown')
   }
 }
 
@@ -255,15 +205,15 @@ const PetPublicProfilePage: React.FC = () => {
   const hasActiveRelationship = Boolean(viewerPermissions.has_active_relationship)
   const showViewerBanner = hasActiveRelationship && isViewer && !isOwner
   const imageUrl = derivePublicPetImageUrl(pet)
-  const ageDisplay = formatPublicPetAge(pet, t)
+  const ageDisplay = formatPetAge(pet, t)
   const isDeceased = pet.status === 'deceased'
 
   return (
     <div className="min-h-[calc(100vh-4rem)]">
       {/* Navigation Buttons */}
-      <div className="px-4 py-3">
+      <div className="px-4 pt-3 md:py-3">
         <div className="max-w-lg mx-auto flex items-center justify-between">
-          <Breadcrumb>
+          <Breadcrumb className="hidden md:block">
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>

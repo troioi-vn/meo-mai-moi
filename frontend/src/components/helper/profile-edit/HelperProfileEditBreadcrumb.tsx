@@ -13,7 +13,7 @@ export function HelperProfileEditBreadcrumb({ helperName }: { helperName: string
   const { t } = useTranslation('common')
 
   return (
-    <div className="px-4 py-4">
+    <div className="hidden px-4 py-4 md:block">
       <div className="max-w-3xl mx-auto">
         <Breadcrumb>
           <BreadcrumbList>

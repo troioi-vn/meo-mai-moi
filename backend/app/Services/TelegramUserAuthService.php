@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Exceptions\InvitationUnavailableException;
-use App\Models\Settings;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,12 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class TelegramUserAuthService
 {
-    public function __construct(
-        private InvitationService $invitationService,
-    ) {}
-
     /**
-     * Find or create a user by Telegram user ID, handle invite-only mode, and log in.
+     * Find or create a user by Telegram user ID and log in.
      *
      * @param  array{
      *   telegram_user_id: int,
@@ -30,29 +24,17 @@ class TelegramUserAuthService
      *   auth_date: int,
      *   query_id?: ?string,
      * }  $telegramData
-     * @return array{user: User, created: bool, invite_only_blocked: false}|array{user: null, created: false, invite_only_blocked: true}
+     * @return array{user: User, created: bool}
      */
-    public function findOrCreateAndLogin(array $telegramData, ?string $invitationCode, Request $request, ?string $locale = null): array
+    public function findOrCreateAndLogin(array $telegramData, Request $request, ?string $locale = null): array
     {
         $chatId = $this->extractChatId($telegramData);
         $user = $this->findExistingUser((int) $telegramData['telegram_user_id'], $chatId);
 
         if ($user === null) {
-            if (! $this->canRegisterWithInvitation($invitationCode)) {
-                return ['user' => null, 'created' => false, 'invite_only_blocked' => true];
-            }
-
-            try {
-                $user = DB::transaction(function () use ($telegramData, $locale, $invitationCode): User {
-                    $user = $this->createTelegramUser($telegramData, $locale);
-                    $this->acceptInvitationIfPresent($invitationCode, $user);
-
-                    return $user;
-                });
-            } catch (InvitationUnavailableException) {
-                return ['user' => null, 'created' => false, 'invite_only_blocked' => true];
-            }
-
+            $user = DB::transaction(
+                fn (): User => $this->createTelegramUser($telegramData, $locale)
+            );
             $created = true;
         } else {
             $this->refreshTelegramUser($user, $telegramData, $chatId);
@@ -61,7 +43,7 @@ class TelegramUserAuthService
 
         $this->logIntoSession($request, $user);
 
-        return ['user' => $user, 'created' => $created, 'invite_only_blocked' => false];
+        return ['user' => $user, 'created' => $created];
     }
 
     /**
@@ -99,27 +81,6 @@ class TelegramUserAuthService
         // address, which still uniquely names this Telegram account. Without this the
         // orphaned row is unreachable and blocks every future sign-in from the same user.
         return User::where('email', $this->buildTelegramEmail($telegramUserId))->first();
-    }
-
-    private function canRegisterWithInvitation(?string $invitationCode): bool
-    {
-        if (! $this->isInviteOnlyEnabled()) {
-            return true;
-        }
-
-        return $this->isValidInvitationCode($invitationCode);
-    }
-
-    private function isInviteOnlyEnabled(): bool
-    {
-        return filter_var(Settings::get('invite_only_enabled', false), FILTER_VALIDATE_BOOLEAN);
-    }
-
-    private function isValidInvitationCode(?string $invitationCode): bool
-    {
-        return is_string($invitationCode)
-            && $invitationCode !== ''
-            && $this->invitationService->validateInvitationCode($invitationCode) !== null;
     }
 
     /**
@@ -190,21 +151,6 @@ class TelegramUserAuthService
             'telegram_photo_url' => $telegramData['telegram_photo_url'],
             'telegram_last_authenticated_at' => now(),
         ]);
-    }
-
-    private function acceptInvitationIfPresent(?string $invitationCode, User $user): void
-    {
-        if (! $this->isValidInvitationCode($invitationCode)) {
-            return;
-        }
-
-        // In invite-only mode the invitation is the only thing letting this account
-        // exist, so losing it to a concurrent sign-up must roll the account back.
-        if ($this->isInviteOnlyEnabled()) {
-            $this->invitationService->acceptInvitationOrFail($invitationCode, $user);
-        } else {
-            $this->invitationService->acceptInvitation($invitationCode, $user);
-        }
     }
 
     private function logIntoSession(Request $request, User $user): void

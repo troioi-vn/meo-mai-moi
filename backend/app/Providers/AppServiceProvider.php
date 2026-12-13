@@ -9,10 +9,8 @@ use App\Contracts\GroupLedgerSynchronization;
 use App\Enums\PetStatus;
 use App\Enums\ResourceInvitationType;
 use App\Events\HelperProfileStatusUpdated;
-use App\Events\InvitationEmailRequested;
 use App\Listeners\CreateHelperProfileNotification;
 use App\Listeners\RecordMediaImageDimensions;
-use App\Listeners\SendInvitationEmail;
 use App\Listeners\UpdateEmailLogOnSent;
 use App\Models\Notification;
 use App\Models\Pet;
@@ -114,11 +112,6 @@ class AppServiceProvider extends ServiceProvider
             CreateHelperProfileNotification::class
         );
 
-        Event::listen(
-            InvitationEmailRequested::class,
-            SendInvitationEmail::class
-        );
-
         // Listen for successful email sending to update EmailLog entries
         Event::listen(
             MessageSent::class,
@@ -184,14 +177,6 @@ class AppServiceProvider extends ServiceProvider
                 )->by($routeActorKey($request))
             );
         }
-        RateLimiter::for(
-            'account-invitations-create',
-            static fn (Request $request) => Limit::perHour(10)->by($routeActorKey($request))
-        );
-        RateLimiter::for(
-            'account-invitations-revoke',
-            static fn (Request $request) => Limit::perHour(20)->by($routeActorKey($request))
-        );
         RateLimiter::for(
             'messages-create',
             static fn (Request $request) => Limit::perMinute(30)->by($routeActorKey($request))

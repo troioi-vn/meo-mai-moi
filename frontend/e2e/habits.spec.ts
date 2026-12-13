@@ -26,7 +26,9 @@ test.describe('Habits', () => {
 
     await createPetViaApiAndOpenProfile(page, petName)
     await gotoApp(page, '/habits')
-    await expect(page.getByRole('heading', { name: 'Habits', level: 1 })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: /^(Habits|No habits yet)$/, level: 1 })
+    ).toBeVisible({
       timeout: 10000,
     })
 
@@ -38,11 +40,44 @@ test.describe('Habits', () => {
     await createDialog.getByRole('button', { name: 'Continue', exact: true }).click()
     await createDialog.getByText(petName, { exact: true }).click()
 
+    // Let the first POST commit, then drop its response before the browser sees it.
+    let releaseResponse!: () => void
+    const pending = new Promise<void>((resolve) => {
+      releaseResponse = resolve
+    })
+    const attempts: { key: string | undefined; body: string | null; id: number }[] = []
+    await page.route('**/api/habits', async (route) => {
+      const request = route.request()
+      if (request.method() !== 'POST') return route.continue()
+      const response = await route.fetch()
+      const result = (await response.json()) as { data: { id: number } }
+      attempts.push({
+        key: request.headers()['idempotency-key'],
+        body: request.postData(),
+        id: result.data.id,
+      })
+      if (attempts.length === 1) {
+        await pending
+        return route.abort()
+      }
+      await route.fulfill({ response })
+    })
+    await createDialog.getByRole('button', { name: 'Create habit', exact: true }).click()
+    try {
+      await expect(createDialog.getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
+    } finally {
+      releaseResponse()
+    }
+    await expect(createDialog.getByRole('alert')).toBeVisible()
     const createHabitResponse = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/api/habits')
     )
-    await createDialog.getByRole('button', { name: 'Create habit', exact: true }).click()
+    await createDialog.getByRole('button', { name: 'Try again', exact: true }).click()
     expect((await createHabitResponse).ok()).toBeTruthy()
+    expect(attempts).toHaveLength(2)
+    expect(attempts[0]?.key).toBeTruthy()
+    expect(attempts[1]).toEqual(attempts[0])
+    await page.unroute('**/api/habits')
 
     // Creating a habit now lands on its detail page; the list link it used to
     // click is only the disabled breadcrumb by the time this runs.
@@ -80,9 +115,30 @@ test.describe('Habits', () => {
     await reloadedDayDialog.press('Escape')
     await expect(reloadedDayDialog).toBeHidden({ timeout: 10000 })
 
-    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    const habitUrl = page.url()
+    const editButton = page.getByRole('button', { name: 'Edit', exact: true })
+    await editButton.click()
     const editDialog = habitDialog(page)
-    await editDialog.getByLabel('Habit name').fill(updatedHabitName)
+    const nameInput = editDialog.getByLabel('Habit name')
+    await nameInput.fill(updatedHabitName)
+
+    const discard = page.getByRole('alertdialog', { name: 'Discard changes?' })
+    await page.evaluate(() => {
+      window.history.back()
+    })
+    await discard.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page).toHaveURL(`${habitUrl}/edit`)
+    await expect(nameInput).toHaveValue(updatedHabitName)
+
+    await page.evaluate(() => {
+      window.history.back()
+    })
+    await discard.getByRole('button', { name: 'Discard changes', exact: true }).click()
+    await expect(page).toHaveURL(habitUrl)
+    await expect(page.getByRole('heading', { name: habitName, level: 1 })).toBeVisible()
+
+    await editButton.click()
+    await nameInput.fill(updatedHabitName)
 
     const updateHabitResponse = page.waitForResponse(
       (response) =>
@@ -109,6 +165,12 @@ test.describe('Habits', () => {
     await expect(page.getByText('Archived', { exact: true })).toBeVisible({
       timeout: 10000,
     })
+
+    await gotoApp(page, '/habits')
+    await expect(page.getByRole('heading', { name: 'Habits', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Archived habits', level: 2 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add habit', exact: true })).toHaveCount(1)
+    await page.getByRole('link', { name: new RegExp(updatedHabitName) }).click()
 
     const restoreHabitResponse = page.waitForResponse(
       (response) =>

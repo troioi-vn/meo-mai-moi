@@ -19,7 +19,7 @@ function translationLeaves(array $translations, string $prefix = ''): array
 
 $root = dirname(__DIR__).'/backend/lang';
 $total = 0;
-foreach (['ru', 'uk', 'vi'] as $locale) {
+foreach (['es', 'ru', 'uk', 'vi'] as $locale) {
     $missing = [];
     foreach (glob("$root/en/*.php") as $source) {
         $file = basename($source);

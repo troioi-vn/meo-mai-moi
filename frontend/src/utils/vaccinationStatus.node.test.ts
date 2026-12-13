@@ -8,6 +8,7 @@ import {
   calculateNextDueDate,
 } from './vaccinationStatus'
 import type { VaccinationRecord } from '@/api/generated/model'
+import { projectVaccinations } from '@/offline/projections/vaccinations'
 
 const createVaccination = (overrides: Partial<VaccinationRecord> = {}): VaccinationRecord => ({
   id: 1,
@@ -63,6 +64,25 @@ describe('vaccinationStatus', () => {
       expect(calculateVaccinationStatus(vaccinations)).toBe('due_soon')
     })
 
+    it('treats a vaccination due today as due soon', () => {
+      const vaccination = createVaccination({ due_at: '2024-06-15T00:00:00.000000Z' })
+      expect(calculateVaccinationStatus([vaccination])).toBe('due_soon')
+    })
+
+    it('uses the queued due-date edit immediately', () => {
+      const original = createVaccination({ due_at: '2024-06-14', is_overdue: true })
+      const projected = projectVaccinations(
+        [original],
+        [],
+        [{ recordId: 1, due_at: '2024-06-20', status: 'pending' }],
+        [],
+        1
+      )
+
+      expect(calculateVaccinationStatus([original])).toBe('overdue')
+      expect(calculateVaccinationStatus(projected)).toBe('due_soon')
+    })
+
     it('returns "up_to_date" when all vaccinations are current', () => {
       const vaccinations = [
         createVaccination({ due_at: '2024-08-01' }), // More than 30 days away
@@ -115,12 +135,20 @@ describe('vaccinationStatus', () => {
 
     it('includes recently overdue vaccinations (within 90 days)', () => {
       const vaccinations = [
-        createVaccination({ due_at: '2024-04-01' }), // ~75 days ago, should be included
-        createVaccination({ id: 2, due_at: '2024-01-01' }), // ~165 days ago, excluded
+        createVaccination({ due_at: '2024-04-01', is_overdue: true }), // ~75 days ago, should be included
+        createVaccination({ id: 2, due_at: '2024-01-01', is_overdue: true }), // ~165 days ago, excluded
       ]
       const result = getUpcomingVaccinations(vaccinations)
       expect(result).toHaveLength(1)
       expect(result[0]?.due_at).toBe('2024-04-01')
+    })
+
+    it('keeps a scheduled vaccination when the server and browser clocks disagree', () => {
+      const due = new Date()
+      due.setUTCDate(due.getUTCDate() - 120)
+      const record = createVaccination({ due_at: due.toISOString().slice(0, 10) })
+
+      expect(getUpcomingVaccinations([record])).toEqual([record])
     })
 
     it('sorts by due date ascending', () => {

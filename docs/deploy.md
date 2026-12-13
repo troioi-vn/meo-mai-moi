@@ -741,7 +741,7 @@ docker compose exec backend php artisan db:seed --class=NotificationTemplateSeed
 - **CategorySeeder**: Creates pet categories/breeds and characteristics for each pet type
 - **ShieldSeeder**: Sets up Laravel Shield authentication/authorization data
 - **RolesAndPermissionsSeeder**: Creates roles and permissions structure
-- **SettingsSeeder**: Sets basic application settings (invite-only mode, email verification)
+- **SettingsSeeder**: Sets basic application settings (email verification, storage limits)
 - **NotificationPreferenceSeeder**: Creates notification preference templates
 - **EmailConfigurationSeeder**: Sets up email configuration options
 - **NotificationTemplateSeeder**: Creates notification templates for the system

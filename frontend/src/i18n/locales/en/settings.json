@@ -219,6 +219,7 @@
       "revokeAction": "Revoke",
       "never": "Never",
       "noExpiry": "No expiry",
+      "noScopes": "No usable permissions left. Revoke this client and create a new one.",
       "fields": {
         "name": "Name",
         "scopes": "Scopes",

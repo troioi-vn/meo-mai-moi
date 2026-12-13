@@ -1,0 +1,122 @@
+{
+  "title": "Grupos",
+  "allPets": "Todas las mascotas",
+  "createGroup": "Crear grupo",
+  "addToGroup": "Agregar a un grupo",
+  "select": "Seleccionar",
+  "cancelSelection": "Cancelar",
+  "selectedCount": "Seleccionadas: {{count}}",
+  "selectionOwnedOnly": "Solo puedes agregar a un grupo las mascotas de las que eres dueño",
+  "createPet": {
+    "groupLabel": "Agregar a un grupo",
+    "noGroup": "Sin grupo",
+    "optionalHint": "Opcional. Solo aparecen los grupos que administras.",
+    "insideGroup": "Esta mascota se agregará a {{name}}.",
+    "loadingGroup": "Cargando grupo...",
+    "unavailableTitle": "Grupo no disponible",
+    "unavailableDescription": "Debes administrar el grupo para crear una mascota en él."
+  },
+  "access": {
+    "title": "Acceso por grupo",
+    "viaGroup": "Puedes cuidar a esta mascota a través de {{name}} con el rol de {{role}}."
+  },
+  "emptyGroup": {
+    "title": "Aún no hay mascotas en este grupo",
+    "description": "Agrega tus mascotas o abre la configuración del grupo.",
+    "addPets": "Agregar mascotas",
+    "settings": "Configuración del grupo"
+  },
+  "list": {
+    "title": "Grupos",
+    "empty": "Aún no perteneces a ningún grupo.",
+    "emptyHint": "Selecciona tus mascotas en Mascotas y crea un grupo, o crea aquí uno vacío.",
+    "members_one": "{{count}} miembro",
+    "members_other": "{{count}} miembros",
+    "pets_one": "{{count}} mascota",
+    "pets_other": "{{count}} mascotas",
+    "createEmpty": "Crear grupo vacío"
+  },
+  "detail": {
+    "title": "Grupo",
+    "settings": "Configuración",
+    "createPet": "Crear mascota",
+    "members": "Miembros",
+    "noPets": "No hay mascotas en este grupo.",
+    "role": {
+      "admin": "Administrador",
+      "member": "Miembro"
+    },
+    "createLitter": "Crear camada"
+  },
+  "settings": {
+    "title": "Configuración del grupo",
+    "name": "Nombre del grupo",
+    "namePlaceholder": "Mis gatos",
+    "saveName": "Guardar nombre",
+    "pets": "Mascotas",
+    "removePet": "Quitar del grupo",
+    "removePetConfirm": "¿Quitar a {{name}} de este grupo? Los accesos directos y la propiedad no cambian.",
+    "members": "Miembros",
+    "changeRole": "Cambiar rol",
+    "removeMember": "Quitar miembro",
+    "removeMemberConfirm": "¿Quitar a {{name}} de este grupo?",
+    "invitations": "Invitaciones",
+    "invite": "Invitar a alguien",
+    "shareDescription": "Comparte el acceso a {{name}} con otras personas",
+    "adminRoleDescription": "Puede administrar el grupo, sus miembros e invitaciones",
+    "memberRoleDescription": "Puede participar en el grupo y acceder a sus mascotas compartidas",
+    "showQr": "Mostrar código QR de la invitación",
+    "pendingInvites": "Invitaciones pendientes",
+    "copyLink": "Copiar enlace",
+    "revoke": "Revocar",
+    "leave": "Salir del grupo",
+    "leaveConfirm": {
+      "title": "¿Salir de este grupo?",
+      "description": "Perderás el acceso que el grupo te da a sus mascotas. Tus accesos directos no cambian."
+    },
+    "delete": "Eliminar grupo",
+    "deleteConfirm": {
+      "title": "¿Eliminar este grupo?",
+      "description": "Las mascotas y los accesos directos se conservan. Se revocan las invitaciones pendientes y termina el acceso por grupo."
+    },
+    "back": "Volver al grupo",
+    "adminOnly": "Solo los administradores pueden gestionar este grupo."
+  },
+  "form": {
+    "createTitle": "Crear grupo",
+    "name": "Nombre del grupo",
+    "namePlaceholder": "Catarchy Rescue",
+    "nameRequired": "Ingresa un nombre para el grupo",
+    "create": "Crear",
+    "creating": "Creando...",
+    "add": "Agregar",
+    "adding": "Agregando...",
+    "selectGroup": "Selecciona un grupo",
+    "noAdminGroups": "No administras ningún grupo.",
+    "alreadyAssigned_one": "{{count}} mascota seleccionada ya está en este grupo y no se volverá a agregar.",
+    "alreadyAssigned_other": "{{count}} mascotas seleccionadas ya están en este grupo y no se volverán a agregar."
+  },
+  "messages": {
+    "created": "Grupo creado",
+    "updated": "Grupo actualizado",
+    "deleted": "Grupo eliminado",
+    "left": "Saliste del grupo",
+    "petsAdded": "Mascotas agregadas al grupo",
+    "petRemoved": "Mascota quitada del grupo",
+    "memberUpdated": "Miembro actualizado",
+    "memberRemoved": "Se quitó al miembro",
+    "inviteRevoked": "Invitación revocada",
+    "error": "Algo salió mal",
+    "linkCopied": "Enlace de invitación copiado"
+  },
+  "invitation": {
+    "invitedAs": "Te invitaron con el rol de",
+    "role": {
+      "admin": "Administrador",
+      "member": "Miembro"
+    }
+  },
+  "offline": {
+    "fallbackHint": "Sin conexión: se muestran todas las mascotas"
+  }
+}

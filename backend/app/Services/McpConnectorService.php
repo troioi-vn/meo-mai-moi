@@ -34,8 +34,6 @@ class McpConnectorService
         'notifications:write' => 'notifications:write',
         'profile:read' => 'profile:read',
         'profile:write' => 'profile:write',
-        'invitations:read' => 'invitations:read',
-        'invitations:write' => 'invitations:write',
     ];
 
     /**

@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 #[OA\Post(
     path: '/api/register',
     summary: 'Register a new user',
-    description: 'Registers a new user and returns an authentication token. May require invitation code when invite-only mode is active.',
+    description: 'Registers a new user and returns an authentication token.',
     tags: ['Authentication'],
     requestBody: new OA\RequestBody(
         required: true,
@@ -29,7 +29,6 @@ use Symfony\Component\HttpFoundation\Response;
                 new OA\Property(property: 'email', type: 'string', format: 'email', example: 'john.doe@example.com'),
                 new OA\Property(property: 'password', type: 'string', format: 'password', example: 'password123'),
                 new OA\Property(property: 'password_confirmation', type: 'string', format: 'password', example: 'password123'),
-                new OA\Property(property: 'invitation_code', type: 'string', nullable: true, example: 'abc123def456', description: 'Required when invite-only mode is active'),
             ]
         )
     ),
@@ -65,10 +64,6 @@ use Symfony\Component\HttpFoundation\Response;
         new OA\Response(
             response: 422,
             description: 'Validation error'
-        ),
-        new OA\Response(
-            response: 403,
-            description: 'Registration not allowed (invite-only mode active without valid invitation)'
         ),
     ]
 )]

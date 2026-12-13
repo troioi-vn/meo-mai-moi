@@ -7,7 +7,7 @@ import {
   processQueue,
   resetMediaUploadQueueForTests,
 } from '@/lib/media-upload-queue'
-import { buildSyncSnapshot, listSyncTableRows } from '@/lib/sync-snapshot'
+import { buildSyncSnapshot, getSyncIssueIdsSnapshot, listSyncTableRows } from '@/lib/sync-snapshot'
 import {
   discardOperation,
   enqueueOperation,
@@ -95,7 +95,7 @@ describe('sync snapshot', () => {
 
   it('tracks failed uploads and operations separately from active work', async () => {
     onlineManager.setOnline(false)
-    await enqueueUpload({
+    const uploadId = await enqueueUpload({
       target: { kind: 'pet-photo', petId: 1 },
       file: makeFile(),
     })
@@ -136,6 +136,9 @@ describe('sync snapshot', () => {
     expect(snapshot.conflictedOperations).toBe(1)
     expect(snapshot.hasIssues).toBe(true)
     expect(snapshot.isDrained).toBe(true)
+    expect(new Set(getSyncIssueIdsSnapshot())).toEqual(
+      new Set([`operation-${operationId}`, `operation-${conflictedId}`, `upload-${uploadId}`])
+    )
   })
 
   it('supports retry and discard recovery actions for failed operations', async () => {

@@ -2,9 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\InvitationStatus;
-use App\Models\Invitation;
-use App\Models\Settings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\RedirectResponse;
@@ -48,18 +45,6 @@ class GoogleAuthTest extends TestCase
 
         $response->assertRedirect('https://accounts.google.com/o/oauth2/auth');
         $this->assertEquals('/account/pets', session('google_redirect'));
-    }
-
-    public function test_redirect_route_stores_invitation_code(): void
-    {
-        $provider = Mockery::mock(Provider::class);
-        $provider->shouldReceive('scopes')->andReturnSelf();
-        $provider->shouldReceive('redirect')->andReturn(new RedirectResponse('https://google.com'));
-        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
-
-        $this->get('/auth/google/redirect?invitation_code=CODE123');
-
-        $this->assertEquals('CODE123', session('google_invitation_code'));
     }
 
     public function test_callback_creates_new_user_and_logs_in(): void
@@ -170,50 +155,6 @@ class GoogleAuthTest extends TestCase
         $response->assertRedirect('https://frontend.test/login?error=missing_email');
         $this->assertGuest();
         $this->assertEquals(0, User::count());
-    }
-
-    public function test_callback_blocks_sign_up_without_invitation_when_invite_only_enabled(): void
-    {
-        Settings::set('invite_only_enabled', 'true');
-
-        $this->mockGoogleUser([
-            'email' => 'uninvited@example.com',
-        ]);
-
-        $response = $this->get('/auth/google/callback');
-
-        $response->assertRedirect('https://frontend.test/login?error=invite_only');
-        $this->assertGuest();
-        $this->assertEquals(0, User::count());
-    }
-
-    public function test_callback_accepts_invitation_when_valid_code_provided(): void
-    {
-        Settings::set('invite_only_enabled', 'true');
-
-        $inviter = User::factory()->create();
-        $invitation = Invitation::create([
-            'code' => 'VALID_CODE',
-            'inviter_user_id' => $inviter->id,
-            'status' => 'pending',
-        ]);
-
-        $this->mockGoogleUser([
-            'email' => 'invited@example.com',
-        ]);
-
-        $response = $this->withSession(['google_invitation_code' => 'VALID_CODE'])
-            ->get('/auth/google/callback');
-
-        $response->assertRedirect('https://frontend.test/account/pets');
-
-        $user = User::where('email', 'invited@example.com')->first();
-        $this->assertNotNull($user);
-        $this->assertAuthenticatedAs($user);
-
-        $invitation->refresh();
-        $this->assertEquals(InvitationStatus::ACCEPTED, $invitation->status);
-        $this->assertEquals($user->id, $invitation->recipient_user_id);
     }
 
     public function test_callback_does_not_link_existing_account_when_google_email_is_unverified(): void

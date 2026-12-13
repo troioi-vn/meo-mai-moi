@@ -1,8 +1,7 @@
 import React from 'react'
-import { Cat, PawPrint, MessageCircle } from 'lucide-react'
+import { ArrowLeft, PawPrint, MessageCircle } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
-import { useOfflinePetSession } from '@/hooks/use-offline-pet-session'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
@@ -14,7 +13,11 @@ import { LanguageSwitcherCompact } from '@/components/LanguageSwitcherCompact'
 import { OfflineBadge } from '@/components/layout/OfflineBadge'
 import { useNotifications } from '@/contexts/NotificationProvider'
 import { cn } from '@/lib/utils'
-import { getDiscoverPagePath, getStoredDiscoverPage } from '@/lib/discover-page'
+import { getActiveSection, mainSections } from '@/lib/main-sections'
+import { getParentPath } from '@/lib/parent-path'
+import { useGoBack } from '@/hooks/use-go-back'
+import { SectionLink } from '@/components/navigation/SectionLink'
+import { MobileScreenTitle } from '@/components/layout/MobileScreenTitle'
 
 interface NavIconLinkProps {
   to: string
@@ -51,47 +54,96 @@ function NavIconLink({ to, label, icon, badgeCount = 0, active }: NavIconLinkPro
   )
 }
 
-const MainNav: React.FC = () => {
+const MainNav = ({
+  main,
+  showAuthenticatedChrome,
+}: {
+  main?: HTMLElement | null
+  showAuthenticatedChrome: boolean
+}) => {
   const { t } = useTranslation('common')
-  const { isAuthenticated, isLoading, user } = useAuth()
-  const { hasOfflinePetSession } = useOfflinePetSession()
-  const showAuthenticatedChrome = isAuthenticated || hasOfflinePetSession
+  const { isLoading, user } = useAuth()
   const isVerified = Boolean(user?.email_verified_at)
   const { unreadMessageCount } = useNotifications()
   const location = useLocation()
 
-  const isOnPets = location.pathname === '/' || location.pathname.startsWith('/pets')
-  const isOnRequests = location.pathname.startsWith('/requests')
-  const isOnHelpers = location.pathname.startsWith('/helpers')
+  const activeSection = getActiveSection(location.pathname)
+  const goBack = useGoBack()
+  // An open chat has its own back button.
+  const isInChat = location.pathname.startsWith('/messages/')
+  const parentPath = isInChat
+    ? undefined
+    : getParentPath(location.pathname, showAuthenticatedChrome)
   const isOnMessages = location.pathname.startsWith('/messages')
   const isAuthEntryPage = location.pathname === '/login' || location.pathname === '/register'
-  const discoverPage = isOnHelpers ? 'helpers' : isOnRequests ? 'requests' : getStoredDiscoverPage()
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 w-full transform-gpu border-b bg-background/95 backdrop-blur will-change-transform supports-backdrop-filter:bg-background/60">
-      <nav className="container mx-auto flex h-16 items-center justify-between px-3 sm:px-4">
-        {/* Left: Main navigation */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          {showAuthenticatedChrome && (
-            <>
-              <NavIconLink
-                to="/"
-                label={t('nav.pets')}
-                icon={<Cat className="size-6" />}
-                active={isOnPets}
-              />
-            </>
-          )}
-          <NavIconLink
-            to={getDiscoverPagePath(discoverPage)}
-            label={discoverPage === 'helpers' ? t('nav.helpers') : t('nav.requests')}
-            icon={<PawPrint className="size-6" />}
-            active={isOnRequests || isOnHelpers}
-          />
-        </div>
+    <header
+      data-slim-header={showAuthenticatedChrome || undefined}
+      className="fixed inset-x-0 top-0 z-50 w-full transform-gpu border-b bg-background/95 backdrop-blur will-change-transform supports-backdrop-filter:bg-background/60"
+    >
+      <div className="container mx-auto flex h-(--app-header-height) items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:px-4">
+        {parentPath && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 min-h-11 min-w-11 md:hidden"
+            aria-label={t('actions.goBack')}
+            onClick={() => {
+              goBack(parentPath)
+            }}
+          >
+            <ArrowLeft className="size-6" />
+          </Button>
+        )}
+        {/* Left: main sections. Phones have them in BottomNav. */}
+        {showAuthenticatedChrome ? (
+          <>
+            {main && <MobileScreenTitle main={main} />}
+            <nav aria-label={t('nav.main')} className="hidden items-center gap-1 md:flex">
+              {mainSections.map((section) => {
+                const Icon = section.icon
+                return (
+                  <Button
+                    key={section.id}
+                    variant="ghost"
+                    className={cn(
+                      'h-11 px-3',
+                      section === activeSection ? 'bg-accent' : 'text-muted-foreground'
+                    )}
+                    asChild
+                  >
+                    <SectionLink section={section}>
+                      <Icon
+                        className={cn(
+                          'size-5',
+                          section === activeSection && 'text-nav-active-icon'
+                        )}
+                        aria-hidden="true"
+                      />
+                      {t(section.labelKey)}
+                    </SectionLink>
+                  </Button>
+                )
+              })}
+            </nav>
+          </>
+        ) : (
+          <nav
+            aria-label={t('nav.main')}
+            className={cn('mr-auto', parentPath && 'hidden md:block')}
+          >
+            <NavIconLink
+              to="/requests"
+              label={t('nav.requests')}
+              icon={<PawPrint className="size-6" />}
+              active={activeSection?.id === 'requests'}
+            />
+          </nav>
+        )}
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {isLoading ? (
             <Skeleton className="h-9 w-24" />
           ) : (
@@ -127,7 +179,7 @@ const MainNav: React.FC = () => {
             </>
           )}
         </div>
-      </nav>
+      </div>
     </header>
   )
 }

@@ -291,9 +291,9 @@ export default function LitterDetailPage() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)]">
-      <div className="px-4 py-3">
+      <div className="px-4 pt-3 md:py-3">
         <div className="max-w-lg mx-auto">
-          <Breadcrumb>
+          <Breadcrumb className="hidden md:block">
             <BreadcrumbList>
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
@@ -315,6 +315,9 @@ export default function LitterDetailPage() {
             <CardHeader>
               {isEditingLitterName ? (
                 <div className="flex items-center gap-2">
+                  <h1 className="sr-only" data-screen-title-always>
+                    {litter.name}
+                  </h1>
                   <Input
                     data-testid="litter-rename-input"
                     value={litterNameDraft}
@@ -358,7 +361,9 @@ export default function LitterDetailPage() {
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-3">
-                  <CardTitle data-testid="litter-name">{litter.name}</CardTitle>
+                  <CardTitle data-testid="litter-name">
+                    <h1>{litter.name}</h1>
+                  </CardTitle>
                   <Button
                     data-testid="litter-rename-btn"
                     size="icon"

@@ -44,7 +44,10 @@ async function ensureInitialized() {
     for (const [id, operation] of storedOperations) {
       operations.set(
         id,
-        operation.status === 'syncing' ? { ...operation, status: 'pending' } : operation
+        // An interrupted request may already have committed with its original key.
+        operation.status === 'syncing'
+          ? { ...operation, status: 'pending', attempts: operation.attempts + 1 }
+          : operation
       )
     }
     initialized = true
@@ -163,12 +166,13 @@ export function cancelQueuedCreate(
 
 export function updateOperation(
   id: string,
-  patch: OfflineOperationPatch
+  patch: OfflineOperationPatch,
+  matches?: (operation: OfflineOperation) => boolean
 ): Promise<OfflineOperation | undefined> {
   return serializeWrite(async () => {
     await ensureInitialized()
     const existing = operations.get(id)
-    if (!existing) return undefined
+    if (!existing || (matches && !matches(existing))) return undefined
 
     const updated = {
       ...existing,

@@ -25,6 +25,7 @@ import {
   getActivePlacementRequest,
   petSupportsCapability,
 } from '@/types/pet'
+import { formatRequestType } from '@/types/placement'
 import { VaccinationStatusBadge } from '@/components/pet-health/vaccinations/VaccinationStatusBadge'
 import { useTranslation } from 'react-i18next'
 import { MediaImage } from '@/components/ui/MediaImage'
@@ -65,7 +66,7 @@ export const PetCard: React.FC<PetCardProps> = ({
   onToggleSelect,
   onLongPressEnterSelection,
 }) => {
-  const { t, i18n } = useTranslation(['pets', 'common', 'media', 'groups'])
+  const { t, i18n } = useTranslation(['pets', 'common', 'media', 'groups', 'placement'])
   const { isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
   const [isLoginPromptOpen, setIsLoginPromptOpen] = React.useState(false)
@@ -335,7 +336,9 @@ export const PetCard: React.FC<PetCardProps> = ({
             const key = `${String(pet.id)}-${String(request.id)}-${request.expires_at ?? request.start_date ?? ''}`
             return (
               <Badge key={key} variant="secondary" className="rounded-full">
-                {request.request_type.replace('_', ' ').toUpperCase()}
+                {t(`placement:requestTypes.${request.request_type}`, {
+                  defaultValue: formatRequestType(request.request_type),
+                })}
               </Badge>
             )
           })}

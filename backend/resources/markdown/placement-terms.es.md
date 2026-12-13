@@ -24,7 +24,7 @@ Al enviar esta solicitud de hogar, confirmo y acepto lo siguiente:
    Doy mi consentimiento para los pasos de verificación opcionales de la plataforma (por ejemplo, comprobación de identidad o referencias). Entiendo que la plataforma puede mostrar insignias de verificación, pero que esto no es una garantía.
 
 8. **Avisos y seguimiento.**
-   Informaré a la plataforma de cualquier problema grave relacionado con el cuidado o la adopción (por ejemplo, abandono o maltrato) para que pueda tomar las medidas apropiadas.
+   Informaré a la plataforma de cualquier problema grave relacionado con el cuidado o la adopción (por ejemplo, abandono o daños) para que pueda tomar las medidas apropiadas.
 
 9. **Fotos y privacidad.**
    Autorizo a la plataforma a mostrar (y, con mi consentimiento, promocionar) las fotos y la información de esta publicación con el fin de encontrar a un ayudante o adoptante. No publicaré información privada (direcciones personales, datos financieros).
@@ -33,7 +33,7 @@ Al enviar esta solicitud de hogar, confirmo y acepto lo siguiente:
     Si se usan donaciones, publicaciones promocionadas o funciones de pago, acepto las condiciones de pago y las tarifas de la plataforma. Cualquier acuerdo económico directo entre usuarios es responsabilidad de ellos.
 
 11. **Responsabilidad e indemnidad.**
-    Acepto la responsabilidad por la exactitud de mi publicación y por las decisiones que tome al organizar el cuidado o la entrega. Eximo a la plataforma de responsabilidad por disputas, lesiones o pérdidas derivadas de las solicitudes de hogar, salvo que la legislación local disponga lo contrario.
+    Acepto la responsabilidad por la exactitud de mi publicación y por las decisiones que tome al organizar el cuidado o la entrega. Eximo a la plataforma de responsabilidad por disputas, lesiones o pérdidas derivadas de la entrega, el cuidado temporal o la adopción, salvo que la legislación local disponga lo contrario.
 
 12. **Legislación local y trato digno.**
     Acepto cumplir todas las leyes locales aplicables sobre la entrega de animales y me comprometo a darle siempre un trato digno al animal.

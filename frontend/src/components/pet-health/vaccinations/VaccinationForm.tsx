@@ -356,6 +356,17 @@ export const VaccinationForm: React.FC<{
               allowFuture
             />
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!dueAt}
+            onClick={() => {
+              setDueDateOverride('')
+            }}
+          >
+            {t('vaccinations.form.clearDueDate')}
+          </Button>
           {errors.due_at && <p className="text-xs text-destructive mt-1">{errors.due_at}</p>}
         </div>
         <div className="sm:col-span-2">

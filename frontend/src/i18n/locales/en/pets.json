@@ -237,6 +237,7 @@
       "scheduleEarly": "Schedule early",
       "scheduleEarlyUnit": "days",
       "dueAt": "Due at (optional)",
+      "clearDueDate": "Clear due date",
       "notes": "Notes (optional)",
       "photo": "Photo",
       "optional": "optional",
@@ -612,12 +613,14 @@
       "up_to_date": "Vaccinations up to date",
       "due_soon": "Vaccinations due soon",
       "overdue": "Vaccinations overdue",
+      "unconfirmed": "Vaccination status needs refresh",
       "unknown": "No vaccination due dates"
     },
     "compactStatus": {
       "up_to_date": "Up to date",
       "due_soon": "Due soon",
       "overdue": "Overdue",
+      "unconfirmed": "Needs refresh",
       "unknown": "No records"
     }
   }

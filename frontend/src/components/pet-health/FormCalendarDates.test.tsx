@@ -9,6 +9,34 @@ describe('health form calendar dates', () => {
     vi.unstubAllEnvs()
   })
 
+  it('can clear the due date after correcting the administration date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2025-04-01T12:00:00Z'))
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const { user } = renderWithRouter(
+      <VaccinationForm
+        initial={{
+          vaccine_name: 'Rabies',
+          administered_at: '2025-02-24',
+          due_at: '2025-02-25',
+        }}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'February 24, 2025' }))
+    await user.click(screen.getByRole('button', { name: /February 26/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Clear due date' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ administered_at: '2025-02-26', due_at: null })
+    )
+  })
+
   it('updates an automatic schedule when the administration date crosses the anniversary', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2025-04-01T12:00:00Z'))

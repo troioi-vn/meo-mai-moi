@@ -236,6 +236,7 @@
       "scheduleEarly": "Lên lịch sớm",
       "scheduleEarlyUnit": "ngày",
       "dueAt": "Ngày đến hạn tiêm (không bắt buộc)",
+      "clearDueDate": "Xóa ngày đến hạn",
       "notes": "Ghi chú (tùy chọn)",
       "photo": "Ảnh",
       "optional": "tùy chọn",
@@ -610,12 +611,14 @@
       "up_to_date": "Tiêm chủng đúng hạn",
       "due_soon": "Tiêm chủng sắp đến hạn",
       "overdue": "Tiêm chủng quá hạn",
+      "unconfirmed": "Cần cập nhật trạng thái tiêm phòng",
       "unknown": "Chưa có ngày đến hạn tiêm chủng"
     },
     "compactStatus": {
       "up_to_date": "Đúng hạn",
       "due_soon": "Sắp đến hạn",
       "overdue": "Quá hạn",
+      "unconfirmed": "Cần cập nhật",
       "unknown": "Chưa có bản ghi"
     }
   }

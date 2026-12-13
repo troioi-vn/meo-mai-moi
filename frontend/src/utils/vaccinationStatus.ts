@@ -1,6 +1,11 @@
 import type { VaccinationRecord } from '@/api/generated/model'
 
-export type VaccinationStatusType = 'up_to_date' | 'overdue' | 'due_soon' | 'unknown'
+export type VaccinationStatusType =
+  | 'up_to_date'
+  | 'overdue'
+  | 'due_soon'
+  | 'unconfirmed'
+  | 'unknown'
 // Type alias for compatibility with VaccinationStatusBadge component
 export type VaccinationStatus = VaccinationStatusType
 
@@ -24,7 +29,8 @@ export function getActiveVaccinations<T extends VaccinationRecord>(vaccinations:
  * - "overdue": At least one vaccination is overdue according to the API
  * - "due_soon": At least one vaccination is due within the next 30 days
  * - "up_to_date": All vaccinations are current (no overdue, none due soon)
- * - "unknown": No vaccinations with due dates recorded
+ * - "unconfirmed": A past date needs a fresh status from the API
+ * - "unknown": No confirmed due dates are recorded
  */
 export function calculateVaccinationStatus(
   vaccinations: VaccinationRecord[],
@@ -41,36 +47,32 @@ export function calculateVaccinationStatus(
   today.setUTCHours(0, 0, 0, 0)
   const thirtyDaysFromToday = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000)
 
-  let hasOverdue = false
   let hasDueSoon = false
-  let hasAnyDueDate = false
+  let hasFutureDueDate = false
+  let hasUnconfirmedDate = false
 
   for (const v of activeVaccinations) {
     if (!v.due_at || getDueDateChangeStatus?.(v)) continue
-    hasAnyDueDate = true
+    if (v.is_overdue) return 'overdue'
 
     const dueDate = new Date(v.due_at)
 
-    if (v.is_overdue) {
-      hasOverdue = true
-    } else if (dueDate <= thirtyDaysFromToday) {
+    if (dueDate >= today && dueDate <= thirtyDaysFromToday) {
       hasDueSoon = true
+    } else if (dueDate > thirtyDaysFromToday) {
+      hasFutureDueDate = true
+    } else {
+      hasUnconfirmedDate = true
     }
-  }
-
-  if (!hasAnyDueDate) {
-    return 'unknown'
-  }
-
-  if (hasOverdue) {
-    return 'overdue'
   }
 
   if (hasDueSoon) {
     return 'due_soon'
   }
 
-  return 'up_to_date'
+  if (hasUnconfirmedDate) return 'unconfirmed'
+
+  return hasFutureDueDate ? 'up_to_date' : 'unknown'
 }
 
 /** Older cached records may not have the server's overdue flag. */

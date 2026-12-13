@@ -64,12 +64,20 @@ describe('vaccinationStatus', () => {
     })
 
     it.each([
-      ['2024-06-14', false, 'due_soon'],
+      ['2024-06-14', false, 'unconfirmed'],
       ['2024-06-15', false, 'due_soon'],
       ['2024-06-16', true, 'overdue'],
     ])('uses the server flag for %s (overdue: %j)', (due_at, is_overdue, status) => {
       const vaccination = createVaccination({ due_at, is_overdue })
       expect(calculateVaccinationStatus([vaccination])).toBe(status)
+    })
+
+    it('does not say all vaccinations are up to date while a past date needs refresh', () => {
+      const vaccinations = [
+        createVaccination({ due_at: '2024-06-14', is_overdue: false }),
+        createVaccination({ id: 2, due_at: '2024-12-01', is_overdue: false }),
+      ]
+      expect(calculateVaccinationStatus(vaccinations)).toBe('unconfirmed')
     })
 
     it('does not use an overdue flag for a date that is still queued', () => {

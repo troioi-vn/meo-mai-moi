@@ -6,10 +6,13 @@ namespace App\Services\Notifications;
 
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Traits\Localizable;
 use League\CommonMark\CommonMarkConverter;
 
 class NotificationTemplateRenderer
 {
+    use Localizable;
+
     public function __construct(
         private ?CommonMarkConverter $markdown = null
     ) {

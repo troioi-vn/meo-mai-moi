@@ -15,7 +15,7 @@ import {
 } from '@/api/generated/placement-request-responses/placement-request-responses'
 import { postTransferRequestsIdConfirm as confirmTransfer } from '@/api/generated/transfer-requests/transfer-requests'
 import { useGetHelperProfiles } from '@/api/generated/helper-profiles/helper-profiles'
-import type { PlacementRequestDetail } from '@/types/placement'
+import { formatRequestType, type PlacementRequestDetail } from '@/types/placement'
 import type { PlacementRequestType } from '@/types/helper-profile'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -260,7 +260,9 @@ export default function RequestDetailPage() {
     const allowedTypes = selectedHelperProfile.request_types ?? []
     if (allowedTypes.length === 0) return undefined
     if (!allowedTypes.includes(request.request_type as PlacementRequestType)) {
-      const formattedType = request.request_type.replace(/_/g, ' ')
+      const formattedType = t(`placement:requestTypes.${request.request_type}`, {
+        defaultValue: formatRequestType(request.request_type),
+      })
       return t('requestDetail.warnings.requestTypeMismatch', { type: formattedType })
     }
     return undefined

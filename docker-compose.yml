@@ -240,7 +240,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    restart: 'no'
+    restart: unless-stopped
 
   mailhog:
     image: mailhog/mailhog:latest

@@ -19,9 +19,7 @@ const envFiles = envFileNames.map((f) => path.resolve(baseDir, f))
 
 for (const f of envFiles) {
   if (fs.existsSync(f)) {
-    const env = dotenv.parse(fs.readFileSync(f))
-    delete env.E2E_RESET_DB
-    dotenv.populate(process.env, env)
+    dotenv.config({ path: f, override: false })
   }
 }
 

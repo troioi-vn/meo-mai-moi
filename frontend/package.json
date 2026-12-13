@@ -25,6 +25,7 @@
     "test:backend": "cd ../backend && php artisan test --parallel",
     "e2e": "../utils/e2e-run.sh --target=local",
     "e2e:direct": "playwright test",
+    "e2e:reset": "playwright test --config playwright.reset.config.ts",
     "e2e:ui": "SKIP_E2E_SETUP=true playwright test --ui",
     "e2e:report": "playwright show-report",
     "test:e2e": "../utils/e2e-run.sh --target=local",

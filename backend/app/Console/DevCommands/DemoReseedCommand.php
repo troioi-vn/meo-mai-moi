@@ -23,7 +23,7 @@ class DemoReseedCommand extends Command
     protected $signature = 'demo:reseed
         {--initialize : Bootstrap a database that does not carry the sentinel yet}
         {--dry-run : Run every guard and report the verdict without touching data}
-        {--expect-local-database= : Verify the announced name and local Compose endpoint}';
+        {--expect-local-database= : Verify the local Playwright target and use MailHog}';
 
     protected $description = 'Wipe and reseed the demo/e2e database (development only)';
 
@@ -44,6 +44,10 @@ class DemoReseedCommand extends Command
         }
 
         $this->components->warn('Dropping every table in '.$this->databaseName().' and reseeding.');
+
+        if ($this->option('expect-local-database') !== null) {
+            config(['demo.mailer_profile' => 'mailhog']);
+        }
 
         $this->call('migrate:fresh', ['--force' => true]);
         $this->call('db:seed', ['--class' => E2ETestingSeeder::class, '--force' => true]);

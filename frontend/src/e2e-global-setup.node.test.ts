@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import { execFileSync } from 'node:child_process'
 import globalSetup from '../e2e/global-setup'
+import resetSetup from '../e2e/reset-setup'
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }))
 
@@ -16,7 +17,6 @@ beforeEach(() => {
   exec.mockReset()
   vi.spyOn(console, 'log').mockImplementation(() => undefined)
   vi.stubEnv('SKIP_E2E_SETUP', undefined)
-  vi.stubEnv('E2E_RESET_DB', undefined)
 })
 
 afterEach(() => {
@@ -24,27 +24,26 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('runs no command by default and says how to opt in', () => {
+it('runs no command and gives the opt-in even with the old flag in the environment', () => {
+  vi.stubEnv('E2E_RESET_DB', 'true')
   globalSetup()
 
   expect(commands()).toEqual([])
-  expect(console.log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('E2E_RESET_DB=true'))
+  expect(console.log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('vp run e2e:reset'))
 })
 
-it('runs no command when SKIP_E2E_SETUP is set next to the opt-in', () => {
+it('runs no command when SKIP_E2E_SETUP is set for the reset entry point', () => {
   vi.stubEnv('SKIP_E2E_SETUP', 'true')
-  vi.stubEnv('E2E_RESET_DB', 'true')
 
-  globalSetup()
+  resetSetup()
 
   expect(commands()).toEqual([])
 })
 
 it('names the project and database before starting its services and invoking the guarded reset', () => {
-  vi.stubEnv('E2E_RESET_DB', 'true')
   composeConfig({ DB_DATABASE: 'some_db', DB_HOST: 'db' })
 
-  globalSetup()
+  resetSetup()
 
   expect(console.log).toHaveBeenCalledExactlyOnceWith(
     expect.stringMatching(/"stack".*WIPE.*"some_db"/)
@@ -77,9 +76,8 @@ it.each([
   { DB_DATABASE: 'some_db', DB_HOST: 'external' },
   { DB_DATABASE: 'some_db', DB_HOST: 'db', DB_URL: 'postgresql://other/elsewhere' },
 ])('refuses an unidentified or non-local reset before starting the stack (%o)', (environment) => {
-  vi.stubEnv('E2E_RESET_DB', 'true')
   composeConfig(environment as Record<string, string>)
 
-  expect(globalSetup).toThrow('Nothing was started or reset.')
+  expect(resetSetup).toThrow('Nothing was started or reset.')
   expect(commands()).toHaveLength(1)
 })

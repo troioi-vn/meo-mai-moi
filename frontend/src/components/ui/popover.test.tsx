@@ -46,6 +46,7 @@ describe('Popover focus on close', () => {
     fireEvent.click(trigger('Pick country'))
     expect(screen.queryByLabelText('Search country')).toBeNull()
     fireEvent.click(trigger('city'))
+    expect(screen.getByLabelText('Search city')).toHaveFocus()
     await letFocusSettle()
 
     expect(screen.getByLabelText('Search city')).toHaveFocus()

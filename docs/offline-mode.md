@@ -296,7 +296,7 @@ When adding or changing offline behavior:
 1. Classify the feature in the matrix above (today vs target vs online-required).
 2. If it writes data, decide whether it belongs in the media queue, mutation persistence, or the future operation queue — not ad hoc `localStorage`.
 3. Use Orval-generated query keys and domain invalidation helpers; avoid handwritten cache keys.
-4. Subscribe to `onlineManager` through `useNetworkStatus()` for UI and replay gating.
+4. Use `useNetworkStatus()` for reactive UI and replay gating. The sync toast subscribes directly to `onlineManager` so it captures existing issues on reconnect before queued work can update the stores.
 5. Update pending counts through `useUnifiedPendingCount()` or its successors so badge, toasts, and sync center stay aligned.
 6. Add tests at the appropriate layer: unit mocks for queue/PWA logic, integration in `frontend/src/offline/offline-mode.integration.test.tsx` for reconnect replay and real IndexedDB cleanup, E2E in `frontend/e2e/offline-mode.spec.ts` where browser persistence is essential.
 

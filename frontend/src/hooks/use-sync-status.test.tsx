@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 const mockProcessQueue = vi.fn()
 const mockReplayPendingOfflineOperations = vi.fn()
 const mockBuildSyncSnapshot = vi.fn()
+const mockGetSyncIssueIds = vi.fn<() => string[]>()
 const mockInitializeOperationsStore = vi.fn()
 
 let uploadListener: () => void = () => undefined
@@ -21,6 +22,7 @@ vi.mock('@/lib/media-upload-queue', () => ({
 
 vi.mock('@/lib/sync-snapshot', () => ({
   buildSyncSnapshot: () => mockBuildSyncSnapshot(),
+  getSyncIssueIdsSnapshot: () => mockGetSyncIssueIds(),
 }))
 
 vi.mock('@/offline/operations', () => ({
@@ -68,6 +70,7 @@ describe('useSyncStatus', () => {
     uploadListener = () => undefined
     operationListener = () => undefined
     mockBuildSyncSnapshot.mockReturnValue(drainedSnapshot)
+    mockGetSyncIssueIds.mockReturnValue([])
     mockInitializeOperationsStore.mockResolvedValue(undefined)
     mockProcessQueue.mockResolvedValue(undefined)
     mockReplayPendingOfflineOperations.mockResolvedValue(undefined)
@@ -188,5 +191,147 @@ describe('useSyncStatus', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('common:status.syncComplete')
     })
+  })
+
+  it.each([
+    { issue: 'an operation conflict', count: { conflictedOperations: 1 }, upload: false },
+    { issue: 'an operation failure', count: { failedOperations: 1 }, upload: false },
+    { issue: 'a photo upload failure', count: { failedUploads: 1 }, upload: true },
+  ])('suppresses success for $issue and allows the next clean sync', async ({ count, upload }) => {
+    const activeSnapshot = {
+      ...drainedSnapshot,
+      activeTotal: 1,
+      hasActiveWork: true,
+      isDrained: false,
+      ...(upload ? { queuedUploads: 1 } : { pendingOperations: 1 }),
+    }
+    const issueSnapshot = { ...drainedSnapshot, ...count, issueTotal: 1, hasIssues: true }
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+
+    onlineManager.setOnline(false)
+    mockBuildSyncSnapshot.mockReturnValue(activeSnapshot)
+    renderHook(useSyncStatus, { wrapper })
+    await act(async () => {
+      onlineManager.setOnline(true)
+    })
+
+    mockBuildSyncSnapshot.mockReturnValue(issueSnapshot)
+    mockGetSyncIssueIds.mockReturnValue([upload ? 'upload-photo' : 'operation-edit'])
+    act(upload ? uploadListener : operationListener)
+    expect(toast.success).not.toHaveBeenCalled()
+
+    await act(async () => {
+      onlineManager.setOnline(false)
+    })
+    mockBuildSyncSnapshot.mockReturnValue({
+      ...activeSnapshot,
+      ...count,
+      issueTotal: 1,
+      hasIssues: true,
+    })
+    await act(async () => {
+      onlineManager.setOnline(true)
+    })
+
+    mockBuildSyncSnapshot.mockReturnValue(issueSnapshot)
+    act(upload ? uploadListener : operationListener)
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('common:status.syncComplete')
+  })
+
+  it('remembers a new failure even when an older issue disappears at the same time', async () => {
+    const uploadingSnapshot = {
+      ...drainedSnapshot,
+      uploadingUploads: 1,
+      activeTotal: 1,
+      hasActiveWork: true,
+      isDrained: false,
+    }
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+
+    onlineManager.setOnline(false)
+    mockBuildSyncSnapshot.mockReturnValue({
+      ...uploadingSnapshot,
+      pendingOperations: 1,
+      activeTotal: 2,
+      failedUploads: 1,
+      issueTotal: 1,
+      hasIssues: true,
+    })
+    mockGetSyncIssueIds.mockReturnValue(['upload-previous'])
+    renderHook(useSyncStatus, { wrapper })
+    await act(async () => {
+      onlineManager.setOnline(true)
+    })
+
+    mockBuildSyncSnapshot.mockReturnValue({
+      ...uploadingSnapshot,
+      failedOperations: 1,
+      issueTotal: 1,
+      hasIssues: true,
+    })
+    mockGetSyncIssueIds.mockReturnValue(['operation-edit'])
+    act(operationListener)
+
+    mockBuildSyncSnapshot.mockReturnValue(uploadingSnapshot)
+    mockGetSyncIssueIds.mockReturnValue([])
+    act(operationListener)
+
+    mockBuildSyncSnapshot.mockReturnValue(drainedSnapshot)
+    act(uploadListener)
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('remembers a conflict when another reconnect resumes the same queued work', async () => {
+    const pending = {
+      ...drainedSnapshot,
+      pendingOperations: 2,
+      activeTotal: 2,
+      hasActiveWork: true,
+      isDrained: false,
+    }
+    const conflict = {
+      ...drainedSnapshot,
+      conflictedOperations: 1,
+      issueTotal: 1,
+      hasIssues: true,
+    }
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+
+    onlineManager.setOnline(false)
+    mockBuildSyncSnapshot.mockReturnValue(pending)
+    renderHook(useSyncStatus, { wrapper })
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+
+    mockGetSyncIssueIds.mockReturnValue(['operation-edit'])
+    mockBuildSyncSnapshot.mockReturnValue({
+      ...conflict,
+      pendingOperations: 1,
+      activeTotal: 1,
+      hasActiveWork: true,
+      isDrained: false,
+    })
+    act(operationListener)
+
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+    mockBuildSyncSnapshot.mockReturnValue(conflict)
+    act(operationListener)
+
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

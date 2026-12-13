@@ -94,6 +94,15 @@ export function buildSyncSnapshot(_queryClient: QueryClient): SyncSnapshot {
   }
 }
 
+export function getSyncIssueIdsSnapshot(): string[] {
+  return [
+    ...getOperationIssuesSnapshot().map(({ id }) => `operation-${id}`),
+    ...listUploadsSnapshot()
+      .filter(({ status }) => status === 'error')
+      .map(({ id }) => `upload-${id}`),
+  ]
+}
+
 function uploadTargetDomain(target: PendingUploadView['target']): string {
   switch (target.kind) {
     case 'pet-photo':

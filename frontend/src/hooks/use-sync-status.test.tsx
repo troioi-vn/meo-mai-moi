@@ -286,4 +286,52 @@ describe('useSyncStatus', () => {
     act(uploadListener)
     expect(toast.success).not.toHaveBeenCalled()
   })
+
+  it('remembers a conflict when another reconnect resumes the same queued work', async () => {
+    const pending = {
+      ...drainedSnapshot,
+      pendingOperations: 2,
+      activeTotal: 2,
+      hasActiveWork: true,
+      isDrained: false,
+    }
+    const conflict = {
+      ...drainedSnapshot,
+      conflictedOperations: 1,
+      issueTotal: 1,
+      hasIssues: true,
+    }
+    const queryClient = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+
+    onlineManager.setOnline(false)
+    mockBuildSyncSnapshot.mockReturnValue(pending)
+    renderHook(useSyncStatus, { wrapper })
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+
+    mockGetSyncIssueIds.mockReturnValue(['operation-edit'])
+    mockBuildSyncSnapshot.mockReturnValue({
+      ...conflict,
+      pendingOperations: 1,
+      activeTotal: 1,
+      hasActiveWork: true,
+      isDrained: false,
+    })
+    act(operationListener)
+
+    act(() => {
+      onlineManager.setOnline(false)
+    })
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+    mockBuildSyncSnapshot.mockReturnValue(conflict)
+    act(operationListener)
+
+    expect(toast.success).not.toHaveBeenCalled()
+  })
 })

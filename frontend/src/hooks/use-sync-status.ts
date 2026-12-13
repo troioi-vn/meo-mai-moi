@@ -23,6 +23,7 @@ export function useSyncStatus() {
   }, [queryClient])
 
   useEffect(() => {
+    // Capture existing issues on the reconnect event before replay can publish queue updates.
     return onlineManager.subscribe((isOnline) => {
       if (!isOnline) return
 

@@ -36,8 +36,10 @@ export function calculateVaccinationStatus(
     return 'unknown'
   }
 
-  const now = new Date()
-  const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+  // The API considers an active vaccination overdue when its UTC calendar day has passed.
+  const today = new Date()
+  today.setUTCHours(0, 0, 0, 0)
+  const thirtyDaysFromToday = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000)
 
   let hasOverdue = false
   let hasDueSoon = false
@@ -49,9 +51,9 @@ export function calculateVaccinationStatus(
 
     const dueDate = new Date(v.due_at)
 
-    if (dueDate < now) {
+    if (dueDate < today) {
       hasOverdue = true
-    } else if (dueDate <= thirtyDaysFromNow) {
+    } else if (dueDate <= thirtyDaysFromToday) {
       hasDueSoon = true
     }
   }

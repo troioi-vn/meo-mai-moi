@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { format } from 'date-fns'
 import { useController, useForm, useWatch, type DefaultValues } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { onlineManager } from '@tanstack/react-query'
@@ -33,7 +32,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { DialogClose } from '@/components/ui/dialog'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
-import { formatDate } from '@/lib/format-date'
+import { formatDate, getLocalToday } from '@/lib/format-date'
 import { generateQueueId } from '@/offline/queue-core'
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import { Input } from '@/components/ui/input'
@@ -480,7 +479,7 @@ export function TransactionDialog({
   const uploadReceipt = useUploadReceipt(ledger.id)
   const deleteReceipt = useDeleteReceipt(ledger.id)
   const remove = useDeleteTransaction(ledger.id)
-  const [defaultDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [defaultDate] = useState(getLocalToday)
   const {
     control,
     register,

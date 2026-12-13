@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WeightHistory;
 use App\Services\PetRelationshipService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -28,6 +29,30 @@ class LitterFeatureTest extends TestCase
             'display_order' => $order,
             'supports_litters' => $supportsLitters,
         ]);
+    }
+
+    #[Test]
+    public function creating_a_litter_accepts_the_vietnam_calendar_day_for_member_birthdays(): void
+    {
+        $this->travelTo(Carbon::parse('2025-01-01 00:30:00', 'Asia/Ho_Chi_Minh'));
+        $cat = $this->createPetType('Cat', 'cat');
+        $city = City::factory()->create(['country' => 'VN']);
+        $this->actingAs(User::factory()->create());
+        $birthday = now('Asia/Ho_Chi_Minh')->toDateString();
+
+        $response = $this->postJson('/api/litters', [
+            'pet_type_id' => $cat->id,
+            'country' => 'VN',
+            'city_id' => $city->id,
+            'birthday' => $birthday,
+            'members' => [['sex' => 'female'], ['sex' => 'male']],
+        ])->assertCreated();
+
+        $members = Pet::where('litter_id', $response->json('data.id'))->get();
+        $this->assertCount(2, $members);
+        foreach ($members as $member) {
+            $this->assertSame($birthday, $member->birthday?->toDateString());
+        }
     }
 
     #[Test]

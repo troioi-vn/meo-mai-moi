@@ -1,5 +1,9 @@
-import { parseISO } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { enUS, es, ru, uk, vi } from 'date-fns/locale'
+
+export function getLocalToday(): string {
+  return format(new Date(), 'yyyy-MM-dd')
+}
 
 export function getDateLocale(language: string) {
   switch (language.split('-')[0]) {

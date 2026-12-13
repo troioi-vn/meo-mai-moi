@@ -6,6 +6,7 @@ use App\Models\City;
 use App\Models\PetType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -129,6 +130,34 @@ class PetBirthdayPrecisionFeatureTest extends TestCase
         }
     }
 
+    public function test_creates_pet_born_on_new_years_day_in_vietnam_before_utc_midnight(): void
+    {
+        $this->travelTo(Carbon::parse('2025-01-01 00:30:00', 'Asia/Ho_Chi_Minh'));
+        $birthday = now('Asia/Ho_Chi_Minh');
+
+        $petId = $this->postPet([
+            'birthday_precision' => 'day',
+            'birthday_year' => $birthday->year,
+            'birthday_month' => $birthday->month,
+            'birthday_day' => $birthday->day,
+        ])->assertCreated()->json('data.id');
+
+        $this->assertDatabaseHas('pets', ['id' => $petId, 'birthday' => $birthday->toDateString()]);
+    }
+
+    public function test_updates_pet_birthday_using_the_vietnam_calendar_day(): void
+    {
+        $this->travelTo(Carbon::parse('2025-01-01 00:30:00', 'Asia/Ho_Chi_Minh'));
+        $birthday = now('Asia/Ho_Chi_Minh')->toDateString();
+        $petId = $this->postPet([])->assertCreated()->json('data.id');
+
+        $this->putJson("/api/pets/{$petId}", ['birthday' => $birthday])
+            ->assertOk()
+            ->assertJsonPath('data.birthday_precision', 'day');
+
+        $this->assertDatabaseHas('pets', ['id' => $petId, 'birthday' => $birthday]);
+    }
+
     /* ================= Validation Failures ================= */
 
     public function test_components_without_precision_fail()
@@ -206,9 +235,11 @@ class PetBirthdayPrecisionFeatureTest extends TestCase
 
     public function test_future_year_fails()
     {
+        $this->freezeTime();
+
         $response = $this->postPet([
             'birthday_precision' => 'year',
-            'birthday_year' => now()->year + 1,
+            'birthday_year' => now('Pacific/Kiritimati')->year + 1,
         ]);
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['birthday_year']);
@@ -216,7 +247,8 @@ class PetBirthdayPrecisionFeatureTest extends TestCase
 
     public function test_future_month_fails()
     {
-        $future = now()->addMonth();
+        $this->freezeTime();
+        $future = now('Pacific/Kiritimati')->addMonthNoOverflow();
         $response = $this->postPet([
             'birthday_precision' => 'month',
             'birthday_year' => $future->year,
@@ -228,7 +260,8 @@ class PetBirthdayPrecisionFeatureTest extends TestCase
 
     public function test_future_day_fails_via_components()
     {
-        $future = now()->addDay();
+        $this->freezeTime();
+        $future = now('Pacific/Kiritimati')->addDay();
         $response = $this->postPet([
             'birthday_precision' => 'day',
             'birthday_year' => $future->year,
@@ -241,7 +274,8 @@ class PetBirthdayPrecisionFeatureTest extends TestCase
 
     public function test_future_day_fails_via_legacy_birthday()
     {
-        $future = now()->addDay();
+        $this->freezeTime();
+        $future = now('Pacific/Kiritimati')->addDay();
         $response = $this->postPet([
             'birthday' => $future->format('Y-m-d'),
         ]);

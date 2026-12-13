@@ -63,6 +63,11 @@ describe('vaccinationStatus', () => {
       expect(calculateVaccinationStatus(vaccinations)).toBe('due_soon')
     })
 
+    it('keeps a vaccination due today in "due_soon" after midnight UTC', () => {
+      const vaccination = createVaccination({ due_at: '2024-06-15' })
+      expect(calculateVaccinationStatus([vaccination])).toBe('due_soon')
+    })
+
     it('returns "up_to_date" when all vaccinations are current', () => {
       const vaccinations = [
         createVaccination({ due_at: '2024-08-01' }), // More than 30 days away

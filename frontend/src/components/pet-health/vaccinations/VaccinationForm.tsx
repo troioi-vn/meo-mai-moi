@@ -29,6 +29,7 @@ import {
   type FinanceExpenseInput,
 } from '@/components/finance/FinanceExpenseFields'
 import { useDirtyFormState } from '@/hooks/use-app-update'
+import { getLocalToday } from '@/lib/format-date'
 
 const VACCINATION_TYPES = [
   'Rabies',
@@ -72,7 +73,9 @@ const getPetAgeMonths = (
   const birth = new Date(petBirthday)
   const ref = new Date(referenceDate)
   if (Number.isNaN(birth.getTime()) || Number.isNaN(ref.getTime())) return null
-  return (ref.getFullYear() - birth.getFullYear()) * 12 + (ref.getMonth() - birth.getMonth())
+  return (
+    (ref.getUTCFullYear() - birth.getUTCFullYear()) * 12 + ref.getUTCMonth() - birth.getUTCMonth()
+  )
 }
 
 /** Default booster interval: pet age < 6 months => 1 month, otherwise 12 months */
@@ -94,8 +97,9 @@ const computeDueDate = (
   if (!administeredAt) return ''
   const date = new Date(administeredAt)
   if (Number.isNaN(date.getTime())) return ''
-  date.setMonth(date.getMonth() + boosterMonths)
-  date.setDate(date.getDate() - earlyDays)
+  // The date-only input parses at UTC midnight. Keep the arithmetic in UTC through DST changes.
+  date.setUTCMonth(date.getUTCMonth() + boosterMonths)
+  date.setUTCDate(date.getUTCDate() - earlyDays)
   return date.toISOString().split('T')[0] ?? ''
 }
 
@@ -141,7 +145,7 @@ export const VaccinationForm: React.FC<{
   const { t } = useTranslation(['pets', 'common'])
   const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
   const [initialAdministeredAt] = useState(() =>
-    normalizeDate(initial?.administered_at, new Date().toISOString().split('T')[0])
+    normalizeDate(initial?.administered_at, getLocalToday())
   )
   const [administeredAt, setAdministeredAt] = useState<string>(initialAdministeredAt)
   const defaultBooster = getDefaultBoosterInterval(petBirthday, initialAdministeredAt)
@@ -150,7 +154,7 @@ export const VaccinationForm: React.FC<{
   const [scheduleEarly, setScheduleEarly] = useState(String(DEFAULT_SCHEDULE_EARLY_DAYS))
 
   const [dueAt, setDueAt] = useState<string>(() => {
-    if (initial?.due_at) return normalizeDate(initial.due_at)
+    if (initial?.due_at !== undefined) return normalizeDate(initial.due_at)
     return computeDueDate(initialAdministeredAt, defaultBooster, DEFAULT_SCHEDULE_EARLY_DAYS)
   })
   const [notes, setNotes] = useState(initial?.notes ?? '')

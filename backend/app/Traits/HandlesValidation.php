@@ -5,10 +5,17 @@ declare(strict_types=1);
 namespace App\Traits;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 trait HandlesValidation
 {
+    protected function latestCalendarDate(): Carbon
+    {
+        // UTC+14 is the first time zone to enter a new calendar day.
+        return now('Pacific/Kiritimati');
+    }
+
     /**
      * Common validation rules for dates.
      *
@@ -19,7 +26,7 @@ trait HandlesValidation
         $rules = $required ? ['required', 'date'] : ['nullable', 'date'];
 
         if (! $allowFuture) {
-            $rules[] = 'before_or_equal:today';
+            $rules[] = 'before_or_equal:'.$this->latestCalendarDate()->toDateString();
         }
 
         return $rules;

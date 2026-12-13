@@ -206,6 +206,8 @@ const calculateAgeComponents = (
   birthday: Date,
   today: Date
 ): { years: number; months: number; days: number } => {
+  if (birthday > today) return { years: 0, months: 0, days: 0 }
+
   let years = today.getFullYear() - birthday.getFullYear()
   let months = today.getMonth() - birthday.getMonth()
   let days = today.getDate() - birthday.getDate()
@@ -269,7 +271,7 @@ export const formatPetAge = (
   switch (precision) {
     case 'day':
       if (pet.birthday) {
-        const birthDate = new Date(pet.birthday)
+        const birthDate = parseISO(pet.birthday.slice(0, 10))
         if (Number.isNaN(birthDate.getTime())) return t('pets:age.unknown')
         const { years, months, days } = calculateAgeComponents(birthDate, today)
 
@@ -304,7 +306,7 @@ export const formatPetAge = (
         const monthsDiff =
           (today.getFullYear() - pet.birthday_year) * 12 +
           (today.getMonth() + 1 - pet.birthday_month)
-        const text = t('pets:age.month', { count: monthsDiff })
+        const text = t('pets:age.month', { count: Math.max(0, monthsDiff) })
         return t('pets:age.approx', { text })
       }
       const text = t('pets:age.year', { count: years })

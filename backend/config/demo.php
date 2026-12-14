@@ -76,7 +76,7 @@ return [
     // returns null once the config is cached.
     'mail_from_address' => env('DEMO_MAIL_FROM_ADDRESS'),
 
-    'mail_test_address' => env('DEMO_MAIL_TEST_ADDRESS', 'pavel@catarchy.space'),
+    'mail_test_address' => env('DEMO_MAIL_TEST_ADDRESS', 'mail-test@example.invalid'),
 
     'sentinel_key' => 'demo_environment',
 ];

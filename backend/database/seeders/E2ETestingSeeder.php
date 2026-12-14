@@ -57,6 +57,10 @@ class E2ETestingSeeder extends Seeder
             $this->command->info('   - MailHog: http://localhost:8025');
         }
         $this->command->info('');
+        if (config('demo.mailer_profile') === 'mailgun') {
+            return;
+        }
+
         $this->command->info('👤 Test users:');
         $this->command->info('   - Admin: admin@catarchy.space / password');
         $this->command->info('   - User: user1@catarchy.space / password');

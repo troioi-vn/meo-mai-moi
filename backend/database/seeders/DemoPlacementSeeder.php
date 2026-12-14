@@ -57,7 +57,7 @@ class DemoPlacementSeeder extends Seeder
     {
         return [
             [
-                'owner' => 'user1@catarchy.space',
+                'owner' => 'user1@'.config('seeder.fixture_domain'),
                 'name' => 'Mochi',
                 'type' => 'cat',
                 'sex' => PetSex::FEMALE,
@@ -72,7 +72,7 @@ class DemoPlacementSeeder extends Seeder
                 'end_in_days' => null,
             ],
             [
-                'owner' => 'invitee@catarchy.space',
+                'owner' => 'invitee@'.config('seeder.fixture_domain'),
                 'name' => 'Pepper',
                 'type' => 'cat',
                 'sex' => PetSex::MALE,
@@ -87,7 +87,7 @@ class DemoPlacementSeeder extends Seeder
                 'end_in_days' => 49,
             ],
             [
-                'owner' => 'user1@catarchy.space',
+                'owner' => 'user1@'.config('seeder.fixture_domain'),
                 'name' => 'Hazel',
                 'type' => 'dog',
                 'sex' => PetSex::FEMALE,

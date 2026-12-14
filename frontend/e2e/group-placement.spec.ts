@@ -43,7 +43,7 @@ const RESCUE_ADMIN: TestCredentials = {
 
 // The volunteer. Joins by invitation, then runs the whole listing.
 const VOLUNTEER: TestCredentials = {
-  email: 'demo@catarchy.space',
+  email: 'demo@catarchy.org',
   password: 'password',
   name: 'Demo Caregiver',
 }

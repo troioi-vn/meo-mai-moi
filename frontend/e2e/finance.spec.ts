@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { login } from './utils/app'
 
 const DEMO_USER = {
-  email: 'demo@catarchy.space',
+  email: 'demo@catarchy.org',
   password: 'password',
 }
 

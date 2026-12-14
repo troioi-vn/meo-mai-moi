@@ -43,7 +43,7 @@ If you are opening this repo to assess it quickly rather than contribute to it, 
 ## Looking at the app
 
 Use `./utils/look.sh` to inspect pages with Playwright Chromium. It signs in as
-`demo@catarchy.space / password`, opens the requested path, and prints absolute
+`demo@catarchy.org / password`, opens the requested path, and prints absolute
 PNG paths. Open those images when checking a UI change.
 
 ```bash

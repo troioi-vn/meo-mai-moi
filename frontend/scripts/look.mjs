@@ -55,7 +55,7 @@ async function look() {
   if (!['demo', 'user', 'guest'].includes(auth)) {
     throw new Error('LOOK_AUTH must be demo, user, or guest')
   }
-  const email = auth === 'demo' ? 'demo@catarchy.space' : process.env.LOOK_EMAIL
+  const email = auth === 'demo' ? 'demo@catarchy.org' : process.env.LOOK_EMAIL
   const password = auth === 'demo' ? 'password' : process.env.LOOK_PASSWORD
   if (auth === 'user' && (!email || !password)) {
     throw new Error('LOOK_AUTH=user requires LOOK_EMAIL and LOOK_PASSWORD')

@@ -30,7 +30,7 @@ class EmailDeliveryChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Delivered',
+                    'label' => 'Sent',
                     'data' => $data['delivered'],
                     'backgroundColor' => 'rgba(34, 197, 94, 0.1)',
                     'borderColor' => 'rgb(34, 197, 94)',

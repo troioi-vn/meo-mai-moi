@@ -61,8 +61,10 @@ class EmailSystemAlertsWidget extends Widget
 
         // Check for high failure rate in last 24 hours
         $last24Hours = now()->subDay();
-        $recentFailed = Notification::where('created_at', '>=', $last24Hours)->failed()->count();
-        $recentTotal = Notification::where('created_at', '>=', $last24Hours)->count();
+        // Email only: in-app notifications (and fallbacks for failed emails)
+        // would dilute the rate and could hide a real email outage.
+        $recentFailed = Notification::query()->email()->where('created_at', '>=', $last24Hours)->failed()->count();
+        $recentTotal = Notification::query()->email()->where('created_at', '>=', $last24Hours)->count();
 
         if ($recentTotal > 10) { // Only alert if we have significant volume
             $failureRate = $recentFailed / $recentTotal * 100;

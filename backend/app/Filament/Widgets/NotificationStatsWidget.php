@@ -25,10 +25,11 @@ class NotificationStatsWidget extends BaseWidget
     protected function getStats(): array
     {
         $last24Hours = now()->subDay();
-        $recent = Notification::query()->email()->where('created_at', '>=', $last24Hours);
-        $sent = (clone $recent)->delivered()->count();
-        $failed = (clone $recent)->failed()->count();
-        $pending = (clone $recent)->pending()->count();
+        // Outcomes count by when they happened, so an email queued yesterday
+        // and sent today after a backlog still shows up as sent today.
+        $sent = Notification::query()->email()->where('delivered_at', '>=', $last24Hours)->count();
+        $failed = Notification::query()->email()->where('failed_at', '>=', $last24Hours)->count();
+        $pending = Notification::query()->email()->pending()->where('created_at', '>=', $last24Hours)->count();
 
         $attempted = $sent + $failed;
         $failureRate = $attempted > 0 ? round($failed / $attempted * 100, 1) : 0.0;

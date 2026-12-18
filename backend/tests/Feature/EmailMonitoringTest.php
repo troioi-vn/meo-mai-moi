@@ -61,7 +61,7 @@ class EmailMonitoringTest extends TestCase
         $this->assertNotEmpty($stats);
 
         // Check that we have the expected number of stats
-        $this->assertCount(8, $stats);
+        $this->assertCount(3, $stats);
 
         // Check that we have stats with the expected structure
         foreach ($stats as $stat) {

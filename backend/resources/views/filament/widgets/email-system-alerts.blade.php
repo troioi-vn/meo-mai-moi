@@ -43,11 +43,6 @@
                     </div>
                 @endforeach
             </div>
-        @else
-            <div class="flex items-center gap-2 text-success-600 dark:text-success-400">
-                <x-heroicon-o-check-circle style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" />
-                <span class="font-medium">All email systems are operating normally</span>
-            </div>
         @endif
     </x-filament::section>
 </x-filament-widgets::widget>

@@ -9,11 +9,18 @@ use Filament\Widgets\ChartWidget;
 
 class EmailDeliveryChart extends ChartWidget
 {
-    protected ?string $heading = 'Email Delivery Trends (Last 7 Days)';
+    protected ?string $heading = 'Email delivery, last 7 days';
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 6;
 
     protected int|string|array $columnSpan = 'full';
+
+    protected ?string $maxHeight = '220px';
+
+    public static function canView(): bool
+    {
+        return Notification::query()->where('created_at', '>=', now()->subDays(7))->exists();
+    }
 
     protected function getData(): array
     {

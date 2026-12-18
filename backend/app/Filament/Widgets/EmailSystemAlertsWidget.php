@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Pages\QueueOperations;
 use App\Models\EmailConfiguration;
 use App\Models\Notification;
 use Filament\Widgets\Widget;
@@ -14,9 +15,18 @@ class EmailSystemAlertsWidget extends Widget
 {
     protected string $view = 'filament.widgets.email-system-alerts';
 
-    protected static ?int $sort = 1;
+    protected static ?int $sort = 3;
 
     protected int|string|array $columnSpan = 'full';
+
+    /**
+     * Shown only when something needs attention: a healthy mail system
+     * doesn't need a card saying so.
+     */
+    public static function canView(): bool
+    {
+        return (new self)->getSystemAlerts() !== [];
+    }
 
     public function getViewData(): array
     {
@@ -89,7 +99,7 @@ class EmailSystemAlertsWidget extends Widget
                     'title' => 'Stuck Email Jobs',
                     'message' => "There are {$stuckJobs} email jobs that have been queued for more than 2 hours.",
                     'action' => 'Check Queue Status',
-                    'action_url' => '#', // Could link to queue monitoring if available
+                    'action_url' => QueueOperations::getUrl(),
                 ];
             }
         } catch (\Exception $e) {

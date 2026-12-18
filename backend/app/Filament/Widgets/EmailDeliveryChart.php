@@ -9,11 +9,19 @@ use Filament\Widgets\ChartWidget;
 
 class EmailDeliveryChart extends ChartWidget
 {
-    protected ?string $heading = 'Email Delivery Trends (Last 7 Days)';
+    protected ?string $heading = 'Email delivery, last 7 days';
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 6;
 
     protected int|string|array $columnSpan = 'full';
+
+    protected ?string $maxHeight = '220px';
+
+    public static function canView(): bool
+    {
+        // The chart plots today and the six calendar days before it.
+        return Notification::query()->email()->where('created_at', '>=', now()->startOfDay()->subDays(6))->exists();
+    }
 
     protected function getData(): array
     {
@@ -22,7 +30,7 @@ class EmailDeliveryChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Delivered',
+                    'label' => 'Sent',
                     'data' => $data['delivered'],
                     'backgroundColor' => 'rgba(34, 197, 94, 0.1)',
                     'borderColor' => 'rgb(34, 197, 94)',
@@ -97,17 +105,17 @@ class EmailDeliveryChart extends ChartWidget
             $labels[] = $date->format('M j');
 
             // Get counts for each status
-            $deliveredCount = Notification::whereBetween('created_at', [$startOfDay, $endOfDay])
+            $deliveredCount = Notification::query()->email()->whereBetween('created_at', [$startOfDay, $endOfDay])
                 ->delivered()
                 ->count();
             $delivered[] = $deliveredCount;
 
-            $failedCount = Notification::whereBetween('created_at', [$startOfDay, $endOfDay])
+            $failedCount = Notification::query()->email()->whereBetween('created_at', [$startOfDay, $endOfDay])
                 ->failed()
                 ->count();
             $failed[] = $failedCount;
 
-            $pendingCount = Notification::whereBetween('created_at', [$startOfDay, $endOfDay])
+            $pendingCount = Notification::query()->email()->whereBetween('created_at', [$startOfDay, $endOfDay])
                 ->pending()
                 ->count();
             $pending[] = $pendingCount;

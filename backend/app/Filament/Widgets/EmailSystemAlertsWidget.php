@@ -99,7 +99,7 @@ class EmailSystemAlertsWidget extends Widget
                     'title' => 'Stuck Email Jobs',
                     'message' => "There are {$stuckJobs} email jobs that have been queued for more than 2 hours.",
                     'action' => 'Check Queue Status',
-                    'action_url' => QueueOperations::getUrl(),
+                    'action_url' => QueueOperations::canAccess() ? QueueOperations::getUrl() : '#',
                 ];
             }
         } catch (\Exception $e) {

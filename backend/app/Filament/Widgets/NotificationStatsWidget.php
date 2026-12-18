@@ -25,16 +25,17 @@ class NotificationStatsWidget extends BaseWidget
     protected function getStats(): array
     {
         $last24Hours = now()->subDay();
-        $delivered = Notification::where('created_at', '>=', $last24Hours)->delivered()->count();
-        $failed = Notification::where('created_at', '>=', $last24Hours)->failed()->count();
-        $pending = Notification::pending()->count();
+        $recent = Notification::query()->email()->where('created_at', '>=', $last24Hours);
+        $sent = (clone $recent)->delivered()->count();
+        $failed = (clone $recent)->failed()->count();
+        $pending = (clone $recent)->pending()->count();
 
-        $attempted = $delivered + $failed;
+        $attempted = $sent + $failed;
         $failureRate = $attempted > 0 ? round($failed / $attempted * 100, 1) : 0.0;
 
         return [
-            Stat::make('Delivered', number_format($delivered))
-                ->description('Daily delivery rate, last 7 days')
+            Stat::make('Sent', number_format($sent))
+                ->description('Accepted by the mail server · daily rate, last 7 days')
                 ->descriptionIcon('heroicon-m-paper-airplane')
                 ->color('success')
                 ->chart($this->getDeliveryRateChart()),
@@ -62,10 +63,10 @@ class NotificationStatsWidget extends BaseWidget
             $date = now()->subDays($i)->startOfDay();
             $endDate = $date->copy()->endOfDay();
 
-            $delivered = Notification::whereBetween('created_at', [$date, $endDate])
+            $delivered = Notification::query()->email()->whereBetween('created_at', [$date, $endDate])
                 ->delivered()
                 ->count();
-            $total = Notification::whereBetween('created_at', [$date, $endDate])
+            $total = Notification::query()->email()->whereBetween('created_at', [$date, $endDate])
                 ->count();
 
             $rate = $total > 0 ? round($delivered / $total * 100, 1) : 0;

@@ -9,6 +9,7 @@ use App\Filament\Widgets\CommunityStatsWidget;
 use App\Models\Pet;
 use App\Models\PlacementRequest;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -16,6 +17,12 @@ use Tests\TestCase;
 class CommunityStatsWidgetTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PetTypeSeeder::class);
+    }
 
     public function test_stats_count_recent_records_and_compare_with_previous_period(): void
     {

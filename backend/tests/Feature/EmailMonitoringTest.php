@@ -69,6 +69,31 @@ class EmailMonitoringTest extends TestCase
         }
     }
 
+    public function test_email_stats_leave_out_in_app_fallbacks()
+    {
+        $user = User::factory()->create();
+
+        Notification::factory()->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'email'],
+            'delivered_at' => null,
+            'failed_at' => now(),
+        ]);
+        Notification::factory()->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'in_app_fallback'],
+            'delivered_at' => now(),
+        ]);
+
+        $widget = new NotificationStatsWidget;
+        $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+
+        [$sent, $failed] = $stats;
+        $this->assertSame('0', $sent->getValue());
+        $this->assertSame('1', $failed->getValue());
+        $this->assertStringContainsString('100%', (string) $failed->getDescription());
+    }
+
     public function test_email_system_alerts_detects_no_active_configurations()
     {
         // Create inactive email configuration

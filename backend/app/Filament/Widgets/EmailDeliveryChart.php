@@ -19,7 +19,8 @@ class EmailDeliveryChart extends ChartWidget
 
     public static function canView(): bool
     {
-        return Notification::query()->where('created_at', '>=', now()->subDays(7))->exists();
+        // The chart plots today and the six calendar days before it.
+        return Notification::query()->email()->where('created_at', '>=', now()->startOfDay()->subDays(6))->exists();
     }
 
     protected function getData(): array
@@ -104,17 +105,17 @@ class EmailDeliveryChart extends ChartWidget
             $labels[] = $date->format('M j');
 
             // Get counts for each status
-            $deliveredCount = Notification::whereBetween('created_at', [$startOfDay, $endOfDay])
+            $deliveredCount = Notification::query()->email()->whereBetween('created_at', [$startOfDay, $endOfDay])
                 ->delivered()
                 ->count();
             $delivered[] = $deliveredCount;
 
-            $failedCount = Notification::whereBetween('created_at', [$startOfDay, $endOfDay])
+            $failedCount = Notification::query()->email()->whereBetween('created_at', [$startOfDay, $endOfDay])
                 ->failed()
                 ->count();
             $failed[] = $failedCount;
 
-            $pendingCount = Notification::whereBetween('created_at', [$startOfDay, $endOfDay])
+            $pendingCount = Notification::query()->email()->whereBetween('created_at', [$startOfDay, $endOfDay])
                 ->pending()
                 ->count();
             $pending[] = $pendingCount;

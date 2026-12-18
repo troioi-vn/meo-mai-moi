@@ -169,6 +169,18 @@ class Notification extends Model
     }
 
     /**
+     * Notifications sent through the email channel. In-app notifications,
+     * including the fallbacks created when an email fails, are left out.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeEmail(Builder $query): Builder
+    {
+        return $query->where('data->channel', 'email');
+    }
+
+    /**
      * Scope for pending notifications.
      *
      * @param  Builder<self>  $query

@@ -55,7 +55,8 @@ class CommunityStatsWidget extends BaseWidget
      */
     private function growthStat(string $label, string $model, string $context): Stat
     {
-        $periodStart = now()->subDays(self::PERIOD_DAYS);
+        // Same window as the sparkline: today and the 29 days before it.
+        $periodStart = now()->startOfDay()->subDays(self::PERIOD_DAYS - 1);
         $previousStart = $periodStart->copy()->subDays(self::PERIOD_DAYS);
 
         $current = $model::query()->where('created_at', '>=', $periodStart)->count();

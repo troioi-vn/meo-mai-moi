@@ -7,10 +7,13 @@ namespace Tests\Feature;
 use App\Enums\NotificationType;
 use App\Models\NotificationPreference;
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\TelegramAccountService;
 use Database\Seeders\PetTypeSeeder;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
+use NotificationChannels\Telegram\Telegram;
 use Tests\TestCase;
 
 class TelegramMiniAppAuthTest extends TestCase
@@ -276,6 +279,15 @@ class TelegramMiniAppAuthTest extends TestCase
         $originalPet = $this->createPetWithOwner($original);
         $otherPet = $this->createPetWithOwner($other);
 
+        $telegram = $this->mock(Telegram::class);
+        $telegram->shouldReceive('setToken')->andReturnSelf();
+        $telegram->shouldReceive('sendMessage')->andReturn(new Response(200));
+        $notifications = app(NotificationService::class);
+        $enabled = NotificationType::PLACEMENT_REQUEST_RESPONSE->value;
+        $muted = NotificationType::VACCINATION_REMINDER->value;
+        NotificationPreference::updatePreference($other, $enabled, false, false, true);
+        NotificationPreference::updatePreference($other, $muted, false, false, false);
+
         $this->travel(-5)->seconds();
         $this->actingAs($original)->deleteJson('/api/telegram/disconnect')->assertOk();
         $this->app['auth']->forgetGuards();
@@ -288,10 +300,23 @@ class TelegramMiniAppAuthTest extends TestCase
         $this->assertNull($other->refresh()->telegram_user_id);
 
         $this->actingAs($other)->getJson('/api/telegram/status')->assertJsonPath('data.is_connected', false);
+        $notifications->send($other, $enabled, ['title' => 'Withheld']);
+        $telegram->shouldNotHaveReceived('sendMessage');
+        $this->assertTrue(NotificationPreference::isTelegramEnabled($other, $enabled));
+
         $this->postJson('/api/telegram/link-miniapp', $data)->assertExactJson([
             'success' => true, 'data' => ['is_connected' => true, 'telegram_chat_id' => '123'],
         ]);
         $this->actingAs($other->refresh())->getJson('/api/telegram/status')->assertJsonPath('data.is_connected', true);
+        $notifications->send($other, $enabled, ['title' => 'After reconnect']);
+        $notifications->send($other, $muted, ['title' => 'Muted']);
+        $telegram->shouldHaveReceived('sendMessage')->once();
+        $telegram->shouldHaveReceived('sendMessage')->withArgs(
+            fn (array $message): bool => $message['chat_id'] === '123' && $message['text'] === '<b>After reconnect</b>'
+        );
+        $this->assertTrue(NotificationPreference::isTelegramEnabled($other, $enabled));
+        $this->assertFalse(NotificationPreference::isTelegramEnabled($other, $muted));
+
         $this->app['auth']->forgetGuards();
         $this->flushSession();
         $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $this->buildInitData(['id' => 123])])

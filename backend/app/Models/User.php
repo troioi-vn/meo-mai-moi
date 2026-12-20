@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Image\Enums\Fit;
@@ -290,7 +291,28 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
      */
     public function routeNotificationForTelegram(): ?string
     {
-        return $this->telegram_chat_id;
+        $chat = $this->telegram_chat_id;
+        $id = (int) $chat;
+        if ($id <= 0 || (string) $id !== $chat) {
+            return null;
+        }
+
+        // A digest may hold a model loaded before a disconnect. Check the
+        // destination and all competing claims in the same database snapshot.
+        $otherClaim = self::whereKeyNot($this->id)
+            ->where(fn ($query) => $query->where('telegram_user_id', $id)->orWhere('telegram_chat_id', $chat));
+        $disconnect = DB::table('telegram_disconnects')->where('telegram_user_id', $id);
+        $otherPlaceholder = self::whereKeyNot($this->id)
+            ->whereRaw('lower(email) = ?', ["telegram_{$id}@telegram.meo-mai-moi.local"]);
+
+        return self::whereKey($this->id)
+            ->where('telegram_chat_id', $chat)
+            ->whereNotExists($otherClaim)
+            ->where(fn ($query) => $query->where('telegram_user_id', $id)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('telegram_user_id')
+                    ->whereNotExists($disconnect)
+                    ->whereNotExists($otherPlaceholder)))
+            ->value('telegram_chat_id');
     }
 
     /**

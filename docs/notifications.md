@@ -166,9 +166,9 @@ The webhook endpoint (`POST /api/webhooks/telegram`) is public and handles incom
 
 ### User linking flow
 
-Choose **Connect Telegram** in **Settings → Account → Ways to sign in** while signed in to the account that owns your pets. Start the bot in a private chat or use signed Mini App data, then return to Account to review and confirm the identity. [Connecting providers](./authentication.md#connecting-providers) explains the five-minute request. A bare `/start` follows the [sign-in flow](./authentication.md#telegram-authentication).
+Choose **Connect Telegram** in **Settings → Account → Ways to sign in** while signed in to the account that owns your pets. Start the bot in a private chat, use signed Mini App data or complete [browser authorization](./authentication.md#optional-browser-sign-in-with-openid-connect), then return to Account to review and confirm the identity. [Connecting providers](./authentication.md#connecting-providers) explains the five-minute request. A bare `/start` follows the [sign-in flow](./authentication.md#telegram-authentication).
 
-**Settings → Notifications** reports whether the account has a usable private delivery address and links back to Account. Mute individual alerts here to keep using Telegram for sign-in. Disconnecting Telegram in Account stops both sign-in and delivery and requires fresh confirmation with another usable method. Reconnecting preserves the switches.
+**Settings → Notifications** reports whether the account has a usable private delivery address and links back to Account. Browser authorization only connects sign-in. If there is no private chat yet or only an old group chat, choose **Open Telegram** here and tap **Start** with the same Telegram account to enable delivery. Mute individual alerts here to keep using Telegram for sign-in. Disconnecting Telegram in Account stops both sign-in and delivery and requires fresh confirmation with another usable method. Reconnecting preserves the switches.
 
 ### Per-type preferences
 

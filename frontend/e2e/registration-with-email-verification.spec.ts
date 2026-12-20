@@ -222,3 +222,42 @@ test('using another email keeps the destination and restarts Telegram for a pend
     (url) => !url.searchParams.has('onboarding') && url.searchParams.get('redirect') === path
   )
 })
+
+test('another email waits for sign-out and keeps verification open for a retry', async ({
+  page,
+}) => {
+  const path = '/invite/abc?via=mail#accept'
+  await registerForVerification(page, path)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    '**/logout',
+    async (route) => {
+      await gate
+      await route.fulfill({ status: 503, json: {} })
+    },
+    { times: 1 }
+  )
+  const change = page.getByRole('button', { name: 'Use another email' })
+  const confirm = async () => {
+    await change.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Use another email' }).click()
+  }
+  const request = page.waitForRequest('**/logout')
+  await confirm()
+  await request
+  const form = page.getByRole('heading', { name: 'Create account', exact: true })
+  try {
+    await expect(change).toBeDisabled()
+    await expect(form).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.getByText('Unable to sign out. Please try again.')).toBeVisible()
+  await expect(form).toHaveCount(0)
+  await confirm()
+  await expect(form).toBeVisible()
+  await expect(page).toHaveURL((url) => url.searchParams.get('redirect') === path)
+})

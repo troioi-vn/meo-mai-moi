@@ -105,6 +105,7 @@
       "title": "Telegram account",
       "description": "Choose your Telegram alerts below. Manage sign-in in Account.",
       "status": {
+        "signInOnly": "Telegram sign-in is connected. To receive alerts, open the bot with the same Telegram account and tap Start.",
         "checking": "Checking...",
         "connected": "Telegram alerts available"
       },

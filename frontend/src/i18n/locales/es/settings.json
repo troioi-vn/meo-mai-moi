@@ -105,6 +105,7 @@
       "title": "Cuenta de Telegram",
       "description": "Elige tus avisos de Telegram abajo. Gestiona el inicio de sesión en Cuenta.",
       "status": {
+        "signInOnly": "Ya puedes iniciar sesión con Telegram. Para recibir avisos, abre el bot con la misma cuenta de Telegram y pulsa Iniciar.",
         "checking": "Comprobando...",
         "connected": "Avisos de Telegram disponibles"
       },

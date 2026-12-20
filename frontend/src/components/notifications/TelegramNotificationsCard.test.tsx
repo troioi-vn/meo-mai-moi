@@ -41,3 +41,26 @@ describe('TelegramNotificationsCard', () => {
     expect(screen.queryByRole('button', { name: 'Connect Telegram' })).toBeNull()
   })
 })
+
+it('explains how to enable alerts when Telegram is only a sign-in method', async () => {
+  server.use(
+    http.get('*/api/telegram/status', () =>
+      HttpResponse.json({
+        success: true,
+        data: {
+          can_deliver: false,
+          is_connected: true,
+          can_disconnect: true,
+          bot_url: 'https://t.me/example_bot?start=login',
+        },
+      })
+    )
+  )
+  renderWithRouter(<TelegramNotificationsCard />)
+  expect(await screen.findByText(/open the bot with the same Telegram account/i)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Open Telegram' })).toHaveAttribute(
+    'href',
+    'https://t.me/example_bot?start=login'
+  )
+  expect(screen.queryByText('Telegram alerts available')).toBeNull()
+})

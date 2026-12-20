@@ -105,6 +105,7 @@
       "title": "Tài khoản Telegram",
       "description": "Chọn thông báo Telegram bên dưới. Quản lý cách đăng nhập trong mục Tài khoản.",
       "status": {
+        "signInOnly": "Bạn đã kết nối tài khoản Telegram để đăng nhập. Để nhận thông báo, hãy mở bot bằng chính tài khoản Telegram đó và nhấn Bắt đầu.",
         "checking": "Đang kiểm tra...",
         "connected": "Có thể nhận thông báo Telegram"
       },

@@ -53,7 +53,7 @@ export function LoginForm({
   const redirectPath = authDestination(location.search)
   const params = new URLSearchParams(location.search)
 
-  const { data: publicSettings } = useGetSettingsPublic()
+  const { data: publicSettings, isLoading: loadingSettings } = useGetSettingsPublic()
   const telegramConfigured = resolveTelegramBotUsername(publicSettings) !== null
   const cameFromTelegramFallback = params.get('via') === 'telegram'
   const telegramLinkExpired = params.get('expired') === 'telegram'
@@ -105,22 +105,12 @@ export function LoginForm({
           onVerificationComplete={() => {
             void handleVerificationComplete()
           }}
+          onBackToLogin={() => {
+            setLoginResponse(null)
+            setEmail('')
+            setPassword('')
+          }}
         />
-        <Card>
-          <CardContent className="pt-6">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setLoginResponse(null)
-                setEmail('')
-                setPassword('')
-              }}
-            >
-              {t('auth:forgotPassword.backToLogin')}
-            </Button>
-          </CardContent>
-        </Card>
       </div>
     )
   }
@@ -156,6 +146,8 @@ export function LoginForm({
               </p>
             )}
             <TelegramLoginHandshake
+              loadingSettings={loadingSettings}
+              oidc={publicSettings?.telegram_oidc_enabled && !cameFromTelegramFallback}
               configured={!onboarding && telegramConfigured}
               label={t('auth:login.telegramSignIn')}
               redirectPath={redirectPath}

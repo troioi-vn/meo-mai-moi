@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { postAuthTelegramOnboarding } from '@/api/generated/authentication/authentication'
-import type { PostAuthTelegramOnboardingBodyAction } from '@/api/generated/model'
+import type {
+  PostAuthTelegramOnboarding409,
+  PostAuthTelegramOnboardingBodyAction,
+} from '@/api/generated/model'
 import { csrf } from '@/api/axios'
 import { useAuth } from '@/hooks/use-auth'
 import { safeDestination, withDestination } from '@/lib/auth-destination'
@@ -14,7 +17,15 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { LoginForm } from './LoginForm'
 import { TelegramLoginHandshake } from './TelegramLoginHandshake'
 
-export function TelegramRestart({ path, message }: { path: string; message: string }) {
+export function TelegramRestart({
+  path,
+  message,
+  allowSignIn = false,
+}: {
+  path: string
+  message: string
+  allowSignIn?: boolean
+}) {
   const { t } = useTranslation('auth')
   return (
     <Card>
@@ -25,6 +36,52 @@ export function TelegramRestart({ path, message }: { path: string; message: stri
           label={t('telegramHandshake.retry')}
           redirectPath={path}
         />
+        {allowSignIn && (
+          <Button asChild variant="link">
+            <Link replace to={withDestination('/login', path)}>
+              {t('forgotPassword.backToLogin')}
+            </Link>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function AccountConflict({ path, message }: { path: string; message: string }) {
+  const { t } = useTranslation('auth')
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const switchAccount = useMutation({
+    mutationFn: logout,
+    onSuccess: () => navigate(withDestination('/login', path), { replace: true }),
+  })
+
+  if (!user) return <TelegramRestart path={path} message={message} allowSignIn />
+
+  return (
+    <Card>
+      <CardContent className="space-y-4 text-center">
+        <p role="alert">{message}</p>
+        <p className="wrap-anywhere">{t('mcp.signedIn', { name: user.name })}</p>
+        <Button
+          className="h-auto min-h-11 w-full whitespace-normal py-2"
+          disabled={switchAccount.isPending}
+          onClick={() => void navigate(path, { replace: true })}
+        >
+          {t('onboarding.continueWithoutLinking')}
+        </Button>
+        <Button
+          variant="outline"
+          className="h-auto min-h-11 w-full whitespace-normal py-2"
+          disabled={switchAccount.isPending}
+          onClick={() => {
+            switchAccount.mutate()
+          }}
+        >
+          {t('mcp.switchAccount')}
+        </Button>
+        {switchAccount.isError && <p role="alert">{t('mcp.signOutError')}</p>}
       </CardContent>
     </Card>
   )
@@ -78,7 +135,7 @@ export function TelegramOnboarding({
   })
   const { mutate, isPending } = action
   useEffect(() => {
-    if (!external || isPending || user) return
+    if (!external || isPending || user || action.isError) return
     const resume = () => {
       if (document.visibilityState === 'visible') mutate('resume')
     }
@@ -86,18 +143,23 @@ export function TelegramOnboarding({
     return () => {
       document.removeEventListener('visibilitychange', resume)
     }
-  }, [external, isPending, mutate, user])
+  }, [external, isPending, mutate, user, action.isError])
 
   const error = status.error ?? action.error
   if (error) {
+    const failure =
+      isAxiosError<{ message: string; data: PostAuthTelegramOnboarding409 | null }>(error) &&
+      error.response?.status === 409
+        ? error.response.data
+        : null
+    const destination = safeDestination(failure?.data?.redirect ?? flow?.redirect ?? path)
+    if (failure?.data?.reason === 'conflict') {
+      return <AccountConflict path={destination} message={failure.message} />
+    }
     return (
       <TelegramRestart
-        path={safeDestination(flow?.redirect ?? path)}
-        message={
-          isAxiosError<{ message: string }>(error) && error.response?.status === 409
-            ? error.response.data.message
-            : t('auth:telegramHandshake.error')
-        }
+        path={destination}
+        message={failure?.message ?? t('auth:telegramHandshake.error')}
       />
     )
   }

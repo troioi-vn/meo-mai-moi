@@ -34,6 +34,7 @@ class SettingsServiceTest extends TestCase
         $this->assertEquals([
             'email_verification_required' => true,
             'telegram_bot_username' => null,
+            'telegram_oidc_enabled' => false,
             'litter_min_members' => 2,
             'litter_max_members' => 12,
             'mcp_base_url' => null,

@@ -11,7 +11,7 @@ import { AuthContext } from '@/contexts/AuthContext'
 import { LoadingState } from '@/components/ui/LoadingState'
 
 export default function LoginPage() {
-  const { t } = useTranslation(['auth', 'common'])
+  const { t } = useTranslation(['auth', 'common', 'settings'])
   const auth = use(AuthContext)
   const navigate = useNavigate()
   const location = useLocation()
@@ -75,10 +75,15 @@ export default function LoginPage() {
       <AuthPageLayout>
         <TelegramRestart
           path={redirectPath}
+          allowSignIn={restart === 'conflict' || restart === 'bot'}
           message={
             restart === 'email'
               ? t('auth:onboarding.restartEmail')
-              : t('auth:telegramHandshake.linkExpired')
+              : restart === 'bot'
+                ? t('auth:telegramHandshake.botFallback')
+                : restart === 'conflict'
+                  ? t('settings:ways.conflict')
+                  : t('auth:telegramHandshake.linkExpired')
           }
         />
       </AuthPageLayout>

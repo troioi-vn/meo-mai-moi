@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Telegram;
 
 use App\Http\Controllers\Controller;
+use App\Services\SettingsService;
 use App\Services\TelegramAccountService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,7 @@ use OpenApi\Attributes as OA;
                         properties: [
                             new OA\Property(property: 'is_connected', type: 'boolean'),
                             new OA\Property(property: 'can_disconnect', type: 'boolean'),
+                            new OA\Property(property: 'bot_url', type: 'string', nullable: true),
                             new OA\Property(property: 'can_deliver', type: 'boolean'),
                         ]
                     ),
@@ -41,13 +43,17 @@ class GetTelegramStatusController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __invoke(TelegramAccountService $accounts): JsonResponse
+    public function __invoke(TelegramAccountService $accounts, SettingsService $settings): JsonResponse
     {
         $user = Auth::user();
+        $bot = $settings->getTelegramBotUsername();
 
         return $this->sendSuccess([
             'is_connected' => $accounts->isConnected($user),
             'can_disconnect' => $accounts->canDisconnect($user),
+            'bot_url' => $user->telegram_user_id && (! $user->telegram_chat_id || $user->hasLegacyTelegramGroupChat()) && $bot
+                && filled(config('telegram.user_bot.token')) && filled(config('telegram.user_bot.webhook_secret_token'))
+                ? "https://t.me/{$bot}?start=login" : null,
             'can_deliver' => $user->routeNotificationForTelegram() !== null,
         ]);
     }

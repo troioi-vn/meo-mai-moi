@@ -28,6 +28,12 @@ class TelegramIdentityService
     {
         return DB::transaction(function () use ($target, $data): User {
             $user = $this->linkTarget($target, $data);
+            // A sign-in-only proof must not reactivate a revoked legacy chat
+            // when the new provider ID would make it routable again.
+            if (! isset($data['telegram_chat_id']) && $user->telegram_user_id === null
+                && $user->telegram_chat_id !== null && $user->routeNotificationForTelegram() === null) {
+                $data['telegram_chat_id'] = null;
+            }
             $user->update($this->profile($data) + [
                 'telegram_link_token' => null,
                 'telegram_link_token_issued_at_ms' => null,
@@ -103,10 +109,8 @@ class TelegramIdentityService
     {
         // Older Mini App launches saved the group chat as the delivery address.
         // Only a matching provider ID can replace it with the private chat.
-        $obsoleteGroup = (int) $user->telegram_user_id === $id
-            && preg_match('/^-[1-9][0-9]*$/D', (string) $user->telegram_chat_id);
         if (($user->telegram_user_id !== null && (int) $user->telegram_user_id !== $id)
-            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id && ! $obsoleteGroup)) {
+            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id && ! $user->hasLegacyTelegramGroupChat())) {
             throw new TelegramIdentityConflict;
         }
 

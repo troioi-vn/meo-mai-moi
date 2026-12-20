@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { readStoredResendState } from '@/lib/email-resend-storage'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
-import { currentDestination, withDestination } from '@/lib/auth-destination'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { currentDestination } from '@/lib/auth-destination'
+import { useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Mail, CheckCircle, AlertCircle } from 'lucide-react'
 import { api } from '@/api/axios'
 import { AxiosError } from 'axios'
-import { useAuth } from '@/hooks/use-auth'
+import { useVerificationExit } from '@/hooks/use-verification-exit'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +28,7 @@ interface EmailVerificationPromptProps {
   message: string
   emailSent: boolean
   onVerificationComplete?: () => void
+  onBackToLogin?: () => void
   onUseAnotherEmail?: () => void
 }
 
@@ -41,6 +42,7 @@ export default function EmailVerificationPrompt({
   message,
   emailSent,
   onVerificationComplete,
+  onBackToLogin,
   onUseAnotherEmail,
 }: EmailVerificationPromptProps) {
   const { t } = useTranslation(['auth', 'common'])
@@ -48,12 +50,8 @@ export default function EmailVerificationPrompt({
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)
   const [lastResendSuccess, setLastResendSuccess] = useState(emailSent)
-  const navigate = useNavigate()
   const location = useLocation()
-  const { logout } = useAuth()
-  const onboarding =
-    location.pathname === '/login' && new URLSearchParams(location.search).has('onboarding')
-
+  const { busy, failed, onboarding, exit } = useVerificationExit()
   const RESEND_COOLDOWN_SEC = 60
   const RESEND_MAX_ATTEMPTS = 3
   const storageKey = `emailResend:${email}`
@@ -113,22 +111,6 @@ export default function EmailVerificationPrompt({
         )
       } catch {
         /* ignore */
-      }
-    }
-  }
-
-  const handleUseAnotherEmail = async () => {
-    const destination = currentDestination(location)
-    onUseAnotherEmail?.()
-
-    try {
-      await logout()
-    } finally {
-      if (onboarding) {
-        const params = new URLSearchParams({ telegram_restart: 'email', redirect: destination })
-        void navigate('/login?' + params.toString(), { replace: true })
-      } else {
-        void navigate(withDestination('/register', destination))
       }
     }
   }
@@ -223,9 +205,14 @@ export default function EmailVerificationPrompt({
         )}
 
         <div className="space-y-3">
+          {failed && (
+            <p role="alert" className="text-destructive">
+              {t('auth:mcp.signOutError')}
+            </p>
+          )}
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" className="w-full">
+              <Button disabled={busy} variant="outline" className="w-full">
                 {t('auth:verifyEmail.useAnotherEmail')}
               </Button>
             </AlertDialogTrigger>
@@ -242,7 +229,7 @@ export default function EmailVerificationPrompt({
                 <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
-                    void handleUseAnotherEmail()
+                    void exit('/register', onUseAnotherEmail)
                   }}
                 >
                   {t('auth:verifyEmail.useAnotherEmail')}
@@ -250,6 +237,16 @@ export default function EmailVerificationPrompt({
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          {onBackToLogin && (
+            <Button
+              disabled={busy}
+              variant="outline"
+              className="w-full"
+              onClick={() => void exit('/login', onBackToLogin)}
+            >
+              {t('auth:forgotPassword.backToLogin')}
+            </Button>
+          )}
         </div>
 
         <div className="text-center text-sm text-muted-foreground">
@@ -262,7 +259,7 @@ export default function EmailVerificationPrompt({
                     <button
                       type="button"
                       className="text-primary hover:underline"
-                      disabled={isResending}
+                      disabled={busy || isResending}
                       onClick={() => {
                         setIsResendDialogOpen(true)
                       }}

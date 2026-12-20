@@ -2,9 +2,12 @@ import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { supportedLocales, type SupportedLocale } from '@/i18n'
+import { telegramLaunch } from '@/lib/telegram-sdk'
 import { useTelegramLoginHandshake } from '@/hooks/use-telegram-login-handshake'
 
 interface TelegramLoginHandshakeProps {
+  oidc?: boolean
+  loadingSettings?: boolean
   configured: boolean
   label: string
   redirectPath: string
@@ -16,13 +19,16 @@ function resolveLocale(language: string): SupportedLocale {
 }
 
 export function TelegramLoginHandshake({
+  oidc,
+  loadingSettings = false,
   configured,
   label,
   redirectPath,
 }: TelegramLoginHandshakeProps) {
   const { t, i18n } = useTranslation(['auth', 'common'])
+  const locale = resolveLocale(i18n.resolvedLanguage ?? i18n.language)
   const { status, deepLink, start } = useTelegramLoginHandshake({
-    locale: resolveLocale(i18n.resolvedLanguage ?? i18n.language),
+    locale,
     redirectPath,
   })
 
@@ -36,8 +42,15 @@ export function TelegramLoginHandshake({
         className="w-full"
         data-testid="telegram-login-button"
         aria-label={label}
-        disabled={status === 'starting'}
-        onClick={() => void start()}
+        disabled={loadingSettings || status === 'starting'}
+        onClick={() => {
+          if (oidc && !telegramLaunch && !window.Telegram?.WebApp?.initData.trim()) {
+            const query = new URLSearchParams({ locale, redirect: redirectPath })
+            window.location.assign('/auth/telegram/redirect?' + query.toString())
+          } else {
+            void start()
+          }
+        }}
       >
         {status === 'starting' && <Loader2 className="animate-spin" aria-hidden="true" />}
         {status === 'starting' ? t('auth:telegramHandshake.starting') : label}

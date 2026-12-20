@@ -288,6 +288,12 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
         return $this->hasMany(PushSubscription::class);
     }
 
+    public function hasLegacyTelegramGroupChat(): bool
+    {
+        return $this->telegram_user_id !== null
+            && preg_match('/^-[1-9][0-9]*$/D', (string) $this->telegram_chat_id);
+    }
+
     /**
      * Route notifications for the Telegram channel.
      */

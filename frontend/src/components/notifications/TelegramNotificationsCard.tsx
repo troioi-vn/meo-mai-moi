@@ -76,8 +76,23 @@ export function TelegramNotificationsCard() {
           </>
         )}
 
-        {status && !status.can_deliver && (
-          <span className="text-sm text-muted-foreground">{t('ways.unavailable')}</span>
+        {status?.bot_url && !status.can_deliver ? (
+          <p className="text-sm text-muted-foreground">
+            {t('notifications.telegram.status.signInOnly')}{' '}
+            <a
+              className="text-primary underline"
+              href={status.bot_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('ways.bot')}
+            </a>
+          </p>
+        ) : (
+          status &&
+          !status.can_deliver && (
+            <span className="text-sm text-muted-foreground">{t('ways.unavailable')}</span>
+          )
         )}
         {status && !status.can_deliver && isAdmin && (
           <Button size="sm" variant="outline" disabled>

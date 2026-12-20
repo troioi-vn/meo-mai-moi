@@ -94,6 +94,9 @@ describe('RegisterPage', () => {
     const telegramButton = await screen.findByTestId('telegram-login-button')
     expect(telegramButton).toHaveAccessibleName(/continue with telegram/i)
 
+    await waitFor(() => {
+      expect(telegramButton).toBeEnabled()
+    })
     fireEvent.click(telegramButton)
 
     await waitFor(() => {

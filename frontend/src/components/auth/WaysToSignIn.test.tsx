@@ -98,6 +98,19 @@ describe('Ways to sign in', () => {
     expect(screen.getByRole('button', { name: 'Confirm with Telegram' })).toBeVisible()
     expect(screen.queryByLabelText('Your password')).toBeNull()
   })
+  it('shows the support route instead of waiting for an unavailable bot', async () => {
+    const { user } = show()
+    const message = 'Telegram confirmation is unavailable. Contact us in Settings → Support.'
+    server.use(
+      http.post('*/api/sign-in/request', () =>
+        HttpResponse.json({ success: false, data: null, message }, { status: 503 })
+      )
+    )
+    await user.click(await screen.findByRole('button', { name: 'Delete account' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm with Telegram' }))
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible()
+  })
   it('allows cancellation of a pending proof without binding', async () => {
     const { user, data } = show({
       request: {

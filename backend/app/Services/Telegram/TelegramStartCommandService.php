@@ -39,7 +39,7 @@ class TelegramStartCommandService
                 // Only the webhook controller can authenticate a bot update. If its
                 // secret was removed after issuing the request, discard the proof.
                 $error = blank(config('telegram.user_bot.webhook_secret_token'))
-                    ? 'invalid_token'
+                    ? 'confirmation_unavailable'
                     : $this->methods->prove($param, 'telegram', $data);
                 $this->botApi->sendMessage($chatId, $this->localeService->trans($error ?? 'confirm_in_account', [], $locale));
 

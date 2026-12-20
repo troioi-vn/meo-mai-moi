@@ -118,7 +118,8 @@ class TelegramWebhookControllerTest extends TestCase
             ],
         ])->assertOk();
         $this->getJson('/api/sign-in/methods')->assertJsonPath('data.request.confirmation', null);
-        $this->postJson('/api/sign-in/request', $action)->assertServiceUnavailable();
+        $this->postJson('/api/sign-in/request', $action)->assertServiceUnavailable()
+            ->assertJsonPath('message', __('messages.telegram.confirmation_unavailable'));
         $this->assertModelExists($user);
     }
 

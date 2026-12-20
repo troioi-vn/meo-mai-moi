@@ -44,7 +44,7 @@ class StartSignInRequestController extends Controller
         $data = $request->validate(['provider' => 'required|in:telegram,google', 'action' => 'required|in:connect,remove-google,remove-telegram,remove-password,delete']);
         $bot = $data['provider'] === 'telegram' ? $settings->getTelegramBotUsername() : null;
         if ($data['provider'] === 'telegram' && (! $bot || blank(config('telegram.user_bot.webhook_secret_token')))) {
-            return $this->sendError(__('signin.failed'), 503);
+            return $this->sendError(__('messages.telegram.confirmation_unavailable'), 503);
         }
         $token = $methods->start($request->user(), session()->getId(), $data['provider'], $data['action']);
 

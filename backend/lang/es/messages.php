@@ -703,6 +703,7 @@ return [
         'open_telegram_button' => 'Seguir en Telegram',
         'open_browser_button' => 'Abrir en el navegador',
         'invalid_login_handshake' => 'Esta solicitud de inicio de sesión del navegador venció. Vuelve a empezar desde la página de inicio de sesión.',
+        'confirmation_unavailable' => 'La confirmación por Telegram no está disponible. Prueba con otro método conectado o escríbenos en Configuración → Soporte.',
         'confirm_in_account' => 'Vuelve a la pestaña o miniaplicación de Telegram donde empezaste. Confirma en Configuración → Cuenta.',
         'conflict' => 'Esta cuenta de Telegram entra en conflicto con una conexión existente. Inicia sesión por separado como de costumbre. Tus mascotas siguen en la cuenta original.',
         'disconnected' => 'Se desconectó Telegram. Inicia sesión de otra forma y vuelve a conectarlo en Configuración → Cuenta con un enlace nuevo o vuelve a abrir la Mini App.',

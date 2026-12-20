@@ -703,6 +703,7 @@ return [
         'open_telegram_button' => 'Stay in Telegram',
         'open_browser_button' => 'Open in browser',
         'invalid_login_handshake' => 'This browser sign-in request has expired. Please start again from the sign-in page.',
+        'confirmation_unavailable' => 'Telegram confirmation is unavailable. Try another connected method or contact us in Settings → Support.',
         'confirm_in_account' => 'Return to the tab or Telegram Mini App where you started. Confirm in Settings → Account.',
         'conflict' => 'This Telegram account conflicts with an existing connection. Sign in separately using your usual method. Your pets stay with their original account.',
         'disconnected' => 'This Telegram connection has ended. Sign in another way, then reconnect from Settings → Account using a new link or reopen the Mini App.',

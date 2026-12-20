@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { AxiosError } from 'axios'
+import { withDestination } from '@/lib/auth-destination'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import type { RegisterResponse } from '@/types/auth'
@@ -20,6 +21,7 @@ interface RegisterFormProps extends React.ComponentPropsWithoutRef<'div'> {
   onSuccess?: (response: RegisterResponse, email: string) => void
   initialEmail?: string
   embedded?: boolean
+  destination?: string
 }
 
 const RegisterForm: React.FC<RegisterFormProps> = ({
@@ -27,6 +29,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
   onSuccess,
   initialEmail,
   embedded = false,
+  destination = '/',
   ...props
 }) => {
   const { t } = useTranslation(['auth', 'common', 'validation'])
@@ -87,6 +90,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
         email,
         password,
         password_confirmation: passwordConfirmation,
+        ...(destination === '/' ? {} : { redirect: destination }),
       }
       const response = await register(payload)
       if (onSuccess) {
@@ -213,11 +217,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
           <div className="text-center text-sm">
             {t('auth:register.haveAccount')}{' '}
             <a
-              href="#"
+              href={withDestination('/login', destination)}
               className="underline underline-offset-4"
               onClick={(e) => {
                 e.preventDefault()
-                void navigate('/login')
+                void navigate(withDestination('/login', destination))
               }}
             >
               {t('auth:register.signIn')}

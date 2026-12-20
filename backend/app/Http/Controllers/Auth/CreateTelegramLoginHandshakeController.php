@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
 #[OA\Post(
     path: '/api/auth/telegram/handshake',
     summary: 'Create a Telegram login link',
-    description: 'Creates a short-lived Telegram deep link carrying browser context. Telegram sends the authenticated user a single-use browser return link.',
+    description: 'Creates a short-lived Telegram deep link carrying browser context. Known users receive sign-in links. New users choose whether to connect an existing account or register.',
     tags: ['Authentication'],
     requestBody: new OA\RequestBody(
         content: new OA\JsonContent(properties: [
@@ -55,7 +55,7 @@ class CreateTelegramLoginHandshakeController extends Controller
         ]);
 
         $botUsername = ltrim((string) config('telegram.user_bot.username', ''), '@');
-        if ($botUsername === '') {
+        if ($botUsername === '' || blank(config('telegram.user_bot.webhook_secret_token'))) {
             return $this->sendError('Telegram sign-in is unavailable.', 503);
         }
 

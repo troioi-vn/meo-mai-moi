@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { readStoredResendState } from '@/lib/email-resend-storage'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
-import { useNavigate } from 'react-router-dom'
+import { currentDestination, withDestination } from '@/lib/auth-destination'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -48,7 +49,10 @@ export default function EmailVerificationPrompt({
   const [resendError, setResendError] = useState<string | null>(null)
   const [lastResendSuccess, setLastResendSuccess] = useState(emailSent)
   const navigate = useNavigate()
+  const location = useLocation()
   const { logout } = useAuth()
+  const onboarding =
+    location.pathname === '/login' && new URLSearchParams(location.search).has('onboarding')
 
   const RESEND_COOLDOWN_SEC = 60
   const RESEND_MAX_ATTEMPTS = 3
@@ -79,7 +83,9 @@ export default function EmailVerificationPrompt({
     setResendError(null)
 
     try {
-      const data = await api.post<ResendResponse>('/email/verification-notification')
+      const data = await api.post<ResendResponse>('/email/verification-notification', {
+        redirect: currentDestination(location),
+      })
       setResendMessage(data.message)
       setLastResendSuccess(data.email_sent)
     } catch (error) {
@@ -112,12 +118,18 @@ export default function EmailVerificationPrompt({
   }
 
   const handleUseAnotherEmail = async () => {
+    const destination = currentDestination(location)
     onUseAnotherEmail?.()
 
     try {
       await logout()
     } finally {
-      void navigate('/register')
+      if (onboarding) {
+        const params = new URLSearchParams({ telegram_restart: 'email', redirect: destination })
+        void navigate('/login?' + params.toString(), { replace: true })
+      } else {
+        void navigate(withDestination('/register', destination))
+      }
     }
   }
 
@@ -221,7 +233,9 @@ export default function EmailVerificationPrompt({
               <AlertDialogHeader>
                 <AlertDialogTitle>{t('auth:verifyEmail.useAnotherEmailTitle')}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {t('auth:verifyEmail.useAnotherEmailDescription')}
+                  {onboarding
+                    ? t('auth:onboarding.changeEmail')
+                    : t('auth:verifyEmail.useAnotherEmailDescription')}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

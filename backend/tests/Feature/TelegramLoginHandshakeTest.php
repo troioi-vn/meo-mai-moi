@@ -58,10 +58,58 @@ class TelegramLoginHandshakeTest extends TestCase
 
         $this->start("hs_{$nonce}", 123456, 'Mai', 'vi-VN');
 
+        $this->assertSame(0, User::count());
+        $this->assertSame(__('messages.telegram.used_before', [], 'vi'), $this->messages[0]['text']);
+        $keyboard = json_decode($this->messages[0]['reply_markup'], true)['inline_keyboard'];
+        $callback = ['id' => 'cb', 'message' => ['chat' => ['type' => 'private', 'id' => 123456]],
+            'from' => ['id' => 123456], 'data' => $keyboard[1][0]['callback_data']];
+        foreach (['from' => ['id' => 654321], 'message' => ['chat' => ['type' => 'group', 'id' => 123456]]] as $field => $value) {
+            $this->postJson('/api/webhooks/telegram', ['callback_query' => [$field => $value] + $callback])->assertOk();
+            $this->assertSame(0, User::count());
+        }
+        $this->postJson('/api/webhooks/telegram', ['callback_query' => $callback])->assertOk();
+        $this->assertSame(1, User::count());
+        $this->postJson('/api/webhooks/telegram', ['callback_query' => $callback])->assertOk();
+        $this->assertSame(__('messages.telegram.invalid_token', [], 'vi'), $this->messages[2]['text']);
+        $this->assertSame(1, User::count());
         $user = User::where('telegram_user_id', 123456)->firstOrFail();
         $this->assertSame('vi', $user->locale);
-        $this->assertStringContainsString('Rất vui', $this->messages[0]['text']);
-        $this->assertLoginOptions($this->messages[0], '/account/pets');
+        $this->assertStringContainsString('Rất vui', $this->messages[1]['text']);
+        $this->assertLoginOptions($this->messages[1], '/account/pets');
+    }
+
+    public function test_expired_choices_and_unsigned_callbacks_cannot_register_a_user(): void
+    {
+        $this->start(null, 123, 'Linh');
+        $keyboard = json_decode($this->messages[0]['reply_markup'], true)['inline_keyboard'];
+        $this->assertSame('Use my existing account', $keyboard[0][0]['text']);
+        $this->assertSame('Create an account', $keyboard[1][0]['text']);
+        $this->assertStringContainsString('telegram_choice='.substr($keyboard[1][0]['callback_data'], 7), $keyboard[0][0]['web_app']['url']);
+        $callback = ['callback_query' => ['id' => 'cb', 'message' => ['chat' => ['type' => 'private', 'id' => 123]],
+            'from' => ['id' => 123], 'data' => $keyboard[1][0]['callback_data']]];
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'incorrect')->postJson('/api/webhooks/telegram', $callback)->assertForbidden();
+        config()->set('telegram.user_bot.webhook_secret_token', null);
+        $this->postJson('/api/webhooks/telegram', $callback)->assertOk();
+        $this->assertSame(0, User::count());
+        config()->set('telegram.user_bot.webhook_secret_token', 'test-secret');
+        $this->travel(6)->minutes();
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'test-secret')->postJson('/api/webhooks/telegram', $callback)->assertOk();
+        $this->assertSame(__('messages.telegram.invalid_token'), $this->messages[1]['text']);
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_expired_return_preserves_only_the_destination_for_retry(): void
+    {
+        $user = User::factory()->create();
+        $path = '/requests/5?tag=1&tag=2#reply';
+        $links = app(TelegramLoginLinkService::class);
+        $token = $links->issueReturnToken($user, $path)['token'];
+        $this->travel(6)->minutes();
+        $this->get($links->returnUrl($token))->assertRedirect('/login?via=telegram&expired=telegram&redirect='.rawurlencode($path));
+        $this->assertGuest();
+        $fresh = $links->issueReturnToken($user, $path)['token'];
+        $this->get($links->returnUrl($fresh))->assertRedirect('/requests/5?tag=1&tag=2&from=telegram#reply');
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_existing_user_receives_welcome_back_without_confirmation_keyboard(): void
@@ -160,7 +208,8 @@ class TelegramLoginHandshakeTest extends TestCase
         $victim->refresh();
         $this->assertNull($victim->telegram_chat_id);
         $this->assertNull($victim->telegram_user_id);
-        $this->assertDatabaseHas('users', ['telegram_user_id' => 999999]);
+        $this->assertSame(1, User::count());
+        $this->assertDatabaseMissing('users', ['telegram_user_id' => 999999]);
     }
 
     public function test_legacy_passwordless_placeholder_is_recovered_without_creating_a_duplicate(): void

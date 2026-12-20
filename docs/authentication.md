@@ -151,6 +151,7 @@ Important behavior:
 
 - Fortify starts a session on registration. Until verification, a user with a password can change it and delete their account from Settings → Account. The app uses the profile’s `has_password` flag and waits for verification before fetching or managing provider connections.
 - SPA gets a clean JSON response with messaging and can show a "Verify your email" prompt
+- Registration and resend include the local destination in the signed email link. In a signed-out browser or the same account, the verification route signs in the email owner and adds `verified=1` before any fragment. If another account is already signed in, verification confirms the address and leaves that session alone. A standalone message asks the person to refresh the original tab or Mini App. It shows no account details and never opens the destination in the other session.
 - Resend endpoint is throttled and follows Fortify defaults
 
 ## Password Reset & Change
@@ -243,9 +244,9 @@ Operational notes:
   - Returning users sign in by Google ID. A verified Google address can confirm the same address on that account. A different contact address stays unverified. New users need a verified Google address and start without a password.
   - Avatar handling: Google avatar URLs are validated (HTTPS, Google-hosted domains only), downloaded with a 5MB size limit, and stored via Spatie MediaLibrary. Only known image types (PNG, GIF, WebP, JPEG) are accepted; unknown types are rejected.
   - When the Google ID is new but the verified Google address already exists (ignoring case), the callback returns to `/login?error=email_exists` with the original destination. The form asks the person to use their existing sign-in method. Neither the Google ID nor the tokens on the existing account change.
-  - Missing and unverified addresses produce `missing_email` and `email_not_verified` without preserving the destination. Other OAuth errors produce `oauth_failed`.
+  - Missing and unverified addresses produce `missing_email` and `email_not_verified` and other OAuth errors produce `oauth_failed`. The retry retains the original local destination.
 - Frontend
-  - Login page shows "Sign in with Google" linking to `/auth/google/redirect` (passes `?redirect=` when present and safe).
+  - Login and registration both offer **Continue with Google** and **Continue with Telegram**. Switching forms keeps the destination, including query parameters and fragments. The client and server reject external URLs, backslashes, control characters, traversal and encoded variants. Provider callbacks and API routes cannot be destinations.
   - On return, `LoginPage` surfaces query errors (`email_exists`, `oauth_failed`, `missing_email`) in the form error banner.
 - Environment
   - Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` in both `.env` and `.env.docker.example` (redirect URL must match the Google console configuration).
@@ -256,12 +257,27 @@ Operational notes:
 
 The Telegram buttons on the login and registration pages use `POST /api/auth/telegram/handshake`. The response includes a bot link with a five-minute `hs_` nonce. It carries a locale and an optional relative destination. Opening an expired handshake prompts the person to start over.
 
-The bot handles `/start`, `/start login` and valid handshakes in private chats. The sender must match the private chat. Known users get a welcome back message. A first visit creates an account immediately. Both messages offer two buttons.
+The bot handles `/start`, `/start login` and valid handshakes only when the webhook secret is configured and verified. The sender must match the private chat, including on button callbacks. The bot welcomes returning users back. Both returning users and people who create an account get two ways to open the app.
 
 - The browser button opens `/auth/telegram/return` with a single-use token valid for five minutes. An authenticated user can also request a one-minute browser handoff with `POST /api/telegram/handoff`. Both links sign in a browser unless it already holds a different account. In that case the link is consumed, the current session stays open, and Account explains how to sign out and request a new link in Telegram.
 - The Mini App button opens the destination without a login token. The app waits for the Telegram SDK and sends signed `init_data` to `POST /api/auth/telegram/miniapp`. Only the signed user identifies the person. The chat the app opened in may belong to a group. A payload is usable once per purpose within ten minutes. Signing out disables automatic sign-in for that browser session.
 
 Bot messages use the account locale, then handshake locale, cached chat language, Telegram client language and app default, in that order. Configure the user bot and webhook as described in [Telegram notifications](./notifications.md#telegram-notifications).
+
+### First Telegram visit
+
+An unknown identity sees **Have you used Meo Mai Moi before?** in the private bot or in the Mini App. No account is created at this point. The two bot buttons share a single-use, five-minute request.
+
+- **Create an account** uses a private bot callback or a session-bound Mini App choice. The server checks ownership again before creating a Telegram-only account. No email is required.
+- **Use my existing account** in the bot opens the Mini App directly at sign-in. The signed Telegram ID must match the bot request. If the Mini App already has a Meo session, it keeps that session and asks the person to confirm both identities before linking. The Mini App loads the Telegram SDK before routing a launch with `tgWebAppData`. A direct launch asks the same question only if the identity is unknown.
+
+`POST /api/auth/telegram/miniapp` returns an onboarding token for an unknown visitor. `POST /api/auth/telegram/onboarding` handles the choice, status, confirmation, cancellation and return from Google. The request lasts five minutes. The user signs in with a password or chooses Google in the external browser. This Google flow requires a known Google ID, including on retries. It never registers a Google user. If the handoff expires before Google opens, during the callback or on return to the Mini App, the only retry starts a fresh Telegram request with the original local destination.
+
+If the browser loses its session or starts another Google flow, the old callback cannot sign in or link an account. A server-authenticated marker in Google’s OAuth state lets the browser offer a fresh Telegram start. The server keeps the original local destination for 15 minutes, then offers the same restart without a destination. The 2,048-byte limit applies to the destination before it is encoded into a login or confirmation URL.
+
+After signing in and verifying your email if necessary, review the Telegram username and ID alongside the Meo Mai Moi account and choose **Connect Telegram**. Confirmation checks the session, account and provider again. Cancellation or expiry leaves the methods unchanged. When a visit started in the bot, confirmation also sends the browser and Mini App buttons for the original destination, using the linked account’s language first. Google users confirm in the external browser. On return, the initiating Mini App can resume once within a minute if the same Telegram ID still belongs to that account. If it expires, reopen the Mini App for a fresh signed launch.
+
+Choosing **Use another email** signs out and preserves the destination. Regular registration returns to the registration form. An existing-account Telegram visit starts again through Telegram because signing out invalidates the session that held the pending request.
 
 ### Resolving existing accounts
 

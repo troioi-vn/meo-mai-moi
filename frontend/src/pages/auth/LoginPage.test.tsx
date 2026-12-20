@@ -157,7 +157,7 @@ describe('LoginPage', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in with google/i })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /continue with google/i })).toBeInTheDocument()
     })
   })
 

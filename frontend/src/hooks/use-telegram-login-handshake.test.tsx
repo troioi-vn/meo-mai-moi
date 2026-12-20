@@ -58,6 +58,32 @@ describe('useTelegramLoginHandshake', () => {
     expect(telegramWindow.location.href).toBe('https://t.me/meo_bot?start=hs_nonce-1')
   })
 
+  it('offers a fresh handshake for the same destination after expiry', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.spyOn(window, 'open').mockReturnValue({ closed: false, location: {} } as Window)
+      mocks.create.mockResolvedValue({
+        nonce: 'one',
+        expires_in: 300,
+        deep_link: 'https://t.me/bot?start=one',
+      })
+      const redirectPath = '/requests/4?resume=respond'
+      const { result } = renderHook(() => useTelegramLoginHandshake({ locale: 'vi', redirectPath }))
+      await act(async () => result.current.start())
+      act(() => {
+        vi.advanceTimersByTime(300000)
+      })
+      expect(result.current.status).toBe('error')
+      expect(result.current.deepLink).toBeNull()
+      await act(async () => result.current.start())
+      expect(mocks.create).toHaveBeenLastCalledWith({
+        data: { locale: 'vi', redirect_path: redirectPath },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('checks the existing browser session when the page regains focus', async () => {
     vi.spyOn(window, 'open').mockReturnValue({
       closed: false,

@@ -698,6 +698,9 @@ return [
     |--------------------------------------------------------------------------
     */
     'telegram' => [
+        'used_before' => 'Have you used Meo Mai Moi before?',
+        'existing_account' => 'Use my existing account',
+        'create_account' => 'Create an account',
         'welcome_created' => "Hey! Pleased to see you on :app_name! 🐈\n\nYour account is ready. There are two ways to use the app — come back to your browser, or stay right here in Telegram.",
         'welcome_back' => "Welcome back, :name! 👋\n\nYou're already registered. Open the app in your browser, or stay here in Telegram.",
         'open_telegram_button' => 'Stay in Telegram',

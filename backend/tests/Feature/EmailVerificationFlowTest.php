@@ -17,6 +17,36 @@ class EmailVerificationFlowTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
+    public function verification_in_another_session_confirms_only_the_address(): void
+    {
+        $current = User::factory()->create();
+        $owner = User::factory()->unverified()->create();
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $owner->id, 'hash' => sha1($owner->email), 'redirect' => '/invite/private-token',
+        ]);
+
+        $this->actingAs($current, 'web')->get($url)
+            ->assertOk()->assertSee(__('signin.verified_elsewhere'))
+            ->assertDontSee($current->email)->assertDontSee($owner->email)
+            ->assertDontSee('private-token')->assertHeaderMissing('Location')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertTrue($owner->refresh()->hasVerifiedEmail());
+        $this->assertAuthenticatedAs($current, 'web');
+    }
+
+    #[Test]
+    public function signed_out_verification_keeps_the_signed_destination(): void
+    {
+        $owner = User::factory()->unverified()->create();
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $owner->id, 'hash' => sha1($owner->email), 'redirect' => '/requests/7?lang=es#details',
+        ]);
+        $this->get($url)->assertRedirect(rtrim(config('app.frontend_url'), '/').'/requests/7?lang=es&verified=1#details');
+        $this->assertAuthenticatedAs($owner, 'web');
+        $this->assertTrue($owner->refresh()->hasVerifiedEmail());
+    }
+
+    #[Test]
     public function complete_email_verification_flow_works_correctly()
     {
         // Ensure email verification is required for this test run

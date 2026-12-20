@@ -8,9 +8,7 @@ const { mockApiPost, mockCsrf } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/axios', () => ({
-  api: {
-    post: mockApiPost,
-  },
+  api: mockApiPost,
   csrf: mockCsrf,
 }))
 
@@ -64,6 +62,26 @@ describe('useTelegramMiniAppAuth', () => {
     renderHook(() => useTelegramMiniAppAuth())
     expect(mockApiPost).not.toHaveBeenCalled()
     expect(mockLoadUser).not.toHaveBeenCalled()
+  })
+
+  it('posts the signed proof and bot choice after CSRF setup', async () => {
+    vi.mocked(useAuth).mockReturnValue({ ...authMock, isAuthenticated: false })
+    window.Telegram = { WebApp: { initData: 'signed', ready: vi.fn(), expand: vi.fn() } }
+    const onOnboarding = vi.fn()
+    mockApiPost.mockResolvedValueOnce({ onboarding: 'visit' })
+    renderHook(() =>
+      useTelegramMiniAppAuth({ botChoice: 'choice', destination: '/pets/7', onOnboarding })
+    )
+    await waitFor(() => {
+      expect(onOnboarding).toHaveBeenCalledWith('visit', '/pets/7')
+    })
+    expect(mockCsrf).toHaveBeenCalledBefore(mockApiPost)
+    expect(mockApiPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/auth/telegram/miniapp',
+        data: { init_data: 'signed', bot_choice: 'choice', redirect_path: '/pets/7' },
+      })
+    )
   })
 
   it('shows the localized conflict without loading another account', async () => {

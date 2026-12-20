@@ -8,6 +8,6 @@
 </head>
 <body>
     <h1>Meo Mai Moi</h1>
-    <p>{{ __($failed ? 'signin.failed' : 'signin.return') }}</p>
+    <p>{{ $message }}</p>
 </body>
 </html>

@@ -15,13 +15,35 @@ class TelegramBotApiService
         private readonly FrontendPathService $frontendPathService,
     ) {}
 
-    public function sendMessage(string $chatId, string $text): void
+    public function sendChoices(string $chatId, string $text, string $existing, string $create, string $token, ?string $path): void
+    {
+        $url = $this->buildWebAppUrl('/login?'.http_build_query(['telegram_choice' => $token, 'redirect' => $path]));
+        $this->sendMessage($chatId, $text, json_encode(['inline_keyboard' => [
+            [['text' => $existing, 'web_app' => ['url' => $url]]],
+            [['text' => $create, 'callback_data' => 'create_'.$token]],
+        ]], JSON_THROW_ON_ERROR));
+    }
+
+    public function acknowledge(string $callbackId): void
+    {
+        $token = config('telegram.user_bot.token');
+        if ($token) {
+            try {
+                Http::timeout(3)->post("https://api.telegram.org/bot{$token}/answerCallbackQuery", ['callback_query_id' => $callbackId]);
+            } catch (\Exception) {
+                Log::warning('Could not acknowledge Telegram button.');
+            }
+        }
+    }
+
+    public function sendMessage(string $chatId, string $text, ?string $keyboard = null): void
     {
         try {
             $this->telegramClient()->sendMessage([
                 'chat_id' => $chatId,
                 'text' => $text,
                 'parse_mode' => 'HTML',
+                ...($keyboard ? ['reply_markup' => $keyboard] : []),
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to send Telegram message', [

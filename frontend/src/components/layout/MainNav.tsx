@@ -1,5 +1,6 @@
 import React from 'react'
 import { ArrowLeft, PawPrint, MessageCircle } from 'lucide-react'
+import { currentDestination, withDestination } from '@/lib/auth-destination'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useTranslation } from 'react-i18next'
@@ -76,6 +77,10 @@ const MainNav = ({
     : getParentPath(location.pathname, showAuthenticatedChrome)
   const isOnMessages = location.pathname.startsWith('/messages')
   const isAuthEntryPage = location.pathname === '/login' || location.pathname === '/register'
+  const destination =
+    isAuthEntryPage || /^\/(requests|pets|invite)\//.test(location.pathname)
+      ? currentDestination(location)
+      : '/'
 
   return (
     <header
@@ -169,10 +174,10 @@ const MainNav = ({
                 <>
                   {!isAuthEntryPage && <LanguageSwitcherCompact />}
                   <Button variant="outline" asChild>
-                    <Link to="/login">{t('nav.login')}</Link>
+                    <Link to={withDestination('/login', destination)}>{t('nav.login')}</Link>
                   </Button>
                   <Button asChild>
-                    <Link to="/register">{t('nav.register')}</Link>
+                    <Link to={withDestination('/register', destination)}>{t('nav.register')}</Link>
                   </Button>
                 </>
               )}

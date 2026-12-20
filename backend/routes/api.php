@@ -11,6 +11,7 @@ use App\Http\Controllers\ApiToken\UpdateApiTokenController;
 use App\Http\Controllers\Auth\CheckEmailController;
 use App\Http\Controllers\Auth\CreateTelegramLoginHandshakeController;
 use App\Http\Controllers\Auth\TelegramMiniAppAuthController;
+use App\Http\Controllers\Auth\TelegramOnboardingController;
 use App\Http\Controllers\Category\ListCategoriesController;
 use App\Http\Controllers\Category\StoreCategoryController;
 use App\Http\Controllers\City\ListCitiesController;
@@ -230,6 +231,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Fortify\Http\Requests\SendPasswordResetLinkRequest;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 // Keep minute-based throttles realistic in production, but smoke-friendly outside production.
 $minuteThrottle = static fn (int $productionLimit): string => sprintf(
@@ -298,8 +300,15 @@ Route::middleware(['auth:sanctum', 'throttle:authenticated'])->group(function ()
 
 // Auth routes - only checkEmail is custom, rest handled by Fortify
 Route::post('/check-email', CheckEmailController::class)->middleware($minuteThrottle(5));
-Route::post('/auth/telegram/handshake', CreateTelegramLoginHandshakeController::class)->middleware(['web', $minuteThrottle(10)]);
-Route::post('/auth/telegram/miniapp', TelegramMiniAppAuthController::class)->middleware(['web', $minuteThrottle(20)]);
+// The web stack already starts and encrypts the session. Running Sanctum's
+// stateful stack a second time loses the Mini App challenge between requests.
+Route::middleware(['web', 'reject.pat'])
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
+    ->group(function () use ($minuteThrottle): void {
+        Route::post('/auth/telegram/handshake', CreateTelegramLoginHandshakeController::class)->middleware($minuteThrottle(10));
+        Route::post('/auth/telegram/onboarding', TelegramOnboardingController::class)->middleware(['not.banned', $minuteThrottle(20)]);
+        Route::post('/auth/telegram/miniapp', TelegramMiniAppAuthController::class)->middleware($minuteThrottle(20));
+    });
 
 Route::post('/sign-in/email/complete', CompletePendingEmailController::class)->middleware(['reject.pat', $minuteThrottle(6)]);
 

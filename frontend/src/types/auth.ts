@@ -5,6 +5,7 @@ export interface RegisterPayload {
   email: string
   password: string
   password_confirmation: string
+  redirect?: string
 }
 
 export interface RegisterResponse {
@@ -19,6 +20,7 @@ export interface LoginPayload {
   email: string
   password: string
   remember?: boolean
+  onboarding?: string
 }
 
 export interface LoginResponse {

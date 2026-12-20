@@ -1,17 +1,29 @@
 import { isAxiosError } from 'axios'
 import { toast } from '@/lib/i18n-toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, csrf } from '@/api/axios'
+import { csrf } from '@/api/axios'
+import { currentDestination } from '@/lib/auth-destination'
+import { postAuthTelegramMiniapp } from '@/api/generated/authentication/authentication'
 import { useAuth } from '@/hooks/use-auth'
 
 interface TelegramMiniAppAuthOptions {
+  botChoice?: string
+  destination?: string
   autoAuthenticate?: boolean
+  onAuthenticated?: (path: string) => void
+  onOnboarding?: (token: string, path: string) => void
 }
 
 const TG_LOGOUT_FLAG = 'telegram_auth_disabled'
 
 export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {}) {
-  const { autoAuthenticate = true } = options
+  const {
+    botChoice,
+    destination: routeDestination,
+    autoAuthenticate = true,
+    onAuthenticated,
+    onOnboarding,
+  } = options
   const { isAuthenticated, isLoading, loadUser } = useAuth()
   const attemptedRef = useRef<string | null>(null)
   const telegramHostNotifiedRef = useRef(false)
@@ -88,7 +100,7 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
 
   // Authenticate via initData (standard Mini App flow)
   const authenticateWithTelegram = useCallback(async (): Promise<boolean> => {
-    if (isLoading || isAuthenticated) {
+    if (isLoading || (isAuthenticated && !botChoice)) {
       return false
     }
 
@@ -104,11 +116,19 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
     try {
       await csrf()
 
-      await api.post('/auth/telegram/miniapp', {
+      const destination = routeDestination ?? currentDestination(window.location)
+      const response = await postAuthTelegramMiniapp({
+        redirect_path: destination,
+        bot_choice: botChoice,
         init_data: initDataToUse,
       })
 
+      if (response.onboarding) {
+        onOnboarding?.(response.onboarding, destination)
+        return false
+      }
       await loadUser()
+      onAuthenticated?.(destination)
       return true
     } catch (error) {
       if (isAxiosError<{ message: string }>(error) && error.response?.status === 409) {
@@ -120,7 +140,16 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
     } finally {
       setIsAuthenticating(false)
     }
-  }, [initData, isAuthenticated, isLoading, loadUser])
+  }, [
+    initData,
+    isAuthenticated,
+    isLoading,
+    loadUser,
+    onAuthenticated,
+    onOnboarding,
+    routeDestination,
+    botChoice,
+  ])
 
   // Mark that the user explicitly logged out — prevents auto-auth re-login loop
   const disableAutoAuth = useCallback(() => {
@@ -138,14 +167,14 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
 
     // Skip auto-auth if user explicitly logged out in this session
     try {
-      if (sessionStorage.getItem(TG_LOGOUT_FLAG)) {
+      if (!isAuthenticated && sessionStorage.getItem(TG_LOGOUT_FLAG)) {
         return
       }
     } catch {
       // noop
     }
 
-    if (isAuthenticated) {
+    if (isAuthenticated && !botChoice) {
       return
     }
 
@@ -153,7 +182,7 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
       attemptedRef.current = initData
       void authenticateWithTelegram()
     }
-  }, [authenticateWithTelegram, autoAuthenticate, initData, isAuthenticated, isLoading])
+  }, [authenticateWithTelegram, autoAuthenticate, botChoice, initData, isAuthenticated, isLoading])
 
   return {
     isTelegramMiniApp,

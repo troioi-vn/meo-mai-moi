@@ -13,36 +13,37 @@ class TelegramUserAuthService
 {
     public function __construct(private readonly TelegramIdentityService $identity) {}
 
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array{user: User, created: bool}
-     */
-    public function findOrCreate(array $data, ?string $locale = null, ?User $sessionUser = null): array
+    /** @param array<string, mixed> $data */
+    public function authenticate(array $data, ?User $sessionUser = null): ?User
     {
-        return DB::transaction(function () use ($data, $locale, $sessionUser): array {
+        return DB::transaction(function () use ($data, $sessionUser): ?User {
             $user = $this->identity->resolveForUpdate($data);
             if ($sessionUser && ! $sessionUser->is($user)) {
                 throw new TelegramIdentityConflict;
             }
+            $user?->update($this->identity->profile($data));
 
+            return $user;
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    public function register(array $data, string $locale): User
+    {
+        return DB::transaction(function () use ($data, $locale): User {
+            if ($this->identity->resolveForUpdate($data)) {
+                throw new TelegramIdentityConflict;
+            }
             $profile = $this->identity->profile($data);
-            if ($user) {
-                $user->update($profile);
-
-                return ['user' => $user, 'created' => false];
-            }
-
-            if ($locale !== null) {
-                $profile['locale'] = $locale;
-            }
             $user = User::create($profile + [
+                'locale' => $locale,
                 'name' => $this->buildDisplayName($data),
                 'email' => $this->identity->placeholder($data['telegram_user_id']),
                 'password' => null,
             ]);
             $user->forceFill(['email_verified_at' => now()])->save();
 
-            return ['user' => $user, 'created' => true];
+            return $user;
         });
     }
 

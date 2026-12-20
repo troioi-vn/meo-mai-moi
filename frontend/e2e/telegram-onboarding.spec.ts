@@ -282,3 +282,34 @@ test('Account returns from Telegram to confirmation in the original tab', async 
   await expect(dialog).toContainText('user1@catarchy.space')
   await expect(dialog.getByRole('button', { name: 'Confirm connection' })).toBeVisible()
 })
+
+test('conflicting Telegram sign-in can return to email or Google without a pending link', async ({
+  page,
+}) => {
+  const path = '/settings/account?pet=7#methods'
+  await gotoApp(page, '/login?telegram_restart=conflict&redirect=' + encodeURIComponent(path))
+  await expect(page.getByRole('alert')).toContainText('Pets stay with their original account')
+  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/login' && url.search === '?redirect=' + encodeURIComponent(path)
+  )
+  await expect(page.getByTestId('google-login-button')).toHaveAttribute(
+    'href',
+    '/auth/google/redirect?redirect=' + encodeURIComponent(path)
+  )
+  const request = page.waitForRequest(
+    (req) => req.method() === 'POST' && new URL(req.url()).pathname === '/login'
+  )
+  await submitLoginForm(page, 'user1@catarchy.space', 'password')
+  expect((await request).postDataJSON()).not.toHaveProperty('onboarding')
+  await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === path)
+})
+
+test('an expired existing-account handoff only offers a fresh Telegram request', async ({
+  page,
+}) => {
+  await gotoApp(page, '/login?telegram_restart=expired&redirect=%2Fpets')
+  await expect(page.getByRole('button', { name: 'Try Telegram again' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveCount(0)
+  await expect(page.getByTestId('google-login-button')).toHaveCount(0)
+})

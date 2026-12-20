@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { postAuthTelegramOnboarding } from '@/api/generated/authentication/authentication'
 import type { PostAuthTelegramOnboardingBodyAction } from '@/api/generated/model'
 import { csrf } from '@/api/axios'
@@ -14,7 +14,15 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { LoginForm } from './LoginForm'
 import { TelegramLoginHandshake } from './TelegramLoginHandshake'
 
-export function TelegramRestart({ path, message }: { path: string; message: string }) {
+export function TelegramRestart({
+  path,
+  message,
+  allowSignIn = false,
+}: {
+  path: string
+  message: string
+  allowSignIn?: boolean
+}) {
   const { t } = useTranslation('auth')
   return (
     <Card>
@@ -25,6 +33,13 @@ export function TelegramRestart({ path, message }: { path: string; message: stri
           label={t('telegramHandshake.retry')}
           redirectPath={path}
         />
+        {allowSignIn && (
+          <Button asChild variant="link">
+            <Link replace to={withDestination('/login', path)}>
+              {t('forgotPassword.backToLogin')}
+            </Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   )

@@ -85,8 +85,8 @@ Route::get('/demo/login', ConsumeDemoLoginTokenController::class)
 Route::get('/api/impersonation/enter', ConsumeImpersonationHandoffController::class)
     ->middleware('throttle:20,1')
     ->name('impersonation.enter');
-Route::get('/auth/telegram/redirect', StartTelegramBrowserLoginController::class)->middleware('throttle:20,1');
-Route::get('/auth/telegram/callback', CompleteTelegramBrowserLoginController::class)->middleware('throttle:20,1');
+Route::get('/auth/telegram/redirect', StartTelegramBrowserLoginController::class)->middleware('throttle:20,1,telegram-oidc');
+Route::get('/auth/telegram/callback', CompleteTelegramBrowserLoginController::class)->middleware('throttle:20,1,telegram-oidc');
 Route::get('/auth/telegram/return', ConsumeTelegramLoginReturnController::class)
     ->middleware('throttle:20,1')
     ->name('telegram.login.return');

@@ -75,6 +75,7 @@ export default function LoginPage() {
       <AuthPageLayout>
         <TelegramRestart
           path={redirectPath}
+          allowSignIn={restart === 'conflict' || restart === 'bot'}
           message={
             restart === 'email'
               ? t('auth:onboarding.restartEmail')

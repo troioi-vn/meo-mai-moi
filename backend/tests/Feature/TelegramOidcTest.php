@@ -309,6 +309,14 @@ class TelegramOidcTest extends TestCase
             ->assertOk()->assertJsonPath('data.url', fn ($url) => str_starts_with($url, 'https://t.me/testbot?start='));
     }
 
+    public function test_browser_attempts_do_not_spend_the_password_reset_limit(): void
+    {
+        for ($i = 0; $i < 3; $i++) {
+            $this->get(self::CALLBACK.$this->start().'&error=access_denied')->assertRedirect();
+        }
+        $this->getJson('/api/password/reset/invalid?email=guest@example.test')->assertUnprocessable();
+    }
+
     public function test_disconnection_after_start_revokes_the_browser_attempt(): void
     {
         $owner = User::factory()->create(['telegram_user_id' => 4321]);

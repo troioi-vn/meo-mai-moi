@@ -109,10 +109,8 @@ class TelegramIdentityService
     {
         // Older Mini App launches saved the group chat as the delivery address.
         // Only a matching provider ID can replace it with the private chat.
-        $obsoleteGroup = (int) $user->telegram_user_id === $id
-            && preg_match('/^-[1-9][0-9]*$/D', (string) $user->telegram_chat_id);
         if (($user->telegram_user_id !== null && (int) $user->telegram_user_id !== $id)
-            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id && ! $obsoleteGroup)) {
+            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id && ! $user->hasLegacyTelegramGroupChat())) {
             throw new TelegramIdentityConflict;
         }
 

@@ -313,3 +313,89 @@ test('an expired existing-account handoff only offers a fresh Telegram request',
   await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveCount(0)
   await expect(page.getByTestId('google-login-button')).toHaveCount(0)
 })
+
+test('a guest can leave a creation conflict for ordinary sign-in', async ({ page }) => {
+  const path = '/pets/41?via=telegram#photos'
+  await page.route('**/api/auth/telegram/onboarding', async (route) => {
+    const { action } = route.request().postDataJSON() as { action: string }
+    if (action === 'status') {
+      await route.fulfill({ json: { success: true, data: { step: 'choice', redirect: path } } })
+    } else {
+      expect(action).toBe('create')
+      await route.fulfill({
+        status: 409,
+        json: { success: false, data: { reason: 'conflict' }, message: 'Identity unavailable' },
+      })
+    }
+  })
+  await gotoApp(page, '/login?onboarding=' + 'g'.repeat(40))
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await expect(page.getByTestId('google-login-button')).toHaveAttribute(
+    'href',
+    '/auth/google/redirect?redirect=' + encodeURIComponent(path)
+  )
+})
+
+for (const exit of ['continue', 'switch']) {
+  test('after an onboarding conflict the signed-in visitor can ' + exit, async ({ page }) => {
+    const path = '/settings/account?via=telegram#methods'
+    let signedIn = false
+    await page.route('**/login', async (route) => {
+      if (route.request().method() === 'POST') signedIn = true
+      await route.continue()
+    })
+    await page.route('**/api/auth/telegram/onboarding', async (route) => {
+      expect(route.request().postDataJSON()).toMatchObject({ action: 'status' })
+      if (!signedIn) {
+        await route.fulfill({ json: { success: true, data: { step: 'existing' } } })
+      } else {
+        await route.fulfill({
+          status: 409,
+          json: {
+            success: false,
+            data: { reason: 'conflict', redirect: path },
+            message: 'Identity unavailable',
+          },
+        })
+      }
+    })
+    await gotoApp(page, '/login?onboarding=' + 'p'.repeat(40))
+    await submitLoginForm(page, 'user1@catarchy.space', 'password')
+    await expect(page.getByRole('alert')).toContainText('Identity unavailable')
+    const keep = page.getByRole('button', { name: 'Continue without connecting Telegram' })
+    const change = page.getByRole('button', { name: 'Use another account' })
+    if (exit === 'continue') {
+      await keep.click()
+      await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === path)
+      await expect(page.getByRole('button', { name: 'Connect Telegram' })).toBeVisible()
+    } else {
+      await page.route('**/logout', (route) => route.fulfill({ status: 503 }), { times: 1 })
+      await change.click()
+      await expect(page.getByText('Unable to sign out. Please try again.')).toBeVisible()
+      await expect(keep).toBeEnabled()
+      await expect(page.getByTestId('google-login-button')).toHaveCount(0)
+      await change.click()
+      await expect(page.getByTestId('google-login-button')).toHaveAttribute(
+        'href',
+        '/auth/google/redirect?redirect=' + encodeURIComponent(path)
+      )
+      await expect(page).toHaveURL(
+        (url) => url.pathname === '/login' && url.search === '?redirect=' + encodeURIComponent(path)
+      )
+    }
+  })
+}
+
+test('an invalid onboarding token cannot exit into ordinary sign-in', async ({ page }) => {
+  await page.route('**/api/auth/telegram/onboarding', async (route) => {
+    await route.fulfill({
+      status: 409,
+      json: { success: false, data: { reason: 'invalid_token' }, message: 'Identity unavailable' },
+    })
+  })
+  await gotoApp(page, '/login?onboarding=' + 'i'.repeat(40))
+  await expect(page.getByRole('button', { name: 'Try Telegram again' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveCount(0)
+  await expect(page.getByTestId('google-login-button')).toHaveCount(0)
+})

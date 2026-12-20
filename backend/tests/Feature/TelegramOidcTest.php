@@ -140,6 +140,88 @@ class TelegramOidcTest extends TestCase
         $this->assertSame(2, User::count());
     }
 
+    public function test_browser_leaves_group_delivery_disabled_until_the_same_user_starts_the_private_bot(): void
+    {
+        $user = User::factory()->create(['telegram_user_id' => 4321, 'telegram_chat_id' => '-123']);
+        $this->start();
+        $this->complete()->assertRedirect(self::PATH);
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('-123', $user->refresh()->telegram_chat_id);
+        $this->assertNull($user->routeNotificationForTelegram());
+        $this->getJson('/api/telegram/status')->assertOk()->assertJsonPath('data.can_deliver', false)
+            ->assertJsonPath('data.bot_url', 'https://t.me/testbot?start=login');
+        config(['telegram.user_bot.webhook_secret_token' => null]);
+        $this->getJson('/api/telegram/status')->assertOk()->assertJsonPath('data.bot_url', null);
+        config(['telegram.user_bot.webhook_secret_token' => 'secret']);
+
+        $this->mock(TelegramBotApiService::class)->shouldReceive('sendMessageWithLoginOptions')->once();
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'secret')->postJson('/api/webhooks/telegram', [
+            'message' => ['chat' => ['id' => 4321, 'type' => 'private'], 'from' => ['id' => 4321], 'text' => '/start login'],
+        ])->assertOk();
+        $this->assertSame('4321', $user->refresh()->routeNotificationForTelegram());
+        // The webhook ran in a separate request from the browser.
+        auth()->forgetGuards();
+        $this->actingAs($user, 'web');
+        $this->getJson('/api/telegram/status')->assertOk()->assertJsonPath('data.can_deliver', true)
+            ->assertJsonPath('data.bot_url', null);
+    }
+
+    public function test_onboarding_conflict_after_login_keeps_the_signed_in_account_and_discards_the_proof(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $user = User::factory()->create(['telegram_user_id' => 1234]);
+        $pet = $this->createPetWithOwner($user);
+        $token = $this->visit();
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'existing'])->assertOk();
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'Password1secure', 'onboarding' => $token])->assertOk();
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'status'])
+            ->assertConflict()->assertJsonPath('data.reason', 'conflict')->assertJsonPath('data.redirect', self::PATH);
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(1234, $user->refresh()->telegram_user_id);
+        $this->assertPetOwnedBy($pet, $user);
+
+        // Removing the obstacle must not revive the old request.
+        $user->update(['telegram_user_id' => null]);
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'confirm', 'account_id' => $user->id])
+            ->assertConflict()->assertJsonPath('data.reason', 'conflict');
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'cancel'])->assertOk();
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'status'])
+            ->assertConflict()->assertJsonPath('data.reason', 'invalid_token');
+    }
+
+    public function test_a_competing_owner_during_confirmation_keeps_their_pets_and_cannot_be_replaced(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $user = User::factory()->create();
+        $pet = $this->createPetWithOwner($user);
+        $token = $this->visit();
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'existing'])->assertOk();
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'Password1secure', 'onboarding' => $token])->assertOk();
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'status'])->assertJsonPath('data.step', 'confirm');
+        $owner = User::factory()->create(['telegram_user_id' => 4321]);
+        $otherPet = $this->createPetWithOwner($owner);
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'confirm', 'account_id' => $user->id])
+            ->assertConflict()->assertJsonPath('data.reason', 'conflict')->assertJsonPath('data.redirect', self::PATH);
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(4321, $owner->refresh()->telegram_user_id);
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->assertPetOwnedBy($pet, $user);
+        $this->assertPetOwnedBy($otherPet, $owner);
+    }
+
+    public function test_guest_creation_conflict_does_not_sign_in_or_leave_a_request_to_reuse(): void
+    {
+        $token = $this->visit();
+        User::factory()->create(['telegram_user_id' => 4321]);
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'create'])
+            ->assertConflict()->assertJsonPath('data.reason', 'conflict');
+        $this->postJson(self::ONBOARD, compact('token') + ['action' => 'existing'])
+            ->assertConflict()->assertJsonPath('data.reason', 'invalid_token');
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
+    }
+
     public function test_unknown_user_must_choose_creation_and_gets_no_delivery_address(): void
     {
         $token = $this->visit();

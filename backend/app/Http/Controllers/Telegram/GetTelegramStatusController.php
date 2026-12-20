@@ -51,7 +51,7 @@ class GetTelegramStatusController extends Controller
         return $this->sendSuccess([
             'is_connected' => $accounts->isConnected($user),
             'can_disconnect' => $accounts->canDisconnect($user),
-            'bot_url' => $user->telegram_user_id && ! $user->telegram_chat_id && $bot
+            'bot_url' => $user->telegram_user_id && (! $user->telegram_chat_id || $user->hasLegacyTelegramGroupChat()) && $bot
                 && filled(config('telegram.user_bot.token')) && filled(config('telegram.user_bot.webhook_secret_token'))
                 ? "https://t.me/{$bot}?start=login" : null,
             'can_deliver' => $user->routeNotificationForTelegram() !== null,

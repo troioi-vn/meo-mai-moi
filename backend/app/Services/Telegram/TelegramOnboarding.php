@@ -106,16 +106,19 @@ class TelegramOnboarding
             }
 
             $flow = $this->read($token);
+            if ($action === 'cancel') {
+                $this->spend($token);
+
+                return ['redirect' => $flow['redirect'], 'step' => 'cancelled'];
+            }
+            if ($flow['step'] === 'conflict') {
+                throw new TelegramIdentityConflict('conflict', $flow['redirect']);
+            }
             $data = $flow['data'];
             $result = [
                 'redirect' => $flow['redirect'],
                 'telegram' => ($data['telegram_username'] ? '@'.$data['telegram_username'].' ' : '').'#'.$data['telegram_user_id'],
             ];
-            if ($action === 'cancel') {
-                $this->spend($token);
-
-                return $result + ['step' => 'cancelled'];
-            }
             if ($flow['step'] === 'choice' && ! $user) {
                 return $result + $this->choose($token, $action, $flow);
             }
@@ -130,7 +133,19 @@ class TelegramOnboarding
                 throw new TelegramIdentityConflict('invalid_token');
             }
 
-            $review = $this->review($token, $user, $data, $account, $action === 'confirm');
+            try {
+                $review = $this->review($token, $user, $data, $account, $action === 'confirm');
+            } catch (TelegramIdentityConflict $e) {
+                if ($e->reason === 'invalid_token') {
+                    throw $e;
+                }
+                // Keep the exit available on reload, but discard all proof under
+                // the same lock. A later change of ownership cannot revive it.
+                Cache::put($this->key($token), [
+                    'step' => 'conflict', 'redirect' => $flow['redirect'], 'expires' => $flow['expires'],
+                ], $flow['expires']);
+                throw new TelegramIdentityConflict('conflict', $flow['redirect']);
+            }
             if (! $origin && $review['step'] === 'linked') {
                 Cache::put($this->key($token).':linked', ['id' => $user->id, 'data' => $data, 'redirect' => $result['redirect']], 60);
             }
@@ -186,7 +201,8 @@ class TelegramOnboarding
                 : (($account['session'] ?? false) || $target->canSignInWithPassword())
                     && $target->email === ($account['email'] ?? null);
             if (! $target->hasVerifiedEmail() || ! $sameIdentity || $target->is_banned) {
-                throw new TelegramIdentityConflict;
+                // The sign-in proof is stale. It does not establish a Telegram ownership conflict.
+                throw new TelegramIdentityConflict('invalid_token');
             }
             if ($confirm) {
                 $this->spend($token);

@@ -25,7 +25,15 @@ use OpenApi\Attributes as OA;
     )),
     responses: [
         new OA\Response(response: 200, description: 'Next step', content: new OA\JsonContent(ref: '#/components/schemas/TelegramOnboardingResponse')),
-        new OA\Response(response: 409, description: 'Expired request or conflicting identity'),
+        new OA\Response(response: 409, description: 'Expired request or conflicting identity', content: new OA\JsonContent(
+            required: ['message', 'data'], properties: [
+                new OA\Property(property: 'message', type: 'string'),
+                new OA\Property(property: 'data', type: 'object', required: ['reason'], properties: [
+                    new OA\Property(property: 'reason', type: 'string', enum: ['invalid_token', 'conflict']),
+                    new OA\Property(property: 'redirect', type: 'string', nullable: true),
+                ]),
+            ]
+        )),
         new OA\Response(response: 422, description: 'Invalid request'),
     ]
 )]
@@ -52,7 +60,12 @@ class TelegramOnboardingController
             }
             $result = $onboarding->act($token, $input['action'], $guard->user(), $account, $input['account_id'] ?? null, $origin);
         } catch (TelegramIdentityConflict $e) {
-            return $this->sendError(__('signin.'.($e->reason === 'invalid_token' ? 'expired' : 'conflict')), 409);
+            $invalid = $e->reason === 'invalid_token';
+
+            return $this->sendError(__('signin.'.($invalid ? 'expired' : 'conflict')), 409, [
+                'reason' => $invalid ? 'invalid_token' : 'conflict',
+                'redirect' => $e->redirect,
+            ])->header('Cache-Control', 'no-store');
         }
 
         if (isset($result['login'])) {

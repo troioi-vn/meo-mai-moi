@@ -129,6 +129,15 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-3">
+            {error && (
+              <p
+                role="alert"
+                data-testid="login-error-message"
+                className="text-destructive text-sm"
+              >
+                {error}
+              </p>
+            )}
             <Button
               asChild
               variant="outline"
@@ -164,11 +173,6 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
             }}
           >
             <div className="flex flex-col gap-6">
-              {error && (
-                <p data-testid="login-error-message" className="text-destructive text-sm">
-                  {error}
-                </p>
-              )}
               <div className="grid gap-2">
                 <Label htmlFor="email">{t('auth:login.email')}</Label>
                 <Input

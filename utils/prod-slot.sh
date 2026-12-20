@@ -95,11 +95,13 @@ use_sudo() {
 
 render_nginx_config() {
     local slot="$1"
-    local backend_port reverb_port
+    local backend_port reverb_port log_name
+    log_name=$(basename "$NGINX_TARGET" .conf)
     backend_port=$(slot_backend_port "$slot")
     reverb_port=$(slot_reverb_port "$slot")
 
     sed \
+        -e "s/__LOG_NAME__/${log_name}/g" \
         -e "s/__BACKEND_PORT__/${backend_port}/g" \
         -e "s/__REVERB_PORT__/${reverb_port}/g" \
         "$NGINX_TEMPLATE" \

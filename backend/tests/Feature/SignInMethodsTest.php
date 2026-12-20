@@ -74,6 +74,21 @@ class SignInMethodsTest extends TestCase
         $this->postJson('/api/sign-in/confirm', compact('action', 'confirmation'))->assertStatus($status);
     }
 
+    public function test_unverified_password_user_can_change_password_and_delete_without_access_to_provider_actions(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $this->actingAs($user, 'web')->getJson('/api/users/me')->assertOk()->assertJsonPath('data.has_password', true);
+        $this->getJson('/api/sign-in/methods')->assertForbidden();
+        $this->postJson('/api/sign-in/request', ['provider' => 'google', 'action' => 'connect'])->assertForbidden();
+        $this->postJson('/api/sign-in/confirm', ['action' => 'delete'])->assertForbidden();
+        $this->putJson('/api/users/me/password', [
+            'current_password' => 'Password1secure',
+            'new_password' => 'NewPassword42', 'new_password_confirmation' => 'NewPassword42',
+        ])->assertSuccessful();
+        $this->deleteJson('/api/users/me', ['password' => 'NewPassword42'])->assertSuccessful();
+        $this->assertModelMissing($user);
+    }
+
     public function test_pending_address_preserves_access_and_only_the_latest_link_can_set_a_password(): void
     {
         $user = $this->telegramUser();

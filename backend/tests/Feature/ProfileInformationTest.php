@@ -42,6 +42,31 @@ class ProfileInformationTest extends TestCase
         Notification::assertCount(1);
     }
 
+    public static function caseEdits(): array
+    {
+        return [
+            'Fortify verified' => ['/user/profile-information', true],
+            'SPA verified' => ['/api/users/me', true],
+            'Fortify unverified' => ['/user/profile-information', false],
+            'SPA unverified' => ['/api/users/me', false],
+        ];
+    }
+
+    #[DataProvider('caseEdits')]
+    public function test_case_only_edits_preserve_the_address_and_verification(string $route, bool $verified): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'Linh@example.org', 'email_verified_at' => $verified ? now() : null]);
+        $verifiedAt = $user->refresh()->email_verified_at;
+
+        $this->actingAs($user)->putJson($route, ['name' => 'Linh', 'email' => 'linh@EXAMPLE.org'])->assertSuccessful();
+
+        $this->assertSame('Linh', $user->refresh()->name);
+        $this->assertSame('Linh@example.org', $user->email);
+        $this->assertEquals($verifiedAt, $user->email_verified_at);
+        Notification::assertNothingSent();
+    }
+
     public static function protectedAddresses(): array
     {
         return [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\UserProfile;
 
 use App\Http\Controllers\Controller;
+use App\Services\ProfileEmailChange;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesOfflineVersionChecks;
 use Illuminate\Http\JsonResponse;
@@ -74,7 +75,8 @@ class UpdateProfileController extends Controller
             'email' => 'required|string|email|max:255|unique:users,email,'.$request->user()->id,
         ]);
 
-        $emailChanged = strcasecmp((string) $user->email, (string) $validatedData['email']) !== 0;
+        $validatedData['email'] = ProfileEmailChange::resolve($user, $validatedData['email']);
+        $emailChanged = $user->email !== $validatedData['email'];
         $previousEmail = $user->email;
         $previousEmailVerifiedAt = $user->email_verified_at;
 
@@ -83,13 +85,6 @@ class UpdateProfileController extends Controller
             && $accessToken->can('profile:write')) {
             throw ValidationException::withMessages([
                 'email' => ['MCP profile access cannot change the account email address.'],
-            ]);
-        }
-
-        if ($emailChanged && ($user->email_verified_at !== null || $user->hasTelegramPlaceholderEmail()
-            || str_ends_with(strtolower($validatedData['email']), '@telegram.meo-mai-moi.local'))) {
-            throw ValidationException::withMessages([
-                'email' => [__('messages.auth.email_change_forbidden_verified')],
             ]);
         }
 

@@ -25,12 +25,7 @@ use OpenApi\Attributes as OA;
             ])),
     responses: [
         new OA\Response(response: 200, description: 'OK',
-            content: new OA\JsonContent(required: ['data'],
-                properties: [
-                    new OA\Property(property: 'data', type: 'object', required: ['url'],
-                        properties: [
-                            new OA\Property(property: 'url', type: 'string'),
-                        ])])),
+            content: new OA\JsonContent(ref: '#/components/schemas/SignInRequestResponse')),
         new OA\Response(response: 422, description: 'Invalid request'),
         new OA\Response(response: 503, description: 'Telegram confirmation unavailable'),
     ]

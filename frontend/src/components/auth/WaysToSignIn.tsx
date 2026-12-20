@@ -15,7 +15,7 @@ import {
   useGetSignInMethods,
 } from '@/api/generated/sign-in/sign-in'
 import { postTelegramLinkMiniapp } from '@/api/generated/telegram/telegram'
-import type { PostSignInRequestBody, GetSignInMethods200 } from '@/api/generated/model'
+import type { PostSignInRequestBody, SignInMethodsResponse } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import {
@@ -67,7 +67,7 @@ function MethodRows({
   data,
   onChoose,
 }: {
-  data: GetSignInMethods200
+  data: SignInMethodsResponse
   onChoose: (method: Method) => void
 }) {
   const { t } = useTranslation('settings')
@@ -164,8 +164,14 @@ export function WaysToSignIn({
   const [panel, setPanel] = useState<Panel | null>(null)
   const [url, setUrl] = useState('')
   const form = useForm<{ email: string; password: string }>()
-  const { data, refetch, isError } = useGetSignInMethods({
+  const verified = !!user?.email_verified_at
+  const {
+    data: methods,
+    refetch,
+    isError,
+  } = useGetSignInMethods({
     query: {
+      enabled: verified,
       queryKey: [...getGetSignInMethodsQueryKey(), user?.id],
       refetchOnWindowFocus: 'always',
       refetchOnMount: 'always',
@@ -173,6 +179,10 @@ export function WaysToSignIn({
       refetchInterval: (q) => (q.state.data?.request && !q.state.data.request.error ? 3000 : false),
     },
   })
+  // Provider management requires verification. Password changes and deletion don't.
+  const data = verified ? methods : undefined
+  const unverifiedPassword =
+    !verified && user?.has_password && !/@telegram\.meo-mai-moi\.local$/i.test(user.email)
   const request = data?.request
   const action =
     panel === 'delete'
@@ -198,7 +208,7 @@ export function WaysToSignIn({
     connect: t('ways.confirm'),
   }
   const available = {
-    password: data?.password,
+    password: data?.password ?? unverifiedPassword,
     google: data?.google_connected,
     telegram: !!data?.telegram,
   }
@@ -209,7 +219,7 @@ export function WaysToSignIn({
       await operation()
     },
     onSettled: async () => {
-      await refetch()
+      if (verified) await refetch()
     },
   })
   function close() {
@@ -286,7 +296,12 @@ export function WaysToSignIn({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {data ? (
+          {!verified ? (
+            <div className="space-y-3">
+              {unverifiedPassword && <ChangePasswordDialog />}
+              <p className="text-sm text-muted-foreground">{t('ways.verifyFirst')}</p>
+            </div>
+          ) : data ? (
             <MethodRows data={data} onChoose={choose} />
           ) : isError ? (
             <Button onClick={() => void refetch()}>{t('common:actions.retry')}</Button>
@@ -310,7 +325,7 @@ export function WaysToSignIn({
         <CardContent>
           <Button
             variant="destructive"
-            disabled={!data}
+            disabled={!data && !unverifiedPassword}
             onClick={() => {
               setPanel('delete')
             }}

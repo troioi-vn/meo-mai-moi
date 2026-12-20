@@ -2,14 +2,14 @@ import { focusManager } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, it, expect, vi } from 'vite-plus/test'
-import type { GetSignInMethods200 } from '@/api/generated/model'
+import type { SignInMethodsResponse } from '@/api/generated/model'
 import { renderWithRouter } from '@/testing'
 import { mockUser } from '@/testing/mocks/data/user'
 import { server } from '@/testing/mocks/server'
 import { WaysToSignIn } from './WaysToSignIn'
 
-function show(overrides: Partial<GetSignInMethods200> = {}) {
-  const data: GetSignInMethods200 = {
+function show(overrides: Partial<SignInMethodsResponse> = {}) {
+  const data: SignInMethodsResponse = {
     account_id: mockUser.id,
     google_connected: false,
     google: null,
@@ -31,6 +31,58 @@ describe('Ways to sign in', () => {
   afterEach(() => {
     window.Telegram = undefined
     focusManager.setFocused(undefined)
+  })
+  it('keeps password controls available without requesting provider data before verification', async () => {
+    const methods = vi.fn()
+    server.use(
+      http.get('*/api/sign-in/methods', () => {
+        methods()
+        return new HttpResponse(null, { status: 403 })
+      })
+    )
+    const { user } = renderWithRouter(<WaysToSignIn onDeleted={vi.fn()}>{null}</WaysToSignIn>, {
+      initialAuthState: {
+        user: { ...mockUser, email_verified_at: null, has_password: true },
+        isAuthenticated: true,
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(screen.getByLabelText('Current password')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    expect(screen.getByLabelText('Your password')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(
+      screen.queryByRole('button', { name: /Connect Google|Connect Telegram|Retry/ })
+    ).toBeNull()
+    expect(methods).not.toHaveBeenCalled()
+  })
+  it('points to Support when a Telegram confirmation times out', async () => {
+    const { user, data } = show()
+    server.use(
+      http.post('*/api/sign-in/request', () => {
+        data.request = {
+          provider: 'telegram',
+          action: 'delete',
+          identity: null,
+          confirmation: null,
+          error: null,
+        }
+        return HttpResponse.json({
+          success: true,
+          data: { url: 'https://t.me/testbot?start=example' },
+        })
+      })
+    )
+    await screen.findByText(/@linh/)
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm with Telegram' }))
+    await screen.findByText(/Tap Start/)
+    focusManager.setFocused(false)
+    data.request = null
+    focusManager.setFocused(true)
+    expect(await screen.findByText(/expired.*Settings → Support/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Delete my account' })).toBeNull()
   })
   it('opens Google externally and only confirms the identity back in the Mini App', async () => {
     const openLink = vi.fn()

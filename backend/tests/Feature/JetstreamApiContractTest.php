@@ -42,6 +42,7 @@ class JetstreamApiContractTest extends TestCase
         $this->assertIsArray($data['user']);
         $this->assertIsInt($data['user']['id']);
         $this->assertEquals('test@example.com', $data['user']['email']);
+        $this->assertTrue($data['user']['has_password']);
         $this->assertIsBool($data['email_verified']);
         $this->assertIsBool($data['email_sent']);
         $this->assertIsBool($data['requires_verification']);

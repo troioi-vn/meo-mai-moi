@@ -89,6 +89,13 @@ describe('SettingsPage routing tabs', () => {
     ).toBeInTheDocument()
   })
 
+  it('explains a Telegram account conflict and offers sign-out without switching', () => {
+    renderSettings('/settings/account?telegram=account-conflict')
+    expect(screen.getByText(/different account.*new link in Telegram/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    expect(screen.getByText(mockUser.email)).toBeVisible()
+  })
+
   it('renders notifications tab content for /settings/notifications', () => {
     renderSettings('/settings/notifications')
     expect(screen.getByTestId('notification-preferences')).toBeInTheDocument()

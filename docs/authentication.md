@@ -149,7 +149,7 @@ Important behavior:
 
 ## Email Verification Behavior
 
-- Registration does not log an unverified user into the web session
+- Fortify starts a session on registration. Until verification, a user with a password can change it and delete their account from Settings → Account. The app uses the profile’s `has_password` flag and waits for verification before fetching or managing provider connections.
 - SPA gets a clean JSON response with messaging and can show a "Verify your email" prompt
 - Resend endpoint is throttled and follows Fortify defaults
 
@@ -165,15 +165,17 @@ Important behavior:
 
 ## Ways to sign in
 
-**Settings → Account** shows the three ways back to the same pets. The signed-in browser reads `GET /api/sign-in/methods`. A verified contact address without a password can receive a password setup link through Fortify. Removing the password keeps the address. A generated Telegram address never qualifies for password setup or as a backup. The profile field `has_password` only reports whether a hash exists.
+After verification, **Settings → Account** shows the three ways back to the same pets. The signed-in browser reads `GET /api/sign-in/methods`. A verified contact address without a password can receive a password setup link through Fortify. Removing the password keeps the address. A generated Telegram address never qualifies for password setup or as a backup. The profile field `has_password` only reports whether a hash exists.
 
 For a Telegram-first account, **Add email** sends one link. `POST /api/sign-in/email` stores a pending address for an hour. Sending again replaces the previous link, including when correcting an address. `DELETE /api/sign-in/email` cancels it. Neither operation changes access or the current address. The link opens the password form with a secret in its URL fragment. `POST /api/sign-in/email/complete` consumes it, checks address availability again and saves the verified address and password together. A browser signed into a different account cannot complete it. A signed-out browser shows confirmation and a link to sign in. Opening the link in the original session returns to Account. The existing passwordless Telegram session stays usable in either case.
+
+Both the Fortify profile form and `PUT /api/users/me` allow corrections to an unverified contact email. Changing only capitalization preserves the stored address and verification status. Neither route can replace a verified address or bypass Telegram email setup.
 
 ### Connecting providers
 
 1. Start from the account that owns the pets. `POST /api/sign-in/request` creates a five-minute request for one provider, action, account and browser session. Starting again replaces the previous request.
 2. Choose Google in a separate browser tab. Telegram Mini Apps use the SDK to open the external browser. The Google callback records the verified identity without signing the browser in. For Telegram, start the private bot using the request link, or use signed Mini App data through `POST /api/telegram/link-miniapp`.
-3. Return to the original tab or Mini App. Review the provider identity and Meo Mai Moi account before confirming. The screen checks on focus and every three seconds while waiting. `POST /api/sign-in/confirm` checks ownership again and consumes the confirmation. `DELETE /api/sign-in/request` cancels it. Neither conflicts nor expiry move pets or change either account.
+3. Return to the original tab or Mini App. Review the provider identity and Meo Mai Moi account before confirming. The screen checks on focus and every three seconds while waiting. `POST /api/sign-in/confirm` checks ownership again and consumes the confirmation. `DELETE /api/sign-in/request` cancels it. Neither conflicts nor expiry move pets or change either account. If bot confirmation times out, try again or open **Settings → Support**. After changing the webhook secret, administrators must register the webhook again as described in [Telegram notifications](./notifications.md#telegram-notifications).
 
 Google sign-in uses the provider ID. Google and contact addresses may differ. Older connections show **Connected** until the next verified Google sign-in supplies the address. To resolve a conflict, sign in to the other account separately, add a backup there and disconnect the provider there first.
 
@@ -256,7 +258,7 @@ The Telegram buttons on the login and registration pages use `POST /api/auth/tel
 
 The bot handles `/start`, `/start login` and valid handshakes in private chats. The sender must match the private chat. Known users get a welcome back message. A first visit creates an account immediately. Both messages offer two buttons.
 
-- The browser button opens `/auth/telegram/return` with a single-use token valid for five minutes. The browser that opens it gets the session. An authenticated user can request a one-minute browser handoff with `POST /api/telegram/handoff`.
+- The browser button opens `/auth/telegram/return` with a single-use token valid for five minutes. An authenticated user can also request a one-minute browser handoff with `POST /api/telegram/handoff`. Both links sign in a browser unless it already holds a different account. In that case the link is consumed, the current session stays open, and Account explains how to sign out and request a new link in Telegram.
 - The Mini App button opens the destination without a login token. The app waits for the Telegram SDK and sends signed `init_data` to `POST /api/auth/telegram/miniapp`. Only the signed user identifies the person. The chat the app opened in may belong to a group. A payload is usable once per purpose within ten minutes. Signing out disables automatic sign-in for that browser session.
 
 Bot messages use the account locale, then handshake locale, cached chat language, Telegram client language and app default, in that order. Configure the user bot and webhook as described in [Telegram notifications](./notifications.md#telegram-notifications).
@@ -271,4 +273,4 @@ Conflicting ID and chat claims, ambiguous legacy matches and attempts to replace
 
 **Settings → Account → Ways to sign in** offers [Connect Telegram](./notifications.md#user-linking-flow). Connecting requires a signed-in session and either a private bot start with a valid settings link or signed Mini App data. Sign-in and linking leave alert preferences alone.
 
-A user or administrator can disconnect Telegram only if the account has a Google ID or a verified real email with a password. The server checks again when processing the request. Disconnecting cancels pending settings links and clears the Telegram profile and delivery address. The `telegram_disconnects` table records the Telegram ID and time so old proofs and browser links cannot restore access, even after reconnection. A disconnected identity needs a fresh connection from Settings before it can sign in again. An account with only a leftover private chat shows **Connect Telegram** so its owner can sign in another way and explicitly reconnect.
+A user or administrator can disconnect Telegram only if the account has a Google ID or a verified real email with a password. The server checks again when processing the request. Both disconnect paths cancel pending Telegram confirmations and clear the Telegram profile and delivery address in one transaction. The `telegram_disconnects` table records the Telegram ID and time so old proofs and browser links cannot restore access, even after reconnection. A disconnected identity needs a fresh connection from Settings before it can sign in again. An account with only a leftover private chat shows **Connect Telegram** so its owner can sign in another way and explicitly reconnect.

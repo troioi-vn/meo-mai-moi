@@ -10,6 +10,7 @@ use App\Filament\Resources\UserResource\Pages\ViewUser;
 use App\Filament\Resources\UserResource\RelationManagers\PushSubscriptionsRelationManager;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Services\SignInMethods;
 use App\Services\TelegramAccountService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Livewire;
@@ -78,6 +79,23 @@ class UserSupportDiagnosticsTest extends TestCase
         $this->assertNull($user->telegram_link_token);
         $this->assertNull($user->telegram_link_token_expires_at);
         $this->assertNull($user->telegram_last_authenticated_at);
+    }
+
+    public function test_admin_disconnect_cancels_a_pending_link_even_for_a_different_telegram_id(): void
+    {
+        $user = User::factory()->create(['telegram_user_id' => 123456]);
+        $methods = app(SignInMethods::class);
+        $token = $methods->start($user, 'original-session', 'telegram', 'connect');
+
+        Livewire::test(ViewUser::class, ['record' => $user->getRouteKey()])
+            ->callAction('disconnect_telegram')->assertHasNoActionErrors();
+
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->assertDatabaseMissing('sign_in_requests', ['user_id' => $user->id]);
+        $this->assertSame('invalid_token', $methods->prove($token, 'telegram', [
+            'telegram_user_id' => 654321, 'telegram_username' => 'other', 'auth_date_ms' => now()->getTimestampMs(),
+        ]));
+        $this->assertAuthenticatedAs($this->admin);
     }
 
     public function test_push_diagnostics_mask_secrets_and_only_mark_inactive_records_stale(): void

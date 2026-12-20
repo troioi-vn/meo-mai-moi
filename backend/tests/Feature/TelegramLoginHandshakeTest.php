@@ -111,6 +111,23 @@ class TelegramLoginHandshakeTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_handoff_conflict_keeps_the_browser_account_and_requires_a_new_link(): void
+    {
+        $owner = User::factory()->create();
+        $browser = User::factory()->create();
+        $url = $this->actingAs($owner)->postJson('/api/telegram/handoff')->assertOk()->json('data.url');
+
+        $this->asAnotherBrowser();
+        $this->actingAs($browser, 'web')->get($url)
+            ->assertRedirect('/settings/account?telegram=account-conflict')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertAuthenticatedAs($browser, 'web');
+
+        $this->asAnotherBrowser();
+        $this->get($url)->assertRedirect('/login?via=telegram&expired=telegram');
+        $this->assertGuest('web');
+    }
+
     public function test_handoff_link_is_single_use(): void
     {
         $user = User::factory()->create();

@@ -20,7 +20,7 @@ class ConsumeTelegramLoginReturnController
         }
 
         if ($request->user() && ! $request->user()->is($result['user'])) {
-            return redirect('/settings/account')->header('Referrer-Policy', 'no-referrer');
+            return redirect('/settings/account?telegram=account-conflict')->header('Referrer-Policy', 'no-referrer');
         }
 
         Auth::guard('web')->login($result['user'], true);

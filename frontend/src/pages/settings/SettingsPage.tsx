@@ -93,7 +93,10 @@ interface ResendVerificationResponse {
 }
 
 function AccountTabContent() {
-  const { t } = useTranslation('settings')
+  const { t } = useTranslation(['settings', 'common'])
+  const location = useLocation()
+  const telegramConflict =
+    new URLSearchParams(location.search).get('telegram') === 'account-conflict'
   const { user, isLoading, logout, loadUser } = useAuth()
   const { blocked: offlineBlocked } = useOfflinePageGuard({
     hasData: Boolean(user),
@@ -394,6 +397,16 @@ function AccountTabContent() {
 
   return (
     <div className="space-y-6">
+      {telegramConflict && (
+        <Alert>
+          <AlertDescription className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+            <span>{t('ways.handoffConflict')}</span>
+            <Button variant="outline" size="sm" onClick={handleLogout}>
+              {t('common:nav.logout')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       {/* Main Account Settings Card */}
       <Card>
         <CardContent className="space-y-8 pt-6">

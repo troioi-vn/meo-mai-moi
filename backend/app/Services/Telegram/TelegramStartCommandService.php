@@ -44,8 +44,7 @@ class TelegramStartCommandService
                 }
 
                 // A link created before a disconnect must not reclaim the ID.
-                $data['auth_date'] = $target->telegram_link_token_expires_at->copy()
-                    ->subMinutes(TelegramIdentityService::LINK_MINUTES)->timestamp;
+                $data['auth_date_ms'] = $target->telegram_link_token_issued_at_ms ?? 0;
                 $user = $this->identityService->link($target, $data, $param);
                 $key = 'linked';
                 $redirectPath = null;

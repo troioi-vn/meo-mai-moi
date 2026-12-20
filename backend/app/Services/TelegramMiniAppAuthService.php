@@ -18,7 +18,7 @@ class TelegramMiniAppAuthService
      *   telegram_first_name:?string,
      *   telegram_last_name:?string,
      *   telegram_photo_url:?string,
-     *   auth_date:int,
+     *   auth_date_ms:int,
      *   query_id:?string
      * }
      */
@@ -149,7 +149,7 @@ class TelegramMiniAppAuthService
      *   telegram_first_name:?string,
      *   telegram_last_name:?string,
      *   telegram_photo_url:?string,
-     *   auth_date:int,
+     *   auth_date_ms:int,
      *   query_id:?string
      * }
      */
@@ -165,7 +165,7 @@ class TelegramMiniAppAuthService
             'telegram_first_name' => $this->nullableString($userPayload['first_name'] ?? null),
             'telegram_last_name' => $this->nullableString($userPayload['last_name'] ?? null),
             'telegram_photo_url' => $this->nullableString($userPayload['photo_url'] ?? null),
-            'auth_date' => $authDate,
+            'auth_date_ms' => $authDate * 1000,
             'query_id' => $this->nullableString($data['query_id'] ?? null),
         ];
     }

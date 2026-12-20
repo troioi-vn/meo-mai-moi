@@ -26,6 +26,7 @@ use OpenApi\Attributes as OA;
                 properties: [
                     new OA\Property(
                         property: 'data',
+                        required: ['link_url'],
                         type: 'object',
                         properties: [
                             new OA\Property(property: 'link_url', type: 'string'),
@@ -50,9 +51,11 @@ class GenerateTelegramLinkTokenController extends Controller
         }
 
         $token = Str::random(32);
+        $issuedAt = now();
         $user->update([
             'telegram_link_token' => $token,
-            'telegram_link_token_expires_at' => now()->addMinutes(TelegramIdentityService::LINK_MINUTES),
+            'telegram_link_token_issued_at_ms' => $issuedAt->getTimestampMs(),
+            'telegram_link_token_expires_at' => $issuedAt->copy()->addMinutes(TelegramIdentityService::LINK_MINUTES),
         ]);
 
         $linkUrl = "https://t.me/{$botUsername}?start={$token}";

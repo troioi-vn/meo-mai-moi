@@ -60,6 +60,7 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
         'telegram_last_name',
         'telegram_photo_url',
         'telegram_link_token',
+        'telegram_link_token_issued_at_ms',
         'telegram_link_token_expires_at',
         'telegram_last_authenticated_at',
     ];
@@ -83,6 +84,7 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
     protected $hidden = [
         'password',
         'remember_token',
+        'telegram_link_token_issued_at_ms',
         'two_factor_recovery_codes',
         'two_factor_secret',
         'two_factor_confirmed_at',

@@ -24,6 +24,7 @@ use OpenApi\Attributes as OA;
                 properties: [
                     new OA\Property(
                         property: 'data',
+                        required: ['is_connected', 'can_disconnect'],
                         type: 'object',
                         properties: [
                             new OA\Property(property: 'is_connected', type: 'boolean'),
@@ -44,7 +45,7 @@ class GetTelegramStatusController extends Controller
         $user = Auth::user();
 
         return $this->sendSuccess([
-            'is_connected' => filled($user->telegram_chat_id) || filled($user->telegram_user_id),
+            'is_connected' => $accounts->isConnected($user),
             'can_disconnect' => $accounts->canDisconnect($user),
         ]);
     }

@@ -233,8 +233,8 @@ Operational notes:
   - Routes: `GET /auth/google/redirect` (stores optional `redirect` param for SPA-safe relative redirects) and `GET /auth/google/callback`.
   - Returning users sign in by Google ID. A verified Google address can confirm the same address on that account. A different contact address stays unverified. New users need a verified Google address and start without a password.
   - Avatar handling: Google avatar URLs are validated (HTTPS, Google-hosted domains only), downloaded with a 5MB size limit, and stored via Spatie MediaLibrary. Only known image types (PNG, GIF, WebP, JPEG) are accepted; unknown types are rejected.
-  - When the Google ID is new but the email already exists (ignoring case), the callback returns to `/login?error=email_exists` with the original destination. The form asks the person to use their existing sign-in method. Neither the Google ID nor the tokens on the existing account change.
-  - Missing and unverified addresses produce `missing_email` and `email_not_verified`. Other OAuth errors produce `oauth_failed`.
+  - When the Google ID is new but the verified Google address already exists (ignoring case), the callback returns to `/login?error=email_exists` with the original destination. The form asks the person to use their existing sign-in method. Neither the Google ID nor the tokens on the existing account change.
+  - Missing and unverified addresses produce `missing_email` and `email_not_verified` without preserving the destination. Other OAuth errors produce `oauth_failed`.
 - Frontend
   - Login page shows "Sign in with Google" linking to `/auth/google/redirect` (passes `?redirect=` when present and safe).
   - On return, `LoginPage` surfaces query errors (`email_exists`, `oauth_failed`, `missing_email`) in the form error banner.
@@ -256,7 +256,7 @@ Bot messages use the account locale, then handshake locale, cached chat language
 
 ### Resolving existing accounts
 
-Both entry points use `TelegramIdentityService` and `TelegramUserAuthService`. A linked Telegram user ID identifies the account. A unique private chat on an older account can fill in a missing ID. A lone verified `telegram_{id}@telegram.meo-mai-moi.local` placeholder can recover a legacy Telegram-only account without a password or Google ID if there is no recorded disconnect. An active provider ID takes precedence over an orphaned placeholder left by an earlier transfer.
+Both entry points use `TelegramIdentityService` and `TelegramUserAuthService`. A linked Telegram user ID identifies the account. If a previous Mini App launch saved a group chat, the matching ID restores private delivery unless another account claims the private chat. A unique private chat on an older account can fill in a missing ID only if there is no recorded disconnect. A lone verified `telegram_{id}@telegram.meo-mai-moi.local` placeholder can recover a legacy Telegram-only account without a password or Google ID if there is no recorded disconnect. An active provider ID takes precedence over an orphaned placeholder left by an earlier transfer.
 
 Conflicting ID and chat claims, ambiguous legacy matches and attempts to replace another link stop with a localized message. The Mini App returns HTTP 409. Pets and account data stay where they are. Only an unknown identity can create a new Telegram-first account with a generated, verified address and no password.
 
@@ -264,4 +264,4 @@ Conflicting ID and chat claims, ambiguous legacy matches and attempts to replace
 
 **Settings → Notifications** offers [Connect Telegram](./notifications.md#user-linking-flow). Connecting requires a signed-in session and either a private bot start with a valid settings link or signed Mini App data. Sign-in and linking leave alert preferences alone.
 
-A user or administrator can disconnect Telegram only if the account has a Google ID or a verified real email with a password. The server checks again when processing the request. Disconnecting cancels pending settings links and clears the Telegram profile and delivery address. The `telegram_disconnects` table records the Telegram ID and time so old proofs and browser links cannot restore access, even after reconnection. A disconnected identity needs a fresh connection from Settings before it can sign in again.
+A user or administrator can disconnect Telegram only if the account has a Google ID or a verified real email with a password. The server checks again when processing the request. Disconnecting cancels pending settings links and clears the Telegram profile and delivery address. The `telegram_disconnects` table records the Telegram ID and time so old proofs and browser links cannot restore access, even after reconnection. A disconnected identity needs a fresh connection from Settings before it can sign in again. An account with only a leftover private chat shows **Connect Telegram** so its owner can sign in another way and explicitly reconnect.

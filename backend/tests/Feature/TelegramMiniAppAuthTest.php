@@ -268,6 +268,62 @@ class TelegramMiniAppAuthTest extends TestCase
         $this->assertNull($legacy->refresh()->telegram_user_id);
     }
 
+    public function test_mini_app_requires_explicit_reconnection_of_a_leftover_chat_after_disconnect(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $original = User::factory()->create(['telegram_user_id' => 123]);
+        $other = User::factory()->create(['telegram_chat_id' => '123']);
+        $originalPet = $this->createPetWithOwner($original);
+        $otherPet = $this->createPetWithOwner($other);
+
+        $this->travel(-5)->seconds();
+        $this->actingAs($original)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->travelBack();
+        $data = ['init_data' => $this->buildInitData(['id' => 123])];
+        $this->postJson('/api/auth/telegram/miniapp', $data)->assertConflict()
+            ->assertJsonPath('message', __('messages.telegram.disconnected'));
+        $this->assertGuest();
+        $this->assertNull($other->refresh()->telegram_user_id);
+
+        $this->actingAs($other)->getJson('/api/telegram/status')->assertJsonPath('data.is_connected', false);
+        $this->postJson('/api/telegram/link-miniapp', $data)->assertExactJson([
+            'success' => true, 'data' => ['is_connected' => true, 'telegram_chat_id' => '123'],
+        ]);
+        $this->actingAs($other->refresh())->getJson('/api/telegram/status')->assertJsonPath('data.is_connected', true);
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $this->buildInitData(['id' => 123])])
+            ->assertOk()->assertJsonPath('data.user.id', $other->id);
+        $this->assertAuthenticatedAs($other, 'web');
+        $this->assertNull($original->refresh()->telegram_user_id);
+        $this->assertPetOwnedBy($originalPet, $original);
+        $this->assertPetOwnedBy($otherPet, $other);
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_mini_app_recovers_an_obsolete_group_chat_only_without_competing_private_claims(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $owner = User::factory()->create(['telegram_user_id' => 123, 'telegram_chat_id' => '-100567', 'password' => null]);
+        $pet = $this->createPetWithOwner($owner);
+        $other = User::factory()->create(['telegram_chat_id' => '123']);
+        $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $this->buildInitData(['id' => 123])])
+            ->assertConflict();
+        $this->assertGuest();
+        $this->assertSame('-100567', $owner->refresh()->telegram_chat_id);
+        $this->assertSame('123', $other->refresh()->telegram_chat_id);
+
+        $other->update(['telegram_chat_id' => null]);
+        $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $this->buildInitData(['id' => 123], chatId: -456)])
+            ->assertOk()->assertJsonPath('data.user.id', $owner->id);
+        $this->assertAuthenticatedAs($owner, 'web');
+        $this->assertSame('123', $owner->refresh()->telegram_chat_id);
+        $this->assertPetOwnedBy($pet, $owner);
+        $this->assertSame(2, User::count());
+    }
+
     public function test_ambiguous_chat_and_id_cannot_overwrite_either_account_on_sign_in(): void
     {
         $owner = User::factory()->create(['telegram_user_id' => 123]);

@@ -22,7 +22,11 @@ use OpenApi\Attributes as OA;
         required: ['init_data'], properties: [new OA\Property(property: 'init_data', type: 'string')]
     )),
     responses: [
-        new OA\Response(response: 200, description: 'Telegram linked'),
+        new OA\Response(
+            response: 200,
+            description: 'Telegram linked',
+            content: new OA\JsonContent(ref: '#/components/schemas/TelegramMiniAppLinkResponse')
+        ),
         new OA\Response(response: 409, description: 'Telegram account conflict'),
         new OA\Response(response: 422, description: 'Invalid Telegram auth payload'),
     ]

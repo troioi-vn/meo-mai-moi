@@ -30,6 +30,7 @@ class TelegramIdentityService
 
             $user->update($this->profile($data) + [
                 'telegram_link_token' => null,
+                'telegram_link_token_issued_at_ms' => null,
                 'telegram_link_token_expires_at' => null,
             ]);
 
@@ -55,7 +56,7 @@ class TelegramIdentityService
             ->orderBy('id')->lockForUpdate()->get();
 
         // A real provider ID outranks an orphaned address left by an old
-        // transfer. Never change a different chat or choose between chat owners.
+        // transfer. Never choose between competing private chat owners.
         $active = $matches->filter(fn (User $user) => (int) $user->telegram_user_id === $id || $user->telegram_chat_id === $chat);
         $owner = $active->first();
         if ($active->count() > 1) {
@@ -67,7 +68,8 @@ class TelegramIdentityService
 
         $cutoff = $this->disconnectedAt($id);
         if ($cutoff !== null) {
-            if ($cutoff >= $data['auth_date'] * 1000 || (! $linking && ! $owner)) {
+            // A leftover private chat cannot authorize sign-in after a disconnect.
+            if ($cutoff >= $data['auth_date_ms'] || (! $linking && (int) $owner?->telegram_user_id !== $id)) {
                 throw new TelegramIdentityConflict('disconnected');
             }
 
@@ -99,8 +101,12 @@ class TelegramIdentityService
 
     private function assertCompatible(User $user, int $id): void
     {
+        // Older Mini App launches saved the group chat as the delivery address.
+        // Only a matching provider ID can replace it with the private chat.
+        $obsoleteGroup = (int) $user->telegram_user_id === $id
+            && preg_match('/^-[1-9][0-9]*$/D', (string) $user->telegram_chat_id);
         if (($user->telegram_user_id !== null && (int) $user->telegram_user_id !== $id)
-            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id)) {
+            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id && ! $obsoleteGroup)) {
             throw new TelegramIdentityConflict;
         }
 
@@ -143,7 +149,7 @@ class TelegramIdentityService
      *   telegram_first_name:?string,
      *   telegram_last_name:?string,
      *   telegram_photo_url:null,
-     *   auth_date:int
+     *   auth_date_ms:int
      * }
      */
     public function dataFromMessageUser(array $telegramFrom): array
@@ -154,7 +160,7 @@ class TelegramIdentityService
             'telegram_first_name' => $this->nullableString($telegramFrom['first_name'] ?? null),
             'telegram_last_name' => $this->nullableString($telegramFrom['last_name'] ?? null),
             'telegram_photo_url' => null,
-            'auth_date' => now()->timestamp,
+            'auth_date_ms' => now()->getTimestampMs(),
         ];
     }
 

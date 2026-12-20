@@ -342,6 +342,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'data', type: 'object', required: ['url'],
             properties: [
+                new OA\Property(property: 'oidc', type: 'boolean'),
                 new OA\Property(property: 'url', type: 'string'),
             ])]
 )]

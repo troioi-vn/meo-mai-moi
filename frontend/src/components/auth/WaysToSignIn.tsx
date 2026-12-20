@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useForm } from 'react-hook-form'
@@ -26,6 +27,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { telegramLaunch } from '@/lib/telegram-sdk'
 import { useAuth } from '@/hooks/use-auth'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { SetPasswordComponent } from './SetPasswordComponent'
@@ -159,8 +161,9 @@ export function WaysToSignIn({
   onDeleted: () => void
   children: ReactNode
 }) {
-  const { t } = useTranslation(['settings', 'common'])
+  const { t } = useTranslation(['settings', 'common', 'auth'])
   const { user, loadUser, deleteAccount } = useAuth()
+  const botFallback = new URLSearchParams(useLocation().search).get('telegram') === 'bot'
   const [panel, setPanel] = useState<Panel | null>(null)
   const [url, setUrl] = useState('')
   const form = useForm<{ email: string; password: string }>()
@@ -243,7 +246,17 @@ export function WaysToSignIn({
       if (provider === 'telegram' && purpose === 'connect' && app?.initData.trim()) {
         await postTelegramLinkMiniapp({ init_data: app.initData })
       } else {
-        const link = await postSignInRequest({ provider, action: purpose })
+        const browser =
+          provider === 'telegram' && purpose === 'connect' && !botFallback && !telegramLaunch
+        const link = await postSignInRequest({
+          provider,
+          action: purpose,
+          ...(browser && { browser }),
+        })
+        if (link.oidc) {
+          window.location.assign(link.url)
+          return
+        }
         setUrl(link.url)
       }
       setPanel('waiting')
@@ -302,7 +315,14 @@ export function WaysToSignIn({
               <p className="text-sm text-muted-foreground">{t('ways.verifyFirst')}</p>
             </div>
           ) : data ? (
-            <MethodRows data={data} onChoose={choose} />
+            <>
+              {botFallback && !request && !data.telegram && (
+                <p role="alert" className="mb-3 text-sm">
+                  {t('auth:telegramHandshake.botFallback')}
+                </p>
+              )}
+              <MethodRows data={data} onChoose={choose} />
+            </>
           ) : isError ? (
             <Button onClick={() => void refetch()}>{t('common:actions.retry')}</Button>
           ) : (
@@ -352,7 +372,21 @@ export function WaysToSignIn({
           </DialogHeader>
           <fieldset disabled={isPending} className="grid min-w-0 gap-3">
             {request ? (
-              request.error ? (
+              botFallback &&
+              request.provider === 'telegram' &&
+              request.action === 'connect' &&
+              request.error === 'invalid_token' ? (
+                <>
+                  <p role="alert">{t('auth:telegramHandshake.botFallback')}</p>
+                  <Button
+                    onClick={() => {
+                      start('telegram', 'connect')
+                    }}
+                  >
+                    {t('auth:telegramHandshake.retry')}
+                  </Button>
+                </>
+              ) : request.error ? (
                 <p role="alert">
                   {request.error === 'invalid_token' ? t('ways.expired') : t('ways.conflict')}
                 </p>

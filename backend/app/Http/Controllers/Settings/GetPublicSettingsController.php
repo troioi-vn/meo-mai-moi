@@ -24,6 +24,7 @@ use OpenApi\Attributes as OA;
                 properties: [
                     new OA\Property(property: 'data', type: 'object', properties: [
                         new OA\Property(property: 'email_verification_required', type: 'boolean', example: true),
+                        new OA\Property(property: 'telegram_oidc_enabled', type: 'boolean'),
                         new OA\Property(property: 'telegram_bot_username', type: 'string', nullable: true, example: 'meo_mai_moi_bot'),
                         new OA\Property(property: 'litter_min_members', type: 'integer', example: 2),
                         new OA\Property(property: 'litter_max_members', type: 'integer', example: 12),

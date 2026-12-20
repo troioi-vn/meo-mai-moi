@@ -21,7 +21,7 @@ export default function RegisterPage() {
   const { user, loadUser, isLoading: authIsLoading } = useAuth()
   const [searchParams] = useSearchParams()
 
-  const { data: publicSettings } = useGetSettingsPublic()
+  const { data: publicSettings, isLoading: loadingSettings } = useGetSettingsPublic()
   const [registrationResponse, setRegistrationResponse] = useState<RegisterResponse | null>(null)
   const [registeredEmail, setRegisteredEmail] = useState('')
 
@@ -93,6 +93,8 @@ export default function RegisterPage() {
         <CardContent className="space-y-4">
           <GoogleButton path={destination} />
           <TelegramLoginHandshake
+            loadingSettings={loadingSettings}
+            oidc={publicSettings?.telegram_oidc_enabled}
             configured={telegramConfigured}
             label={t('auth:register.telegramSignUp')}
             redirectPath={destination}

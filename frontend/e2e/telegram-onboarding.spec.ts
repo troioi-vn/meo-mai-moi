@@ -204,3 +204,81 @@ test('returning after the browser handoff expired offers a fresh Telegram reques
   await expect(page.getByRole('alert')).toContainText('expired')
   await expectTelegramRestart(page, path)
 })
+
+for (const entry of ['/login', '/register']) {
+  test(
+    entry + ' opens Telegram in this tab and retries through the bot after cancellation',
+    async ({ page }) => {
+      const path = '/invite/abc?via=telegram#join'
+      await page.route('**/api/settings/public', async (route) => {
+        await route.fulfill({
+          json: {
+            success: true,
+            data: { telegram_bot_username: 'test_bot', telegram_oidc_enabled: true },
+          },
+        })
+      })
+      await page.route('**/auth/telegram/redirect?*', async (route) => {
+        const url = new URL(route.request().url())
+        expect(url.searchParams.get('redirect')).toBe(path)
+        await route.fulfill({
+          status: 302,
+          headers: { location: '/login?telegram_restart=bot&redirect=' + encodeURIComponent(path) },
+        })
+      })
+      const settings = page.waitForResponse('**/api/settings/public')
+      await gotoApp(page, entry + '?redirect=' + encodeURIComponent(path))
+      await settings
+      await page.getByRole('button', { name: 'Continue with Telegram' }).click()
+      await expect(page.getByRole('alert')).toContainText('through the Telegram bot')
+      await expectTelegramRestart(page, path)
+    }
+  )
+}
+
+test('Account returns from Telegram to confirmation in the original tab', async ({ page }) => {
+  await login(page, 'user1@catarchy.space', 'password')
+  let returned = false
+  await page.route('**/api/sign-in/methods', async (route) => {
+    const response = await route.fetch()
+    const { data } = (await response.json()) as { data: Record<string, unknown> }
+    await route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...data,
+          telegram: null,
+          request: returned
+            ? {
+                provider: 'telegram',
+                action: 'connect',
+                identity: '@linh',
+                confirmation: 'test-proof',
+                error: null,
+              }
+            : null,
+        },
+      },
+    })
+  })
+  await page.route('**/api/sign-in/request', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      provider: 'telegram',
+      action: 'connect',
+      browser: true,
+    })
+    await route.fulfill({
+      json: { success: true, data: { url: '/auth/simulated-telegram', oidc: true } },
+    })
+  })
+  await page.route('**/auth/simulated-telegram', async (route) => {
+    returned = true
+    await route.fulfill({ status: 302, headers: { location: '/settings/account' } })
+  })
+  await gotoApp(page, '/settings/account')
+  await page.getByRole('button', { name: 'Connect Telegram' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Telegram · @linh')
+  await expect(dialog).toContainText('user1@catarchy.space')
+  await expect(dialog.getByRole('button', { name: 'Confirm connection' })).toBeVisible()
+})

@@ -171,7 +171,11 @@ describe('LoginForm', () => {
     renderWithRouter(<LoginForm />, {
       initialEntries: ['/login?redirect=/account/pets'],
     })
-    await user.click(await screen.findByTestId('telegram-login-button'))
+    const button = await screen.findByTestId('telegram-login-button')
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    await user.click(button)
 
     expect(openSpy).toHaveBeenCalledWith('about:blank', '_blank')
     await waitFor(() => {
@@ -204,7 +208,11 @@ describe('LoginForm', () => {
     )
 
     renderWithRouter(<LoginForm />)
-    await user.click(await screen.findByTestId('telegram-login-button'))
+    const button = await screen.findByTestId('telegram-login-button')
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    await user.click(button)
 
     await waitFor(() => {
       expect(screen.queryByTestId('telegram-login-button')).not.toBeInTheDocument()

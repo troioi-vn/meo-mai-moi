@@ -29,6 +29,7 @@ backend/certs/
 /storage/framework/
 /storage/logs/
 /.env
+/.env.telegram-oidc
 /vendor/
 /public/hot
 /public/storage

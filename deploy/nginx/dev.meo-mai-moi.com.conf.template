@@ -1,8 +1,12 @@
+# Keep authorization codes out of both the request line and the referrer.
+log_format meo_dev '$remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" '
+                    '$status $body_bytes_sent "-" "$http_user_agent"';
+
 server {
     server_name dev.meo-mai-moi.com;
 
-    access_log /var/log/nginx/dev.meo-mai-moi.com_access.log;
-    error_log /var/log/nginx/dev.meo-mai-moi.com_error.log error;
+    access_log /var/log/nginx/__LOG_NAME___access.log meo_dev;
+    error_log /var/log/nginx/__LOG_NAME___error.log error;
 
     client_max_body_size 10M;
 
@@ -32,6 +36,15 @@ server {
 
     error_page 503 /maintenance.html;
 
+    # nginx error logs use the original request and Referer, even when
+    # proxy_set_header strips the value before it reaches an upstream.
+    set $app_referer $http_referer;
+    set $private_referrer 0;
+    if ($http_referer ~* /auth/telegram/callback) {
+        set $app_referer "";
+        set $private_referrer 1;
+    }
+
     # __MEDIA_STORAGE_LOCATION__
 
     location ^~ /admin {
@@ -42,35 +55,60 @@ server {
         return 404;
     }
 
+    # Preserve Reverb's upgrade headers on both paths.
+    set $app_connection $http_connection;
     location /app {
+        set $app_connection "upgrade";
+        error_page 419 = @reverb_private;
+        if ($private_referrer) {
+            return 419;
+        }
         proxy_pass http://127.0.0.1:__REVERB_PORT__;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-
         proxy_connect_timeout 60s;
         proxy_send_timeout 60s;
         proxy_read_timeout 60s;
     }
 
+    location @reverb_private {
+        error_log /dev/null;
+        proxy_pass http://127.0.0.1:__REVERB_PORT__;
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $app_connection;
+    proxy_set_header Referer $app_referer;
+
+    # Nginx includes the request and Referer in upstream errors. Route only
+    # sensitive requests internally, preserving the original method and URI.
+    error_page 418 = @telegram_private;
     location / {
         if ($maintenance = "on") {
             return 503;
         }
-
+        if ($private_referrer) {
+            return 418;
+        }
+        if ($uri = /auth/telegram/callback) {
+            return 418;
+        }
         proxy_pass http://127.0.0.1:__BACKEND_PORT__;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $http_connection;
+        proxy_connect_timeout 15s;
+        proxy_send_timeout 120s;
+        proxy_read_timeout 120s;
+        proxy_buffering off;
+    }
 
+    location @telegram_private {
+        error_log /dev/null;
+        proxy_pass http://127.0.0.1:__BACKEND_PORT__;
         proxy_connect_timeout 15s;
         proxy_send_timeout 120s;
         proxy_read_timeout 120s;
@@ -91,6 +129,7 @@ server {
         return 301 https://$host$request_uri;
     } # managed by Certbot
 
+    access_log /var/log/nginx/__LOG_NAME___access.log meo_dev;
     listen 80;
     listen [::]:80;
     server_name dev.meo-mai-moi.com;

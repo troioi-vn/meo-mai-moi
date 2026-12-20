@@ -23,6 +23,7 @@ frontend/playwright-report
 .vscode
 .idea
 .env
+.env.telegram-oidc
 .env.local
 .env
 backend/.env

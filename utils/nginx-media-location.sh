@@ -64,4 +64,14 @@ block="$(sed \
         !skipping { print }
     ')"
 
-splice "$block"
+# Keep the bucket's path stripping, read-only methods and sandbox headers
+# identical for sensitive requests. The internal prefix is never sent to the
+# bucket. A fallback to the app needs the original /storage/ path and query.
+normal=$(sed \
+    -e 's/__STORAGE_PREFIX__//g' -e 's/__STORAGE_SUFFIX__//g' \
+    -e '/# PRIVATE: /d' -e 's/# NORMAL: //' <<<"$block")
+private=$(sed \
+    -e 's|__STORAGE_PREFIX__|/_private_media|g' -e 's/__STORAGE_SUFFIX__/_private/g' \
+    -e '/# NORMAL: /d' -e 's/# PRIVATE: //' <<<"$block")
+splice "$normal
+$private"

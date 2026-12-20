@@ -75,7 +75,9 @@ class UpdateProfileController extends Controller
             'email' => 'required|string|email|max:255|unique:users,email,'.$request->user()->id,
         ]);
 
-        $validatedData['email'] = ProfileEmailChange::resolve($user, $validatedData['email']);
+        $validatedData['email'] = ProfileEmailChange::resolve($user, $validatedData['email'])
+            ?? throw ValidationException::withMessages(['email' => __('messages.auth.email_change_forbidden_verified')]);
+
         $emailChanged = $user->email !== $validatedData['email'];
         $previousEmail = $user->email;
         $previousEmailVerifiedAt = $user->email_verified_at;

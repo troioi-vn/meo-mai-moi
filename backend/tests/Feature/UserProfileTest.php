@@ -60,7 +60,7 @@ class UserProfileTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['email']);
+            ->assertJsonPath('errors.email.0', __('messages.auth.email_change_forbidden_verified'));
 
         $this->assertSame($originalEmail, $this->user->fresh()->email);
         $this->assertNotNull($this->user->fresh()->email_verified_at);

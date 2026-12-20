@@ -9,6 +9,7 @@ use App\Services\ProfileEmailChange;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 
 class UpdateUserProfileInformation implements UpdatesUserProfileInformation
@@ -26,7 +27,9 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
             'photo' => ['nullable', 'mimes:jpg,jpeg,png', 'max:1024'],
         ])->validateWithBag('updateProfileInformation');
 
-        $input['email'] = ProfileEmailChange::resolve($user, $input['email']);
+        $input['email'] = ProfileEmailChange::resolve($user, $input['email'])
+            ?? throw ValidationException::withMessages(['email' => __('messages.auth.email_change_forbidden_verified')]);
+
         if (isset($input['photo'])) {
             $user->addMedia($input['photo'])->toMediaCollection('avatar');
         }

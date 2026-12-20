@@ -84,7 +84,7 @@ class ProfileInformationTest extends TestCase
         $this->actingAs($user)->putJson('/user/profile-information', [
             'name' => $user->name,
             'email' => $replacement,
-        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+        ])->assertUnprocessable()->assertJsonPath('errors.email.0', __('messages.auth.email_change_forbidden_verified'));
 
         $this->assertSame($address, $user->refresh()->email);
         $this->assertSame($verified, $user->hasVerifiedEmail());

@@ -105,22 +105,12 @@ export function LoginForm({
           onVerificationComplete={() => {
             void handleVerificationComplete()
           }}
+          onBackToLogin={() => {
+            setLoginResponse(null)
+            setEmail('')
+            setPassword('')
+          }}
         />
-        <Card>
-          <CardContent className="pt-6">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setLoginResponse(null)
-                setEmail('')
-                setPassword('')
-              }}
-            >
-              {t('auth:forgotPassword.backToLogin')}
-            </Button>
-          </CardContent>
-        </Card>
       </div>
     )
   }

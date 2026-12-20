@@ -43,10 +43,12 @@ export default function LoginPage() {
   }, [location.search, t])
 
   const redirectPath = authDestination(location.search)
-  const onboarding = new URLSearchParams(location.search).get('onboarding')
+  const params = new URLSearchParams(location.search)
+  const onboarding = params.get('onboarding')
+  const botChoice = params.has('telegram_choice')
 
   useEffect(() => {
-    if (!onboarding && auth && !auth.isLoading && auth.isAuthenticated) {
+    if (!botChoice && !onboarding && auth && !auth.isLoading && auth.isAuthenticated) {
       interface MaybeVerifiedUser {
         email_verified_at?: string | null
       }
@@ -55,7 +57,7 @@ export default function LoginPage() {
         void navigate(redirectPath, { replace: true })
       }
     }
-  }, [auth, navigate, redirectPath, onboarding])
+  }, [auth, navigate, redirectPath, onboarding, botChoice])
 
   if (!auth || auth.isLoading) {
     return <LoadingState message={t('common:actions.loading')} />
@@ -63,7 +65,7 @@ export default function LoginPage() {
 
   // Never offer registration while verifying an existing-account bot choice,
   // even when the SDK fails to load or automatic sign-in was disabled.
-  if (new URLSearchParams(location.search).has('telegram_choice')) {
+  if (botChoice) {
     return (
       <AuthPageLayout>
         <TelegramLoginHandshake

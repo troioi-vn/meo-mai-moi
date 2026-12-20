@@ -269,7 +269,7 @@ Bot messages use the account locale, then handshake locale, cached chat language
 An unknown identity sees **Have you used Meo Mai Moi before?** in the private bot or in the Mini App. No account is created at this point. The two bot buttons share a single-use, five-minute request.
 
 - **Create an account** uses a private bot callback or a session-bound Mini App choice. The server checks ownership again before creating a Telegram-only account. No email is required.
-- **Use my existing account** in the bot opens the Mini App directly at sign-in. The signed Telegram ID must match the bot request. The Mini App loads the Telegram SDK before routing a launch with `tgWebAppData`. A direct launch asks the same question only if the identity is unknown.
+- **Use my existing account** in the bot opens the Mini App directly at sign-in. The signed Telegram ID must match the bot request. If the Mini App already has a Meo session, it keeps that session and asks the person to confirm both identities before linking. The Mini App loads the Telegram SDK before routing a launch with `tgWebAppData`. A direct launch asks the same question only if the identity is unknown.
 
 `POST /api/auth/telegram/miniapp` returns an onboarding token for an unknown visitor. `POST /api/auth/telegram/onboarding` handles the choice, status, confirmation, cancellation and return from Google. The request lasts five minutes. The user signs in with a password or chooses Google in the external browser. This Google flow requires a known Google ID, including on retries. It never registers a Google user.
 

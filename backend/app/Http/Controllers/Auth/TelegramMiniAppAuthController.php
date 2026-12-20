@@ -34,15 +34,7 @@ use OpenApi\Attributes as OA;
     ),
     responses: [
         new OA\Response(response: 409, description: 'Telegram account conflict'),
-        new OA\Response(response: 200, description: 'Authenticated or awaiting a choice', content: new OA\JsonContent(properties: [
-            new OA\Property(property: 'success', type: 'boolean'),
-            new OA\Property(property: 'data', type: 'object', properties: [
-                new OA\Property(property: 'onboarding', type: 'string'),
-                new OA\Property(property: 'created', type: 'boolean'),
-                new OA\Property(property: 'linked_telegram', type: 'boolean'),
-                new OA\Property(property: 'user', type: 'object'),
-            ]),
-        ])),
+        new OA\Response(response: 200, description: 'Authenticated or awaiting a choice', content: new OA\JsonContent(ref: '#/components/schemas/TelegramMiniAppResponse')),
         new OA\Response(response: 422, description: 'Invalid Telegram auth payload'),
     ]
 )]
@@ -80,12 +72,21 @@ class TelegramMiniAppAuthController extends Controller
             if ($bot) {
                 $telegramData['auth_date_ms'] = min($telegramData['auth_date_ms'], $bot['data']['auth_date_ms']);
             }
-            $user = $userAuthService->authenticate($telegramData, Auth::guard('web')->user());
+            $current = Auth::guard('web')->user();
+            // A signed bot choice is a request to connect, never to switch an
+            // existing session. The confirmation rechecks both identities.
+            $user = $bot && $current ? null : $userAuthService->authenticate($telegramData, $current);
             if (! $user) {
                 $token = $onboarding->start($telegramData, $bot ? $bot['redirect'] : ($validated['redirect_path'] ?? null),
                     $bot['locale'] ?? app()->getLocale(), $bot ? 'existing' : 'choice', fromBot: $bot !== null);
                 $request->session()->put('telegram_origin', $token);
-                $request->session()->forget('telegram_account');
+                if ($current) {
+                    $request->session()->put('telegram_account', [
+                        'token' => $token, 'id' => $current->id, 'email' => $current->email, 'session' => true,
+                    ]);
+                } else {
+                    $request->session()->forget('telegram_account');
+                }
 
                 return $this->sendSuccess(['onboarding' => $token]);
             }

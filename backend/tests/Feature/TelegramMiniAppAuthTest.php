@@ -13,6 +13,7 @@ use App\Services\TelegramAccountService;
 use Database\Seeders\PetTypeSeeder;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use NotificationChannels\Telegram\Telegram;
 use Tests\TestCase;
@@ -635,6 +636,40 @@ class TelegramMiniAppAuthTest extends TestCase
         $this->postJson('/api/auth/telegram/onboarding', ['action' => 'status', 'token' => $token])
             ->assertOk()->assertJsonPath('data.step', 'existing')->assertJsonPath('data.redirect', '/requests/4');
         $this->assertSame(0, User::count());
+    }
+
+    public function test_bot_choice_shows_current_session_and_requires_confirmation_before_linking(): void
+    {
+        Http::fake();
+        $this->mock(Telegram::class, function ($mock): void {
+            $mock->shouldReceive('setToken')->andReturnSelf();
+            $mock->shouldReceive('sendMessage')->once()->withArgs(fn (array $payload) => $payload['chat_id'] === '713')
+                ->andReturn(new Response(200));
+        });
+        $user = User::factory()->create(['password' => null, 'google_id' => 'existing']);
+        $this->actingAs($user, 'web');
+        $path = '/invite/token?lang=vi#accept';
+        $choice = app(TelegramOnboarding::class)->start([
+            'telegram_user_id' => 713, 'auth_date_ms' => now()->getTimestampMs(),
+        ], $path, 'en', 'bot');
+        $visit = fn (int $id) => $this->postJson('/api/auth/telegram/miniapp', [
+            'bot_choice' => $choice, 'init_data' => $this->buildInitData(['id' => $id, 'username' => 'linh']),
+        ]);
+        $visit(712)->assertConflict();
+        $this->assertAuthenticatedAs($user);
+        $token = $visit(713)->assertOk()->json('data.onboarding');
+        $url = '/api/auth/telegram/onboarding';
+        $this->postJson($url, ['action' => 'status', 'token' => $token])->assertOk()
+            ->assertJsonPath('data.step', 'confirm')->assertJsonPath('data.telegram', '@linh #713')
+            ->assertJsonPath('data.account', $user->name.' · '.$user->email)->assertJsonPath('data.redirect', $path);
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->assertSame(1, User::count());
+        $confirm = ['token' => $token, 'action' => 'confirm', 'account_id' => $user->id];
+        $this->postJson($url, $confirm)->assertOk()->assertJsonPath('data.redirect', $path);
+        $this->postJson($url, $confirm)->assertConflict();
+        $this->assertSame(713, $user->refresh()->telegram_user_id);
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(1, User::count());
     }
 
     private function startVisit(int $id): string

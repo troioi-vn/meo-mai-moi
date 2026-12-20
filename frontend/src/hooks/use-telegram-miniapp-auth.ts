@@ -3,10 +3,11 @@ import { toast } from '@/lib/i18n-toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, csrf } from '@/api/axios'
 import { currentDestination } from '@/lib/auth-destination'
-import type { PostAuthTelegramMiniapp200 } from '@/api/generated/model'
+import type { postAuthTelegramMiniapp } from '@/api/generated/authentication/authentication'
 import { useAuth } from '@/hooks/use-auth'
 
 interface TelegramMiniAppAuthOptions {
+  botChoice?: string
   destination?: string
   autoAuthenticate?: boolean
   onAuthenticated?: (path: string) => void
@@ -17,6 +18,7 @@ const TG_LOGOUT_FLAG = 'telegram_auth_disabled'
 
 export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {}) {
   const {
+    botChoice,
     destination: routeDestination,
     autoAuthenticate = true,
     onAuthenticated,
@@ -98,7 +100,7 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
 
   // Authenticate via initData (standard Mini App flow)
   const authenticateWithTelegram = useCallback(async (): Promise<boolean> => {
-    if (isLoading || isAuthenticated) {
+    if (isLoading || (isAuthenticated && !botChoice)) {
       return false
     }
 
@@ -114,13 +116,15 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
     try {
       await csrf()
 
-      const params = new URLSearchParams(window.location.search)
       const destination = routeDestination ?? currentDestination(window.location)
-      const response = await api.post<PostAuthTelegramMiniapp200>('/auth/telegram/miniapp', {
-        redirect_path: destination,
-        bot_choice: params.get('telegram_choice') ?? undefined,
-        init_data: initDataToUse,
-      })
+      const response = await api.post<Awaited<ReturnType<typeof postAuthTelegramMiniapp>>>(
+        '/auth/telegram/miniapp',
+        {
+          redirect_path: destination,
+          bot_choice: botChoice,
+          init_data: initDataToUse,
+        }
+      )
 
       if (response.onboarding) {
         onOnboarding?.(response.onboarding, destination)
@@ -147,6 +151,7 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
     onAuthenticated,
     onOnboarding,
     routeDestination,
+    botChoice,
   ])
 
   // Mark that the user explicitly logged out — prevents auto-auth re-login loop
@@ -165,14 +170,14 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
 
     // Skip auto-auth if user explicitly logged out in this session
     try {
-      if (sessionStorage.getItem(TG_LOGOUT_FLAG)) {
+      if (!isAuthenticated && sessionStorage.getItem(TG_LOGOUT_FLAG)) {
         return
       }
     } catch {
       // noop
     }
 
-    if (isAuthenticated) {
+    if (isAuthenticated && !botChoice) {
       return
     }
 
@@ -180,7 +185,7 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
       attemptedRef.current = initData
       void authenticateWithTelegram()
     }
-  }, [authenticateWithTelegram, autoAuthenticate, initData, isAuthenticated, isLoading])
+  }, [authenticateWithTelegram, autoAuthenticate, botChoice, initData, isAuthenticated, isLoading])
 
   return {
     isTelegramMiniApp,

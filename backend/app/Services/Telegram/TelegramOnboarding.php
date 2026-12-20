@@ -87,7 +87,7 @@ class TelegramOnboarding
      * Login evidence comes exclusively from the web session. The submitted ID
      * identifies the account the visitor actually saw on the confirmation page.
      *
-     * @param  array{token:string, id:int, google?:string, email?:string}|null  $account
+     * @param  array{token:string, id:int, google?:string, email?:string, session?:bool}|null  $account
      * @return array<string, mixed>
      */
     public function act(string $token, string $action, ?User $user, ?array $account, ?int $confirmedId, bool $origin): array
@@ -168,7 +168,7 @@ class TelegramOnboarding
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array{token:string, id:int, google?:string, email?:string}  $account
+     * @param  array{token:string, id:int, google?:string, email?:string, session?:bool}  $account
      * @return array<string, mixed>
      */
     private function review(string $token, User $user, array $data, array $account, bool $confirm): array
@@ -177,7 +177,8 @@ class TelegramOnboarding
             $target = $this->identity->linkTarget($user, $data);
             $sameIdentity = isset($account['google'])
                 ? $target->google_id === $account['google']
-                : $target->canSignInWithPassword() && $target->email === ($account['email'] ?? null);
+                : (($account['session'] ?? false) || $target->canSignInWithPassword())
+                    && $target->email === ($account['email'] ?? null);
             if (! $target->hasVerifiedEmail() || ! $sameIdentity || $target->is_banned) {
                 throw new TelegramIdentityConflict;
             }

@@ -24,16 +24,7 @@ use OpenApi\Attributes as OA;
         ]
     )),
     responses: [
-        new OA\Response(response: 200, description: 'Next step', content: new OA\JsonContent(properties: [
-            new OA\Property(property: 'success', type: 'boolean'),
-            new OA\Property(property: 'data', type: 'object', required: ['step'], properties: [
-                new OA\Property(property: 'step', type: 'string', enum: ['choice', 'existing', 'created', 'confirm', 'linked', 'cancelled']),
-                new OA\Property(property: 'telegram', type: 'string'),
-                new OA\Property(property: 'account', type: 'string'),
-                new OA\Property(property: 'account_id', type: 'integer'),
-                new OA\Property(property: 'redirect', type: 'string', nullable: true),
-            ]),
-        ])),
+        new OA\Response(response: 200, description: 'Next step', content: new OA\JsonContent(ref: '#/components/schemas/TelegramOnboardingResponse')),
         new OA\Response(response: 409, description: 'Expired request or conflicting identity'),
         new OA\Response(response: 422, description: 'Invalid request'),
     ]

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { gotoApp, submitLoginForm } from './utils/app'
+import { gotoApp, login, submitLoginForm } from './utils/app'
 
 // Simulate Telegram at the SDK and API boundaries. No bot credentials or
 // permanent links to the shared Playwright accounts are needed.
@@ -94,4 +94,50 @@ test('a bot choice cannot enter ordinary Google registration while Telegram proo
   release()
   await page.getByRole('button', { name: 'Continue with Google' }).click()
   await expect(page).toHaveTitle(new RegExp('/auth/google/redirect\\?onboarding=' + token))
+})
+
+test('a bot choice in a signed-in Mini App shows both identities before continuing', async ({
+  page,
+}) => {
+  await login(page, 'user1@catarchy.space', 'password')
+  const choice = 'c'.repeat(40)
+  const destination = '/settings/account?via=bot#methods'
+  const token = 's'.repeat(40)
+  await page.route('**/api/auth/telegram/miniapp', async (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      bot_choice: choice,
+      init_data: 'signed',
+    })
+    await route.fulfill({ json: { success: true, data: { onboarding: token } } })
+  })
+  const actions: string[] = []
+  await page.route('**/api/auth/telegram/onboarding', async (route) => {
+    const { action } = route.request().postDataJSON() as { action: string }
+    actions.push(action)
+    await route.fulfill({
+      json: {
+        success: true,
+        data: {
+          step: action === 'confirm' ? 'linked' : 'confirm',
+          telegram: '@linh #713',
+          account: 'Linh · user1@catarchy.space',
+          account_id: 1,
+          redirect: destination,
+        },
+      },
+    })
+  })
+  await page.goto(
+    '/login?telegram_choice=' +
+      choice +
+      '&redirect=' +
+      encodeURIComponent(destination) +
+      '#tgWebAppData=test'
+  )
+  await expect(page.getByText('@linh #713')).toBeVisible()
+  await expect(page.getByText('Linh · user1@catarchy.space')).toBeVisible()
+  expect(actions).toEqual(['status'])
+  await page.getByRole('button', { name: 'Connect Telegram', exact: true }).click()
+  await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === destination)
+  expect(actions).toEqual(['status', 'confirm'])
 })

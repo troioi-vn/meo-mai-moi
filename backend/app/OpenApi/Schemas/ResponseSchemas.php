@@ -281,6 +281,38 @@ use OpenApi\Attributes as OA;
     ]
 )]
 #[OA\Schema(
+    schema: 'TelegramMiniAppResponse',
+    required: ['data'],
+    properties: [
+        new OA\Property(property: 'success', type: 'boolean'),
+        new OA\Property(property: 'data', type: 'object', properties: [
+            new OA\Property(property: 'onboarding', type: 'string'),
+            new OA\Property(property: 'created', type: 'boolean'),
+            new OA\Property(property: 'linked_telegram', type: 'boolean'),
+            new OA\Property(property: 'user', type: 'object', properties: [
+                new OA\Property(property: 'id', type: 'integer'),
+                new OA\Property(property: 'name', type: 'string'),
+                new OA\Property(property: 'email', type: 'string'),
+                new OA\Property(property: 'email_verified_at', type: 'string', format: 'date-time', nullable: true),
+            ]),
+        ]),
+    ]
+)]
+#[OA\Schema(
+    schema: 'TelegramOnboardingResponse',
+    required: ['data'],
+    properties: [
+        new OA\Property(property: 'success', type: 'boolean'),
+        new OA\Property(property: 'data', type: 'object', required: ['step'], properties: [
+            new OA\Property(property: 'step', type: 'string', enum: ['choice', 'existing', 'created', 'confirm', 'linked', 'cancelled']),
+            new OA\Property(property: 'telegram', type: 'string'),
+            new OA\Property(property: 'account', type: 'string'),
+            new OA\Property(property: 'account_id', type: 'integer'),
+            new OA\Property(property: 'redirect', type: 'string', nullable: true),
+        ]),
+    ]
+)]
+#[OA\Schema(
     schema: 'SignInMethodsResponse',
     required: ['data'],
     properties: [

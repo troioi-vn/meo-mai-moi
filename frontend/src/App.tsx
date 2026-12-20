@@ -401,7 +401,9 @@ function AppContent() {
   const onboarding =
     location.pathname === '/login' && new URLSearchParams(location.search).has('onboarding')
   const botChoice =
-    location.pathname === '/login' && new URLSearchParams(location.search).has('telegram_choice')
+    location.pathname === '/login'
+      ? (new URLSearchParams(location.search).get('telegram_choice') ?? undefined)
+      : undefined
   const wasAuthenticated = useRef(isAuthenticated)
   const [isStorageUpgradeDialogOpen, setIsStorageUpgradeDialogOpen] = useState(false)
 
@@ -435,10 +437,11 @@ function AppContent() {
 
   // Auto-authenticate when running inside Telegram Mini App
   const { isAuthenticating } = useTelegramMiniAppAuth({
+    botChoice,
     autoAuthenticate: !onboarding,
     destination: currentDestination(location),
     onAuthenticated: (path) => {
-      if (location.pathname === '/register') void navigate(path, { replace: true })
+      if (botChoice || location.pathname === '/register') void navigate(path, { replace: true })
     },
     onOnboarding: (token, path) => {
       const params = new URLSearchParams({ onboarding: token, redirect: path })
@@ -447,7 +450,7 @@ function AppContent() {
   })
 
   const hideChrome =
-    isConnectorRoute || isPosterRoute || onboarding || botChoice || isAuthenticating
+    isConnectorRoute || isPosterRoute || onboarding || !!botChoice || isAuthenticating
 
   // Show a toast if redirected with verified=1 (run after mount so Toaster is present)
   useEffect(() => {

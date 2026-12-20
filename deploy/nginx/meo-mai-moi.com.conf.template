@@ -1,7 +1,11 @@
+# Keep authorization codes out of both the request line and the referrer.
+log_format meo_prod '$remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" '
+                    '$status $body_bytes_sent "-" "$http_user_agent"';
+
 server {
     server_name meo-mai-moi.com;
 
-    access_log /var/log/nginx/meo-mai-moi.com_access.log;
+    access_log /var/log/nginx/meo-mai-moi.com_access.log meo_prod;
     error_log /var/log/nginx/meo-mai-moi.com_error.log error;
 
     client_max_body_size 10M;
@@ -56,6 +60,12 @@ server {
         proxy_send_timeout 120s;
         proxy_read_timeout 120s;
         proxy_buffering off;
+
+        # Upstream failures include the unredacted request in nginx error logs.
+        location = /auth/telegram/callback {
+            error_log /dev/null;
+            proxy_pass http://127.0.0.1:__BACKEND_PORT__;
+        }
     }
 
     listen 443 ssl; # managed by Certbot
@@ -73,6 +83,7 @@ server {
     } # managed by Certbot
 
     server_name meo-mai-moi.com;
+    access_log /var/log/nginx/meo-mai-moi.com_access.log meo_prod;
     listen 80;
     listen [::]:80; # ipv6 enabled 2026-08-07
     return 404; # managed by Certbot

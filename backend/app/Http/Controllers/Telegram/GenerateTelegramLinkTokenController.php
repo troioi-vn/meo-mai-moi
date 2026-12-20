@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Telegram;
 
 use App\Http\Controllers\Controller;
 use App\Services\SettingsService;
+use App\Services\Telegram\TelegramIdentityService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -51,7 +52,7 @@ class GenerateTelegramLinkTokenController extends Controller
         $token = Str::random(32);
         $user->update([
             'telegram_link_token' => $token,
-            'telegram_link_token_expires_at' => now()->addMinutes(30),
+            'telegram_link_token_expires_at' => now()->addMinutes(TelegramIdentityService::LINK_MINUTES),
         ]);
 
         $linkUrl = "https://t.me/{$botUsername}?start={$token}";

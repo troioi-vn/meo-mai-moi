@@ -161,6 +161,21 @@ describe('LoginPage', () => {
     })
   })
 
+  it('helps an existing user return to their usual sign-in method after a Google conflict', async () => {
+    renderWithRouter(<LoginPage />, {
+      initialAuthState: { user: null, isLoading: false, isAuthenticated: false },
+      route: '/login?error=email_exists&redirect=%2Faccount%2Fpets',
+    })
+
+    expect(await screen.findByTestId('login-error-message')).toHaveTextContent(
+      /usual sign-in method/i
+    )
+    expect(screen.getByTestId('google-login-button')).toHaveAttribute(
+      'href',
+      '/auth/google/redirect?redirect=%2Faccount%2Fpets'
+    )
+  })
+
   it('displays an error when query param is oauth_failed', async () => {
     renderWithRouter(<LoginPage />, {
       initialAuthState: { user: null, isLoading: false, isAuthenticated: false },

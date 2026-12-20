@@ -16,6 +16,10 @@ export default function LoginPage() {
     const params = new URLSearchParams(location.search)
     const error = params.get('error')
 
+    if (error === 'email_exists') {
+      return t('auth:login.errors.email_exists')
+    }
+
     if (error === 'oauth_failed') {
       return t('auth:login.errors.oauth_failed')
     }

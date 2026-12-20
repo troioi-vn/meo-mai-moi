@@ -11,7 +11,6 @@ use App\Http\Controllers\ApiToken\UpdateApiTokenController;
 use App\Http\Controllers\Auth\CheckEmailController;
 use App\Http\Controllers\Auth\CreateTelegramLoginHandshakeController;
 use App\Http\Controllers\Auth\TelegramMiniAppAuthController;
-use App\Http\Controllers\Auth\TelegramTokenAuthController;
 use App\Http\Controllers\Category\ListCategoriesController;
 use App\Http\Controllers\Category\StoreCategoryController;
 use App\Http\Controllers\City\ListCitiesController;
@@ -296,7 +295,6 @@ Route::middleware(['auth:sanctum', 'throttle:authenticated'])->group(function ()
 Route::post('/check-email', CheckEmailController::class)->middleware($minuteThrottle(5));
 Route::post('/auth/telegram/handshake', CreateTelegramLoginHandshakeController::class)->middleware(['web', $minuteThrottle(10)]);
 Route::post('/auth/telegram/miniapp', TelegramMiniAppAuthController::class)->middleware(['web', $minuteThrottle(20)]);
-Route::post('/auth/telegram/token', TelegramTokenAuthController::class)->middleware(['web', $minuteThrottle(10)]);
 
 // MCP gateway OAuth consent bridge
 Route::get('/mcp-auth/session', McpShowSessionController::class)->middleware([$minuteThrottle(20)]);

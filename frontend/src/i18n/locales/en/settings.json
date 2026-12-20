@@ -107,7 +107,9 @@
     },
     "telegram": {
       "title": "Telegram account",
-      "description": "Link your Telegram account to sign in through our bot and receive notifications about placement responses and status changes.",
+      "description": "Connect Telegram to sign in. Choose which alerts to receive separately below.",
+      "lastMethod": "Telegram is your only way to sign in. Add another sign-in method before disconnecting.",
+      "failed": "Could not update the connection. Reopen the app and try again.",
       "status": {
         "checking": "Checking...",
         "connected": "Telegram connected",
@@ -120,7 +122,7 @@
       },
       "disconnectConfirm": {
         "title": "Disconnect Telegram account?",
-        "description": "You will stop receiving Telegram notifications until you connect your account again.",
+        "description": "You’ll lose Telegram sign-in and alerts for this account. Your pets will stay here. To mute alerts only, change your notification settings instead.",
         "confirm": "Disconnect"
       },
       "test": {

@@ -157,11 +157,10 @@ class TelegramMiniAppAuthService
     {
         $userPayload = $this->decodeUserPayload($data['user'] ?? null);
         $telegramUserId = $this->telegramUserIdFromPayload($userPayload);
-        $chatPayload = $this->decodeChatPayload($data['chat'] ?? null);
 
         return [
             'telegram_user_id' => $telegramUserId,
-            'telegram_chat_id' => isset($chatPayload['id']) ? (string) $chatPayload['id'] : (string) $telegramUserId,
+            'telegram_chat_id' => (string) $telegramUserId,
             'telegram_username' => $this->nullableString($userPayload['username'] ?? null),
             'telegram_first_name' => $this->nullableString($userPayload['first_name'] ?? null),
             'telegram_last_name' => $this->nullableString($userPayload['last_name'] ?? null),
@@ -195,20 +194,6 @@ class TelegramMiniAppAuthService
         }
 
         $decoded = json_decode($rawUser, true);
-
-        return is_array($decoded) ? $decoded : [];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function decodeChatPayload(?string $rawChat): array
-    {
-        if (! is_string($rawChat) || $rawChat === '') {
-            return [];
-        }
-
-        $decoded = json_decode($rawChat, true);
 
         return is_array($decoded) ? $decoded : [];
     }

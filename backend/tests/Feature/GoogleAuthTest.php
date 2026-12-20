@@ -110,7 +110,7 @@ class GoogleAuthTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
     }
 
-    public function test_callback_links_google_to_existing_email_user(): void
+    public function test_callback_redirects_to_existing_sign_in_without_linking_google(): void
     {
         $existing = User::factory()->create([
             'email' => 'taken@example.com',
@@ -129,17 +129,39 @@ class GoogleAuthTest extends TestCase
             'refresh_token' => 'linked-refresh',
         ]);
 
-        $response = $this->get('/auth/google/callback');
-
-        $response->assertRedirect('https://frontend.test/account/pets');
-
+        $this->withSession(['google_redirect' => '/pets/42'])->get('/auth/google/callback')
+            ->assertRedirect('https://frontend.test/login?error=email_exists&redirect=%2Fpets%2F42');
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
         $existing->refresh();
-        $this->assertAuthenticatedAs($existing);
-        $this->assertEquals(1, User::count()); // No new user created
-        $this->assertEquals('google-999', $existing->google_id);
-        $this->assertEquals('linked-token', $existing->google_token);
-        $this->assertEquals('linked-refresh', $existing->google_refresh_token);
-        $this->assertNotNull($existing->email_verified_at); // Now verified via Google
+        $this->assertNull($existing->google_id);
+        $this->assertNull($existing->google_token);
+        $this->assertNull($existing->google_refresh_token);
+        $this->assertNull($existing->email_verified_at);
+    }
+
+    public function test_case_insensitive_email_match_cannot_replace_google_identity(): void
+    {
+        $user = User::factory()->create(['email' => 'Taken@example.com', 'google_id' => 'original', 'google_token' => 'old']);
+        $this->mockGoogleUser(['id' => 'different', 'email' => 'taken@example.com']);
+
+        $this->get('/auth/google/callback')->assertRedirect('https://frontend.test/login?error=email_exists');
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
+        $this->assertSame('original', $user->refresh()->google_id);
+        $this->assertSame('old', $user->google_token);
+    }
+
+    public function test_google_id_wins_without_verifying_an_unrelated_address(): void
+    {
+        $user = User::factory()->unverified()->create(['google_id' => 'original']);
+        $other = User::factory()->create();
+        $this->mockGoogleUser(['id' => 'original', 'email' => $other->email]);
+
+        $this->get('/auth/google/callback')->assertRedirect('https://frontend.test/account/pets');
+        $this->assertAuthenticatedAs($user);
+        $this->assertNull($user->refresh()->email_verified_at);
+        $this->assertNull($other->refresh()->google_id);
     }
 
     public function test_callback_redirects_when_google_returns_no_email(): void

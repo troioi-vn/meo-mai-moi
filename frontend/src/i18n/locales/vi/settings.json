@@ -107,7 +107,9 @@
     },
     "telegram": {
       "title": "Tài khoản Telegram",
-      "description": "Liên kết tài khoản Telegram để đăng nhập qua bot của chúng tôi và nhận thông báo về phản hồi cho yêu cầu gửi gắm cũng như các thay đổi trạng thái.",
+      "description": "Kết nối Telegram để đăng nhập. Chọn riêng các thông báo bạn muốn nhận bên dưới.",
+      "lastMethod": "Telegram là cách đăng nhập duy nhất của bạn. Hãy thêm cách đăng nhập khác trước khi ngắt kết nối.",
+      "failed": "Không thể cập nhật kết nối. Hãy mở lại ứng dụng và thử lại.",
       "status": {
         "checking": "Đang kiểm tra...",
         "connected": "Telegram đã kết nối",
@@ -124,7 +126,7 @@
       },
       "disconnectConfirm": {
         "confirm": "Ngắt kết nối",
-        "description": "Bạn sẽ ngừng nhận thông báo Telegram cho đến khi kết nối lại tài khoản.",
+        "description": "Bạn sẽ không thể đăng nhập hay nhận thông báo qua Telegram cho tài khoản này. Thú cưng vẫn ở đây. Nếu chỉ muốn tắt thông báo, hãy đổi cài đặt thông báo.",
         "title": "Ngắt kết nối tài khoản Telegram?"
       }
     },

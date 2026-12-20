@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { useState, useEffect, useCallback } from 'react'
 import { BotMessageSquare, Loader2, Unlink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -21,6 +22,7 @@ type TelegramStatus = 'loading' | 'connected' | 'disconnected' | 'error'
 
 interface TelegramStatusResponse {
   is_connected: boolean
+  can_disconnect: boolean
 }
 
 interface TelegramLinkResponse {
@@ -37,6 +39,8 @@ export function TelegramNotificationsCard() {
   const { user } = useAuth()
   const isAdmin = Boolean(user?.can_access_admin)
   const [status, setStatus] = useState<TelegramStatus>('loading')
+  const [canDisconnect, setCanDisconnect] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
   const [disconnectDialogOpen, setDisconnectDialogOpen] = useState(false)
@@ -47,6 +51,7 @@ export function TelegramNotificationsCard() {
     () =>
       api.get<TelegramStatusResponse>('/telegram/status').then(
         (data) => {
+          setCanDisconnect(data.can_disconnect)
           setStatus(data.is_connected ? 'connected' : 'disconnected')
         },
         () => {
@@ -63,6 +68,7 @@ export function TelegramNotificationsCard() {
   const handleConnect = () => {
     void (async () => {
       try {
+        setError(null)
         setBusy(true)
 
         const telegramWebApp = window.Telegram?.WebApp as TelegramWebAppSdk | undefined
@@ -72,7 +78,7 @@ export function TelegramNotificationsCard() {
           await api.post('/telegram/link-miniapp', {
             init_data: miniAppInitData,
           })
-          setStatus('connected')
+          await checkStatus()
           setBusy(false)
           return
         }
@@ -92,6 +98,7 @@ export function TelegramNotificationsCard() {
             try {
               const statusData = await api.get<TelegramStatusResponse>('/telegram/status')
               if (statusData.is_connected) {
+                setCanDisconnect(statusData.can_disconnect)
                 setStatus('connected')
                 clearInterval(pollInterval)
                 setBusy(false)
@@ -106,7 +113,12 @@ export function TelegramNotificationsCard() {
           clearInterval(pollInterval)
           setBusy(false)
         }, 300_000)
-      } catch {
+      } catch (error) {
+        setError(
+          isAxiosError<{ message: string }>(error) && error.response?.status === 409
+            ? error.response.data.message
+            : t('notifications.telegram.failed')
+        )
         setBusy(false)
       }
     })()
@@ -115,12 +127,17 @@ export function TelegramNotificationsCard() {
   const handleDisconnect = () => {
     void (async () => {
       try {
+        setError(null)
         setBusy(true)
         await api.delete('/telegram/disconnect')
         setStatus('disconnected')
         setDisconnectDialogOpen(false)
-      } catch {
-        // keep current state
+      } catch (error) {
+        if (isAxiosError(error) && error.response?.status === 409) {
+          setCanDisconnect(false)
+        } else {
+          setError(t('notifications.telegram.failed'))
+        }
       } finally {
         setBusy(false)
       }
@@ -153,6 +170,11 @@ export function TelegramNotificationsCard() {
         <p className="text-sm text-muted-foreground">{t('notifications.telegram.description')}</p>
       </div>
 
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         {status === 'loading' && (
           <Button size="sm" variant="outline" disabled>
@@ -175,34 +197,40 @@ export function TelegramNotificationsCard() {
             <span className="text-sm text-green-600 dark:text-green-400">
               {t('notifications.telegram.status.connected')}
             </span>
-            <AlertDialog open={disconnectDialogOpen} onOpenChange={setDisconnectDialogOpen}>
-              <AlertDialogTrigger asChild>
-                <Button size="sm" variant="ghost" disabled={busy} className="text-destructive">
-                  {busy ? (
-                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Unlink className="mr-2 h-3.5 w-3.5" />
-                  )}
-                  {t('notifications.telegram.actions.disconnect')}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    {t('notifications.telegram.disconnectConfirm.title')}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('notifications.telegram.disconnectConfirm.description')}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDisconnect} disabled={busy}>
-                    {t('notifications.telegram.disconnectConfirm.confirm')}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            {canDisconnect ? (
+              <AlertDialog open={disconnectDialogOpen} onOpenChange={setDisconnectDialogOpen}>
+                <AlertDialogTrigger asChild>
+                  <Button size="sm" variant="ghost" disabled={busy} className="text-destructive">
+                    {busy ? (
+                      <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Unlink className="mr-2 h-3.5 w-3.5" />
+                    )}
+                    {t('notifications.telegram.actions.disconnect')}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {t('notifications.telegram.disconnectConfirm.title')}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t('notifications.telegram.disconnectConfirm.description')}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDisconnect} disabled={busy}>
+                      {t('notifications.telegram.disconnectConfirm.confirm')}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t('notifications.telegram.lastMethod')}
+              </p>
+            )}
 
             {isAdmin && (
               <Button

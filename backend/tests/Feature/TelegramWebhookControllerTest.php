@@ -35,7 +35,7 @@ class TelegramWebhookControllerTest extends TestCase
         });
     }
 
-    public function test_bare_start_creates_an_account_without_a_callback_button(): void
+    public function test_bare_start_waits_for_a_choice(): void
     {
         $this->postJson('/api/webhooks/telegram', [
             'message' => [
@@ -45,10 +45,7 @@ class TelegramWebhookControllerTest extends TestCase
             ],
         ])->assertOk()->assertJson(['ok' => true]);
 
-        $this->assertDatabaseHas('users', [
-            'telegram_user_id' => 999999,
-            'telegram_chat_id' => '999999',
-        ]);
+        $this->assertSame(0, User::count());
     }
 
     public function test_linking_telegram_with_token_preserves_the_settings_flow(): void
@@ -264,10 +261,7 @@ class TelegramWebhookControllerTest extends TestCase
         ])->assertOk()->assertJson(['ok' => true]);
 
         $this->assertNotEmpty($this->sentMessages);
-        $this->assertDatabaseHas('users', [
-            'telegram_user_id' => 999999,
-            'telegram_chat_id' => '999999',
-        ]);
+        $this->assertSame(0, User::count());
     }
 
     private function recordTelegramMessages(): void

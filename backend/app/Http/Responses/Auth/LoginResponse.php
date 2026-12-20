@@ -20,6 +20,11 @@ class LoginResponse implements LoginResponseContract
         /** @var User|null $user */
         $user = $request->user();
 
+        $token = $request->input('onboarding');
+        if ($user && is_string($token) && in_array($token, [$request->session()->get('telegram_origin'), $request->session()->get('google_onboarding')], true)) {
+            $request->session()->put('telegram_account', ['token' => $token, 'id' => $user->id, 'email' => $user->email]);
+        }
+
         // For JSON requests (SPA): return user data
         if ($request->expectsJson()) {
             return response()->json([

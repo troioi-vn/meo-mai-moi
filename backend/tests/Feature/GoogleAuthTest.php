@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\FrontendPathService;
+use App\Services\Telegram\TelegramOnboarding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Exceptions;
@@ -257,6 +259,52 @@ class GoogleAuthTest extends TestCase
 
         Exceptions::assertReported(RuntimeException::class);
         $this->assertGuest();
+    }
+
+    public function test_telegram_existing_account_google_retry_never_registers_and_requires_confirmation(): void
+    {
+        $owner = User::factory()->create(['google_id' => 'known', 'password' => null]);
+        $token = app(TelegramOnboarding::class)->start([
+            'telegram_user_id' => 788, 'telegram_username' => 'linh', 'telegram_chat_id' => '788', 'auth_date_ms' => now()->getTimestampMs(),
+        ], '/pets/4', 'en', 'existing');
+        $this->mockGoogleUser(['id' => 'unknown']);
+        $this->withSession(['google_onboarding' => $token])->get('/auth/google/callback')
+            ->assertRedirect('https://frontend.test/login?error=unknown_google&onboarding='.$token);
+        $this->assertSame(1, User::count());
+        $this->assertGuest();
+        $this->mockGoogleUser(['id' => 'known']);
+        $this->get('/auth/google/callback')->assertRedirect('https://frontend.test/login?onboarding='.$token);
+        $this->assertAuthenticatedAs($owner);
+        $this->assertNull($owner->refresh()->telegram_user_id);
+        $url = '/api/auth/telegram/onboarding';
+        $this->postJson($url, ['action' => 'status', 'token' => $token])->assertOk()->assertJsonPath('data.account_id', $owner->id);
+        $confirm = ['action' => 'confirm', 'token' => $token, 'account_id' => $owner->id];
+        $owner->update(['google_id' => 'changed']);
+        $this->postJson($url, $confirm)->assertConflict();
+        $this->assertNull($owner->refresh()->telegram_user_id);
+        $owner->update(['google_id' => 'known']);
+        $this->postJson($url, $confirm)->assertOk()->assertJsonPath('data.redirect', '/pets/4');
+        $this->assertSame(788, $owner->refresh()->telegram_user_id);
+        $this->postJson('/logout');
+        $this->postJson($url, ['action' => 'resume', 'token' => $token])->assertConflict();
+        $this->withSession(['telegram_origin' => $token])->postJson($url, ['action' => 'resume', 'token' => $token])->assertOk();
+        $this->assertAuthenticatedAs($owner);
+        $this->postJson($url, ['action' => 'resume', 'token' => $token])->assertConflict();
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_google_registration_and_errors_keep_only_safe_destinations(): void
+    {
+        $path = '/invite/token?x=1&x=2#accept';
+        $this->mockProviderThrowing(new InvalidStateException);
+        $this->withSession(['google_redirect' => $path])->get('/auth/google/callback')
+            ->assertRedirect('https://frontend.test/login?error=oauth_failed&redirect='.rawurlencode($path));
+        $this->mockGoogleUser();
+        $this->withSession(['google_redirect' => $path])->get('/auth/google/callback')
+            ->assertRedirect('https://frontend.test'.$path);
+        foreach (['https://example.com', '//host', '/\\host', '/%255chost', '/%2fhost', "/\thost", '/x/..//host'] as $bad) {
+            $this->assertNull(app(FrontendPathService::class)->sanitize($bad));
+        }
     }
 
     private function mockProviderThrowing(\Throwable $exception): void

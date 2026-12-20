@@ -8,7 +8,8 @@ import { useGetSettingsPublic } from '@/api/generated/settings/settings'
 import { toast } from '@/lib/i18n-toast'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { Button } from '@/components/ui/button'
+import { GoogleButton } from '@/components/auth/GoogleButton'
+import { safeDestination } from '@/lib/auth-destination'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import type { RegisterResponse } from '@/types/auth'
 import { resolveTelegramBotUsername } from '@/lib/telegram-login'
@@ -27,13 +28,7 @@ export default function RegisterPage() {
   // Prefill from query parameters (e.g., from login redirect)
   const initialEmail = searchParams.get('email') ?? undefined
 
-  const getRedirectPath = (): string => {
-    const redirect = searchParams.get('redirect') ?? ''
-    if (redirect.startsWith('/') && !redirect.startsWith('//') && !/^https?:/i.test(redirect)) {
-      return redirect
-    }
-    return '/'
-  }
+  const destination = safeDestination(searchParams.get('redirect'))
 
   const handleRegistrationSuccess = (response: RegisterResponse, email: string) => {
     if (response.requires_verification) {
@@ -43,7 +38,7 @@ export default function RegisterPage() {
     } else {
       // User is already verified, can proceed
       toast.success('auth:register.successToast')
-      void navigate(getRedirectPath(), { replace: true })
+      void navigate(destination, { replace: true })
     }
   }
 
@@ -51,7 +46,7 @@ export default function RegisterPage() {
     // Reload user data and redirect to dashboard
     await loadUser()
     toast.success('auth:verifyEmail.success')
-    void navigate(getRedirectPath(), { replace: true })
+    void navigate(destination, { replace: true })
   }
 
   const clearRegistrationState = () => {
@@ -93,13 +88,11 @@ export default function RegisterPage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <Button asChild variant="outline" className="w-full">
-            <a href="/auth/google/redirect">{t('auth:register.googleSignUp')}</a>
-          </Button>
+          <GoogleButton path={destination} />
           <TelegramLoginHandshake
             configured={telegramConfigured}
             label={t('auth:register.telegramSignUp')}
-            redirectPath={getRedirectPath()}
+            redirectPath={destination}
           />
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -110,6 +103,7 @@ export default function RegisterPage() {
 
           <RegisterForm
             embedded
+            destination={destination}
             onSuccess={handleRegistrationSuccess}
             initialEmail={initialEmail}
           />

@@ -10,6 +10,7 @@ use App\Services\TelegramUserAuthService;
 class TelegramStartCommandService
 {
     public function __construct(
+        private readonly TelegramOnboarding $onboarding,
         private readonly SignInMethods $methods,
         private readonly TelegramLoginLinkService $loginLinkService,
         private readonly TelegramLocaleService $localeService,
@@ -36,11 +37,7 @@ class TelegramStartCommandService
         $locale = $this->localeService->resolve($chatId, null, null, $from['language_code'] ?? null);
         try {
             if (is_string($param) && $param !== '' && ! $this->isLoginContext($param)) {
-                // Only the webhook controller can authenticate a bot update. If its
-                // secret was removed after issuing the request, discard the proof.
-                $error = blank(config('telegram.user_bot.webhook_secret_token'))
-                    ? 'confirmation_unavailable'
-                    : $this->methods->prove($param, 'telegram', $data);
+                $error = $this->methods->prove($param, 'telegram', $data);
                 $this->botApi->sendMessage($chatId, $this->localeService->trans($error ?? 'confirm_in_account', [], $locale));
 
                 return;
@@ -53,10 +50,18 @@ class TelegramStartCommandService
                 }
 
                 $locale = $this->localeService->resolve($chatId, null, $context['locale']);
-                $result = $this->userAuthService->findOrCreate($data, $locale);
-                $user = $result['user'];
-                $key = $result['created'] ? 'welcome_created' : 'welcome_back';
+                $user = $this->userAuthService->authenticate($data);
                 $redirectPath = $context['redirect_path'];
+                if (! $user) {
+                    $token = $this->onboarding->start($data, $redirectPath, $locale, 'bot');
+                    $this->botApi->sendChoices($chatId,
+                        $this->localeService->trans('used_before', [], $locale),
+                        $this->localeService->trans('existing_account', [], $locale),
+                        $this->localeService->trans('create_account', [], $locale),
+                        $token, $redirectPath);
+
+                    return;
+                }
             }
         } catch (TelegramIdentityConflict $conflict) {
             $this->botApi->sendMessage($chatId, $this->localeService->trans($conflict->reason, [], $locale));
@@ -65,7 +70,27 @@ class TelegramStartCommandService
         }
 
         $locale = $this->localeService->resolve($chatId, $user, $locale);
-        $this->accountFlowService->sendLoginOptions($chatId, $user, $locale, $redirectPath, $key);
+        $this->accountFlowService->sendLoginOptions($chatId, $user, $locale, $redirectPath, 'welcome_back');
+    }
+
+    /** @param array<string, mixed> $callback */
+    public function choose(array $callback): void
+    {
+        $chat = $callback['message']['chat'] ?? [];
+        $id = (int) ($callback['from']['id'] ?? 0);
+        if (($chat['type'] ?? null) !== 'private' || $id <= 0 || (string) ($chat['id'] ?? '') !== (string) $id
+            || ! preg_match('/^create_([a-zA-Z0-9]{40})$/D', (string) ($callback['data'] ?? ''), $matches)) {
+            return;
+        }
+        $this->botApi->acknowledge((string) ($callback['id'] ?? ''));
+        $chatId = (string) $id;
+        try {
+            $flow = $this->onboarding->takeBotChoice($matches[1], $id);
+            $user = $this->userAuthService->register($flow['data'], $flow['locale']);
+            $this->accountFlowService->sendLoginOptions($chatId, $user, $flow['locale'], $flow['redirect'], 'welcome_created');
+        } catch (TelegramIdentityConflict $conflict) {
+            $this->botApi->sendMessage($chatId, $this->localeService->trans($conflict->reason, [], $this->localeService->resolve($chatId)));
+        }
     }
 
     /** @return array{locale: ?string, redirect_path: ?string}|false */

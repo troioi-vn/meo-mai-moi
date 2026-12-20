@@ -1,6 +1,10 @@
 import { use, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { authDestination } from '@/lib/auth-destination'
+import { VerifiedEmailGate } from '@/components/auth/VerifiedEmailGate'
+import { TelegramLoginHandshake } from '@/components/auth/TelegramLoginHandshake'
+import { TelegramOnboarding } from '@/components/auth/TelegramOnboarding'
 import { LoginForm } from '@/components/auth/LoginForm'
 import { AuthPageLayout } from '@/components/auth/AuthPageLayout'
 import { AuthContext } from '@/contexts/AuthContext'
@@ -15,6 +19,9 @@ export default function LoginPage() {
   const errorMessage = useMemo(() => {
     const params = new URLSearchParams(location.search)
     const error = params.get('error')
+
+    if (error === 'unknown_google') return t('auth:onboarding.unknownGoogle')
+    if (error === 'expired_onboarding') return t('auth:telegramHandshake.linkExpired')
 
     if (error === 'email_exists') {
       return t('auth:login.errors.email_exists')
@@ -35,18 +42,11 @@ export default function LoginPage() {
     return null
   }, [location.search, t])
 
-  const redirectPath = useMemo(() => {
-    const params = new URLSearchParams(location.search)
-    const redirect = params.get('redirect') ?? ''
-    if (redirect.startsWith('/') && !redirect.startsWith('//') && !/^https?:/i.test(redirect)) {
-      return redirect
-    }
-
-    return '/'
-  }, [location.search])
+  const redirectPath = authDestination(location.search)
+  const onboarding = new URLSearchParams(location.search).get('onboarding')
 
   useEffect(() => {
-    if (auth && !auth.isLoading && auth.isAuthenticated) {
+    if (!onboarding && auth && !auth.isLoading && auth.isAuthenticated) {
       interface MaybeVerifiedUser {
         email_verified_at?: string | null
       }
@@ -55,16 +55,41 @@ export default function LoginPage() {
         void navigate(redirectPath, { replace: true })
       }
     }
-  }, [auth, navigate, redirectPath])
+  }, [auth, navigate, redirectPath, onboarding])
 
   if (!auth || auth.isLoading) {
     return <LoadingState message={t('common:actions.loading')} />
   }
 
+  // Never offer registration while verifying an existing-account bot choice,
+  // even when the SDK fails to load or automatic sign-in was disabled.
+  if (new URLSearchParams(location.search).has('telegram_choice')) {
+    return (
+      <AuthPageLayout>
+        <TelegramLoginHandshake
+          configured
+          label={t('auth:telegramHandshake.retry')}
+          redirectPath={redirectPath}
+        />
+      </AuthPageLayout>
+    )
+  }
+
   return (
     <AuthPageLayout>
       <div className="space-y-4">
-        <LoginForm initialErrorMessage={errorMessage} />
+        {onboarding ? (
+          <VerifiedEmailGate>
+            <TelegramOnboarding
+              key={onboarding}
+              token={onboarding}
+              errorMessage={errorMessage}
+              path={redirectPath}
+            />
+          </VerifiedEmailGate>
+        ) : (
+          <LoginForm initialErrorMessage={errorMessage} />
+        )}
       </div>
     </AuthPageLayout>
   )

@@ -2,16 +2,26 @@ import { isAxiosError } from 'axios'
 import { toast } from '@/lib/i18n-toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, csrf } from '@/api/axios'
+import { currentDestination } from '@/lib/auth-destination'
+import type { PostAuthTelegramMiniapp200 } from '@/api/generated/model'
 import { useAuth } from '@/hooks/use-auth'
 
 interface TelegramMiniAppAuthOptions {
+  destination?: string
   autoAuthenticate?: boolean
+  onAuthenticated?: (path: string) => void
+  onOnboarding?: (token: string, path: string) => void
 }
 
 const TG_LOGOUT_FLAG = 'telegram_auth_disabled'
 
 export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {}) {
-  const { autoAuthenticate = true } = options
+  const {
+    destination: routeDestination,
+    autoAuthenticate = true,
+    onAuthenticated,
+    onOnboarding,
+  } = options
   const { isAuthenticated, isLoading, loadUser } = useAuth()
   const attemptedRef = useRef<string | null>(null)
   const telegramHostNotifiedRef = useRef(false)
@@ -104,11 +114,20 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
     try {
       await csrf()
 
-      await api.post('/auth/telegram/miniapp', {
+      const params = new URLSearchParams(window.location.search)
+      const destination = routeDestination ?? currentDestination(window.location)
+      const response = await api.post<PostAuthTelegramMiniapp200>('/auth/telegram/miniapp', {
+        redirect_path: destination,
+        bot_choice: params.get('telegram_choice') ?? undefined,
         init_data: initDataToUse,
       })
 
+      if (response.onboarding) {
+        onOnboarding?.(response.onboarding, destination)
+        return false
+      }
       await loadUser()
+      onAuthenticated?.(destination)
       return true
     } catch (error) {
       if (isAxiosError<{ message: string }>(error) && error.response?.status === 409) {
@@ -120,7 +139,15 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
     } finally {
       setIsAuthenticating(false)
     }
-  }, [initData, isAuthenticated, isLoading, loadUser])
+  }, [
+    initData,
+    isAuthenticated,
+    isLoading,
+    loadUser,
+    onAuthenticated,
+    onOnboarding,
+    routeDestination,
+  ])
 
   // Mark that the user explicitly logged out — prevents auto-auth re-login loop
   const disableAutoAuth = useCallback(() => {

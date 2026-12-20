@@ -37,10 +37,12 @@ export function useTelegramLoginHandshake({
   const { loadUser, user } = useAuth()
   const navigate = useNavigate()
   const activeRef = useRef(false)
+  const expiry = useRef<number | undefined>(undefined)
   const checkSessionRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   const stop = useCallback(() => {
     activeRef.current = false
+    window.clearTimeout(expiry.current)
   }, [])
 
   // `loadUser` resolves whether or not the session is authenticated, so the arrival of a
@@ -104,6 +106,10 @@ export function useTelegramLoginHandshake({
       }
 
       activeRef.current = true
+      expiry.current = window.setTimeout(() => {
+        stop()
+        setState({ status: 'error', deepLink: null })
+      }, expiresIn * 1000)
       setState({ status: 'waiting', deepLink })
 
       if (telegramWindow && !telegramWindow.closed) {

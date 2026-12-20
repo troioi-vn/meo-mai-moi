@@ -65,10 +65,10 @@ describe('LoginForm', () => {
     renderWithRouter(<LoginForm />)
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in with google/i })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /continue with google/i })).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('link', { name: /sign in with google/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /continue with google/i })).toHaveAttribute(
       'href',
       '/auth/google/redirect'
     )
@@ -90,12 +90,12 @@ describe('LoginForm', () => {
 
     renderWithRouter(<LoginForm />)
 
-    const telegramButton = screen.getByRole('button', { name: /sign in with telegram/i })
+    const telegramButton = screen.getByRole('button', { name: /continue with telegram/i })
     expect(telegramButton).toBeInTheDocument()
     expect(telegramButton).not.toHaveAttribute('href')
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /sign in with telegram/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /continue with telegram/i })).toBeInTheDocument()
     })
   })
 
@@ -114,7 +114,7 @@ describe('LoginForm', () => {
     renderWithRouter(<LoginForm />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /sign in with telegram/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /continue with telegram/i })).toBeInTheDocument()
     })
   })
 
@@ -129,7 +129,7 @@ describe('LoginForm', () => {
     renderWithRouter(<LoginForm />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /sign in with telegram/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /continue with telegram/i })).toBeInTheDocument()
     })
   })
 
@@ -138,7 +138,7 @@ describe('LoginForm', () => {
     renderWithRouter(<LoginForm />)
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in with google/i })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /continue with google/i })).toBeInTheDocument()
     })
     expect(screen.queryByTestId('telegram-login-button')).not.toBeInTheDocument()
   })
@@ -175,9 +175,7 @@ describe('LoginForm', () => {
 
     expect(openSpy).toHaveBeenCalledWith('about:blank', '_blank')
     await waitFor(() => {
-      expect(
-        screen.getByText('Check Telegram — we sent you a message with a link back here.')
-      ).toBeInTheDocument()
+      expect(screen.getByText('Check Telegram to continue.')).toBeInTheDocument()
     })
     expect(screen.getByRole('link', { name: /reopen telegram/i })).toHaveAttribute(
       'href',
@@ -219,11 +217,11 @@ describe('LoginForm', () => {
     renderWithRouter(<LoginForm />, { initialEntries: ['/login?redirect=/account/pets'] })
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign in with google/i })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /continue with google/i })).toBeInTheDocument()
     })
 
     // The redirect param is URL-encoded
-    expect(screen.getByRole('link', { name: /sign in with google/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /continue with google/i })).toHaveAttribute(
       'href',
       '/auth/google/redirect?redirect=%2Faccount%2Fpets'
     )

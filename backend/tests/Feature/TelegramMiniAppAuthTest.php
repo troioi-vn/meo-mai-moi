@@ -8,6 +8,7 @@ use App\Enums\NotificationType;
 use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\Telegram\TelegramOnboarding;
 use App\Services\TelegramAccountService;
 use Database\Seeders\PetTypeSeeder;
 use GuzzleHttp\Psr7\Response;
@@ -40,10 +41,21 @@ class TelegramMiniAppAuthTest extends TestCase
             'init_data' => $initData,
         ]);
 
+        $token = $response->assertOk()->json('data.onboarding');
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+        $this->postJson('/api/auth/telegram/onboarding', ['token' => $token, 'action' => 'create'])->assertOk()->assertJsonPath('data.step', 'created');
+        $this->assertSame(1, User::count());
+        $this->assertAuthenticated();
+        $this->postJson('/api/auth/telegram/onboarding', ['token' => $token, 'action' => 'create'])->assertConflict();
+        $this->assertSame(1, User::count());
+        $response = $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $this->buildInitData([
+            'id' => 777001, 'username' => 'mini_app_user', 'first_name' => 'Mini', 'last_name' => 'App',
+        ], queryId: 'second')]);
         $response
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.created', true)
+            ->assertJsonPath('data.created', false)
             ->assertJsonPath('data.linked_telegram', true)
             ->assertJsonPath('data.user.name', 'Mini App');
 
@@ -516,7 +528,8 @@ class TelegramMiniAppAuthTest extends TestCase
             'username' => 'sign_in_then_link',
         ]);
 
-        $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $initData])->assertOk();
+        $token = $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $initData])->assertOk()->json('data.onboarding');
+        $this->postJson('/api/auth/telegram/onboarding', ['token' => $token, 'action' => 'create'])->assertOk();
 
         $this->app['auth']->forgetGuards();
         $this->flushSession();
@@ -524,6 +537,112 @@ class TelegramMiniAppAuthTest extends TestCase
         $this->actingAs($user, 'web')
             ->postJson('/api/telegram/link-miniapp', ['init_data' => $initData])
             ->assertConflict();
+    }
+
+    public function test_existing_account_keeps_pets_and_muted_alerts_after_confirmation(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $user = User::factory()->create();
+        $pet = $this->createPetWithOwner($user);
+        $type = NotificationType::PLACEMENT_REQUEST_RESPONSE->value;
+        NotificationPreference::updatePreference($user, $type, true, true, false);
+        $token = $this->startVisit(4321);
+        $this->assertSame(1, User::count());
+        $url = '/api/auth/telegram/onboarding';
+        $this->postJson($url, ['action' => 'existing', 'token' => $token])->assertOk()->assertJsonPath('data.step', 'existing');
+        $this->postJson($url, ['action' => 'create', 'token' => $token])->assertConflict();
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'Password1secure', 'onboarding' => $token])->assertOk();
+        $this->postJson($url, ['action' => 'status', 'token' => $token])->assertOk()
+            ->assertJsonPath('data.step', 'confirm')->assertJsonPath('data.account_id', $user->id)
+            ->assertJsonPath('data.telegram', '@linh #4321');
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $confirm = ['token' => $token, 'action' => 'confirm', 'account_id' => $user->id];
+        $this->postJson($url, ['account_id' => $user->id + 1] + $confirm)->assertConflict();
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->postJson($url, $confirm)->assertOk()->assertJsonPath('data.redirect', '/invite/abc?lang=vi#join');
+        $this->postJson($url, $confirm)->assertConflict();
+        $this->assertSame(4321, $user->refresh()->telegram_user_id);
+        $this->postJson('/logout')->assertSuccessful();
+        $this->postJson('/api/auth/telegram/miniapp', ['init_data' => $this->buildInitData(['id' => 4321])])
+            ->assertOk()->assertJsonPath('data.user.id', $user->id);
+        $this->assertAuthenticatedAs($user);
+        $this->assertFalse(NotificationPreference::isTelegramEnabled($user, $type));
+        $this->assertPetOwnedBy($pet, $user);
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_cancel_expiry_lost_session_and_late_claim_never_create_or_move_accounts(): void
+    {
+        $url = '/api/auth/telegram/onboarding';
+        $token = $this->startVisit(388);
+        $this->postJson($url, ['action' => 'cancel', 'token' => $token])->assertOk();
+        $this->postJson($url, ['action' => 'create', 'token' => $token])->assertConflict();
+        $token = $this->startVisit(388);
+        $this->flushSession();
+        $this->postJson($url, ['action' => 'create', 'token' => $token])->assertConflict();
+        $token = $this->startVisit(388);
+        $this->travel(6)->minutes();
+        $this->postJson($url, ['action' => 'create', 'token' => $token])->assertConflict();
+        $this->assertSame(0, User::count());
+        $token = $this->startVisit(388);
+        $owner = User::factory()->create(['telegram_user_id' => 388]);
+        $this->postJson($url, ['action' => 'create', 'token' => $token])->assertConflict();
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
+        $token = $this->startVisit(389);
+        $this->postJson($url, ['action' => 'existing', 'token' => $token])->assertOk();
+        $target = User::factory()->create();
+        $this->postJson('/login', ['email' => $target->email, 'password' => 'Password1secure', 'onboarding' => $token])->assertOk();
+        $this->postJson($url, ['action' => 'status', 'token' => $token])->assertOk();
+        $owner->update(['telegram_user_id' => 389]);
+        $this->postJson($url, ['action' => 'confirm', 'token' => $token, 'account_id' => $target->id])->assertConflict();
+        $this->assertSame(389, $owner->refresh()->telegram_user_id);
+        $this->assertNull($target->refresh()->telegram_user_id);
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_password_confirmation_requires_unchanged_verified_email_and_can_be_cancelled(): void
+    {
+        $user = User::factory()->create();
+        $token = $this->startVisit(399);
+        $url = '/api/auth/telegram/onboarding';
+        $this->postJson($url, ['action' => 'existing', 'token' => $token])->assertOk();
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'Password1secure', 'onboarding' => $token])->assertOk();
+        $this->postJson($url, ['action' => 'status', 'token' => $token])->assertJsonPath('data.step', 'confirm');
+        $confirm = ['action' => 'confirm', 'token' => $token, 'account_id' => $user->id];
+        $email = $user->email;
+        $user->forceFill(['email' => 'other@example.com'])->save();
+        $this->postJson($url, $confirm)->assertConflict();
+        $user->forceFill(['email' => $email, 'email_verified_at' => null])->save();
+        $this->postJson($url, $confirm)->assertConflict();
+        $user->markEmailAsVerified();
+        $this->postJson($url, ['action' => 'cancel', 'token' => $token])->assertOk();
+        $this->postJson($url, $confirm)->assertConflict();
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_existing_bot_choice_requires_the_same_signed_id_and_skips_the_question(): void
+    {
+        $onboarding = app(TelegramOnboarding::class);
+        $choice = $onboarding->start(['telegram_user_id' => 700, 'auth_date_ms' => now()->getTimestampMs()], '/requests/4', 'en', 'bot');
+        $visit = fn (int $id) => $this->postJson('/api/auth/telegram/miniapp', [
+            'bot_choice' => $choice, 'init_data' => $this->buildInitData(['id' => $id]), 'redirect_path' => '/pets/2',
+        ]);
+        $visit(701)->assertConflict();
+        $token = $visit(700)->assertOk()->json('data.onboarding');
+        $visit(700)->assertConflict();
+        $this->postJson('/api/auth/telegram/onboarding', ['action' => 'status', 'token' => $token])
+            ->assertOk()->assertJsonPath('data.step', 'existing')->assertJsonPath('data.redirect', '/requests/4');
+        $this->assertSame(0, User::count());
+    }
+
+    private function startVisit(int $id): string
+    {
+        return $this->postJson('/api/auth/telegram/miniapp', [
+            'init_data' => $this->buildInitData(['id' => $id, 'username' => 'linh']),
+            'redirect_path' => '/invite/abc?lang=vi#join',
+        ])->assertOk()->json('data.onboarding');
     }
 
     private function confirmTelegram(): void

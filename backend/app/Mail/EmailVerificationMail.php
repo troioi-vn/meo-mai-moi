@@ -35,8 +35,8 @@ class EmailVerificationMail extends Mailable
         array $data
     ) {
         // Intentionally unused, kept for signature compatibility across mail classes
-        unset($notificationType, $data);
-        $this->verificationUrl = $this->generateVerificationUrl($user);
+        unset($notificationType);
+        $this->verificationUrl = $this->generateVerificationUrl($user, $data['redirect'] ?? null);
         $this->appName = config('app.name');
 
         // Set locale for the mailable based on user preference
@@ -82,7 +82,7 @@ class EmailVerificationMail extends Mailable
     /**
      * Generate the verification URL for the user.
      */
-    private function generateVerificationUrl(User $user): string
+    private function generateVerificationUrl(User $user, ?string $redirect): string
     {
         URL::forceRootUrl(frontend_url());
 
@@ -92,6 +92,7 @@ class EmailVerificationMail extends Mailable
                 Carbon::now()->addMinutes(Config::get('auth.verification.expire', 60)),
                 [
                     'id' => $user->getKey(),
+                    'redirect' => $redirect,
                     'hash' => sha1($user->getEmailForVerification()),
                 ]
             );

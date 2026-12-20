@@ -118,3 +118,41 @@ test.describe('Account creation with email verification', () => {
     ).toBeVisible({ timeout: 5000 })
   })
 })
+
+test('switching sign-in forms and opening the verification email keep the full destination', async ({
+  page,
+}) => {
+  const path = '/settings/account?via=invite&pet=42#methods'
+  const redirect = encodeURIComponent(path)
+  const email = 'destination-' + String(Date.now()) + '@example.com'
+  const password = 'M3o!' + String(Date.now()) + 'Paws'
+  await gotoApp(page, '/login?redirect=' + redirect)
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: 'Create account' })
+  ).toHaveAttribute('href', '/register?redirect=' + redirect)
+  await page.getByRole('main').getByRole('link', { name: 'Create account', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+    'href',
+    '/auth/google/redirect?redirect=' + redirect
+  )
+  await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+    'href',
+    '/auth/google/redirect?redirect=' + redirect
+  )
+  await page.getByRole('main').getByRole('link', { name: 'Create account', exact: true }).click()
+  await page.getByLabel('Name').fill('Mail destination')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Confirm password').fill(password)
+  await page.locator('form').getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: /verify your email/i })).toBeVisible({
+    timeout: 15000,
+  })
+  const mail = new MailHogClient()
+  const link = mail.extractVerificationUrl(await mail.waitForEmail(email))
+  if (!link) throw new Error('Missing verification link')
+  await page.goto(link)
+  await expect(page.getByRole('button', { name: 'Edit name', exact: true })).toBeVisible()
+  await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === path)
+})

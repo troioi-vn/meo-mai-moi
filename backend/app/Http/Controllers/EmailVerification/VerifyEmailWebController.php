@@ -6,6 +6,7 @@ namespace App\Http\Controllers\EmailVerification;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\FrontendPathService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,7 @@ class VerifyEmailWebController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __invoke(Request $request, string $id, string $hash): RedirectResponse
+    public function __invoke(Request $request, FrontendPathService $paths, string $id, string $hash): RedirectResponse
     {
         // Handle verification via web route; redirect to frontend with status
         // Find the user by ID
@@ -41,19 +42,12 @@ class VerifyEmailWebController extends Controller
             return redirect()->away(rtrim($frontend, '/').'/email/verify?error=expired_link');
         }
 
-        if ($user->hasVerifiedEmail()) {
-            // Ensure user gets logged into a session for SPA when visiting via email link
-            Auth::guard(config('fortify.guard', 'web'))->login($user, true);
-
-            return redirect()->away(rtrim($frontend, '/').'/?verified=1');
-        }
-
-        if ($user->markEmailAsVerified()) {
+        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
             event(new Verified($user));
         }
-        // Log the user in to create SPA session
         Auth::guard(config('fortify.guard', 'web'))->login($user, true);
+        $path = $paths->sanitize($request->query('redirect'));
 
-        return redirect()->away(rtrim($frontend, '/').'/?verified=1');
+        return redirect()->away(rtrim($frontend, '/').$paths->mark($path, 'verified=1'));
     }
 }

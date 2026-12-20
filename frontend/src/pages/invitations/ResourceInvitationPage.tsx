@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/use-auth'
+import { currentDestination } from '@/lib/auth-destination'
 import { useCountdown } from '@/hooks/useCountdown'
 import {
   getResourceInvitationsToken,
@@ -14,7 +15,6 @@ import { toast } from '@/lib/i18n-toast'
 import { invalidatePetCollectionQueries, invalidatePetProfileQueries } from '@/lib/pet-cache'
 import {
   clearPendingResourceInvitationToken,
-  invitePath,
   savePendingResourceInvitationToken,
 } from '@/lib/resource-invitation-continuation'
 import { Card, CardContent } from '@/components/ui/card'
@@ -169,6 +169,7 @@ const ResourceInvitationPage: React.FC = () => {
   const { t } = useTranslation(['resourceInvitations', 'pets', 'groups', 'common'])
   const { token } = useParams<{ token: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const { user, isLoading: authLoading } = useAuth()
 
@@ -212,10 +213,10 @@ const ResourceInvitationPage: React.FC = () => {
       if (token) {
         savePendingResourceInvitationToken(token)
       }
-      const redirectUrl = invitePath(token ?? '')
+      const redirectUrl = currentDestination(location)
       void navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`, { replace: true })
     }
-  }, [loading, authLoading, user, invitation, token, navigate])
+  }, [loading, authLoading, user, invitation, token, navigate, location])
 
   const handleAccept = async () => {
     if (!token) return

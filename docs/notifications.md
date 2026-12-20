@@ -162,7 +162,7 @@ cd backend
 php artisan telegram:set-webhook
 ```
 
-The webhook endpoint (`POST /api/webhooks/telegram`) is public and handles incoming `/start` commands from users. When `TELEGRAM_USER_BOT_WEBHOOK_SECRET_TOKEN` is configured, the app rejects requests unless Telegram sends a matching `X-Telegram-Bot-Api-Secret-Token` header. Re-run `php artisan telegram:set-webhook` after changing the secret so Telegram stores the new value.
+The webhook endpoint (`POST /api/webhooks/telegram`) is public and handles incoming `/start` commands from users. Configure `TELEGRAM_USER_BOT_WEBHOOK_SECRET_TOKEN` for bot sign-in. Without it the app ignores updates. With it the app requires a matching `X-Telegram-Bot-Api-Secret-Token` header for both messages and button callbacks. Re-run `php artisan telegram:set-webhook` after changing the secret so Telegram stores the new value.
 
 ### User linking flow
 

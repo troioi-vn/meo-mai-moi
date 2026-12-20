@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Enums\NotificationType;
+use App\Services\FrontendPathService;
 use App\Services\Notifications\NotificationLocaleResolver;
 use Illuminate\Auth\Notifications\VerifyEmail as BaseVerifyEmail;
 use Illuminate\Bus\Queueable;
@@ -17,6 +18,15 @@ use Illuminate\Support\Facades\URL;
 class VerifyEmail extends BaseVerifyEmail implements ShouldQueue
 {
     use Queueable;
+
+    private ?string $redirect = null;
+
+    public function __construct()
+    {
+        // Fortify's Registered listener can queue this before the registration
+        // response. The worker that signs the link has no browser request.
+        $this->redirect = app(FrontendPathService::class)->sanitize(request()->input('redirect'));
+    }
 
     /**
      * Get the notification's delivery channels.
@@ -44,6 +54,7 @@ class VerifyEmail extends BaseVerifyEmail implements ShouldQueue
             'data' => [
                 'user' => $notifiable, // This will be used by the email job
                 'verificationUrl' => $verificationUrl,
+                'redirect' => $this->redirect,
                 'appName' => config('app.name'),
                 'message' => __('messages.emails.verification.thanks_registering', ['app' => config('app.name')], $locale),
             ],
@@ -98,6 +109,7 @@ class VerifyEmail extends BaseVerifyEmail implements ShouldQueue
                 Carbon::now()->addMinutes(Config::get('auth.verification.expire', 60)),
                 [
                     'id' => $notifiable->getKey(),
+                    'redirect' => $this->redirect,
                     'hash' => sha1($notifiable->getEmailForVerification()),
                 ]
             );

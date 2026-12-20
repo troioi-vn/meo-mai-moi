@@ -479,6 +479,9 @@ return [
     |--------------------------------------------------------------------------
     */
     'telegram' => [
+        'used_before' => 'Bạn đã từng dùng Meo Mai Moi chưa?',
+        'existing_account' => 'Dùng tài khoản hiện có',
+        'create_account' => 'Tạo tài khoản',
         'welcome_created' => "Rất vui được gặp bạn trên :app_name! 🐈\n\nTài khoản của bạn đã sẵn sàng. Có hai cách để dùng ứng dụng — quay lại trình duyệt hoặc ở lại ngay trong Telegram.",
         'welcome_back' => "Chào mừng trở lại, :name! 👋\n\nBạn đã đăng ký. Hãy mở ứng dụng trong trình duyệt hoặc ở lại đây, trong Telegram.",
         'open_telegram_button' => 'Ở lại trong Telegram',

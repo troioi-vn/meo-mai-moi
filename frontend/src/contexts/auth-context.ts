@@ -28,7 +28,7 @@ export interface AuthContextType {
     new_password: string,
     new_password_confirmation: string
   ) => Promise<void>
-  deleteAccount: (password: string) => Promise<void>
+  deleteAccount: (password: string | { confirmation: string }) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined)

@@ -29,8 +29,12 @@ class PatExcludedBrowserSurfaceTest extends TestCase
             ['POST', '/api/notifications/{notification}/actions/test'],
             ['GET', '/api/telegram/status'],
             ['POST', '/api/telegram/link-miniapp'],
-            ['POST', '/api/telegram/link-token'],
-            ['DELETE', '/api/telegram/disconnect'],
+            ['POST', '/api/sign-in/request'],
+            ['DELETE', '/api/sign-in/request'],
+            ['POST', '/api/sign-in/confirm'],
+            ['GET', '/api/sign-in/methods'],
+            ['POST', '/api/sign-in/email'],
+            ['DELETE', '/api/sign-in/email'],
             ['POST', '/api/telegram/test-notification'],
         ];
 
@@ -64,9 +68,8 @@ class PatExcludedBrowserSurfaceTest extends TestCase
             ->assertJsonPath('data.is_connected', true);
 
         $this->actingAs($user)
-            ->deleteJson('/api/telegram/disconnect')
-            ->assertOk()
-            ->assertJsonPath('success', true);
+            ->postJson('/api/sign-in/confirm', ['action' => 'remove-telegram', 'password' => 'Password1secure'])
+            ->assertNoContent();
 
         $this->assertNull($user->fresh()->telegram_chat_id);
         $this->assertNull($user->fresh()->telegram_user_id);

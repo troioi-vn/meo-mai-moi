@@ -89,6 +89,7 @@ class RegisterResponse implements RegisterResponseContract
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'has_password' => $user->has_password,
                     'email_verified_at' => $verifiedAt?->toISOString(),
                 ],
                 'email_verified' => $user->hasVerifiedEmail(),

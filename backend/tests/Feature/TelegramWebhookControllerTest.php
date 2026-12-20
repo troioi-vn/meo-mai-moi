@@ -24,6 +24,8 @@ class TelegramWebhookControllerTest extends TestCase
     {
         parent::setUp();
         config()->set('telegram.user_bot.token', 'test-token');
+        config()->set('telegram.user_bot.webhook_secret_token', 'test-secret');
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'test-secret');
         config()->set('app.url', 'https://app.example.test');
         config()->set('app.frontend_url', 'https://app.example.test');
         Http::fake();
@@ -63,14 +65,18 @@ class TelegramWebhookControllerTest extends TestCase
             'telegram_enabled' => false,
         ]);
 
+        config()->set('telegram.user_bot.username', 'testbot');
+        $url = $this->actingAs($user)->postJson('/api/sign-in/request', ['provider' => 'telegram', 'action' => 'connect'])->assertOk()->json('data.url');
         $this->postJson('/api/webhooks/telegram', [
             'message' => [
-                'text' => '/start valid-token',
+                'text' => '/start '.str($url)->after('?start='),
                 'chat' => ['id' => 123456, 'type' => 'private'],
                 'from' => ['id' => 123456, 'first_name' => 'Current'],
             ],
         ])->assertOk();
 
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->confirmTelegram();
         $user->refresh();
         $this->assertSame('123456', (string) $user->telegram_chat_id);
         $this->assertSame(123456, $user->telegram_user_id);
@@ -94,6 +100,27 @@ class TelegramWebhookControllerTest extends TestCase
         ])->assertOk();
         $this->assertNull($user->refresh()->telegram_user_id);
         $this->assertSame(1, User::count());
+    }
+
+    public function test_settings_proof_requires_an_authenticated_webhook_even_after_issuing_the_link(): void
+    {
+        $user = User::factory()->create(['telegram_user_id' => 123456, 'password' => null]);
+        config()->set('telegram.user_bot.username', 'testbot');
+        $action = ['provider' => 'telegram', 'action' => 'delete'];
+        $url = $this->actingAs($user)->postJson('/api/sign-in/request', $action)->assertOk()->json('data.url');
+
+        config()->set('telegram.user_bot.webhook_secret_token', null);
+        $this->postJson('/api/webhooks/telegram', [
+            'message' => [
+                'text' => '/start '.str($url)->after('?start='),
+                'chat' => ['id' => 123456, 'type' => 'private'],
+                'from' => ['id' => 123456, 'first_name' => 'Current'],
+            ],
+        ])->assertOk();
+        $this->getJson('/api/sign-in/methods')->assertJsonPath('data.request.confirmation', null);
+        $this->postJson('/api/sign-in/request', $action)->assertServiceUnavailable()
+            ->assertJsonPath('message', __('messages.telegram.confirmation_unavailable'));
+        $this->assertModelExists($user);
     }
 
     public function test_webhook_rejects_invalid_secret_tokens(): void
@@ -254,5 +281,11 @@ class TelegramWebhookControllerTest extends TestCase
                 return true;
             });
         });
+    }
+
+    private function confirmTelegram(): void
+    {
+        $confirmation = $this->getJson('/api/sign-in/methods')->assertOk()->json('data.request.confirmation');
+        $this->postJson('/api/sign-in/confirm', ['action' => 'connect', 'confirmation' => $confirmation])->assertNoContent();
     }
 }

@@ -28,6 +28,8 @@ class TelegramLoginHandshakeTest extends TestCase
 
         config()->set('telegram.user_bot.username', 'meo_test_bot');
         config()->set('telegram.user_bot.token', 'test-token');
+        config()->set('telegram.user_bot.webhook_secret_token', 'test-secret');
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'test-secret');
         config()->set('app.url', 'https://app.example.test');
         config()->set('app.frontend_url', 'https://app.example.test');
         Http::fake();
@@ -109,6 +111,23 @@ class TelegramLoginHandshakeTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_handoff_conflict_keeps_the_browser_account_and_requires_a_new_link(): void
+    {
+        $owner = User::factory()->create();
+        $browser = User::factory()->create();
+        $url = $this->actingAs($owner)->postJson('/api/telegram/handoff')->assertOk()->json('data.url');
+
+        $this->asAnotherBrowser();
+        $this->actingAs($browser, 'web')->get($url)
+            ->assertRedirect('/settings/account?telegram=account-conflict')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertAuthenticatedAs($browser, 'web');
+
+        $this->asAnotherBrowser();
+        $this->get($url)->assertRedirect('/login?via=telegram&expired=telegram');
+        $this->assertGuest('web');
+    }
+
     public function test_handoff_link_is_single_use(): void
     {
         $user = User::factory()->create();
@@ -169,13 +188,13 @@ class TelegramLoginHandshakeTest extends TestCase
             'telegram_link_token' => 'pending',
             'telegram_link_token_expires_at' => now()->addMinutes(30),
         ]);
-        $this->start('pending', 445566, 'Visitor', 'vi');
+        $this->start($this->settingsToken($target), 445566, 'Visitor', 'vi');
         $this->assertSame(__('messages.telegram.conflict', [], 'vi'), $this->messages[0]['text']);
         $this->assertSame('445566', $owner->refresh()->telegram_chat_id);
         $this->assertNull($target->refresh()->telegram_user_id);
 
         $target->update(['telegram_user_id' => 123]);
-        $this->start('pending', 999, 'Visitor');
+        $this->start($this->settingsToken($target), 999, 'Visitor');
         $this->assertSame(__('messages.telegram.conflict'), $this->messages[1]['text']);
         $this->assertSame(123, $target->refresh()->telegram_user_id);
         $this->assertSame(2, User::count());
@@ -190,7 +209,7 @@ class TelegramLoginHandshakeTest extends TestCase
         $this->assertFalse(NotificationPreference::isTelegramEnabled($user, $type));
         $url = json_decode($this->messages[0]['reply_markup'], true)['inline_keyboard'][0][0]['url'];
         $user->update(['telegram_link_token' => 'pending', 'telegram_link_token_expires_at' => now()->addMinutes(30)]);
-        $this->actingAs($user)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->actingAs($user)->postJson('/api/sign-in/confirm', ['action' => 'remove-telegram', 'password' => 'Password1secure'])->assertNoContent();
         $this->asAnotherBrowser();
         $this->start('pending', 123, 'Owner');
         $this->assertSame(__('messages.telegram.invalid_token'), $this->messages[1]['text']);
@@ -201,6 +220,8 @@ class TelegramLoginHandshakeTest extends TestCase
 
         $this->travel(3)->seconds();
         $this->start($this->settingsToken($user), 123, 'Owner');
+        $this->confirmTelegram();
+        $this->asAnotherBrowser();
         $this->assertSame(123, $user->refresh()->telegram_user_id);
         $this->get($url)->assertRedirect('/login?via=telegram&expired=telegram');
         $this->assertGuest();
@@ -221,7 +242,7 @@ class TelegramLoginHandshakeTest extends TestCase
         $this->travelTo($second->copy()->addMilliseconds(200));
         $stale = $this->settingsToken($other);
         $this->travelTo($second->copy()->addMilliseconds(500));
-        $this->actingAs($original)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->actingAs($original)->postJson('/api/sign-in/confirm', ['action' => 'remove-telegram', 'password' => 'Password1secure'])->assertNoContent();
         $this->asAnotherBrowser();
         $this->travelTo($second->copy()->addMilliseconds(600));
         $this->start(null, 123, 'Visitor');
@@ -235,6 +256,8 @@ class TelegramLoginHandshakeTest extends TestCase
         $fresh = $this->settingsToken($other);
         $this->travel(2)->seconds();
         $this->start($fresh, 123, 'Visitor');
+        $this->confirmTelegram();
+        $this->asAnotherBrowser();
         $this->assertSame(123, $other->refresh()->telegram_user_id);
         $this->assertNull($other->telegram_link_token_issued_at_ms);
         $this->start(null, 123, 'Visitor');
@@ -263,23 +286,22 @@ class TelegramLoginHandshakeTest extends TestCase
 
     private function settingsToken(User $user): string
     {
-        $url = $this->actingAs($user)->postJson('/api/telegram/link-token')->assertOk()->json('data.link_url');
-        $this->asAnotherBrowser();
+        $url = $this->actingAs($user)->postJson('/api/sign-in/request', ['provider' => 'telegram', 'action' => 'connect'])->assertOk()->json('data.url');
 
         return str($url)->after('?start=')->toString();
     }
 
-    public function test_settings_link_flow_offers_the_same_two_login_options(): void
+    public function test_settings_link_waits_for_account_confirmation_without_issuing_login_links(): void
     {
-        $user = User::factory()->create([
-            'telegram_link_token' => 'settings-link-token',
-            'telegram_link_token_expires_at' => now()->addMinutes(30),
-        ]);
-
-        $this->start('settings-link-token', 445566, 'Linking user');
-
-        $this->assertStringContainsString('Telegram account linked!', $this->messages[0]['text']);
-        $this->assertLoginOptions($this->messages[0], null);
+        $user = User::factory()->create();
+        $token = $this->settingsToken($user);
+        $this->start($token, 445566, 'Linking user');
+        $this->assertSame(__('messages.telegram.confirm_in_account'), $this->messages[0]['text']);
+        $this->assertArrayNotHasKey('reply_markup', $this->messages[0]);
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->start($token, 445567, 'Different user');
+        $this->assertSame(__('messages.telegram.invalid_token'), $this->messages[1]['text']);
+        $this->confirmTelegram();
         $this->assertSame($user->id, User::where('telegram_user_id', 445566)->firstOrFail()->id);
     }
 
@@ -331,5 +353,11 @@ class TelegramLoginHandshakeTest extends TestCase
                 'from' => $from,
             ],
         ])->assertOk();
+    }
+
+    private function confirmTelegram(): void
+    {
+        $confirmation = $this->getJson('/api/sign-in/methods')->assertOk()->json('data.request.confirmation');
+        $this->postJson('/api/sign-in/confirm', ['action' => 'connect', 'confirmation' => $confirmation])->assertNoContent();
     }
 }

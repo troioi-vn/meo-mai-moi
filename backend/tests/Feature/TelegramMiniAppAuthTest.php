@@ -176,11 +176,9 @@ class TelegramMiniAppAuthTest extends TestCase
                 'init_data' => $initData,
             ]);
 
-        $response
-            ->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.is_connected', true)
-            ->assertJsonPath('data.telegram_chat_id', '808080');
+        $response->assertNoContent();
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->confirmTelegram();
 
         $user->refresh();
         $this->assertSame('808080', (string) $user->telegram_chat_id);
@@ -289,7 +287,7 @@ class TelegramMiniAppAuthTest extends TestCase
         NotificationPreference::updatePreference($other, $muted, false, false, false);
 
         $this->travel(-5)->seconds();
-        $this->actingAs($original)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->actingAs($original)->postJson('/api/sign-in/confirm', ['action' => 'remove-telegram', 'password' => 'Password1secure'])->assertNoContent();
         $this->app['auth']->forgetGuards();
         $this->flushSession();
         $this->travelBack();
@@ -304,9 +302,8 @@ class TelegramMiniAppAuthTest extends TestCase
         $telegram->shouldNotHaveReceived('sendMessage');
         $this->assertTrue(NotificationPreference::isTelegramEnabled($other, $enabled));
 
-        $this->postJson('/api/telegram/link-miniapp', $data)->assertExactJson([
-            'success' => true, 'data' => ['is_connected' => true, 'telegram_chat_id' => '123'],
-        ]);
+        $this->postJson('/api/telegram/link-miniapp', $data)->assertNoContent();
+        $this->confirmTelegram();
         $this->actingAs($other->refresh())->getJson('/api/telegram/status')->assertJsonPath('data.is_connected', true);
         $notifications->send($other, $enabled, ['title' => 'After reconnect']);
         $notifications->send($other, $muted, ['title' => 'Muted']);
@@ -385,8 +382,7 @@ class TelegramMiniAppAuthTest extends TestCase
             $user = User::factory()->create($attributes + ['telegram_user_id' => 123 + $index]);
             $this->actingAs($user)->getJson('/api/telegram/status')->assertOk()
                 ->assertJsonPath('data.is_connected', true)->assertJsonPath('data.can_disconnect', false);
-            $this->deleteJson('/api/telegram/disconnect')->assertConflict()
-                ->assertJsonPath('message', __('messages.telegram.last_method'));
+            $this->postJson('/api/sign-in/confirm', ['action' => 'remove-telegram', 'password' => 'Password1secure'])->assertUnprocessable();
             $this->assertSame(123 + $index, $user->refresh()->telegram_user_id);
         }
     }
@@ -405,7 +401,8 @@ class TelegramMiniAppAuthTest extends TestCase
             'password' => null, 'google_id' => 'google-123', 'telegram_user_id' => 123,
         ]);
         $data = ['init_data' => $this->buildInitData(['id' => 123], time() - 10)];
-        $this->actingAs($user)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->actingAs($user);
+        $this->assertTrue(app(TelegramAccountService::class)->disconnect($user));
         $this->postJson('/api/telegram/link-miniapp', $data)->assertConflict();
         $this->app['auth']->forgetGuards();
         $this->flushSession();
@@ -527,5 +524,11 @@ class TelegramMiniAppAuthTest extends TestCase
         $this->actingAs($user, 'web')
             ->postJson('/api/telegram/link-miniapp', ['init_data' => $initData])
             ->assertConflict();
+    }
+
+    private function confirmTelegram(): void
+    {
+        $confirmation = $this->getJson('/api/sign-in/methods')->assertOk()->json('data.request.confirmation');
+        $this->postJson('/api/sign-in/confirm', ['action' => 'connect', 'confirmation' => $confirmation])->assertNoContent();
     }
 }

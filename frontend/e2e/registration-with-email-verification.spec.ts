@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { MailHogClient } from './utils/mailhog'
-import { gotoApp } from './utils/app'
+import { gotoApp, submitLoginForm } from './utils/app'
 
 test.describe('Account creation with email verification', () => {
   let mailhog: MailHogClient
@@ -52,6 +52,48 @@ test.describe('Account creation with email verification', () => {
     await expect(page.locator('[data-slot="dropdown-menu-trigger"]').first()).toBeVisible({
       timeout: 10000,
     })
+  })
+
+  test('an unverified user can change their password and delete their account', async ({
+    page,
+  }) => {
+    const email = `unverified-${String(Date.now())}@example.org`
+    const password = 'UnverifiedPassword42'
+    const next = 'ChangedPassword43'
+    const methodRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/sign-in/')) methodRequests.push(request.url())
+    })
+
+    await gotoApp(page, '/register')
+    await page.getByLabel('Name').fill('Pending verification')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password', { exact: true }).fill(password)
+    await page.getByLabel('Confirm password', { exact: true }).fill(password)
+    await page.locator('form').getByRole('button', { name: 'Create account' }).click()
+    await expect(page.getByRole('heading', { name: /verify your email/i })).toBeVisible()
+
+    await gotoApp(page, '/settings/account')
+    await page.getByRole('button', { name: 'Change password' }).click()
+    await page.getByLabel('Current password', { exact: true }).fill(password)
+    await page.getByLabel('New password', { exact: true }).fill(next)
+    await page.getByLabel('Confirm new password', { exact: true }).fill(next)
+    await page.getByRole('dialog').getByRole('button', { name: 'Change password' }).click()
+    await expect(page).toHaveURL(/\/login/)
+    await submitLoginForm(page, email, next)
+    await expect(page.getByRole('heading', { name: /verify your email/i })).toBeVisible()
+
+    await gotoApp(page, '/settings/account')
+    await page.getByRole('button', { name: 'Delete account', exact: true }).click()
+    await page.getByLabel('Your password').fill(next)
+    const deleted = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' && response.url().endsWith('/api/users/me')
+    )
+    await page.getByRole('button', { name: 'Delete my account' }).click()
+    expect((await deleted).ok()).toBeTruthy()
+    await expect(page).toHaveURL(/\/login/)
+    expect(methodRequests).toEqual([])
   })
 
   test('email verification page loads when accessed directly', async ({ page }) => {

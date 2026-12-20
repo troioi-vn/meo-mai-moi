@@ -91,6 +91,8 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
         'two_factor_confirmed_at',
         'google_token',
         'google_refresh_token',
+        'google_email',
+        'telegram_link_token',
     ];
 
     /**
@@ -382,6 +384,9 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
      */
     public function sendPasswordResetNotification($token): void
     {
+        if ($this->hasTelegramPlaceholderEmail()) {
+            return;
+        }
         // Use Laravel's proper notification system
         // This will integrate with your EmailLog system via the CustomPasswordReset notification
         $this->notify(new CustomPasswordReset($token));
@@ -393,7 +398,14 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
      */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new VerifyEmail);
+        if (! $this->hasTelegramPlaceholderEmail()) {
+            $this->notify(new VerifyEmail);
+        }
+    }
+
+    public function canSignInWithPassword(): bool
+    {
+        return $this->has_password && $this->hasVerifiedEmail() && ! $this->hasTelegramPlaceholderEmail();
     }
 
     public function hasTelegramPlaceholderEmail(): bool

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\SignInMethods;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,17 +28,40 @@ class GoogleAuthController extends Controller
         $redirectPath = $this->sanitizeRedirectPath($request->string('redirect')->toString());
 
         $request->session()->put('google_redirect', $redirectPath);
+        $request->session()->forget('google_proof');
+        if ($request->has('proof')) {
+            $request->validate(['proof' => ['required', 'alpha_num:ascii', 'size:40']]);
+            $request->session()->put('google_proof', $request->query('proof'));
+        }
 
         /** @var GoogleProvider $provider */
         $provider = Socialite::driver('google');
+
+        if ($request->has('proof')) {
+            $provider->with(['prompt' => 'select_account']);
+        }
 
         return $provider
             ->scopes(['openid', 'profile', 'email'])
             ->redirect();
     }
 
-    public function callback(Request $request): RedirectResponse
+    public function callback(Request $request, SignInMethods $methods): RedirectResponse|Response
     {
+        $proof = $request->session()->pull('google_proof');
+        if ($proof !== null) {
+            try {
+                $google = Socialite::driver('google')->user();
+                $identity = filled($google->getId()) && filled($google->getEmail()) && $this->hasVerifiedEmail($google)
+                    ? ['id' => (string) $google->getId(), 'label' => $google->getEmail()] : null;
+            } catch (Exception) {
+                $identity = null;
+            }
+            $error = $methods->prove($proof, 'google', $identity);
+
+            return response()->view('sign-in-return', ['failed' => $error !== null])->header('Cache-Control', 'no-store');
+        }
+
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (InvalidStateException) {
@@ -56,6 +81,10 @@ class GoogleAuthController extends Controller
         }
 
         $existingGoogleUser = User::where('google_id', $googleUser->getId())->first();
+
+        if (Auth::check() && ! Auth::user()->is($existingGoogleUser)) {
+            return $this->redirectToFrontend('/settings/account');
+        }
 
         if ($existingGoogleUser) {
             $this->updateGoogleFields($existingGoogleUser, $googleUser);
@@ -95,7 +124,7 @@ class GoogleAuthController extends Controller
             ]);
 
             // Consider Google emails verified by default
-            $user->forceFill(['email_verified_at' => Carbon::now()])->save();
+            $user->forceFill(['email_verified_at' => Carbon::now(), 'google_email' => $email])->save();
 
             return $user;
         });
@@ -124,6 +153,9 @@ class GoogleAuthController extends Controller
             'google_refresh_token' => $googleUser->refreshToken ?? null,
         ]);
 
+        if ($this->hasVerifiedEmail($googleUser) && filled($googleUser->getEmail())) {
+            $user->google_email = $googleUser->getEmail();
+        }
         if (! $user->email_verified_at && $this->hasVerifiedEmail($googleUser)
             && strcasecmp($user->email, (string) $googleUser->getEmail()) === 0) {
             $user->email_verified_at = Carbon::now();

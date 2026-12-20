@@ -1,3 +1,5 @@
+import { http, HttpResponse } from 'msw'
+import { server } from '@/testing/mocks/server'
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test'
 import { screen, waitFor } from '@testing-library/react'
 import SettingsPage from './SettingsPage'
@@ -35,6 +37,24 @@ const mockUser: User = {
 function renderSettings(route: string, userOverride?: Partial<User>) {
   const user = { ...mockUser, ...userOverride }
 
+  const telegram = user.email.endsWith('@telegram.meo-mai-moi.local')
+  server.use(
+    http.get('*/api/sign-in/methods', () =>
+      HttpResponse.json({
+        success: true,
+        data: {
+          account_id: user.id,
+          email: telegram ? null : user.email,
+          password: false,
+          google: null,
+          google_connected: false,
+          telegram: telegram ? '@linh' : null,
+          pending_email: null,
+          request: null,
+        },
+      })
+    )
+  )
   return renderWithRouter(<SettingsPage />, {
     initialEntries: [route],
     route: '/settings/:tab',
@@ -53,7 +73,7 @@ describe('SettingsPage routing tabs', () => {
 
   it('renders account tab content for /settings/account', () => {
     renderSettings('/settings/account')
-    expect(screen.getByRole('button', { name: /password/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ways to sign in' })).toBeInTheDocument()
     expect(screen.getByText(mockUser.name)).toBeInTheDocument()
     expect(screen.getByText(mockUser.email)).toBeInTheDocument()
     expect(screen.getByText('Storage used')).toBeInTheDocument()
@@ -67,6 +87,13 @@ describe('SettingsPage routing tabs', () => {
     expect(
       screen.getByRole('button', { name: 'Sign out of all other sessions' })
     ).toBeInTheDocument()
+  })
+
+  it('explains a Telegram account conflict and offers sign-out without switching', () => {
+    renderSettings('/settings/account?telegram=account-conflict')
+    expect(screen.getByText(/different account.*new link in Telegram/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    expect(screen.getByText(mockUser.email)).toBeVisible()
   })
 
   it('renders notifications tab content for /settings/notifications', () => {
@@ -133,7 +160,7 @@ describe('SettingsPage name editing', () => {
     })
   })
 
-  it('shows "Email not set" for Telegram placeholder email and allows setting email', () => {
+  it('shows "Email not set" for Telegram placeholder email and allows setting email', async () => {
     renderSettings('/settings/account', {
       email: 'telegram_5612904335@telegram.meo-mai-moi.local',
       email_verified_at: '2025-01-01T00:00:00Z',
@@ -143,7 +170,7 @@ describe('SettingsPage name editing', () => {
     expect(
       screen.queryByText('telegram_5612904335@telegram.meo-mai-moi.local')
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /set your email/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /add email/i })).toBeInTheDocument()
   })
 
   it('hides email edit controls for verified non-Telegram email', () => {
@@ -156,30 +183,26 @@ describe('SettingsPage name editing', () => {
     expect(screen.queryByRole('button', { name: /set your email/i })).not.toBeInTheDocument()
   })
 
-  it('asks for confirmation before setting email from Telegram placeholder account', async () => {
-    mockMutateAsync.mockResolvedValue({})
-    const { user } = renderSettings('/settings/account', {
-      email: 'telegram_5612904335@telegram.meo-mai-moi.local',
-      email_verified_at: '2025-01-01T00:00:00Z',
-    })
-
-    await user.click(screen.getByRole('button', { name: /set your email/i }))
-
-    const input = screen.getByRole('textbox')
-    await user.clear(input)
-    await user.type(input, 'real.user@example.com')
-    await user.click(screen.getByRole('button', { name: /save/i }))
-
-    expect(mockMutateAsync).not.toHaveBeenCalled()
-    expect(screen.getByText(/set your email address\?/i)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /set email and continue/i }))
-
-    await waitFor(() => {
-      expect(mockMutateAsync).toHaveBeenCalledWith({
-        data: { name: 'Test User', email: 'real.user@example.com' },
+  it('sends a setup link without replacing the Telegram account email', async () => {
+    const sent = vi.fn()
+    server.use(
+      http.post('*/api/sign-in/email', async ({ request }) => {
+        sent(await request.json())
+        return new HttpResponse(null, { status: 204 })
       })
+    )
+    const { user } = renderSettings('/settings/account', {
+      email: 'telegram_123@telegram.meo-mai-moi.local',
+      email_verified_at: new Date().toISOString(),
     })
+    await user.click(await screen.findByRole('button', { name: 'Add email' }))
+    await user.type(screen.getByRole('textbox', { name: 'Contact email' }), 'real@example.org')
+    await user.click(screen.getByRole('button', { name: 'Send link' }))
+    await waitFor(() => {
+      expect(sent).toHaveBeenCalledWith({ email: 'real@example.org' })
+    })
+    expect(mockMutateAsync).not.toHaveBeenCalled()
+    expect(screen.queryByText('Please verify your new email.')).toBeNull()
   })
 
   it('formats and displays storage usage value', () => {

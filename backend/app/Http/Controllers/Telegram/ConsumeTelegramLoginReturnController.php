@@ -19,6 +19,10 @@ class ConsumeTelegramLoginReturnController
             return redirect('/login?via=telegram&expired=telegram')->header('Referrer-Policy', 'no-referrer');
         }
 
+        if ($request->user() && ! $request->user()->is($result['user'])) {
+            return redirect('/settings/account?telegram=account-conflict')->header('Referrer-Policy', 'no-referrer');
+        }
+
         Auth::guard('web')->login($result['user'], true);
         $request->session()->regenerate();
 

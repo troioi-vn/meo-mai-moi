@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Telegram;
 
-use App\Models\User;
+use App\Services\SignInMethods;
 use App\Services\TelegramUserAuthService;
 
 class TelegramStartCommandService
 {
     public function __construct(
+        private readonly SignInMethods $methods,
         private readonly TelegramLoginLinkService $loginLinkService,
         private readonly TelegramLocaleService $localeService,
         private readonly TelegramIdentityService $identityService,
@@ -35,19 +36,14 @@ class TelegramStartCommandService
         $locale = $this->localeService->resolve($chatId, null, null, $from['language_code'] ?? null);
         try {
             if (is_string($param) && $param !== '' && ! $this->isLoginContext($param)) {
-                $target = User::where('telegram_link_token', $param)
-                    ->where('telegram_link_token_expires_at', '>', now())->first();
-                if (! $target) {
-                    $this->botApi->sendMessage($chatId, $this->localeService->trans('invalid_token', [], $locale));
+                // Only the webhook controller can authenticate a bot update. If its
+                // secret was removed after issuing the request, discard the proof.
+                $error = blank(config('telegram.user_bot.webhook_secret_token'))
+                    ? 'confirmation_unavailable'
+                    : $this->methods->prove($param, 'telegram', $data);
+                $this->botApi->sendMessage($chatId, $this->localeService->trans($error ?? 'confirm_in_account', [], $locale));
 
-                    return;
-                }
-
-                // A link created before a disconnect must not reclaim the ID.
-                $data['auth_date_ms'] = $target->telegram_link_token_issued_at_ms ?? 0;
-                $user = $this->identityService->link($target, $data, $param);
-                $key = 'linked';
-                $redirectPath = null;
+                return;
             } else {
                 $context = $this->contextFor($param);
                 if ($context === false) {

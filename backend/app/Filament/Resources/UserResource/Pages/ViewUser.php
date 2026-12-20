@@ -237,7 +237,11 @@ class ViewUser extends ViewRecord
                 ->modalHeading('Disconnect Telegram account')
                 ->modalDescription('This clears the linked Telegram identity, notification destination, and pending link data. It does not sign in as or otherwise modify the administrator.')
                 ->action(function (TelegramAccountService $telegramAccountService): void {
-                    $telegramAccountService->disconnect($this->record);
+                    if (! $telegramAccountService->disconnect($this->record)) {
+                        Notification::make()->title(__('messages.telegram.last_method'))->danger()->send();
+
+                        return;
+                    }
                     $this->record->refresh();
 
                     Notification::make()

@@ -406,4 +406,21 @@ use OpenApi\Attributes as OA;
         ),
     ]
 )]
+#[OA\Schema(
+    schema: 'TelegramMiniAppLinkResponse',
+    type: 'object',
+    required: ['success', 'data'],
+    properties: [
+        new OA\Property(property: 'success', type: 'boolean'),
+        new OA\Property(
+            property: 'data',
+            type: 'object',
+            required: ['is_connected', 'telegram_chat_id'],
+            properties: [
+                new OA\Property(property: 'is_connected', type: 'boolean'),
+                new OA\Property(property: 'telegram_chat_id', type: 'string'),
+            ]
+        ),
+    ]
+)]
 class ResponseSchemas {}

@@ -16,6 +16,7 @@ use OpenApi\Attributes as OA;
     tags: ['Telegram'],
     security: [['sanctum' => []]],
     responses: [
+        new OA\Response(response: 409, description: 'Telegram is the last usable sign-in method'),
         new OA\Response(
             response: 200,
             description: 'OK',
@@ -31,7 +32,9 @@ class DisconnectTelegramController extends Controller
     {
         $user = Auth::user();
 
-        $telegramAccountService->disconnect($user);
+        if (! $telegramAccountService->disconnect($user)) {
+            return $this->sendError(__('messages.telegram.last_method'), 409);
+        }
 
         return $this->sendSuccessWithMeta(null, 'Telegram disconnected successfully');
     }

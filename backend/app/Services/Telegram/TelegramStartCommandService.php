@@ -6,9 +6,6 @@ namespace App\Services\Telegram;
 
 use App\Models\User;
 use App\Services\TelegramUserAuthService;
-use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Log;
 
 class TelegramStartCommandService
 {
@@ -24,80 +21,55 @@ class TelegramStartCommandService
     /** @param array<string, mixed> $message */
     public function handle(string $text, string $chatId, array $message): void
     {
-        $parts = explode(' ', $text, 2);
-        $param = $parts[1] ?? null;
-
-        // Only a non-empty, non-login payload can be a settings link token. Querying with a
-        // null payload would compile to `whereNull`, letting a bare /start claim any account
-        // whose link token happens to be null.
-        if (is_string($param) && $param !== '' && ! $this->isLoginContext($param)) {
-            $user = User::where('telegram_link_token', $param)
-                ->where('telegram_link_token_expires_at', '>', now())
-                ->first();
-
-            if ($user instanceof User) {
-                $this->handleSettingsLink($user, $chatId, $message);
-
-                return;
-            }
-
-            $locale = $this->localeService->resolve($chatId);
-            $this->botApi->sendMessage($chatId, $this->localeService->trans('invalid_token', [
-                'url' => config('app.url', 'https://meomaimoi.com'),
-            ], $locale));
-
-            return;
-        }
-
-        $this->handleLoginStart($param, $chatId, $message);
-    }
-
-    /** @param array<string, mixed> $message */
-    private function handleLoginStart(?string $param, string $chatId, array $message): void
-    {
-        $telegramFrom = $message['from'] ?? null;
-        if (! is_array($telegramFrom) || ! isset($telegramFrom['id'])) {
+        $from = $message['from'] ?? null;
+        if (! is_array($from) || (int) ($from['id'] ?? 0) <= 0 || (string) $from['id'] !== $chatId) {
             $locale = $this->localeService->resolve($chatId);
             $this->botApi->sendMessage($chatId, $this->localeService->trans('identify_error', [], $locale));
 
             return;
         }
 
-        $context = $this->contextFor($param);
-        if ($context === false) {
-            $locale = $this->localeService->resolve($chatId, null, null, $telegramFrom['language_code'] ?? null);
-            $this->botApi->sendMessage($chatId, $this->localeService->trans('invalid_login_handshake', [], $locale));
+        $param = explode(' ', $text, 2)[1] ?? null;
+        $data = $this->identityService->dataFromMessageUser($from);
+        $data['telegram_chat_id'] = $chatId;
+        $locale = $this->localeService->resolve($chatId, null, null, $from['language_code'] ?? null);
+        try {
+            if (is_string($param) && $param !== '' && ! $this->isLoginContext($param)) {
+                $target = User::where('telegram_link_token', $param)
+                    ->where('telegram_link_token_expires_at', '>', now())->first();
+                if (! $target) {
+                    $this->botApi->sendMessage($chatId, $this->localeService->trans('invalid_token', [], $locale));
+
+                    return;
+                }
+
+                // A link created before a disconnect must not reclaim the ID.
+                $data['auth_date_ms'] = $target->telegram_link_token_issued_at_ms ?? 0;
+                $user = $this->identityService->link($target, $data, $param);
+                $key = 'linked';
+                $redirectPath = null;
+            } else {
+                $context = $this->contextFor($param);
+                if ($context === false) {
+                    $this->botApi->sendMessage($chatId, $this->localeService->trans('invalid_login_handshake', [], $locale));
+
+                    return;
+                }
+
+                $locale = $this->localeService->resolve($chatId, null, $context['locale']);
+                $result = $this->userAuthService->findOrCreate($data, $locale);
+                $user = $result['user'];
+                $key = $result['created'] ? 'welcome_created' : 'welcome_back';
+                $redirectPath = $context['redirect_path'];
+            }
+        } catch (TelegramIdentityConflict $conflict) {
+            $this->botApi->sendMessage($chatId, $this->localeService->trans($conflict->reason, [], $locale));
 
             return;
         }
 
-        $locale = $this->localeService->resolve(
-            $chatId,
-            $this->identityService->findUser((int) $telegramFrom['id'], $chatId),
-            $context['locale'],
-            $telegramFrom['language_code'] ?? null,
-        );
-        $redirectPath = $context['redirect_path'];
-        $telegramData = $this->identityService->dataFromMessageUser($telegramFrom);
-        $telegramData['telegram_chat_id'] = $chatId;
-        $result = $this->userAuthService->findOrCreateAndLogin(
-            $telegramData,
-            new Request,
-            $locale,
-        );
-
-        $user = $result['user'];
-        $this->identityService->unlinkFromOtherUsers($user, $chatId, (int) $telegramFrom['id']);
-        $user->update(['telegram_chat_id' => $chatId]);
-        $this->identityService->enableNotifications($user);
-
-        $this->accountFlowService->sendLoginOptions(
-            $chatId,
-            $user,
-            $locale,
-            $redirectPath,
-            $result['created'] ? 'welcome_created' : 'welcome_back',
-        );
+        $locale = $this->localeService->resolve($chatId, $user, $locale);
+        $this->accountFlowService->sendLoginOptions($chatId, $user, $locale, $redirectPath, $key);
     }
 
     /** @return array{locale: ?string, redirect_path: ?string}|false */
@@ -117,35 +89,5 @@ class TelegramStartCommandService
     {
         return $param === 'login'
             || preg_match('/^hs_[A-Za-z0-9]{32}$/', $param) === 1;
-    }
-
-    /** @param array<string, mixed> $message */
-    private function handleSettingsLink(User $user, string $chatId, array $message): void
-    {
-        $telegramFrom = $message['from'] ?? null;
-        $telegramUserId = is_array($telegramFrom) && isset($telegramFrom['id']) ? (int) $telegramFrom['id'] : null;
-        $this->identityService->unlinkFromOtherUsers($user, $chatId, $telegramUserId);
-
-        $updates = [
-            'telegram_chat_id' => $chatId,
-            'telegram_link_token' => null,
-            'telegram_link_token_expires_at' => null,
-        ];
-        if ($telegramUserId !== null && is_array($telegramFrom)) {
-            $updates += Arr::only($this->identityService->dataFromMessageUser($telegramFrom), [
-                'telegram_user_id',
-                'telegram_username',
-                'telegram_first_name',
-                'telegram_last_name',
-                'telegram_photo_url',
-            ]);
-            $updates['telegram_last_authenticated_at'] = now();
-        }
-        $user->update($updates);
-        $this->identityService->enableNotifications($user);
-
-        Log::info('Telegram linked to user', ['user_id' => $user->id, 'chat_id' => $chatId]);
-        $locale = $this->localeService->resolve($chatId, $user);
-        $this->accountFlowService->sendLoginOptions($chatId, $user, $locale, null, 'linked');
     }
 }

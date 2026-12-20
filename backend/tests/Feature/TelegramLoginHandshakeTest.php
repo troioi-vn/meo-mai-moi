@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\NotificationType;
+use App\Models\NotificationPreference;
 use App\Models\Settings;
 use App\Models\User;
 use App\Services\Telegram\TelegramLoginLinkService;
+use Database\Seeders\PetTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use NotificationChannels\Telegram\Telegram;
@@ -141,11 +144,10 @@ class TelegramLoginHandshakeTest extends TestCase
         $this->assertDatabaseHas('users', ['telegram_user_id' => 999999]);
     }
 
-    public function test_disconnected_account_is_relinked_rather_than_recreated(): void
+    public function test_legacy_passwordless_placeholder_is_recovered_without_creating_a_duplicate(): void
     {
-        // Disconnecting nulls the identity columns but keeps the generated address, and the
-        // address is unique — so a rebuilt account would collide instead of signing in.
         $orphan = User::factory()->create([
+            'password' => null,
             'email' => 'telegram_999000111@telegram.meo-mai-moi.local',
             'telegram_user_id' => null,
             'telegram_chat_id' => null,
@@ -158,6 +160,113 @@ class TelegramLoginHandshakeTest extends TestCase
         $this->assertSame('999000111', (string) $orphan->telegram_chat_id);
         $this->assertSame(1, User::where('email', $orphan->email)->count());
         $this->assertLoginOptions($this->messages[0], null);
+    }
+
+    public function test_bot_cannot_take_an_identity_from_another_account_or_replace_one(): void
+    {
+        $owner = User::factory()->create(['telegram_chat_id' => '445566']);
+        $target = User::factory()->create([
+            'telegram_link_token' => 'pending',
+            'telegram_link_token_expires_at' => now()->addMinutes(30),
+        ]);
+        $this->start('pending', 445566, 'Visitor', 'vi');
+        $this->assertSame(__('messages.telegram.conflict', [], 'vi'), $this->messages[0]['text']);
+        $this->assertSame('445566', $owner->refresh()->telegram_chat_id);
+        $this->assertNull($target->refresh()->telegram_user_id);
+
+        $target->update(['telegram_user_id' => 123]);
+        $this->start('pending', 999, 'Visitor');
+        $this->assertSame(__('messages.telegram.conflict'), $this->messages[1]['text']);
+        $this->assertSame(123, $target->refresh()->telegram_user_id);
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_start_leaves_muted_alerts_alone_and_cannot_reuse_old_links_after_disconnect(): void
+    {
+        $user = User::factory()->create(['telegram_user_id' => 123, 'telegram_chat_id' => '123']);
+        $type = NotificationType::PLACEMENT_REQUEST_RESPONSE->value;
+        NotificationPreference::updatePreference($user, $type, true, true, false);
+        $this->start(null, 123, 'Owner');
+        $this->assertFalse(NotificationPreference::isTelegramEnabled($user, $type));
+        $url = json_decode($this->messages[0]['reply_markup'], true)['inline_keyboard'][0][0]['url'];
+        $user->update(['telegram_link_token' => 'pending', 'telegram_link_token_expires_at' => now()->addMinutes(30)]);
+        $this->actingAs($user)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->asAnotherBrowser();
+        $this->start('pending', 123, 'Owner');
+        $this->assertSame(__('messages.telegram.invalid_token'), $this->messages[1]['text']);
+        $this->start(null, 123, 'Owner');
+        $this->assertSame(__('messages.telegram.disconnected'), $this->messages[2]['text']);
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->assertSame(1, User::count());
+
+        $this->travel(3)->seconds();
+        $this->start($this->settingsToken($user), 123, 'Owner');
+        $this->assertSame(123, $user->refresh()->telegram_user_id);
+        $this->get($url)->assertRedirect('/login?via=telegram&expired=telegram');
+        $this->assertGuest();
+    }
+
+    public function test_chat_only_account_needs_an_explicit_bot_link_issued_after_disconnect(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $original = User::factory()->create(['telegram_user_id' => 123]);
+        $other = User::factory()->create(['telegram_chat_id' => '123']);
+        $originalPet = $this->createPetWithOwner($original);
+        $otherPet = $this->createPetWithOwner($other);
+
+        $this->start(null, 123, 'Visitor');
+        $this->assertSame(__('messages.telegram.conflict'), $this->messages[0]['text']);
+
+        $second = now()->startOfSecond();
+        $this->travelTo($second->copy()->addMilliseconds(200));
+        $stale = $this->settingsToken($other);
+        $this->travelTo($second->copy()->addMilliseconds(500));
+        $this->actingAs($original)->deleteJson('/api/telegram/disconnect')->assertOk();
+        $this->asAnotherBrowser();
+        $this->travelTo($second->copy()->addMilliseconds(600));
+        $this->start(null, 123, 'Visitor');
+        $this->start($stale, 123, 'Visitor');
+        $this->assertSame(__('messages.telegram.disconnected'), $this->messages[1]['text']);
+        $this->assertSame(__('messages.telegram.disconnected'), $this->messages[2]['text']);
+        $this->assertNull($other->refresh()->telegram_user_id);
+
+        $this->actingAs($other)->getJson('/api/telegram/status')->assertJsonPath('data.is_connected', false);
+        $this->travelTo($second->copy()->addMilliseconds(800));
+        $fresh = $this->settingsToken($other);
+        $this->travel(2)->seconds();
+        $this->start($fresh, 123, 'Visitor');
+        $this->assertSame(123, $other->refresh()->telegram_user_id);
+        $this->assertNull($other->telegram_link_token_issued_at_ms);
+        $this->start(null, 123, 'Visitor');
+        $this->assertLoginOptions($this->messages[4], null);
+        $this->get(json_decode($this->messages[4]['reply_markup'], true)['inline_keyboard'][0][0]['url']);
+        $this->assertAuthenticatedAs($other, 'web');
+        $this->assertNull($original->refresh()->telegram_user_id);
+        $this->assertPetOwnedBy($originalPet, $original);
+        $this->assertPetOwnedBy($otherPet, $other);
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_bot_restores_private_delivery_for_the_unique_owner_with_an_obsolete_group_chat(): void
+    {
+        $this->seed(PetTypeSeeder::class);
+        $owner = User::factory()->create(['telegram_user_id' => 123, 'telegram_chat_id' => '-100567', 'password' => null]);
+        $pet = $this->createPetWithOwner($owner);
+        $this->start(null, 123, 'Owner');
+        $this->assertLoginOptions($this->messages[0], null);
+        $this->get(json_decode($this->messages[0]['reply_markup'], true)['inline_keyboard'][0][0]['url']);
+        $this->assertAuthenticatedAs($owner, 'web');
+        $this->assertSame('123', $owner->refresh()->telegram_chat_id);
+        $this->assertPetOwnedBy($pet, $owner);
+        $this->assertSame(1, User::count());
+    }
+
+    private function settingsToken(User $user): string
+    {
+        $url = $this->actingAs($user)->postJson('/api/telegram/link-token')->assertOk()->json('data.link_url');
+        $this->asAnotherBrowser();
+
+        return str($url)->after('?start=')->toString();
     }
 
     public function test_settings_link_flow_offers_the_same_two_login_options(): void

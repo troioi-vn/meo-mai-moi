@@ -17,7 +17,7 @@ class TelegramNotificationChannel implements NotificationChannelInterface
     public function send(User $user, string $type, array $data): bool
     {
         try {
-            $chatId = $user->telegram_chat_id;
+            $chatId = $user->routeNotificationForTelegram();
 
             Log::debug('Telegram channel send requested', [
                 'user_id' => $user->id,
@@ -27,7 +27,7 @@ class TelegramNotificationChannel implements NotificationChannelInterface
             ]);
 
             if (! $chatId) {
-                Log::debug('User has no Telegram chat linked, skipping', [
+                Log::debug('User has no eligible private Telegram chat, skipping', [
                     'user_id' => $user->id,
                     'type' => $type,
                 ]);

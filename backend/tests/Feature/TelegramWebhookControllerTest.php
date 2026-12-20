@@ -38,14 +38,14 @@ class TelegramWebhookControllerTest extends TestCase
         $this->postJson('/api/webhooks/telegram', [
             'message' => [
                 'text' => '/start',
-                'chat' => ['id' => 777777, 'type' => 'private'],
+                'chat' => ['id' => 999999, 'type' => 'private'],
                 'from' => ['id' => 999999, 'first_name' => 'New'],
             ],
         ])->assertOk()->assertJson(['ok' => true]);
 
         $this->assertDatabaseHas('users', [
             'telegram_user_id' => 999999,
-            'telegram_chat_id' => '777777',
+            'telegram_chat_id' => '999999',
         ]);
     }
 
@@ -78,8 +78,22 @@ class TelegramWebhookControllerTest extends TestCase
         $this->assertDatabaseHas('notification_preferences', [
             'user_id' => $user->id,
             'notification_type' => NotificationType::PLACEMENT_REQUEST_RESPONSE->value,
-            'telegram_enabled' => true,
+            'telegram_enabled' => false,
         ]);
+    }
+
+    public function test_mismatched_sender_cannot_claim_a_private_chat(): void
+    {
+        $user = User::factory()->create(['telegram_chat_id' => '777777']);
+        $this->postJson('/api/webhooks/telegram', [
+            'message' => [
+                'text' => '/start',
+                'chat' => ['id' => 777777, 'type' => 'private'],
+                'from' => ['id' => 999999],
+            ],
+        ])->assertOk();
+        $this->assertNull($user->refresh()->telegram_user_id);
+        $this->assertSame(1, User::count());
     }
 
     public function test_webhook_rejects_invalid_secret_tokens(): void
@@ -217,7 +231,7 @@ class TelegramWebhookControllerTest extends TestCase
         $this->postJson('/api/webhooks/telegram', [
             'message' => [
                 'text' => '/start',
-                'chat' => ['id' => 777777, 'type' => 'private'],
+                'chat' => ['id' => 999999, 'type' => 'private'],
                 'from' => ['id' => 999999, 'first_name' => 'New'],
             ],
         ])->assertOk()->assertJson(['ok' => true]);
@@ -225,7 +239,7 @@ class TelegramWebhookControllerTest extends TestCase
         $this->assertNotEmpty($this->sentMessages);
         $this->assertDatabaseHas('users', [
             'telegram_user_id' => 999999,
-            'telegram_chat_id' => '777777',
+            'telegram_chat_id' => '999999',
         ]);
     }
 

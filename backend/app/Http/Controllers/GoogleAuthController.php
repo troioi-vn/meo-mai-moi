@@ -25,9 +25,7 @@ class GoogleAuthController extends Controller
     {
         $redirectPath = $this->sanitizeRedirectPath($request->string('redirect')->toString());
 
-        if ($redirectPath) {
-            $request->session()->put('google_redirect', $redirectPath);
-        }
+        $request->session()->put('google_redirect', $redirectPath);
 
         /** @var GoogleProvider $provider */
         $provider = Socialite::driver('google');
@@ -53,6 +51,10 @@ class GoogleAuthController extends Controller
             return $this->redirectToFrontend('/login?error=oauth_failed');
         }
 
+        if (blank($googleUser->getId())) {
+            return $this->redirectToFrontend('/login?error=oauth_failed');
+        }
+
         $existingGoogleUser = User::where('google_id', $googleUser->getId())->first();
 
         if ($existingGoogleUser) {
@@ -70,24 +72,16 @@ class GoogleAuthController extends Controller
             return $this->redirectToFrontend('/login?error=missing_email');
         }
 
-        // Everything below either links this email to an existing account or
-        // marks it verified, so the address itself must be verified by Google.
         if (! $this->hasVerifiedEmail($googleUser)) {
             return $this->redirectToFrontend('/login?error=email_not_verified');
         }
 
-        // Check if a user with this email already exists (registered via password)
-        $existingEmailUser = User::where('email', $email)->first();
+        // An email match is not proof of control of the existing account.
+        $email = trim($email);
+        if (User::whereRaw('lower(email) = lower(?)', [$email])->exists()) {
+            $params = ['error' => 'email_exists', 'redirect' => $this->consumeRedirect($request)];
 
-        if ($existingEmailUser) {
-            // Link Google account to existing user and log them in
-            $this->updateGoogleFields($existingEmailUser, $googleUser);
-            $existingEmailUser->forceFill(['google_id' => $googleUser->getId()])->save();
-
-            Auth::login($existingEmailUser, true);
-            $request->session()->regenerate();
-
-            return $this->redirectToFrontend($this->consumeRedirect($request));
+            return $this->redirectToFrontend('/login?'.http_build_query($params));
         }
 
         $user = DB::transaction(function () use ($googleUser, $email): User {
@@ -130,7 +124,8 @@ class GoogleAuthController extends Controller
             'google_refresh_token' => $googleUser->refreshToken ?? null,
         ]);
 
-        if (! $user->email_verified_at && $this->hasVerifiedEmail($googleUser)) {
+        if (! $user->email_verified_at && $this->hasVerifiedEmail($googleUser)
+            && strcasecmp($user->email, (string) $googleUser->getEmail()) === 0) {
             $user->email_verified_at = Carbon::now();
         }
 

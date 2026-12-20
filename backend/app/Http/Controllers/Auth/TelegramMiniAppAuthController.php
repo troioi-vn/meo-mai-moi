@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Telegram\TelegramIdentityConflict;
 use App\Services\TelegramMiniAppAuthService;
 use App\Services\TelegramUserAuthService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use OpenApi\Attributes as OA;
 
@@ -28,6 +30,7 @@ use OpenApi\Attributes as OA;
         )
     ),
     responses: [
+        new OA\Response(response: 409, description: 'Telegram account conflict'),
         new OA\Response(response: 200, description: 'Authenticated successfully'),
         new OA\Response(response: 422, description: 'Invalid Telegram auth payload'),
     ]
@@ -57,10 +60,16 @@ class TelegramMiniAppAuthController extends Controller
             return $this->sendError($e->getMessage(), 422);
         }
 
-        $result = $userAuthService->findOrCreateAndLogin($telegramData, $request);
+        try {
+            $result = $userAuthService->findOrCreate($telegramData, sessionUser: Auth::guard('web')->user());
+        } catch (TelegramIdentityConflict $conflict) {
+            return $this->sendError(__('messages.telegram.'.$conflict->reason), 409);
+        }
 
         $user = $result['user'];
         $created = $result['created'];
+        Auth::guard('web')->login($user, true);
+        $request->session()->regenerate();
 
         return $this->sendSuccessWithMeta([
             'user' => [

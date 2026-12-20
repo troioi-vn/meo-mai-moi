@@ -107,7 +107,9 @@
     },
     "telegram": {
       "title": "Cuenta de Telegram",
-      "description": "Vincula tu cuenta de Telegram para iniciar sesión con nuestro bot y recibir notificaciones sobre respuestas y cambios de estado de las solicitudes.",
+      "description": "Conecta Telegram para iniciar sesión. Elige abajo qué avisos quieres recibir.",
+      "lastMethod": "Telegram es tu única forma de iniciar sesión. Añade otro método antes de desconectarlo.",
+      "failed": "No se pudo actualizar la conexión. Vuelve a abrir la aplicación e inténtalo de nuevo.",
       "status": {
         "checking": "Comprobando...",
         "connected": "Telegram conectado",
@@ -120,7 +122,7 @@
       },
       "disconnectConfirm": {
         "title": "¿Desconectar la cuenta de Telegram?",
-        "description": "Dejarás de recibir notificaciones de Telegram hasta que vuelvas a conectar tu cuenta.",
+        "description": "Perderás el acceso por Telegram y dejarás de recibir avisos por esa vía. Tus mascotas seguirán en esta cuenta. Si solo quieres silenciar los avisos, cambia las preferencias de notificaciones.",
         "confirm": "Desconectar"
       },
       "test": {

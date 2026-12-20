@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { gotoApp, login, openUserMenu } from './utils/app'
+import { gotoApp, login, openUserMenu, submitLoginForm } from './utils/app'
 
 test('account creation page loads and displays form', { tag: '@smoke' }, async ({ page }) => {
   await gotoApp(page, '/register')
@@ -36,4 +36,14 @@ test('sign in with an existing user and sign out', { tag: '@smoke' }, async ({ p
 
   // After logout, app navigates to /login
   await expect(page).toHaveURL(/\/login/)
+})
+
+test('a Google email conflict lets the user sign in and continue to the original page', async ({
+  page,
+}) => {
+  await gotoApp(page, '/login?error=email_exists&redirect=%2Fsettings%2Faccount')
+  await expect(page.getByRole('alert')).toContainText('usual sign-in method')
+  await submitLoginForm(page, 'user1@catarchy.space', 'password')
+  await expect(page).toHaveURL(/\/settings\/account$/)
+  await expect(page.getByRole('button', { name: 'Edit name', exact: true })).toBeVisible()
 })

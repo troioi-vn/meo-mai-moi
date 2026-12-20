@@ -166,24 +166,13 @@ The webhook endpoint (`POST /api/webhooks/telegram`) is public and handles incom
 
 ### User linking flow
 
-1. User opens **Settings > Notifications** and clicks **Connect Telegram**.
-2. The frontend calls `POST /api/telegram/link-token` which generates a short-lived token (30 min) and returns a `t.me` deep link: `https://t.me/<bot>?start=<token>`.
-3. The link opens in a new tab. When the user sends `/start <token>` to the bot, the webhook:
-   - Validates the token and expiry.
-   - Stores the Telegram `chat_id` and `user_id` on the user record.
-   - Clears the same Telegram chat/user identity from any older account before linking it to the current account.
-   - Sends a confirmation message back via the bot.
-4. The frontend polls `GET /api/telegram/status` every 3 seconds (up to 5 minutes) to detect the connection.
-5. Once connected, the user sees a **Disconnect** button which calls `DELETE /api/telegram/disconnect`.
+Choose **Connect Telegram** in **Settings → Notifications** while signed in to the account that owns your pets.
 
-If a user sends `/start` without a token, the bot replies with a guidance message directing them to the app's notification settings page.
+- In a browser, `POST /api/telegram/link-token` opens a bot link valid for 30 minutes. The bot checks the private sender and consumes the token on success. The browser polls `GET /api/telegram/status` every three seconds for up to five minutes.
+- In the Mini App, `POST /api/telegram/link-miniapp` uses the current signed Telegram data. If it has expired, reopen the Mini App.
+- Both paths refuse to transfer an identity or replace a different one. A bare `/start` follows the [sign-in flow](./authentication.md#telegram-authentication).
 
-### Mini App sign-in flow
-
-- Telegram Mini App users authenticate via `POST /api/auth/telegram/miniapp` using `Telegram.WebApp.initData`.
-- This flow is for account authentication/registration; notification delivery still uses bot chat linking (`/start <token>`) and `telegram_chat_id`.
-- Existing users can continue linking/unlinking Telegram from **Settings > Notifications** without changing this behavior.
-- Web push (device notifications) may be unavailable in Telegram Mini App webviews; the settings UI shows a Telegram-specific hint and recommends Telegram channel notifications in that context.
+To mute alerts, use the individual Telegram switches. They leave sign-in available. **Disconnect** removes both sign-in and delivery via `DELETE /api/telegram/disconnect` and requires another usable sign-in method. Connecting again preserves your switches.
 
 ### Per-type preferences
 
@@ -198,7 +187,6 @@ Each notification type has a `telegram_enabled` toggle alongside `email_enabled`
 | Status / link / disconnect | `app/Http/Controllers/Telegram/Get*.php`, `Generate*.php`, `Disconnect*.php` |
 | Migration                  | `database/migrations/2026_02_16_000000_add_telegram_support.php`             |
 | Frontend card              | `frontend/src/components/notifications/TelegramNotificationsCard.tsx`        |
-| Admin settings             | `app/Filament/Pages/TelegramSettings.php`                                    |
 
 ### Database fields
 

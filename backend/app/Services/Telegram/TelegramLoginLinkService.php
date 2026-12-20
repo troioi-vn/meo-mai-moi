@@ -24,6 +24,7 @@ class TelegramLoginLinkService
     public function __construct(
         private readonly CacheRepository $cache,
         private readonly FrontendPathService $frontendPathService,
+        private readonly TelegramIdentityService $identity,
     ) {}
 
     /** @return array{nonce: string, expires_in: int} */
@@ -65,6 +66,8 @@ class TelegramLoginLinkService
 
         $this->cache->put($this->returnTokenKey($token), [
             'user_id' => $user->id,
+            'telegram_id' => $user->telegram_user_id ?? $user->telegram_chat_id,
+            'issued_at_ms' => now()->getTimestampMs(),
             'redirect_path' => $this->frontendPathService->sanitize($redirectPath),
         ], now()->addSeconds($ttlSeconds));
 
@@ -95,6 +98,12 @@ class TelegramLoginLinkService
 
         $user = User::find($record['user_id'] ?? null);
         if (! $user instanceof User) {
+            return null;
+        }
+
+        $id = $user->telegram_user_id ?? $user->telegram_chat_id;
+        if (! isset($record['issued_at_ms']) || ($record['telegram_id'] ?? null) !== $id
+            || ($id !== null && $this->identity->disconnectedAt((int) $id) >= $record['issued_at_ms'])) {
             return null;
         }
 

@@ -6,19 +6,24 @@
     # with the fallback on, a deleted pre-migration file stays public.
     # Headers mirror backend/nginx-docker.conf: uploads are untrusted content
     # served from the app origin, hence the sandboxing CSP.
-    location ^~ /storage/ {
-        limit_except GET {
-            deny all;
-        }
+    # NORMAL: set $from_storage 0;
+    location ^~ __STORAGE_PREFIX__/storage/ {
+        # NORMAL: set $from_storage 1;
+        # NORMAL: if ($private_referrer) { rewrite ^ /_private_media$uri last; }
+        # PRIVATE: internal;
+        # PRIVATE: error_log /dev/null;
+        # Return before the access module can log a rejected request's Referer.
+        if ($request_method !~ ^(GET|HEAD)$) { return 403; }
         proxy_pass __MEDIA_WEB_UPSTREAM__/;
         proxy_set_header Host __MEDIA_WEB_BUCKET__;
+        proxy_set_header Referer $app_referer;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_connect_timeout 5s;
         proxy_read_timeout 60s;
         # __FALLBACK_BEGIN__
         proxy_intercept_errors on;
-        error_page 404 = @storage_fallback;
+        error_page 404 = @storage_fallback__STORAGE_SUFFIX__;
         # __FALLBACK_END__
         proxy_hide_header x-amz-request-id;
         proxy_hide_header x-amz-id-2;
@@ -34,8 +39,13 @@
     }
 
     # __FALLBACK_BEGIN__
-    location @storage_fallback {
-        proxy_pass http://127.0.0.1:__BACKEND_PORT__;
+    location @storage_fallback__STORAGE_SUFFIX__ {
+        # PRIVATE: error_log /dev/null;
+        # Direct requests for the internal location also generate a 404.
+        # PRIVATE: if ($from_storage = 0) { return 404; }
+        # PRIVATE: proxy_pass http://127.0.0.1:__BACKEND_PORT__$request_uri;
+        # NORMAL: proxy_pass http://127.0.0.1:__BACKEND_PORT__;
+        proxy_set_header Referer $app_referer;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

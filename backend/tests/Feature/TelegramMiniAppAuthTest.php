@@ -641,12 +641,16 @@ class TelegramMiniAppAuthTest extends TestCase
     public function test_bot_choice_shows_current_session_and_requires_confirmation_before_linking(): void
     {
         Http::fake();
-        $this->mock(Telegram::class, function ($mock): void {
+        $sent = [];
+        $this->mock(Telegram::class, function ($mock) use (&$sent): void {
             $mock->shouldReceive('setToken')->andReturnSelf();
-            $mock->shouldReceive('sendMessage')->once()->withArgs(fn (array $payload) => $payload['chat_id'] === '713')
-                ->andReturn(new Response(200));
+            $mock->shouldReceive('sendMessage')->once()->andReturnUsing(function (array $payload) use (&$sent): Response {
+                $sent = $payload;
+
+                return new Response(200);
+            });
         });
-        $user = User::factory()->create(['password' => null, 'google_id' => 'existing']);
+        $user = User::factory()->create(['name' => 'Mai', 'locale' => 'vi', 'password' => null, 'google_id' => 'existing']);
         $this->actingAs($user, 'web');
         $path = '/invite/token?lang=vi#accept';
         $choice = app(TelegramOnboarding::class)->start([
@@ -668,6 +672,11 @@ class TelegramMiniAppAuthTest extends TestCase
         $this->postJson($url, $confirm)->assertOk()->assertJsonPath('data.redirect', $path);
         $this->postJson($url, $confirm)->assertConflict();
         $this->assertSame(713, $user->refresh()->telegram_user_id);
+        $this->assertSame('713', $sent['chat_id']);
+        $this->assertSame(__('messages.telegram.welcome_back', ['name' => 'Mai', 'app_name' => config('app.name')], 'vi'), $sent['text']);
+        $buttons = json_decode($sent['reply_markup'], true)['inline_keyboard'][0];
+        $this->assertSame(__('messages.telegram.open_browser_button', [], 'vi'), $buttons[0]['text']);
+        $this->assertSame(__('messages.telegram.open_telegram_button', [], 'vi'), $buttons[1]['text']);
         $this->assertAuthenticatedAs($user);
         $this->assertSame(1, User::count());
     }

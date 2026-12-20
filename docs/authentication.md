@@ -151,7 +151,7 @@ Important behavior:
 
 - Fortify starts a session on registration. Until verification, a user with a password can change it and delete their account from Settings → Account. The app uses the profile’s `has_password` flag and waits for verification before fetching or managing provider connections.
 - SPA gets a clean JSON response with messaging and can show a "Verify your email" prompt
-- Registration and resend include the local destination in the signed email link. The web verification route restores it, even when the link opens in a different browser. It adds `verified=1` before any fragment.
+- Registration and resend include the local destination in the signed email link. In a signed-out browser or the same account, the verification route signs in the email owner and adds `verified=1` before any fragment. If another account is already signed in, verification confirms the address and leaves that session alone. A standalone message asks the person to refresh the original tab or Mini App. It shows no account details and never opens the destination in the other session.
 - Resend endpoint is throttled and follows Fortify defaults
 
 ## Password Reset & Change
@@ -271,9 +271,11 @@ An unknown identity sees **Have you used Meo Mai Moi before?** in the private bo
 - **Create an account** uses a private bot callback or a session-bound Mini App choice. The server checks ownership again before creating a Telegram-only account. No email is required.
 - **Use my existing account** in the bot opens the Mini App directly at sign-in. The signed Telegram ID must match the bot request. If the Mini App already has a Meo session, it keeps that session and asks the person to confirm both identities before linking. The Mini App loads the Telegram SDK before routing a launch with `tgWebAppData`. A direct launch asks the same question only if the identity is unknown.
 
-`POST /api/auth/telegram/miniapp` returns an onboarding token for an unknown visitor. `POST /api/auth/telegram/onboarding` handles the choice, status, confirmation, cancellation and return from Google. The request lasts five minutes. The user signs in with a password or chooses Google in the external browser. This Google flow requires a known Google ID, including on retries. It never registers a Google user.
+`POST /api/auth/telegram/miniapp` returns an onboarding token for an unknown visitor. `POST /api/auth/telegram/onboarding` handles the choice, status, confirmation, cancellation and return from Google. The request lasts five minutes. The user signs in with a password or chooses Google in the external browser. This Google flow requires a known Google ID, including on retries. It never registers a Google user. If the handoff expires before Google opens, during the callback or on return to the Mini App, the only retry starts a fresh Telegram request with the original local destination.
 
-After signing in and verifying your email if necessary, review the Telegram username and ID alongside the Meo Mai Moi account and choose **Connect Telegram**. Confirmation checks the session, account and provider again. Cancellation or expiry leaves the methods unchanged. When a visit started in the bot, confirmation also sends the browser and Mini App buttons for the original destination. Google users confirm in the external browser. On return, the initiating Mini App can resume once within a minute if the same Telegram ID still belongs to that account. If it expires, reopen the Mini App for a fresh signed launch.
+After signing in and verifying your email if necessary, review the Telegram username and ID alongside the Meo Mai Moi account and choose **Connect Telegram**. Confirmation checks the session, account and provider again. Cancellation or expiry leaves the methods unchanged. When a visit started in the bot, confirmation also sends the browser and Mini App buttons for the original destination, using the linked account’s language first. Google users confirm in the external browser. On return, the initiating Mini App can resume once within a minute if the same Telegram ID still belongs to that account. If it expires, reopen the Mini App for a fresh signed launch.
+
+Choosing **Use another email** signs out and preserves the destination. Regular registration returns to the registration form. An existing-account Telegram visit starts again through Telegram because signing out invalidates the session that held the pending request.
 
 ### Resolving existing accounts
 

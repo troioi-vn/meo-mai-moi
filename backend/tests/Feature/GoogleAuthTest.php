@@ -293,6 +293,25 @@ class GoogleAuthTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
+    public function test_expired_telegram_handoffs_restart_in_telegram_before_or_after_google(): void
+    {
+        $path = '/invite/abc?lang=vi#accept';
+        $token = app(TelegramOnboarding::class)->start(['telegram_user_id' => 721], $path, 'en', 'existing');
+        $this->travel(6)->minutes();
+        $restart = 'https://frontend.test/login?telegram_restart=expired';
+        $this->get('/auth/google/redirect?onboarding='.$token.'&redirect='.rawurlencode($path))
+            ->assertRedirect($restart.'&redirect='.rawurlencode($path));
+        $this->get('/auth/google/redirect?onboarding='.$token.'&redirect=//unsafe.example')
+            ->assertRedirect($restart);
+        $this->assertSame(0, User::count());
+
+        $this->mockGoogleUser(['id' => 'unlinked']);
+        $this->withSession(['google_onboarding' => $token, 'google_redirect' => $path])
+            ->get('/auth/google/callback')->assertRedirect($restart.'&redirect='.rawurlencode($path));
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
     public function test_google_registration_and_errors_keep_only_safe_destinations(): void
     {
         $path = '/invite/token?x=1&x=2#accept';

@@ -36,7 +36,7 @@ class GoogleAuthController extends Controller
         if ($request->has('onboarding')) {
             $token = $request->string('onboarding')->toString();
             if (! $this->onboarding->existing($token)) {
-                return $this->failure($request, 'expired_onboarding');
+                return $this->restartTelegram($request);
             }
             $request->session()->put('google_onboarding', $token);
         }
@@ -70,7 +70,7 @@ class GoogleAuthController extends Controller
             }
             $error = $methods->prove($proof, 'google', $identity);
 
-            return response()->view('sign-in-return', ['failed' => $error !== null])->header('Cache-Control', 'no-store');
+            return response()->view('sign-in-return', ['message' => __($error !== null ? 'signin.failed' : 'signin.return')])->header('Cache-Control', 'no-store');
         }
 
         try {
@@ -93,7 +93,7 @@ class GoogleAuthController extends Controller
 
         $token = $request->session()->get('google_onboarding');
         if ($token !== null && ! $this->onboarding->existing($token)) {
-            return $this->failure($request, 'expired_onboarding');
+            return $this->restartTelegram($request);
         }
         $existingGoogleUser = User::where('google_id', $googleUser->getId())->first();
 
@@ -299,6 +299,17 @@ class GoogleAuthController extends Controller
             'image/jpeg', 'image/jpg' => 'jpg',
             default => null,
         };
+    }
+
+    private function restartTelegram(Request $request): RedirectResponse
+    {
+        // Never fall through to a login form that can register a new Google ID.
+        $query = http_build_query([
+            'telegram_restart' => 'expired',
+            'redirect' => $this->consumeRedirect($request),
+        ]);
+
+        return redirect()->away(frontend_url().'/login?'.$query);
     }
 
     private function failure(Request $request, string $error): RedirectResponse

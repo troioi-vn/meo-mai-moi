@@ -12,6 +12,23 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { LoginForm } from './LoginForm'
+import { TelegramLoginHandshake } from './TelegramLoginHandshake'
+
+export function TelegramRestart({ path, message }: { path: string; message: string }) {
+  const { t } = useTranslation('auth')
+  return (
+    <Card>
+      <CardContent className="space-y-4 text-center">
+        <p role="alert">{message}</p>
+        <TelegramLoginHandshake
+          configured
+          label={t('telegramHandshake.retry')}
+          redirectPath={path}
+        />
+      </CardContent>
+    </Card>
+  )
+}
 
 export function TelegramOnboarding({
   token,
@@ -74,23 +91,14 @@ export function TelegramOnboarding({
   const error = status.error ?? action.error
   if (error) {
     return (
-      <Card>
-        <CardContent className="space-y-4">
-          <p role="alert">
-            {isAxiosError<{ message: string }>(error) && error.response?.status === 409
-              ? error.response.data.message
-              : t('auth:telegramHandshake.error')}
-          </p>
-          <Button
-            className="h-auto min-h-11 w-full whitespace-normal py-2"
-            onClick={() => {
-              leave(safeDestination(flow?.redirect ?? path))
-            }}
-          >
-            {t('common:actions.continue')}
-          </Button>
-        </CardContent>
-      </Card>
+      <TelegramRestart
+        path={safeDestination(flow?.redirect ?? path)}
+        message={
+          isAxiosError<{ message: string }>(error) && error.response?.status === 409
+            ? error.response.data.message
+            : t('auth:telegramHandshake.error')
+        }
+      />
     )
   }
   if (!flow) return <LoadingState message={t('common:actions.loading')} />

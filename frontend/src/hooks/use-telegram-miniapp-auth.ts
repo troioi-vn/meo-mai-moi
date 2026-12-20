@@ -1,9 +1,9 @@
 import { isAxiosError } from 'axios'
 import { toast } from '@/lib/i18n-toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, csrf } from '@/api/axios'
+import { csrf } from '@/api/axios'
 import { currentDestination } from '@/lib/auth-destination'
-import type { postAuthTelegramMiniapp } from '@/api/generated/authentication/authentication'
+import { postAuthTelegramMiniapp } from '@/api/generated/authentication/authentication'
 import { useAuth } from '@/hooks/use-auth'
 
 interface TelegramMiniAppAuthOptions {
@@ -117,14 +117,11 @@ export function useTelegramMiniAppAuth(options: TelegramMiniAppAuthOptions = {})
       await csrf()
 
       const destination = routeDestination ?? currentDestination(window.location)
-      const response = await api.post<Awaited<ReturnType<typeof postAuthTelegramMiniapp>>>(
-        '/auth/telegram/miniapp',
-        {
-          redirect_path: destination,
-          bot_choice: botChoice,
-          init_data: initDataToUse,
-        }
-      )
+      const response = await postAuthTelegramMiniapp({
+        redirect_path: destination,
+        bot_choice: botChoice,
+        init_data: initDataToUse,
+      })
 
       if (response.onboarding) {
         onOnboarding?.(response.onboarding, destination)

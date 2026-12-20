@@ -398,12 +398,12 @@ function AppContent() {
   // Matched with the same literal the <Route> uses, so renaming the route cannot
   // leave chrome switched back on.
   const isPosterRoute = useMatch(POSTER_ROUTE_PATH) !== null
+  const loginParams = new URLSearchParams(location.search)
   const onboarding =
-    location.pathname === '/login' && new URLSearchParams(location.search).has('onboarding')
+    location.pathname === '/login' &&
+    (loginParams.has('onboarding') || loginParams.has('telegram_restart'))
   const botChoice =
-    location.pathname === '/login'
-      ? (new URLSearchParams(location.search).get('telegram_choice') ?? undefined)
-      : undefined
+    location.pathname === '/login' ? (loginParams.get('telegram_choice') ?? undefined) : undefined
   const wasAuthenticated = useRef(isAuthenticated)
   const [isStorageUpgradeDialogOpen, setIsStorageUpgradeDialogOpen] = useState(false)
 

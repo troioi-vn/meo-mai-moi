@@ -6,7 +6,7 @@ import EmailVerificationPrompt from '@/components/auth/EmailVerificationPrompt'
 import { useAuth } from '@/hooks/use-auth'
 import { useGetSettingsPublic } from '@/api/generated/settings/settings'
 import { toast } from '@/lib/i18n-toast'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { GoogleButton } from '@/components/auth/GoogleButton'
 import { safeDestination } from '@/lib/auth-destination'
@@ -18,7 +18,7 @@ import { TelegramLoginHandshake } from '@/components/auth/TelegramLoginHandshake
 export default function RegisterPage() {
   const { t } = useTranslation(['auth', 'common'])
   const navigate = useNavigate()
-  const { loadUser, isLoading: authIsLoading } = useAuth()
+  const { user, loadUser, isLoading: authIsLoading } = useAuth()
   const [searchParams] = useSearchParams()
 
   const { data: publicSettings } = useGetSettingsPublic()
@@ -57,6 +57,9 @@ export default function RegisterPage() {
   if (authIsLoading) {
     return <LoadingState message={t('common:actions.loading')} />
   }
+
+  // The email may have been verified in a different browser.
+  if (user?.email_verified_at) return <Navigate to={destination} replace />
 
   // Show email verification prompt if registration requires verification
   if (registrationResponse?.requires_verification) {

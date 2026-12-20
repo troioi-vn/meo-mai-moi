@@ -20,6 +20,7 @@ class TelegramOnboarding
         private TelegramIdentityService $identity,
         private FrontendPathService $paths,
         private TelegramAccountFlowService $bot,
+        private TelegramLocaleService $locales,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -136,7 +137,9 @@ class TelegramOnboarding
                 defer(function () use ($data, $user, $flow): void {
                     $linked = User::where('telegram_user_id', $data['telegram_user_id'])->find($user->id);
                     if ($linked) {
-                        $this->bot->sendLoginOptions((string) $data['telegram_user_id'], $linked, $flow['locale'], $flow['redirect'], 'welcome_back');
+                        $chatId = (string) $data['telegram_user_id'];
+                        $locale = $this->locales->resolve($chatId, $linked, $flow['locale']);
+                        $this->bot->sendLoginOptions($chatId, $linked, $locale, $flow['redirect'], 'welcome_back');
                     }
                 });
             }

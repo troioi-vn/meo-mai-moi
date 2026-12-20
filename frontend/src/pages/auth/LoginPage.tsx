@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { authDestination } from '@/lib/auth-destination'
 import { VerifiedEmailGate } from '@/components/auth/VerifiedEmailGate'
 import { TelegramLoginHandshake } from '@/components/auth/TelegramLoginHandshake'
-import { TelegramOnboarding } from '@/components/auth/TelegramOnboarding'
+import { TelegramOnboarding, TelegramRestart } from '@/components/auth/TelegramOnboarding'
 import { LoginForm } from '@/components/auth/LoginForm'
 import { AuthPageLayout } from '@/components/auth/AuthPageLayout'
 import { AuthContext } from '@/contexts/AuthContext'
@@ -21,7 +21,6 @@ export default function LoginPage() {
     const error = params.get('error')
 
     if (error === 'unknown_google') return t('auth:onboarding.unknownGoogle')
-    if (error === 'expired_onboarding') return t('auth:telegramHandshake.linkExpired')
 
     if (error === 'email_exists') {
       return t('auth:login.errors.email_exists')
@@ -46,9 +45,17 @@ export default function LoginPage() {
   const params = new URLSearchParams(location.search)
   const onboarding = params.get('onboarding')
   const botChoice = params.has('telegram_choice')
+  const restart = params.get('telegram_restart')
 
   useEffect(() => {
-    if (!botChoice && !onboarding && auth && !auth.isLoading && auth.isAuthenticated) {
+    if (
+      restart === null &&
+      !botChoice &&
+      !onboarding &&
+      auth &&
+      !auth.isLoading &&
+      auth.isAuthenticated
+    ) {
       interface MaybeVerifiedUser {
         email_verified_at?: string | null
       }
@@ -57,10 +64,25 @@ export default function LoginPage() {
         void navigate(redirectPath, { replace: true })
       }
     }
-  }, [auth, navigate, redirectPath, onboarding, botChoice])
+  }, [auth, navigate, redirectPath, onboarding, botChoice, restart])
 
   if (!auth || auth.isLoading) {
     return <LoadingState message={t('common:actions.loading')} />
+  }
+
+  if (restart !== null) {
+    return (
+      <AuthPageLayout>
+        <TelegramRestart
+          path={redirectPath}
+          message={
+            restart === 'email'
+              ? t('auth:onboarding.restartEmail')
+              : t('auth:telegramHandshake.linkExpired')
+          }
+        />
+      </AuthPageLayout>
+    )
   }
 
   // Never offer registration while verifying an existing-account bot choice,

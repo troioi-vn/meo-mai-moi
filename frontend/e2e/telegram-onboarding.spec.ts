@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { gotoApp, login, submitLoginForm } from './utils/app'
 
 // Simulate Telegram at the SDK and API boundaries. No bot credentials or
@@ -140,4 +140,67 @@ test('a bot choice in a signed-in Mini App shows both identities before continui
   await page.getByRole('button', { name: 'Connect Telegram', exact: true }).click()
   await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === destination)
   expect(actions).toEqual(['status', 'confirm'])
+})
+
+async function expectTelegramRestart(page: Page, path: string) {
+  const retry = page.getByRole('button', { name: 'Try Telegram again' })
+  await expect(retry).toBeVisible()
+  await expect(page.getByTestId('google-login-button')).toHaveCount(0)
+  await expect(page.getByText('Create account', { exact: true })).toHaveCount(0)
+  await page.route('**/api/auth/telegram/handshake', async (route) => {
+    await route.fulfill({
+      json: {
+        success: true,
+        data: {
+          nonce: 'new',
+          expires_in: 300,
+          deep_link: 'about:blank',
+        },
+      },
+    })
+  })
+  const request = page.waitForRequest('**/api/auth/telegram/handshake')
+  await retry.click()
+  expect((await request).postDataJSON()).toMatchObject({ redirect_path: path })
+}
+
+test('expired Google handoff restarts Telegram without offering registration', async ({ page }) => {
+  const path = '/requests/72?via=telegram#details'
+  await page.goto(
+    '/auth/google/redirect?onboarding=' + 'e'.repeat(40) + '&redirect=' + encodeURIComponent(path)
+  )
+  await expect(page.getByText(/That Telegram link expired/)).toBeVisible()
+  await expectTelegramRestart(page, path)
+})
+
+test('returning after the browser handoff expired offers a fresh Telegram request', async ({
+  page,
+}) => {
+  const path = '/pets/41#photos'
+  await page.route('**/api/auth/telegram/onboarding', async (route) => {
+    const { action } = route.request().postDataJSON() as { action: string }
+    if (action === 'resume') {
+      await route.fulfill({
+        status: 409,
+        json: {
+          success: false,
+          data: null,
+          message: 'This request expired or was cancelled. Please start again.',
+        },
+      })
+    } else {
+      await route.fulfill({ json: { success: true, data: { step: 'existing', redirect: path } } })
+    }
+  })
+  await page.goto(
+    '/login?onboarding=' +
+      'r'.repeat(40) +
+      '&redirect=' +
+      encodeURIComponent(path) +
+      '#tgWebAppData=test'
+  )
+  await page.getByRole('button', { name: 'Continue with Google' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('expired')
+  await expectTelegramRestart(page, path)
 })

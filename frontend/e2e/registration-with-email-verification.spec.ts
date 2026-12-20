@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { MailHogClient } from './utils/mailhog'
-import { gotoApp, submitLoginForm } from './utils/app'
+import { gotoApp, login, submitLoginForm } from './utils/app'
 
 test.describe('Account creation with email verification', () => {
   let mailhog: MailHogClient
@@ -155,4 +155,70 @@ test('switching sign-in forms and opening the verification email keep the full d
   await page.goto(link)
   await expect(page.getByRole('button', { name: 'Edit name', exact: true })).toBeVisible()
   await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === path)
+})
+
+async function registerForVerification(page: Page, path: string) {
+  const email = 'verify-' + String(Date.now()) + '@example.com'
+  const password = 'M3o!' + String(Date.now()) + 'Paws'
+  await gotoApp(page, '/register?redirect=' + encodeURIComponent(path))
+  await page.getByLabel('Name').fill('Mail recipient')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByLabel('Confirm password').fill(password)
+  await page.locator('form button[type="submit"]').click()
+  await expect(page.getByRole('heading', { name: /verify your email/i })).toBeVisible({
+    timeout: 15000,
+  })
+  return email
+}
+
+test('verification in another signed-in browser keeps both sessions', async ({ page, browser }) => {
+  const path = '/settings/account?pet=42#methods'
+  const email = await registerForVerification(page, path)
+  const mail = new MailHogClient()
+  const link = mail.extractVerificationUrl(await mail.waitForEmail(email))
+  if (!link) throw new Error('Missing verification link')
+  const other = await browser.newPage({ baseURL: new URL(page.url()).origin })
+  try {
+    await login(other, 'user1@catarchy.space', 'password')
+    await other.goto(link)
+    await expect(other.getByText(/A different account is signed in here/)).toBeVisible()
+    await expect(other.locator('body')).not.toContainText(email)
+    await expect(other.locator('body')).not.toContainText('user1@catarchy.space')
+    const current = await other.request.get('/api/users/me', {
+      headers: { Origin: new URL(other.url()).origin },
+    })
+    expect(await current.json()).toMatchObject({ data: { email: 'user1@catarchy.space' } })
+    await page.reload()
+    await expect(page).toHaveURL((url) => url.pathname + url.search + url.hash === path)
+  } finally {
+    await other.close()
+  }
+})
+
+test('using another email keeps the destination and restarts Telegram for a pending link', async ({
+  page,
+}) => {
+  const path = '/invite/abc?via=mail#accept'
+  const change = async () => {
+    await page.getByRole('button', { name: 'Use another email' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Use another email' }).click()
+  }
+  await registerForVerification(page, path)
+  await change()
+  await expect(page.getByRole('heading', { name: 'Create account', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/register' && url.searchParams.get('redirect') === path
+  )
+  await registerForVerification(page, path)
+  await gotoApp(
+    page,
+    '/login?onboarding=' + 't'.repeat(40) + '&redirect=' + encodeURIComponent(path)
+  )
+  await change()
+  await expect(page.getByRole('button', { name: 'Try Telegram again' })).toBeVisible()
+  await expect(page.getByTestId('google-login-button')).toHaveCount(0)
+  await expect(page).toHaveURL(
+    (url) => !url.searchParams.has('onboarding') && url.searchParams.get('redirect') === path
+  )
 })

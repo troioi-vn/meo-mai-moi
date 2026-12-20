@@ -11,16 +11,6 @@ import { AxiosError } from 'axios'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Separator } from '@/components/ui/separator'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
@@ -32,9 +22,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useOfflinePageGuard } from '@/hooks/use-offline-page-guard'
 import { ConnectionLostState } from '@/components/ui/ConnectionLostState'
 import { Button } from '@/components/ui/button'
-import { ChangePasswordDialog } from '@/components/auth/ChangePasswordDialog'
-import { SetPasswordComponent } from '@/components/auth/SetPasswordComponent'
-import { DeleteAccountDialog } from '@/components/auth/DeleteAccountDialog'
+import { WaysToSignIn } from '@/components/auth/WaysToSignIn'
 import { StorageUpgradeDialog } from '@/components/storage/StorageUpgradeDialog'
 import { useCreateChat } from '@/hooks/useMessaging'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
@@ -43,19 +31,7 @@ import { api } from '@/api/axios'
 import { isPremiumUser } from '@/lib/premium-user'
 import { isGooglePlayTwa } from '@/lib/google-play-twa'
 import { useDirtyFormState } from '@/hooks/use-app-update'
-import {
-  MessageCircle,
-  User,
-  Lock,
-  LogOut,
-  AlertTriangle,
-  Bell,
-  Info,
-  Pencil,
-  Check,
-  X,
-  Weight,
-} from 'lucide-react'
+import { MessageCircle, User, LogOut, Bell, Info, Pencil, Check, X, Weight } from 'lucide-react'
 import { toast } from 'sonner'
 
 const TAB_VALUES = ['account', 'notifications', 'contact-us'] as const
@@ -129,7 +105,6 @@ function AccountTabContent() {
   const [isResendingVerification, setIsResendingVerification] = useState(false)
   const [isPatronDialogOpen, setIsPatronDialogOpen] = useState(false)
   const [emailDisplay, setEmailDisplay] = useState('')
-  const [pendingTelegramEmailChange, setPendingTelegramEmailChange] = useState<string | null>(null)
   const { mutateAsync: updateProfile } = usePutUsersMe()
   const hasTelegramPlaceholderEmail = isTelegramPlaceholderEmail(user?.email)
   const showPaidSupportAction = !isGooglePlayTwa()
@@ -351,29 +326,10 @@ function AccountTabContent() {
   const handleSaveEmail = useCallback(
     async (values: EmailFormValues) => {
       const nextEmail = values.email.trim()
-      const currentEmail = (user?.email ?? '').trim()
-      const emailChanged = currentEmail.toLowerCase() !== nextEmail.toLowerCase()
-
-      if (hasTelegramPlaceholderEmail && emailChanged) {
-        setPendingTelegramEmailChange(nextEmail)
-
-        return
-      }
-
       await submitEmailChange(nextEmail)
     },
-    [hasTelegramPlaceholderEmail, submitEmailChange, user?.email]
+    [submitEmailChange]
   )
-
-  const handleConfirmTelegramEmailChange = useCallback(() => {
-    if (!pendingTelegramEmailChange) {
-      return
-    }
-
-    const emailToSave = pendingTelegramEmailChange
-    setPendingTelegramEmailChange(null)
-    void submitEmailChange(emailToSave)
-  }, [pendingTelegramEmailChange, submitEmailChange])
 
   if (offlineBlocked) {
     return <ConnectionLostState />
@@ -558,52 +514,23 @@ function AccountTabContent() {
                   </form>
                 ) : (
                   <div className="flex items-center justify-center md:justify-start gap-2">
-                    <p className="text-lg font-semibold">{emailDisplay}</p>
-                    {(user.email_verified_at == null || hasTelegramPlaceholderEmail) &&
-                      (hasTelegramPlaceholderEmail ? (
-                        <Button variant="outline" size="sm" onClick={handleStartEditEmail}>
-                          {t('profile.setEmail')}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={handleStartEditEmail}
-                          aria-label={t('profile.editEmail')}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      ))}
+                    <p className="text-lg font-semibold [overflow-wrap:anywhere]">{emailDisplay}</p>
+                    {user.email_verified_at == null && !hasTelegramPlaceholderEmail && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={handleStartEditEmail}
+                        aria-label={t('profile.editEmail')}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
             </div>
           </div>
-
-          <AlertDialog
-            open={pendingTelegramEmailChange !== null}
-            onOpenChange={(open) => {
-              if (!open) {
-                setPendingTelegramEmailChange(null)
-              }
-            }}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t('profile.setEmailWarningTitle')}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {t('profile.setEmailWarningDescription')}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t('common:actions.cancel', 'Cancel')}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleConfirmTelegramEmailChange}>
-                  {t('profile.setEmailConfirmAction')}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
 
           <Separator />
 
@@ -669,60 +596,32 @@ function AccountTabContent() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Lock className="h-5 w-5" />
-            {t('security.title')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-muted-foreground" />
-              <h4 className="text-base font-semibold">{t('security.passwordTitle')}</h4>
-            </div>
-            {user.has_password ? <ChangePasswordDialog /> : <SetPasswordComponent />}
-          </div>
-
-          <Separator />
-
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <LogOut className="h-4 w-4 text-muted-foreground" />
-                <h4 className="text-base font-semibold">{t('security.sessions.title')}</h4>
+      <WaysToSignIn key={user.id} onDeleted={handleAccountDeleted}>
+        <Card>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <LogOut className="h-4 w-4 text-muted-foreground" />
+                  <h4 className="text-base font-semibold">{t('security.sessions.title')}</h4>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="flex items-center gap-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {t('security.sessions.logout')}
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                className="flex items-center gap-2"
-              >
-                <LogOut className="h-4 w-4" />
-                {t('security.sessions.logout')}
-              </Button>
+              <p className="text-sm text-muted-foreground max-w-md">
+                {t('security.sessions.description')}
+              </p>
             </div>
-            <p className="text-sm text-muted-foreground max-w-md">
-              {t('security.sessions.description')}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Danger Zone - Kept separate for emphasis */}
-      <Card className="border-destructive/50 bg-destructive/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-destructive">
-            <AlertTriangle className="h-5 w-5" />
-            {t('security.deleteAccount.title')}
-          </CardTitle>
-          <CardDescription>{t('security.deleteAccount.description')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DeleteAccountDialog onAccountDeleted={handleAccountDeleted} />
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </WaysToSignIn>
     </div>
   )
 }

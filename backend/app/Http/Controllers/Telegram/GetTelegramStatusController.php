@@ -24,11 +24,12 @@ use OpenApi\Attributes as OA;
                 properties: [
                     new OA\Property(
                         property: 'data',
-                        required: ['is_connected', 'can_disconnect'],
+                        required: ['is_connected', 'can_disconnect', 'can_deliver'],
                         type: 'object',
                         properties: [
                             new OA\Property(property: 'is_connected', type: 'boolean'),
                             new OA\Property(property: 'can_disconnect', type: 'boolean'),
+                            new OA\Property(property: 'can_deliver', type: 'boolean'),
                         ]
                     ),
                 ]
@@ -47,6 +48,7 @@ class GetTelegramStatusController extends Controller
         return $this->sendSuccess([
             'is_connected' => $accounts->isConnected($user),
             'can_disconnect' => $accounts->canDisconnect($user),
+            'can_deliver' => $user->routeNotificationForTelegram() !== null,
         ]);
     }
 }

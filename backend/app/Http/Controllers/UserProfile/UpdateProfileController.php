@@ -86,7 +86,8 @@ class UpdateProfileController extends Controller
             ]);
         }
 
-        if ($emailChanged && $user->email_verified_at !== null && ! $user->hasTelegramPlaceholderEmail()) {
+        if ($emailChanged && ($user->email_verified_at !== null || $user->hasTelegramPlaceholderEmail()
+            || str_ends_with(strtolower($validatedData['email']), '@telegram.meo-mai-moi.local'))) {
             throw ValidationException::withMessages([
                 'email' => [__('messages.auth.email_change_forbidden_verified')],
             ]);

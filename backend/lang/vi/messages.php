@@ -484,12 +484,12 @@ return [
         'open_telegram_button' => 'Ở lại trong Telegram',
         'open_browser_button' => 'Mở trong trình duyệt',
         'invalid_login_handshake' => 'Yêu cầu đăng nhập trên trình duyệt đã hết hạn. Vui lòng bắt đầu lại từ trang đăng nhập.',
-        'linked' => 'Đã liên kết Telegram! Bạn có thể đăng nhập và chọn thông báo trong Cài đặt → Thông báo.',
+        'confirm_in_account' => 'Quay lại thẻ hoặc Mini App Telegram nơi bạn bắt đầu. Xác nhận trong Cài đặt → Tài khoản.',
         'conflict' => 'Tài khoản Telegram này xung đột với một kết nối hiện có. Hãy đăng nhập riêng như thường lệ. Thú cưng vẫn ở tài khoản ban đầu.',
-        'disconnected' => 'Telegram đã ngắt kết nối. Hãy đăng nhập bằng cách khác rồi kết nối lại trong Cài đặt → Thông báo bằng liên kết mới hoặc mở lại Mini App.',
+        'disconnected' => 'Telegram đã ngắt kết nối. Hãy đăng nhập bằng cách khác rồi kết nối lại trong Cài đặt → Tài khoản bằng liên kết mới hoặc mở lại Mini App.',
         'last_method' => 'Telegram là cách đăng nhập duy nhất của bạn. Hãy thêm cách đăng nhập khác trước khi ngắt kết nối.',
         'identify_error' => 'Không thể xác định tài khoản Telegram của bạn. Vui lòng thử lại.',
-        'invalid_token' => 'Liên kết đã hết hạn hoặc không hợp lệ. Hãy lấy liên kết mới trong Cài đặt → Thông báo.',
+        'invalid_token' => 'Liên kết đã hết hạn hoặc không hợp lệ. Hãy lấy liên kết mới trong Cài đặt → Tài khoản.',
     ],
 
     /*

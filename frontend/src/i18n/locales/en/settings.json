@@ -8,14 +8,13 @@
   "profile": {
     "title": "Profile settings",
     "name": "Name",
-    "email": "Email",
+    "email": "Contact email",
     "avatarUpload": "Upload",
     "avatarRemove": "Remove",
     "uploading": "Uploading...",
     "deleting": "Deleting...",
     "editName": "Edit name",
     "editEmail": "Edit email",
-    "setEmail": "Set your email",
     "emailNotSet": "Email not set",
     "nameRequired": "Name is required",
     "nameMaxLength": "Name must be at most 255 characters",
@@ -34,9 +33,6 @@
     "emailVerificationResendErrorDescription": "Please try again in a moment.",
     "emailVerificationSentTitle": "Verify your new email",
     "emailVerificationSentDescription": "We sent a verification link to your new email address. Please click it to finish updating your email.",
-    "setEmailWarningTitle": "Set your email address?",
-    "setEmailWarningDescription": "After changing your email, your account will become unverified. You will lose access until you verify the new email address.",
-    "setEmailConfirmAction": "Set email and continue",
     "avatarUploaded": "Avatar updated",
     "avatarDeleted": "Avatar removed",
     "avatarDeleteError": "Failed to remove avatar",
@@ -107,23 +103,14 @@
     },
     "telegram": {
       "title": "Telegram account",
-      "description": "Connect Telegram to sign in. Choose which alerts to receive separately below.",
-      "lastMethod": "Telegram is your only way to sign in. Add another sign-in method before disconnecting.",
-      "failed": "Could not update the connection. Reopen the app and try again.",
+      "description": "Choose your Telegram alerts below. Manage sign-in in Account.",
       "status": {
         "checking": "Checking...",
-        "connected": "Telegram connected",
-        "connecting": "Connecting..."
+        "connected": "Telegram alerts available"
       },
       "actions": {
         "connect": "Connect Telegram",
-        "disconnect": "Disconnect",
         "test": "Send test notification"
-      },
-      "disconnectConfirm": {
-        "title": "Disconnect Telegram account?",
-        "description": "You’ll lose Telegram sign-in and alerts for this account. Your pets will stay here. To mute alerts only, change your notification settings instead.",
-        "confirm": "Disconnect"
       },
       "test": {
         "success": "Telegram test notification sent",
@@ -390,5 +377,43 @@
     "archiveError": "Failed to archive helper profile",
     "restoreError": "Failed to restore helper profile",
     "photoDeleteError": "Failed to delete photo"
+  },
+  "ways": {
+    "title": "Ways to sign in",
+    "password": "Email and password",
+    "manage": "Manage",
+    "setup": "Set password",
+    "verified": "Email verified",
+    "signInNow": "You can now sign in with {{email}} and your new password, or return to Telegram.",
+    "setupInfo": "Choose a password to verify your email and sign in.",
+    "add": "Add email",
+    "google": "Connect Google",
+    "noPassword": "No password",
+    "connected": "Connected",
+    "none": "Not connected",
+    "pending": "Check {{email}}",
+    "emailInfo": "Open the link to verify your address and choose a password. You can keep using the app while you wait.",
+    "send": "Send link",
+    "resend": "Send a new link",
+    "cancelEmail": "Cancel email setup",
+    "sent": "Check your inbox",
+    "browser": "Open browser",
+    "bot": "Open Telegram",
+    "browserInfo": "Choose your Google account in the browser. Return here within five minutes to confirm.",
+    "botInfo": "Tap Start in the private bot chat. Return here within five minutes to confirm.",
+    "confirm": "Confirm connection",
+    "linkInfo": "This will let you sign in to {{name}}’s account. Your notification settings will stay the same.",
+    "expired": "This request expired or was cancelled. Please start again.",
+    "conflict": "This identity can’t be used here. Sign in to the other account separately to manage it. Pets stay with their original account.",
+    "only": "This is your only way to sign in. Connect another method before removing it.",
+    "removeInfo": "To remove this method, confirm you can sign in another way.",
+    "stopAlerts": "Telegram alerts will also stop.",
+    "keepContact": "Your contact email will stay on file.",
+    "removeTelegram": "Disconnect Telegram",
+    "removeGoogle": "Disconnect Google",
+    "removePassword": "Remove password",
+    "verify": "Confirm with {{provider}}",
+    "saved": "Sign-in methods updated",
+    "unavailable": "Telegram alerts unavailable"
   }
 }

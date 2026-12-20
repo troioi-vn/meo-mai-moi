@@ -28,7 +28,7 @@ class TelegramWebhookController extends Controller
 
         $update = $request->all();
 
-        Log::debug('Telegram webhook received', ['update' => $update]);
+        Log::debug('Telegram webhook received');
 
         $message = $update['message'] ?? null;
         if (! is_array($message)) {

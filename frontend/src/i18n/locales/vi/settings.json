@@ -8,14 +8,13 @@
   "profile": {
     "title": "Cài đặt hồ sơ",
     "name": "Họ và tên",
-    "email": "Email",
+    "email": "Email liên hệ",
     "avatarUpload": "Tải lên",
     "avatarRemove": "Xóa",
     "uploading": "Đang tải lên...",
     "deleting": "Đang xóa...",
     "editName": "Sửa tên",
     "editEmail": "Sửa email",
-    "setEmail": "Thiết lập email",
     "emailNotSet": "Chưa thiết lập email",
     "nameRequired": "Tên là bắt buộc",
     "nameMaxLength": "Tên không được quá 255 ký tự",
@@ -34,9 +33,6 @@
     "emailVerificationResendErrorDescription": "Vui lòng thử lại sau ít phút.",
     "emailVerificationSentTitle": "Hãy xác minh email mới của bạn",
     "emailVerificationSentDescription": "Chúng tôi đã gửi liên kết xác minh đến email mới của bạn. Vui lòng nhấp vào liên kết để hoàn tất cập nhật email.",
-    "setEmailWarningTitle": "Thiết lập email cho tài khoản?",
-    "setEmailWarningDescription": "Sau khi đổi email, tài khoản của bạn sẽ trở thành chưa xác minh. Bạn sẽ mất quyền truy cập cho đến khi xác minh email mới.",
-    "setEmailConfirmAction": "Thiết lập email và tiếp tục",
     "avatarUploaded": "Đã cập nhật ảnh đại diện",
     "avatarDeleted": "Đã xóa ảnh đại diện",
     "avatarDeleteError": "Xóa ảnh đại diện thất bại",
@@ -107,27 +103,18 @@
     },
     "telegram": {
       "title": "Tài khoản Telegram",
-      "description": "Kết nối Telegram để đăng nhập. Chọn riêng các thông báo bạn muốn nhận bên dưới.",
-      "lastMethod": "Telegram là cách đăng nhập duy nhất của bạn. Hãy thêm cách đăng nhập khác trước khi ngắt kết nối.",
-      "failed": "Không thể cập nhật kết nối. Hãy mở lại ứng dụng và thử lại.",
+      "description": "Chọn thông báo Telegram bên dưới. Quản lý cách đăng nhập trong mục Tài khoản.",
       "status": {
         "checking": "Đang kiểm tra...",
-        "connected": "Telegram đã kết nối",
-        "connecting": "Đang kết nối..."
+        "connected": "Có thể nhận thông báo Telegram"
       },
       "actions": {
         "connect": "Kết nối Telegram",
-        "disconnect": "Ngắt kết nối",
         "test": "Gửi thông báo thử"
       },
       "test": {
         "success": "Đã gửi thông báo thử Telegram",
         "error": "Không thể gửi thông báo thử Telegram"
-      },
-      "disconnectConfirm": {
-        "confirm": "Ngắt kết nối",
-        "description": "Bạn sẽ không thể đăng nhập hay nhận thông báo qua Telegram cho tài khoản này. Thú cưng vẫn ở đây. Nếu chỉ muốn tắt thông báo, hãy đổi cài đặt thông báo.",
-        "title": "Ngắt kết nối tài khoản Telegram?"
       }
     },
     "device": {
@@ -390,5 +377,43 @@
     "archiveError": "Lưu trữ hồ sơ người hỗ trợ thất bại",
     "restoreError": "Khôi phục hồ sơ người hỗ trợ thất bại",
     "photoDeleteError": "Xóa ảnh thất bại"
+  },
+  "ways": {
+    "title": "Cách đăng nhập",
+    "password": "Email và mật khẩu",
+    "manage": "Quản lý",
+    "setup": "Đặt mật khẩu",
+    "verified": "Đã xác minh email",
+    "signInNow": "Bạn có thể đăng nhập bằng {{email}} và mật khẩu mới hoặc quay lại Telegram.",
+    "setupInfo": "Chọn mật khẩu để xác minh email và đăng nhập.",
+    "add": "Thêm email",
+    "google": "Kết nối Google",
+    "noPassword": "Chưa có mật khẩu",
+    "connected": "Đã kết nối",
+    "none": "Chưa kết nối",
+    "pending": "Kiểm tra {{email}}",
+    "emailInfo": "Mở liên kết để xác minh email và chọn mật khẩu. Bạn vẫn có thể dùng ứng dụng trong lúc chờ.",
+    "send": "Gửi liên kết",
+    "resend": "Gửi liên kết mới",
+    "cancelEmail": "Hủy thêm email",
+    "sent": "Kiểm tra hộp thư",
+    "browser": "Mở trình duyệt",
+    "bot": "Mở Telegram",
+    "browserInfo": "Chọn tài khoản Google trong trình duyệt. Quay lại đây trong vòng năm phút để xác nhận.",
+    "botInfo": "Nhấn Bắt đầu trong cuộc trò chuyện riêng với bot. Quay lại đây trong vòng năm phút để xác nhận.",
+    "confirm": "Xác nhận kết nối",
+    "linkInfo": "Bạn sẽ có thể đăng nhập vào tài khoản của {{name}}. Cài đặt thông báo vẫn giữ nguyên.",
+    "expired": "Yêu cầu đã hết hạn hoặc bị hủy. Vui lòng thử lại.",
+    "conflict": "Không thể dùng danh tính này ở đây. Hãy đăng nhập riêng vào tài khoản kia để quản lý. Thú cưng vẫn ở tài khoản ban đầu.",
+    "only": "Đây là cách đăng nhập duy nhất của bạn. Hãy thêm cách khác trước khi gỡ.",
+    "removeInfo": "Để gỡ cách đăng nhập này, hãy xác nhận bạn có thể đăng nhập bằng cách khác.",
+    "stopAlerts": "Bạn cũng sẽ ngừng nhận thông báo qua Telegram.",
+    "keepContact": "Email liên hệ vẫn được giữ lại.",
+    "removeTelegram": "Ngắt kết nối Telegram",
+    "removeGoogle": "Ngắt kết nối Google",
+    "removePassword": "Gỡ mật khẩu",
+    "verify": "Xác nhận qua {{provider}}",
+    "saved": "Đã cập nhật cách đăng nhập",
+    "unavailable": "Không thể nhận thông báo Telegram"
   }
 }

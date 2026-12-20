@@ -154,7 +154,7 @@ Users can link their Telegram account to receive notification messages from a bo
 ### Admin setup
 
 1. Create a Telegram bot via [@BotFather](https://t.me/BotFather) and obtain the bot token.
-2. Configure the runtime bot values in `backend/.env`: `TELEGRAM_USER_BOT_TOKEN`, `TELEGRAM_USER_BOT_USERNAME`, and an optional `TELEGRAM_USER_BOT_WEBHOOK_SECRET_TOKEN` for webhook authenticity checks.
+2. Configure the runtime bot values in `backend/.env`: `TELEGRAM_USER_BOT_TOKEN`, `TELEGRAM_USER_BOT_USERNAME`, and `TELEGRAM_USER_BOT_WEBHOOK_SECRET_TOKEN`. Bot confirmations under Account require that secret. Signed Mini App connections use Telegram init data independently.
 3. Register or refresh the webhook so Telegram forwards messages to your app:
 
 ```bash
@@ -166,13 +166,9 @@ The webhook endpoint (`POST /api/webhooks/telegram`) is public and handles incom
 
 ### User linking flow
 
-Choose **Connect Telegram** in **Settings → Notifications** while signed in to the account that owns your pets.
+Choose **Connect Telegram** in **Settings → Account → Ways to sign in** while signed in to the account that owns your pets. Start the bot in a private chat or use signed Mini App data, then return to Account to review and confirm the identity. [Connecting providers](./authentication.md#connecting-providers) explains the five-minute request. A bare `/start` follows the [sign-in flow](./authentication.md#telegram-authentication).
 
-- In a browser, `POST /api/telegram/link-token` opens a bot link valid for 30 minutes. The bot checks the private sender and consumes the token on success. The browser polls `GET /api/telegram/status` every three seconds for up to five minutes.
-- In the Mini App, `POST /api/telegram/link-miniapp` uses the current signed Telegram data. If it has expired, reopen the Mini App.
-- Both paths refuse to transfer an identity or replace a different one. A bare `/start` follows the [sign-in flow](./authentication.md#telegram-authentication).
-
-To mute alerts, use the individual Telegram switches. They leave sign-in available. **Disconnect** removes both sign-in and delivery via `DELETE /api/telegram/disconnect` and requires another usable sign-in method. Connecting again preserves your switches.
+**Settings → Notifications** reports whether the account has a usable private delivery address and links back to Account. Mute individual alerts here to keep using Telegram for sign-in. Disconnecting Telegram in Account stops both sign-in and delivery and requires fresh confirmation with another usable method. Reconnecting preserves the switches.
 
 ### Per-type preferences
 
@@ -184,13 +180,13 @@ Each notification type has a `telegram_enabled` toggle alongside `email_enabled`
 | -------------------------- | ---------------------------------------------------------------------------- |
 | Channel implementation     | `app/Services/Notifications/TelegramNotificationChannel.php`                 |
 | Webhook handler            | `app/Http/Controllers/Telegram/TelegramWebhookController.php`                |
-| Status / link / disconnect | `app/Http/Controllers/Telegram/Get*.php`, `Generate*.php`, `Disconnect*.php` |
+| Status / link / disconnect | `app/Services/SignInMethods.php`, `app/Services/TelegramAccountService.php` |
 | Migration                  | `database/migrations/2026_02_16_000000_add_telegram_support.php`             |
 | Frontend card              | `frontend/src/components/notifications/TelegramNotificationsCard.tsx`        |
 
 ### Database fields
 
-**users table**: `telegram_chat_id`, `telegram_link_token`, `telegram_link_token_expires_at`
+**users table**: `telegram_chat_id`
 Mini App identity fields: `telegram_user_id`, `telegram_username`, `telegram_first_name`, `telegram_last_name`, `telegram_photo_url`, `telegram_last_authenticated_at`
 **notification_preferences table**: `telegram_enabled` (boolean, default false)
 

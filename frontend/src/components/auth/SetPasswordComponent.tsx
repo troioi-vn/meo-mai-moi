@@ -53,7 +53,7 @@ export function SetPasswordComponent() {
 
     try {
       const email = user?.email
-      if (!email) {
+      if (!email || /@telegram\.meo-mai-moi\.local$/i.test(email)) {
         setError(t('auth:setPassword.noEmailError'))
         return
       }

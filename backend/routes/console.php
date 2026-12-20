@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function (): void {
@@ -55,3 +56,9 @@ Schedule::command('placement-questions:send-digest-emails')
 Schedule::command('placement-questions:prune-unconfirmed')
     ->dailyAt('03:00')
     ->withoutOverlapping();
+
+Schedule::call(function (): void {
+    foreach (['sign_in_requests', 'pending_emails'] as $table) {
+        DB::table($table)->where('expires_at', '<=', now())->delete();
+    }
+})->hourly();

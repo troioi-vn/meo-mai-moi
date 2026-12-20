@@ -10,24 +10,24 @@ use Illuminate\Support\Facades\DB;
 
 class TelegramIdentityService
 {
-    public const LINK_MINUTES = 30;
+    /** @param array<string, mixed> $data */
+    public function linkTarget(User $target, array $data): User
+    {
+        $owner = $this->resolveForUpdate($data, linking: true);
+        $user = User::lockForUpdate()->findOrFail($target->id);
+        if ($owner && ! $owner->is($user)) {
+            throw new TelegramIdentityConflict;
+        }
+        $this->assertCompatible($user, $data['telegram_user_id']);
+
+        return $user;
+    }
 
     /** @param array<string, mixed> $data */
-    public function link(User $target, array $data, ?string $token = null): User
+    public function link(User $target, array $data): User
     {
-        return DB::transaction(function () use ($target, $data, $token): User {
-            $owner = $this->resolveForUpdate($data, linking: true);
-            $user = User::lockForUpdate()->findOrFail($target->id);
-            if ($token !== null && ($user->telegram_link_token !== $token
-                || ! $user->telegram_link_token_expires_at?->isFuture())) {
-                throw new TelegramIdentityConflict;
-            }
-
-            if ($owner && ! $owner->is($user)) {
-                throw new TelegramIdentityConflict;
-            }
-            $this->assertCompatible($user, $data['telegram_user_id']);
-
+        return DB::transaction(function () use ($target, $data): User {
+            $user = $this->linkTarget($target, $data);
             $user->update($this->profile($data) + [
                 'telegram_link_token' => null,
                 'telegram_link_token_issued_at_ms' => null,

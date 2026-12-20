@@ -8,14 +8,13 @@
   "profile": {
     "title": "Configuración del perfil",
     "name": "Nombre",
-    "email": "Correo electrónico",
+    "email": "Correo de contacto",
     "avatarUpload": "Subir",
     "avatarRemove": "Quitar",
     "uploading": "Subiendo...",
     "deleting": "Eliminando...",
     "editName": "Editar nombre",
     "editEmail": "Editar correo electrónico",
-    "setEmail": "Agrega tu correo electrónico",
     "emailNotSet": "Sin correo electrónico",
     "nameRequired": "El nombre es obligatorio",
     "nameMaxLength": "El nombre puede tener 255 caracteres como máximo",
@@ -34,9 +33,6 @@
     "emailVerificationResendErrorDescription": "Inténtalo de nuevo en un momento.",
     "emailVerificationSentTitle": "Verifica tu nuevo correo electrónico",
     "emailVerificationSentDescription": "Enviamos un enlace de verificación a tu nuevo correo. Haz clic en él para terminar el cambio.",
-    "setEmailWarningTitle": "¿Guardar tu correo electrónico?",
-    "setEmailWarningDescription": "Al cambiar tu correo, tu cuenta quedará sin verificar. Perderás el acceso hasta que verifiques la nueva dirección.",
-    "setEmailConfirmAction": "Guardar correo y continuar",
     "avatarUploaded": "Avatar actualizado",
     "avatarDeleted": "Avatar eliminado",
     "avatarDeleteError": "No se pudo eliminar el avatar",
@@ -107,23 +103,14 @@
     },
     "telegram": {
       "title": "Cuenta de Telegram",
-      "description": "Conecta Telegram para iniciar sesión. Elige abajo qué avisos quieres recibir.",
-      "lastMethod": "Telegram es tu única forma de iniciar sesión. Añade otro método antes de desconectarlo.",
-      "failed": "No se pudo actualizar la conexión. Vuelve a abrir la aplicación e inténtalo de nuevo.",
+      "description": "Elige tus avisos de Telegram abajo. Gestiona el inicio de sesión en Cuenta.",
       "status": {
         "checking": "Comprobando...",
-        "connected": "Telegram conectado",
-        "connecting": "Conectando..."
+        "connected": "Avisos de Telegram disponibles"
       },
       "actions": {
         "connect": "Conectar Telegram",
-        "disconnect": "Desconectar",
         "test": "Enviar notificación de prueba"
-      },
-      "disconnectConfirm": {
-        "title": "¿Desconectar la cuenta de Telegram?",
-        "description": "Perderás el acceso por Telegram y dejarás de recibir avisos por esa vía. Tus mascotas seguirán en esta cuenta. Si solo quieres silenciar los avisos, cambia las preferencias de notificaciones.",
-        "confirm": "Desconectar"
       },
       "test": {
         "success": "Notificación de prueba enviada por Telegram",
@@ -390,5 +377,43 @@
     "archiveError": "No se pudo archivar el perfil de ayudante",
     "restoreError": "No se pudo restaurar el perfil de ayudante",
     "photoDeleteError": "No se pudo eliminar la foto"
+  },
+  "ways": {
+    "title": "Formas de iniciar sesión",
+    "password": "Correo y contraseña",
+    "manage": "Gestionar",
+    "setup": "Crear contraseña",
+    "verified": "Correo verificado",
+    "signInNow": "Ya puedes iniciar sesión con {{email}} y tu nueva contraseña o volver a Telegram.",
+    "setupInfo": "Elige una contraseña para verificar tu correo e iniciar sesión.",
+    "add": "Añadir correo",
+    "google": "Conectar Google",
+    "noPassword": "Sin contraseña",
+    "connected": "Conectado",
+    "none": "Sin conectar",
+    "pending": "Revisa {{email}}",
+    "emailInfo": "Abre el enlace para verificar tu correo y elegir una contraseña. Puedes seguir usando la aplicación mientras tanto.",
+    "send": "Enviar enlace",
+    "resend": "Enviar otro enlace",
+    "cancelEmail": "Cancelar la configuración del correo",
+    "sent": "Revisa tu bandeja de entrada",
+    "browser": "Abrir navegador",
+    "bot": "Abrir Telegram",
+    "browserInfo": "Elige tu cuenta de Google en el navegador. Vuelve aquí antes de cinco minutos para confirmar.",
+    "botInfo": "Pulsa Iniciar en el chat privado del bot. Vuelve aquí en cinco minutos para confirmar.",
+    "confirm": "Confirmar conexión",
+    "linkInfo": "Podrás iniciar sesión en la cuenta de {{name}}. Tus preferencias de notificaciones no cambiarán.",
+    "expired": "La solicitud venció o se canceló. Vuelve a empezar.",
+    "conflict": "No se puede usar esta identidad aquí. Inicia sesión por separado en la otra cuenta para gestionarla. Las mascotas siguen en su cuenta original.",
+    "only": "Es tu única forma de iniciar sesión. Añade otra antes de quitarla.",
+    "removeInfo": "Para quitar este método, confirma que puedes iniciar sesión de otra forma.",
+    "stopAlerts": "También dejarás de recibir avisos en Telegram.",
+    "keepContact": "Conservaremos tu correo de contacto.",
+    "removeTelegram": "Desconectar Telegram",
+    "removeGoogle": "Desconectar Google",
+    "removePassword": "Quitar contraseña",
+    "verify": "Confirmar con {{provider}}",
+    "saved": "Formas de inicio de sesión actualizadas",
+    "unavailable": "Avisos de Telegram no disponibles"
   }
 }

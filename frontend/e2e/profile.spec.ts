@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { gotoApp, login } from './utils/app'
+import { gotoApp, login, submitLoginForm } from './utils/app'
 import { MailHogClient } from './utils/mailhog'
 import { createSquarePngBuffer } from './utils/pets'
 
@@ -19,7 +19,7 @@ async function openAccountSettings(page: Page) {
   await expect(page.getByRole('button', { name: 'Edit name', exact: true })).toBeVisible({
     timeout: 10000,
   })
-  await expect(page.getByRole('heading', { name: 'Password', level: 4 })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Email and password', level: 4 })).toBeVisible({
     timeout: 10000,
   })
 }
@@ -94,6 +94,7 @@ test.describe('Profile Settings', () => {
 
   test('allows setting a real email for a Telegram placeholder account and verifying it', async ({
     page,
+    browser,
   }) => {
     const mailhog = new MailHogClient()
     await mailhog.clearMessages()
@@ -103,51 +104,45 @@ test.describe('Profile Settings', () => {
 
     const nextEmail = `telegram-real-${String(Date.now())}@example.com`
 
-    await expect(page.getByText('Email not set', { exact: true })).toBeVisible({ timeout: 10000 })
-    await page.getByRole('button', { name: 'Set your email', exact: true }).click()
-
-    const emailInput = page.getByRole('textbox').first()
-    await emailInput.fill(nextEmail)
-
-    const updateProfileResponse = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'PUT' && response.url().endsWith('/api/users/me')
-    )
-    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-
-    await expect(page.getByText('Set your email address?', { exact: true })).toBeVisible({
-      timeout: 10000,
-    })
-    await page.getByRole('button', { name: 'Set email and continue', exact: true }).click()
-    expect((await updateProfileResponse).ok()).toBeTruthy()
-
-    await expect(page.getByText(nextEmail, { exact: true })).toBeVisible({ timeout: 10000 })
-    await expect(page.getByText('Please verify your new email.', { exact: true })).toBeVisible({
-      timeout: 10000,
-    })
-    await expect(
-      page.getByRole('button', { name: 'Resend verification email', exact: true })
-    ).toBeVisible({
-      timeout: 10000,
-    })
-
-    const email = await mailhog.waitForEmail(nextEmail, {
-      timeout: 15000,
-      subject: 'Verify',
-    })
-    const verificationUrl = mailhog.extractVerificationUrl(email)
-
-    if (!verificationUrl) {
-      throw new Error(`Could not extract verification URL from email ${email.ID}`)
+    const accountBefore = (await (
+      await page.request.get('/api/users/me', { headers: { Origin: new URL(page.url()).origin } })
+    ).json()) as {
+      data: { id: number }
     }
-
-    await page.goto(verificationUrl, { waitUntil: 'domcontentloaded' })
-    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?(?:\?.*)?$/, { timeout: 10000 })
-
-    await openAccountSettings(page)
-    await expect(page.getByText(nextEmail, { exact: true })).toBeVisible({ timeout: 10000 })
-    await expect(page.getByRole('button', { name: 'Set your email', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Edit email', exact: true })).toHaveCount(0)
+    await expect(page.getByText(TELEGRAM_PLACEHOLDER_USER.email)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Add email' }).click()
+    await page.getByRole('textbox', { name: 'Contact email' }).fill(nextEmail)
+    await page.getByRole('button', { name: 'Send link' }).click()
+    await expect(page.getByText('Check ' + nextEmail)).toBeVisible()
+    await expect(page.getByText('Please verify your new email.')).toHaveCount(0)
+    await gotoApp(page, '/')
+    await expect(page.getByRole('button', { name: 'Add your first pet' })).toBeVisible()
+    const email = await mailhog.waitForEmail(nextEmail, { timeout: 15000, subject: 'Verify' })
+    const url = mailhog.extractVerificationUrl(email)
+    if (!url) throw new Error('No setup link')
+    // Email apps open links outside the Telegram WebView, with no shared cookies.
+    const recipient = await browser.newPage()
+    try {
+      await recipient.goto(url, { waitUntil: 'domcontentloaded' })
+      const password = 'SecureOwnerPassword42'
+      await recipient.getByLabel('New password', { exact: true }).fill(password)
+      await recipient.getByLabel('Confirm new password', { exact: true }).fill(password)
+      await recipient.getByRole('button', { name: 'Set password', exact: true }).click()
+      await expect(recipient.getByRole('heading', { name: 'Email verified' })).toBeVisible()
+      await recipient.getByRole('link', { name: 'Go to sign in' }).click()
+      await submitLoginForm(recipient, nextEmail, password)
+      await expect(recipient).toHaveURL(/^https?:\/\/[^/]+\/$/)
+      await openAccountSettings(recipient)
+      await expect(recipient.getByText(nextEmail, { exact: true })).toBeVisible()
+      const accountAfter = (await (
+        await recipient.request.get('/api/users/me', {
+          headers: { Origin: new URL(recipient.url()).origin },
+        })
+      ).json()) as { data: { id: number } }
+      expect(accountAfter.data.id).toBe(accountBefore.data.id)
+    } finally {
+      await recipient.close()
+    }
   })
 
   test.describe('Avatar', () => {
@@ -204,6 +199,7 @@ test.describe('Profile Settings', () => {
     })
 
     test('opens the change-password dialog', async ({ page }) => {
+      await page.getByRole('button', { name: 'Manage', exact: true }).first().click()
       await page.getByRole('button', { name: /change password/i }).click()
 
       const dialog = page.getByRole('dialog', { name: /change password/i })
@@ -214,6 +210,7 @@ test.describe('Profile Settings', () => {
     })
 
     test('shows validation errors for an invalid password change', async ({ page }) => {
+      await page.getByRole('button', { name: 'Manage', exact: true }).first().click()
       await page.getByRole('button', { name: /change password/i }).click()
       const dialog = page.getByRole('dialog', { name: /change password/i })
 
@@ -224,11 +221,12 @@ test.describe('Profile Settings', () => {
     })
 
     test('cancels a password change with Escape', async ({ page }) => {
+      await page.getByRole('button', { name: 'Manage', exact: true }).first().click()
       await page.getByRole('button', { name: /change password/i }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
 
       await page.keyboard.press('Escape')
-      await expect(page.getByRole('dialog')).not.toBeVisible()
+      await expect(page.getByRole('dialog', { name: /change password/i })).not.toBeVisible()
     })
   })
 })

@@ -159,18 +159,25 @@ Important behavior:
 - CustomPasswordReset mailable integrates with EmailConfiguration/EmailLog
 - Tests avoid logging to EmailLog when no active configuration is present
 - Logged-in users change their password from the React SPA via the **Settings → Account** tab
-  - The account tab shows a "Change password" button that opens a modal dialog
+  - Choose **Ways to sign in → Email and password → Manage → Change password**
   - The modal uses the same backend `changePassword` flow as the legacy account page
   - On success, the user is logged out and redirected to `/login` for security
 
-### OAuth Users (No Password)
+## Ways to sign in
 
-- Users registered via Google OAuth initially have no local password set (`password` is null).
-- The `GET /api/users/me` endpoint returns a `has_password` boolean.
-- If `has_password` is `false`, the Settings page replaces the "Change password" button with a "Set password" prompt.
-- This prompt guides the user to use the **Forgot Password** flow to set their initial password via a secure email link.
-- **After password reset**, OAuth users are automatically logged out and their session is invalidated to ensure a clean login with the new password.
-- Authenticated users attempting to use the password change API without a password set will receive a 422 validation error directing them to the password reset flow.
+**Settings → Account** shows the three ways back to the same pets. The signed-in browser reads `GET /api/sign-in/methods`. A verified contact address without a password can receive a password setup link through Fortify. Removing the password keeps the address. A generated Telegram address never qualifies for password setup or as a backup. The profile field `has_password` only reports whether a hash exists.
+
+For a Telegram-first account, **Add email** sends one link. `POST /api/sign-in/email` stores a pending address for an hour. Sending again replaces the previous link, including when correcting an address. `DELETE /api/sign-in/email` cancels it. Neither operation changes access or the current address. The link opens the password form with a secret in its URL fragment. `POST /api/sign-in/email/complete` consumes it, checks address availability again and saves the verified address and password together. A browser signed into a different account cannot complete it. A signed-out browser shows confirmation and a link to sign in. Opening the link in the original session returns to Account. The existing passwordless Telegram session stays usable in either case.
+
+### Connecting providers
+
+1. Start from the account that owns the pets. `POST /api/sign-in/request` creates a five-minute request for one provider, action, account and browser session. Starting again replaces the previous request.
+2. Choose Google in a separate browser tab. Telegram Mini Apps use the SDK to open the external browser. The Google callback records the verified identity without signing the browser in. For Telegram, start the private bot using the request link, or use signed Mini App data through `POST /api/telegram/link-miniapp`.
+3. Return to the original tab or Mini App. Review the provider identity and Meo Mai Moi account before confirming. The screen checks on focus and every three seconds while waiting. `POST /api/sign-in/confirm` checks ownership again and consumes the confirmation. `DELETE /api/sign-in/request` cancels it. Neither conflicts nor expiry move pets or change either account.
+
+Google sign-in uses the provider ID. Google and contact addresses may differ. Older connections show **Connected** until the next verified Google sign-in supplies the address. To resolve a conflict, sign in to the other account separately, add a backup there and disconnect the provider there first.
+
+Removing a method requires a fresh password or fresh provider proof from a different usable method. Deletion accepts a connected provider with a separate deletion confirmation, or the existing password flow. Provider proofs cannot be reused for another action. These management endpoints reject personal access tokens.
 
 ## Tokens (Programmatic Access)
 
@@ -262,6 +269,6 @@ Conflicting ID and chat claims, ambiguous legacy matches and attempts to replace
 
 ### Connecting and disconnecting
 
-**Settings → Notifications** offers [Connect Telegram](./notifications.md#user-linking-flow). Connecting requires a signed-in session and either a private bot start with a valid settings link or signed Mini App data. Sign-in and linking leave alert preferences alone.
+**Settings → Account → Ways to sign in** offers [Connect Telegram](./notifications.md#user-linking-flow). Connecting requires a signed-in session and either a private bot start with a valid settings link or signed Mini App data. Sign-in and linking leave alert preferences alone.
 
 A user or administrator can disconnect Telegram only if the account has a Google ID or a verified real email with a password. The server checks again when processing the request. Disconnecting cancels pending settings links and clears the Telegram profile and delivery address. The `telegram_disconnects` table records the Telegram ID and time so old proofs and browser links cannot restore access, even after reconnection. A disconnected identity needs a fresh connection from Settings before it can sign in again. An account with only a leftover private chat shows **Connect Telegram** so its owner can sign in another way and explicitly reconnect.

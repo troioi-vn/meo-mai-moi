@@ -1,3 +1,4 @@
+import { postSignInConfirm } from '@/api/generated/sign-in/sign-in'
 import React, { useCallback, useState } from 'react'
 import { onlineManager } from '@tanstack/react-query'
 import { authApi, csrf } from '@/api/axios'
@@ -164,8 +165,9 @@ export function AuthProvider({
   )
 
   const deleteAccount = useCallback(
-    async (password: string) => {
-      await generatedDeleteAccount({ password })
+    async (password: string | { confirmation: string }) => {
+      if (typeof password === 'string') await generatedDeleteAccount({ password })
+      else await postSignInConfirm({ action: 'delete', confirmation: password.confirmation })
       await clearAuthenticatedAppState()
     },
     [clearAuthenticatedAppState]

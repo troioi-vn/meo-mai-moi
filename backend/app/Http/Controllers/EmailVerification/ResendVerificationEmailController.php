@@ -18,6 +18,9 @@ use OpenApi\Attributes as OA;
     description: 'Resend email verification notification to the authenticated user.',
     tags: ['Email Verification'],
     security: [['sanctum' => []]],
+    requestBody: new OA\RequestBody(content: new OA\JsonContent(properties: [
+        new OA\Property(property: 'redirect', type: 'string', nullable: true),
+    ])),
     responses: [
         new OA\Response(
             response: 200,

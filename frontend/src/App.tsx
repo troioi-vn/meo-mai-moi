@@ -25,6 +25,7 @@ import { InAppBrowserPrompt } from '@/components/layout/InAppBrowserPrompt'
 import { usePwaUpdate } from '@/hooks/use-pwa-update'
 import { useScrollMemory } from '@/hooks/use-scroll-memory'
 import { useVersionCheck } from '@/hooks/use-version-check'
+import { currentDestination } from '@/lib/auth-destination'
 import { useTelegramMiniAppAuth } from '@/hooks/use-telegram-miniapp-auth'
 import { PageLoadingSpinner } from '@/components/ui/page-loading-spinner'
 import { StorageUpgradeDialog } from '@/components/storage/StorageUpgradeDialog'
@@ -95,7 +96,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
     return <>{children}</>
   }
 
-  const redirect = encodeURIComponent(location.pathname + location.search)
+  const redirect = encodeURIComponent(currentDestination(location))
   return <Navigate to={`/login?redirect=${redirect}`} replace />
 }
 
@@ -397,7 +398,12 @@ function AppContent() {
   // Matched with the same literal the <Route> uses, so renaming the route cannot
   // leave chrome switched back on.
   const isPosterRoute = useMatch(POSTER_ROUTE_PATH) !== null
-  const hideChrome = isConnectorRoute || isPosterRoute
+  const loginParams = new URLSearchParams(location.search)
+  const onboarding =
+    location.pathname === '/login' &&
+    (loginParams.has('onboarding') || loginParams.has('telegram_restart'))
+  const botChoice =
+    location.pathname === '/login' ? (loginParams.get('telegram_choice') ?? undefined) : undefined
   const wasAuthenticated = useRef(isAuthenticated)
   const [isStorageUpgradeDialogOpen, setIsStorageUpgradeDialogOpen] = useState(false)
 
@@ -405,12 +411,18 @@ function AppContent() {
   useEffect(() => {
     if (!wasAuthenticated.current && isAuthenticated) {
       const pendingToken = readPendingResourceInvitationToken()
-      if (pendingToken && !location.pathname.startsWith('/invite/')) {
+      const hasDestination = new URLSearchParams(location.search).has('redirect')
+      if (
+        !onboarding &&
+        !hasDestination &&
+        pendingToken &&
+        !location.pathname.startsWith('/invite/')
+      ) {
         void navigate(invitePath(pendingToken), { replace: true })
       }
     }
     wasAuthenticated.current = isAuthenticated
-  }, [isAuthenticated, location.pathname, navigate])
+  }, [isAuthenticated, location.pathname, location.search, navigate, onboarding])
 
   useScrollMemory()
 
@@ -424,7 +436,21 @@ function AppContent() {
   useSyncStatus()
 
   // Auto-authenticate when running inside Telegram Mini App
-  useTelegramMiniAppAuth()
+  const { isAuthenticating } = useTelegramMiniAppAuth({
+    botChoice,
+    autoAuthenticate: !onboarding,
+    destination: currentDestination(location),
+    onAuthenticated: (path) => {
+      if (botChoice || location.pathname === '/register') void navigate(path, { replace: true })
+    },
+    onOnboarding: (token, path) => {
+      const params = new URLSearchParams({ onboarding: token, redirect: path })
+      void navigate('/login?' + params.toString(), { replace: true })
+    },
+  })
+
+  const hideChrome =
+    isConnectorRoute || isPosterRoute || onboarding || !!botChoice || isAuthenticating
 
   // Show a toast if redirected with verified=1 (run after mount so Toaster is present)
   useEffect(() => {
@@ -465,7 +491,7 @@ function AppContent() {
         <ResetRouteTitle />
         <RouteErrorBoundary>
           <Suspense fallback={<PageLoadingSpinner />}>
-            <AppRoutes />
+            {isAuthenticating ? <PageLoadingSpinner /> : <AppRoutes />}
           </Suspense>
         </RouteErrorBoundary>
       </main>

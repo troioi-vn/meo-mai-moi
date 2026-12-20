@@ -13,13 +13,25 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useGetSettingsPublic } from '@/api/generated/settings/settings'
 import { resolveTelegramBotUsername } from '@/lib/telegram-login'
+import { GoogleButton } from './GoogleButton'
+import { authDestination, withDestination } from '@/lib/auth-destination'
 import { TelegramLoginHandshake } from './TelegramLoginHandshake'
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<'div'> {
+  onboarding?: string
+  onExternal?: () => void
+  onSignedIn?: () => void
   initialErrorMessage?: string | null
 }
 
-export function LoginForm({ className, initialErrorMessage = null, ...props }: LoginFormProps) {
+export function LoginForm({
+  className,
+  initialErrorMessage = null,
+  onboarding,
+  onExternal,
+  onSignedIn,
+  ...props
+}: LoginFormProps) {
   const { t } = useTranslation(['auth', 'common'])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -38,25 +50,10 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
     setError(initialErrorMessage)
   }
 
-  const getRedirectPath = (): string => {
-    const params = new URLSearchParams(location.search)
-    const redirect = params.get('redirect') ?? ''
-    // Basic open-redirect protection: allow only relative paths starting with a single '/'
-    if (redirect.startsWith('/') && !redirect.startsWith('//') && !/^https?:/i.test(redirect)) {
-      return redirect
-    }
-    return '/'
-  }
-
-  const redirectPath = getRedirectPath()
+  const redirectPath = authDestination(location.search)
   const params = new URLSearchParams(location.search)
 
-  const googleQueryParams = new URLSearchParams()
-  if (redirectPath !== '/') googleQueryParams.set('redirect', redirectPath)
-  const googleQueryString = googleQueryParams.toString()
-  const googleLoginHref = `/auth/google/redirect${googleQueryString ? `?${googleQueryString}` : ''}`
-
-  const { data: publicSettings } = useGetSettingsPublic()
+  const { data: publicSettings, isLoading: loadingSettings } = useGetSettingsPublic()
   const telegramConfigured = resolveTelegramBotUsername(publicSettings) !== null
   const cameFromTelegramFallback = params.get('via') === 'telegram'
   const telegramLinkExpired = params.get('expired') === 'telegram'
@@ -67,11 +64,18 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
     setIsLoading(true)
 
     try {
-      const response = await login({ email, password, remember: rememberMe })
+      const response = await login({
+        email,
+        password,
+        remember: rememberMe,
+        ...(onboarding ? { onboarding } : {}),
+      })
 
-      if (response.user.email_verified_at) {
+      if (onSignedIn) {
+        onSignedIn()
+      } else if (response.user.email_verified_at) {
         // User is verified, proceed to dashboard
-        void navigate(getRedirectPath(), { replace: true })
+        void navigate(redirectPath, { replace: true })
       } else {
         // User needs to verify email
         setLoginResponse(response)
@@ -87,7 +91,7 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
   const handleVerificationComplete = async () => {
     // Reload user data and redirect to dashboard
     await loadUser()
-    void navigate(getRedirectPath(), { replace: true })
+    void navigate(redirectPath, { replace: true })
   }
 
   // Show email verification prompt if user needs to verify
@@ -101,22 +105,12 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
           onVerificationComplete={() => {
             void handleVerificationComplete()
           }}
+          onBackToLogin={() => {
+            setLoginResponse(null)
+            setEmail('')
+            setPassword('')
+          }}
         />
-        <Card>
-          <CardContent className="pt-6">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setLoginResponse(null)
-                setEmail('')
-                setPassword('')
-              }}
-            >
-              {t('auth:forgotPassword.backToLogin')}
-            </Button>
-          </CardContent>
-        </Card>
       </div>
     )
   }
@@ -129,15 +123,19 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-3">
-            <Button
-              asChild
-              variant="outline"
-              className="w-full"
-              data-testid="google-login-button"
-              aria-label={t('auth:login.googleSignIn')}
-            >
-              <a href={googleLoginHref}>{t('auth:login.googleSignIn')}</a>
-            </Button>
+            {error && (
+              <p
+                role="alert"
+                data-testid="login-error-message"
+                className="text-destructive text-sm"
+              >
+                {error}
+              </p>
+            )}
+            {onboarding && (
+              <p className="text-sm text-muted-foreground">{t('auth:onboarding.hint')}</p>
+            )}
+            <GoogleButton path={redirectPath} onboarding={onboarding} onExternal={onExternal} />
             {cameFromTelegramFallback && (
               <p className="text-center text-sm text-muted-foreground">
                 {t(
@@ -148,7 +146,9 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
               </p>
             )}
             <TelegramLoginHandshake
-              configured={telegramConfigured}
+              loadingSettings={loadingSettings}
+              oidc={publicSettings?.telegram_oidc_enabled && !cameFromTelegramFallback}
+              configured={!onboarding && telegramConfigured}
               label={t('auth:login.telegramSignIn')}
               redirectPath={redirectPath}
             />
@@ -164,11 +164,6 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
             }}
           >
             <div className="flex flex-col gap-6">
-              {error && (
-                <p data-testid="login-error-message" className="text-destructive text-sm">
-                  {error}
-                </p>
-              )}
               <div className="grid gap-2">
                 <Label htmlFor="email">{t('auth:login.email')}</Label>
                 <Input
@@ -180,7 +175,7 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
                     setEmail(e.target.value)
                   }}
                   required
-                  autoFocus
+                  autoFocus={!onboarding}
                 />
               </div>
               <div className="grid gap-2">
@@ -213,7 +208,10 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
                   className="text-sm underline-offset-4 hover:underline text-right"
                   onClick={(e) => {
                     e.preventDefault()
-                    void navigate(`/forgot-password?email=${encodeURIComponent(email)}`)
+                    const reset = new URLSearchParams({ email })
+                    if (redirectPath !== '/') reset.set('redirect', redirectPath)
+                    if (onboarding) reset.set('onboarding', onboarding)
+                    void navigate('/forgot-password?' + reset.toString())
                   }}
                 >
                   {t('auth:login.forgotPasswordAlt')}
@@ -236,22 +234,21 @@ export function LoginForm({ className, initialErrorMessage = null, ...props }: L
               </Button>
             </div>
           </form>
-          <div className="mt-4 text-center text-sm">
-            {t('auth:login.noAccount')}{' '}
-            <a
-              href="#"
-              className="underline underline-offset-4"
-              onClick={(e) => {
-                e.preventDefault()
-                const registerParams = new URLSearchParams()
-                if (redirectPath !== '/') registerParams.set('redirect', redirectPath)
-                const qs = registerParams.toString()
-                void navigate(`/register${qs ? `?${qs}` : ''}`)
-              }}
-            >
-              {t('auth:login.signUp')}
-            </a>
-          </div>
+          {!onboarding && (
+            <div className="mt-4 text-center text-sm">
+              {t('auth:login.noAccount')}{' '}
+              <a
+                href={withDestination('/register', redirectPath)}
+                className="underline underline-offset-4"
+                onClick={(e) => {
+                  e.preventDefault()
+                  void navigate(withDestination('/register', redirectPath))
+                }}
+              >
+                {t('auth:login.signUp')}
+              </a>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -61,12 +61,37 @@ class EmailMonitoringTest extends TestCase
         $this->assertNotEmpty($stats);
 
         // Check that we have the expected number of stats
-        $this->assertCount(8, $stats);
+        $this->assertCount(3, $stats);
 
         // Check that we have stats with the expected structure
         foreach ($stats as $stat) {
             $this->assertInstanceOf(Stat::class, $stat);
         }
+    }
+
+    public function test_email_stats_leave_out_in_app_fallbacks()
+    {
+        $user = User::factory()->create();
+
+        Notification::factory()->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'email'],
+            'delivered_at' => null,
+            'failed_at' => now(),
+        ]);
+        Notification::factory()->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'in_app_fallback'],
+            'delivered_at' => now(),
+        ]);
+
+        $widget = new NotificationStatsWidget;
+        $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+
+        [$sent, $failed] = $stats;
+        $this->assertSame('0', $sent->getValue());
+        $this->assertSame('1', $failed->getValue());
+        $this->assertStringContainsString('100%', (string) $failed->getDescription());
     }
 
     public function test_email_system_alerts_detects_no_active_configurations()
@@ -98,11 +123,13 @@ class EmailMonitoringTest extends TestCase
             'created_at' => now()->subHours(12),
             'failed_at' => now()->subHours(11),
             'failure_reason' => 'High failure rate test',
+            'data' => ['channel' => 'email'],
         ]);
 
         // Create some successful ones
         Notification::factory()->count(5)->create([
             'user_id' => $user->id,
+            'data' => ['channel' => 'email'],
             'created_at' => now()->subHours(12),
             'delivered_at' => now()->subHours(11),
         ]);
@@ -118,6 +145,38 @@ class EmailMonitoringTest extends TestCase
         $this->assertNotNull($highFailureAlert);
         $this->assertEquals('danger', $highFailureAlert['type']);
         $this->assertStringContainsString('75.0%', $highFailureAlert['message']); // 15 failed out of 20 total
+    }
+
+    public function test_high_failure_rate_alert_ignores_in_app_fallbacks()
+    {
+        $user = User::factory()->create();
+
+        // 12 emails, 3 failed (25%), plus the 3 in-app fallbacks for them.
+        Notification::factory()->count(9)->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'email'],
+            'created_at' => now()->subHours(2),
+            'delivered_at' => now()->subHour(),
+        ]);
+        Notification::factory()->count(3)->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'email'],
+            'created_at' => now()->subHours(2),
+            'failed_at' => now()->subHour(),
+            'failure_reason' => 'SMTP timeout',
+        ]);
+        Notification::factory()->count(3)->create([
+            'user_id' => $user->id,
+            'data' => ['channel' => 'in_app_fallback'],
+            'created_at' => now()->subHour(),
+            'delivered_at' => now()->subHour(),
+        ]);
+
+        $alerts = (new EmailSystemAlertsWidget)->getViewData()['alerts'];
+        $highFailureAlert = collect($alerts)->firstWhere('title', 'High Email Failure Rate');
+
+        $this->assertNotNull($highFailureAlert);
+        $this->assertStringContainsString('25.0%', $highFailureAlert['message']);
     }
 
     public function test_email_system_alerts_detects_delayed_deliveries()

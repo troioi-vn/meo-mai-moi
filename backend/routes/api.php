@@ -11,7 +11,7 @@ use App\Http\Controllers\ApiToken\UpdateApiTokenController;
 use App\Http\Controllers\Auth\CheckEmailController;
 use App\Http\Controllers\Auth\CreateTelegramLoginHandshakeController;
 use App\Http\Controllers\Auth\TelegramMiniAppAuthController;
-use App\Http\Controllers\Auth\TelegramTokenAuthController;
+use App\Http\Controllers\Auth\TelegramOnboardingController;
 use App\Http\Controllers\Category\ListCategoriesController;
 use App\Http\Controllers\Category\StoreCategoryController;
 use App\Http\Controllers\City\ListCitiesController;
@@ -181,8 +181,6 @@ use App\Http\Controllers\ResourceInvitation\StorePetResourceInvitationController
 use App\Http\Controllers\Settings\GetPublicSettingsController;
 use App\Http\Controllers\ShowHealthController;
 use App\Http\Controllers\Telegram\CreateTelegramLoginHandoffController;
-use App\Http\Controllers\Telegram\DisconnectTelegramController;
-use App\Http\Controllers\Telegram\GenerateTelegramLinkTokenController;
 use App\Http\Controllers\Telegram\GetTelegramStatusController;
 use App\Http\Controllers\Telegram\LinkTelegramMiniAppController;
 use App\Http\Controllers\Telegram\SendTestTelegramNotificationController;
@@ -192,12 +190,19 @@ use App\Http\Controllers\TransferRequest\ConfirmTransferRequestController;
 use App\Http\Controllers\TransferRequest\GetResponderProfileController;
 use App\Http\Controllers\TransferRequest\RejectTransferRequestController;
 use App\Http\Controllers\Unsubscribe\ProcessUnsubscribeController;
+use App\Http\Controllers\UserProfile\CancelPendingEmailController;
+use App\Http\Controllers\UserProfile\CancelSignInRequestController;
+use App\Http\Controllers\UserProfile\CompletePendingEmailController;
+use App\Http\Controllers\UserProfile\ConfirmSignInRequestController;
 use App\Http\Controllers\UserProfile\DeleteAccountController;
 use App\Http\Controllers\UserProfile\DeleteAvatarController;
 use App\Http\Controllers\UserProfile\DeleteOwnerWeightHistoryController;
 use App\Http\Controllers\UserProfile\ListOwnerWeightHistoryController;
+use App\Http\Controllers\UserProfile\SendPendingEmailController;
 use App\Http\Controllers\UserProfile\ShowOwnerWeightHistoryController;
 use App\Http\Controllers\UserProfile\ShowProfileController;
+use App\Http\Controllers\UserProfile\ShowSignInMethodsController;
+use App\Http\Controllers\UserProfile\StartSignInRequestController;
 use App\Http\Controllers\UserProfile\StoreOwnerWeightHistoryController;
 use App\Http\Controllers\UserProfile\UpdateOwnerWeightHistoryController;
 use App\Http\Controllers\UserProfile\UpdatePasswordController;
@@ -226,6 +231,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Fortify\Http\Requests\SendPasswordResetLinkRequest;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 // Keep minute-based throttles realistic in production, but smoke-friendly outside production.
 $minuteThrottle = static fn (int $productionLimit): string => sprintf(
@@ -294,9 +300,17 @@ Route::middleware(['auth:sanctum', 'throttle:authenticated'])->group(function ()
 
 // Auth routes - only checkEmail is custom, rest handled by Fortify
 Route::post('/check-email', CheckEmailController::class)->middleware($minuteThrottle(5));
-Route::post('/auth/telegram/handshake', CreateTelegramLoginHandshakeController::class)->middleware(['web', $minuteThrottle(10)]);
-Route::post('/auth/telegram/miniapp', TelegramMiniAppAuthController::class)->middleware(['web', $minuteThrottle(20)]);
-Route::post('/auth/telegram/token', TelegramTokenAuthController::class)->middleware(['web', $minuteThrottle(10)]);
+// The web stack already starts and encrypts the session. Running Sanctum's
+// stateful stack a second time loses the Mini App challenge between requests.
+Route::middleware(['web', 'reject.pat'])
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)
+    ->group(function () use ($minuteThrottle): void {
+        Route::post('/auth/telegram/handshake', CreateTelegramLoginHandshakeController::class)->middleware($minuteThrottle(10));
+        Route::post('/auth/telegram/onboarding', TelegramOnboardingController::class)->middleware(['not.banned', $minuteThrottle(20)]);
+        Route::post('/auth/telegram/miniapp', TelegramMiniAppAuthController::class)->middleware($minuteThrottle(20));
+    });
+
+Route::post('/sign-in/email/complete', CompletePendingEmailController::class)->middleware(['reject.pat', $minuteThrottle(6)]);
 
 // MCP gateway OAuth consent bridge
 Route::get('/mcp-auth/session', McpShowSessionController::class)->middleware([$minuteThrottle(20)]);
@@ -380,11 +394,16 @@ Route::middleware(['auth:sanctum', 'verified', 'not.banned', 'throttle:authentic
     Route::get('/notification-preferences', GetNotificationPreferencesController::class)->middleware('require.pat.ability:read,notifications:read');
     Route::put('/notification-preferences', UpdateNotificationPreferencesController::class)->middleware(['idempotent', 'require.pat.ability:update,notifications:write']);
 
+    Route::get('/sign-in/methods', ShowSignInMethodsController::class)->middleware(['reject.pat']);
+    Route::post('/sign-in/request', StartSignInRequestController::class)->middleware(['reject.pat', $minuteThrottle(6)]);
+    Route::delete('/sign-in/request', CancelSignInRequestController::class)->middleware(['reject.pat']);
+    Route::post('/sign-in/confirm', ConfirmSignInRequestController::class)->middleware(['reject.pat', $minuteThrottle(6)]);
+    Route::post('/sign-in/email', SendPendingEmailController::class)->middleware(['reject.pat', $minuteThrottle(6)]);
+    Route::delete('/sign-in/email', CancelPendingEmailController::class)->middleware(['reject.pat']);
+
     // Telegram
     Route::get('/telegram/status', GetTelegramStatusController::class)->middleware('reject.pat');
     Route::post('/telegram/link-miniapp', LinkTelegramMiniAppController::class)->middleware('reject.pat');
-    Route::post('/telegram/link-token', GenerateTelegramLinkTokenController::class)->middleware('reject.pat');
-    Route::delete('/telegram/disconnect', DisconnectTelegramController::class)->middleware('reject.pat');
     Route::post('/telegram/test-notification', SendTestTelegramNotificationController::class)
         ->middleware(['reject.pat', 'admin']);
 

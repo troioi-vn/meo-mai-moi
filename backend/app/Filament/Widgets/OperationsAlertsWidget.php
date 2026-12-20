@@ -12,7 +12,9 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class OperationsAlertsWidget extends BaseWidget
 {
-    protected static ?int $sort = 5;
+    protected static ?int $sort = 4;
+
+    protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array
     {
@@ -45,6 +47,17 @@ class OperationsAlertsWidget extends BaseWidget
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->hasRole('super_admin');
+        if (! $user instanceof User || ! $user->hasRole('super_admin')) {
+            return false;
+        }
+
+        // Quiet when healthy: four zero cards only push the useful parts down.
+        $queue = app(QueueOperationsService::class);
+
+        return $queue->queueDepth() > 0
+            || $queue->failedCount() > 0
+            || ContentTranslation::query()
+                ->whereIn('status', [ContentTranslation::STATUS_PENDING, ContentTranslation::STATUS_FAILED])
+                ->exists();
     }
 }

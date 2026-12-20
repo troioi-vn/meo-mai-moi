@@ -17,7 +17,9 @@ use App\Http\Controllers\Shell\ShowHelperProfileShellController;
 use App\Http\Controllers\Shell\ShowLandingShellController;
 use App\Http\Controllers\Shell\ShowPlacementIndexShellController;
 use App\Http\Controllers\Shell\ShowPublicPetShellController;
+use App\Http\Controllers\Telegram\CompleteTelegramBrowserLoginController;
 use App\Http\Controllers\Telegram\ConsumeTelegramLoginReturnController;
+use App\Http\Controllers\Telegram\StartTelegramBrowserLoginController;
 use App\Models\City;
 use App\Services\Seo\LocaleUrlService;
 use App\Services\Seo\SpaRouteMatcher;
@@ -83,6 +85,8 @@ Route::get('/demo/login', ConsumeDemoLoginTokenController::class)
 Route::get('/api/impersonation/enter', ConsumeImpersonationHandoffController::class)
     ->middleware('throttle:20,1')
     ->name('impersonation.enter');
+Route::get('/auth/telegram/redirect', StartTelegramBrowserLoginController::class)->middleware('throttle:20,1,telegram-oidc');
+Route::get('/auth/telegram/callback', CompleteTelegramBrowserLoginController::class)->middleware('throttle:20,1,telegram-oidc');
 Route::get('/auth/telegram/return', ConsumeTelegramLoginReturnController::class)
     ->middleware('throttle:20,1')
     ->name('telegram.login.return');

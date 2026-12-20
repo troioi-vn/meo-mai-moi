@@ -131,6 +131,10 @@ class SendNotificationEmail implements ShouldQueue
                 $recipientEmail = $this->user->email ?? null;
             }
 
+            if (is_string($recipientEmail) && str_ends_with(strtolower($recipientEmail), '@telegram.meo-mai-moi.local')) {
+                return;
+            }
+
             // Validate recipient email
             if (! is_string($recipientEmail) || $recipientEmail === '' || ! filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
                 throw new \InvalidArgumentException('Invalid recipient email address: '.(is_string($recipientEmail) && $recipientEmail !== '' ? $recipientEmail : 'empty'));

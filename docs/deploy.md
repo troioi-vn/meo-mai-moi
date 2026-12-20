@@ -703,7 +703,7 @@ SEED_ADMIN_PASSWORD=password
 Demo account seeding is also configurable:
 
 ```bash
-DEMO_USER_EMAIL=demo@catarchy.space
+DEMO_USER_EMAIL=demo@catarchy.org
 DEMO_USER_NAME="Demo Caregiver"
 DEMO_USER_PASSWORD=password
 DEMO_LOGIN_TOKEN_TTL_SECONDS=120

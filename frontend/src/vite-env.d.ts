@@ -27,6 +27,7 @@ interface Window {
   Telegram?: {
     WebApp?: {
       initData: string
+      openLink?: (url: string) => void
       ready: () => void
       expand: () => void
     }

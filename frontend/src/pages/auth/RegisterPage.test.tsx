@@ -56,10 +56,10 @@ describe('RegisterPage', () => {
     renderWithRouter(<RegisterPage />, { route: '/register' })
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /sign up with google/i })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /continue with google/i })).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('link', { name: /sign up with google/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /continue with google/i })).toHaveAttribute(
       'href',
       '/auth/google/redirect'
     )
@@ -92,14 +92,15 @@ describe('RegisterPage', () => {
 
     renderWithRouter(<RegisterPage />, { route: '/register?redirect=/account' })
     const telegramButton = await screen.findByTestId('telegram-login-button')
-    expect(telegramButton).toHaveAccessibleName(/sign up with telegram/i)
+    expect(telegramButton).toHaveAccessibleName(/continue with telegram/i)
 
+    await waitFor(() => {
+      expect(telegramButton).toBeEnabled()
+    })
     fireEvent.click(telegramButton)
 
     await waitFor(() => {
-      expect(
-        screen.getByText('Check Telegram — we sent you a message with a link back here.')
-      ).toBeInTheDocument()
+      expect(screen.getByText('Check Telegram to continue.')).toBeInTheDocument()
     })
     expect(telegramWindow.location.href).toBe('https://t.me/api_test_bot?start=hs_register-nonce')
     openSpy.mockRestore()

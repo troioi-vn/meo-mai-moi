@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { api } from '@/api/axios'
+import { useVerificationExit } from '@/hooks/use-verification-exit'
 import { useAuth } from '@/hooks/use-auth'
 import {
   AlertDialog,
@@ -27,7 +28,7 @@ export default function EmailVerificationPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { loadUser } = useAuth()
-  const { logout } = useAuth()
+  const { busy, failed, exit } = useVerificationExit(true)
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [message, setMessage] = useState('')
   const [isResending, setIsResending] = useState(false)
@@ -181,16 +182,6 @@ export default function EmailVerificationPage() {
     }
   }
 
-  const handleUseAnotherEmail = async () => {
-    try {
-      await logout()
-    } finally {
-      void navigate('/register')
-    }
-  }
-
-  // Tick down the cooldown
-
   useEffect(() => {
     if (cooldownRemaining <= 0) return
     const id = setInterval(() => {
@@ -218,14 +209,6 @@ export default function EmailVerificationPage() {
     }
   }, [cooldownRemaining, resendAttempts])
 
-  const handleLoginClick = () => {
-    void navigate('/login')
-  }
-
-  const handleRegisterClick = () => {
-    void navigate('/register')
-  }
-
   // Wrapper functions for onClick handlers
   const onResendClick = () => {
     const promise = (async () => {
@@ -233,17 +216,6 @@ export default function EmailVerificationPage() {
         await handleResendEmail()
       } catch (error: unknown) {
         console.error('Resend failed:', error)
-      }
-    })()
-    void promise
-  }
-
-  const onUseAnotherEmailClick = () => {
-    const promise = (async () => {
-      try {
-        await handleUseAnotherEmail()
-      } catch (error: unknown) {
-        console.error('Logout/redirect failed:', error)
       }
     })()
     void promise
@@ -295,10 +267,15 @@ export default function EmailVerificationPage() {
             {status === 'error' && (
               <div className="space-y-2">
                 <div className="flex flex-col gap-2">
-                  <Button variant="outline" className="w-full" onClick={handleLoginClick}>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => void exit('/login')}
+                  >
                     {t('auth:forgotPassword.backToLogin')}
                   </Button>
-                  <Button className="w-full" onClick={handleRegisterClick}>
+                  <Button className="w-full" disabled={busy} onClick={() => void exit('/register')}>
                     {t('auth:verifyEmail.registerAgain')}
                   </Button>
                 </div>
@@ -306,6 +283,11 @@ export default function EmailVerificationPage() {
                   <Alert variant="info">
                     <AlertDescription>{resendMessage}</AlertDescription>
                   </Alert>
+                )}
+                {failed && (
+                  <p role="alert" className="text-destructive">
+                    {t('auth:mcp.signOutError')}
+                  </p>
                 )}
                 {resendError && (
                   <Alert variant="destructive">
@@ -315,7 +297,10 @@ export default function EmailVerificationPage() {
                 <Button
                   onClick={onResendClick}
                   disabled={
-                    isResending || cooldownRemaining > 0 || resendAttempts >= RESEND_MAX_ATTEMPTS
+                    busy ||
+                    isResending ||
+                    cooldownRemaining > 0 ||
+                    resendAttempts >= RESEND_MAX_ATTEMPTS
                   }
                   className="w-full"
                 >
@@ -329,7 +314,7 @@ export default function EmailVerificationPage() {
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full">
+                    <Button disabled={busy} variant="outline" className="w-full">
                       {t('auth:verifyEmail.useAnotherEmail')}
                     </Button>
                   </AlertDialogTrigger>
@@ -344,7 +329,7 @@ export default function EmailVerificationPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>{t('auth:verifyEmail.cancel')}</AlertDialogCancel>
-                      <AlertDialogAction onClick={onUseAnotherEmailClick}>
+                      <AlertDialogAction onClick={() => void exit('/register')}>
                         {t('auth:verifyEmail.useAnotherEmail')}
                       </AlertDialogAction>
                     </AlertDialogFooter>

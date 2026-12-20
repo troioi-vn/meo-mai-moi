@@ -698,14 +698,21 @@ return [
     |--------------------------------------------------------------------------
     */
     'telegram' => [
+        'used_before' => '¿Ya has usado Meo Mai Moi?',
+        'existing_account' => 'Usar mi cuenta existente',
+        'create_account' => 'Crear una cuenta',
         'welcome_created' => "¡Hola! ¡Qué gusto verte en :app_name! 🐈\n\nTu cuenta está lista. Hay dos formas de usar la aplicación: vuelve a tu navegador o quédate aquí mismo, en Telegram.",
         'welcome_back' => "¡Hola de nuevo, :name! 👋\n\nYa tienes una cuenta. Abre la aplicación en tu navegador o quédate aquí, en Telegram.",
         'open_telegram_button' => 'Seguir en Telegram',
         'open_browser_button' => 'Abrir en el navegador',
         'invalid_login_handshake' => 'Esta solicitud de inicio de sesión del navegador venció. Vuelve a empezar desde la página de inicio de sesión.',
-        'linked' => "¡Cuenta de Telegram vinculada! 🎉\n\nAquí recibirás las notificaciones de :app_name. Hay dos formas de usar la aplicación: ábrela en tu navegador o quédate aquí mismo, en Telegram.",
+        'confirmation_unavailable' => 'La confirmación por Telegram no está disponible. Prueba con otro método conectado o escríbenos en Configuración → Soporte.',
+        'confirm_in_account' => 'Vuelve a la pestaña o miniaplicación de Telegram donde empezaste. Confirma en Configuración → Cuenta.',
+        'conflict' => 'Esta cuenta de Telegram entra en conflicto con una conexión existente. Inicia sesión por separado como de costumbre. Tus mascotas siguen en la cuenta original.',
+        'disconnected' => 'Se desconectó Telegram. Inicia sesión de otra forma y vuelve a conectarlo en Configuración → Cuenta con un enlace nuevo o vuelve a abrir la Mini App.',
+        'last_method' => 'Telegram es tu única forma de iniciar sesión. Añade otro método antes de desconectarlo.',
         'identify_error' => 'No se pudo identificar tu cuenta de Telegram. Inténtalo de nuevo.',
-        'invalid_token' => "Este enlace venció o no es válido. Ve a Configuración → Cuenta y vuelve a hacer clic en \"Conectar Telegram\" para obtener uno nuevo.\n\n<a href=\":url/settings/account\">Abrir la configuración de la cuenta</a>",
+        'invalid_token' => 'Este enlace venció o no es válido. Solicita uno nuevo en Configuración → Cuenta.',
     ],
     'seo' => [
         'questions' => 'Preguntas y respuestas',

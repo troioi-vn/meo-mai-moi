@@ -6,7 +6,7 @@ test.use({ serviceWorkers: 'block' })
 
 test('keeps portrait cropping and photo galleries usable on small screens', async ({ page }) => {
   test.setTimeout(90000)
-  await login(page, 'demo@catarchy.space', 'password')
+  await login(page, 'demo@catarchy.org', 'password')
   const name = `Photo layout ${String(Date.now())}`
   const profilePath = await createPetAndGetProfilePath(page, name)
   const origin = new URL(page.url()).origin

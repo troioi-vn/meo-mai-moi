@@ -1,3 +1,4 @@
+import { safeDestination, withDestination } from '@/lib/auth-destination'
 import { useState } from 'react'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -16,6 +17,11 @@ import { useDirtyFormState } from '@/hooks/use-app-update'
 export default function ForgotPasswordPage() {
   const { t } = useTranslation(['auth', 'common', 'validation'])
   const [searchParams] = useSearchParams()
+  const onboarding = searchParams.get('onboarding')
+  const path = safeDestination(searchParams.get('redirect'))
+  const login = onboarding
+    ? '/login?' + new URLSearchParams({ onboarding, redirect: path }).toString()
+    : withDestination('/login', path)
   const [email, setEmail] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
@@ -89,7 +95,7 @@ export default function ForgotPasswordPage() {
 
             <div className="space-y-2">
               <Button asChild className="w-full">
-                <Link to="/login">{t('auth:forgotPassword.backToLogin')}</Link>
+                <Link to={login}>{t('auth:forgotPassword.backToLogin')}</Link>
               </Button>
               <Button
                 variant="outline"
@@ -157,7 +163,7 @@ export default function ForgotPasswordPage() {
 
             <div className="text-center">
               <Button asChild variant="ghost" className="text-sm">
-                <Link to="/login">
+                <Link to={login}>
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   {t('auth:forgotPassword.backToLogin')}
                 </Link>

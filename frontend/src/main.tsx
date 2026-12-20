@@ -1,3 +1,4 @@
+import { loadTelegramSdk } from './lib/telegram-sdk'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { routerBasename } from '@/lib/locale-url'
@@ -33,7 +34,7 @@ setupHtmlLangSync()
 
 const rootElement = document.getElementById('root')
 if (rootElement) {
-  void i18nReady.then(() => {
+  void Promise.all([i18nReady, loadTelegramSdk()]).then(() => {
     installBrowserHistoryGuard()
     // A locale prefix is absorbed as the router basename, so every route path and
     // every <Link to="/..."> stays written unprefixed while the browser URL keeps

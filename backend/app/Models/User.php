@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Image\Enums\Fit;
@@ -60,6 +61,7 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
         'telegram_last_name',
         'telegram_photo_url',
         'telegram_link_token',
+        'telegram_link_token_issued_at_ms',
         'telegram_link_token_expires_at',
         'telegram_last_authenticated_at',
     ];
@@ -83,11 +85,14 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
     protected $hidden = [
         'password',
         'remember_token',
+        'telegram_link_token_issued_at_ms',
         'two_factor_recovery_codes',
         'two_factor_secret',
         'two_factor_confirmed_at',
         'google_token',
         'google_refresh_token',
+        'google_email',
+        'telegram_link_token',
     ];
 
     /**
@@ -283,12 +288,39 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
         return $this->hasMany(PushSubscription::class);
     }
 
+    public function hasLegacyTelegramGroupChat(): bool
+    {
+        return $this->telegram_user_id !== null
+            && preg_match('/^-[1-9][0-9]*$/D', (string) $this->telegram_chat_id);
+    }
+
     /**
      * Route notifications for the Telegram channel.
      */
     public function routeNotificationForTelegram(): ?string
     {
-        return $this->telegram_chat_id;
+        $chat = $this->telegram_chat_id;
+        $id = (int) $chat;
+        if ($id <= 0 || (string) $id !== $chat) {
+            return null;
+        }
+
+        // A digest may hold a model loaded before a disconnect. Check the
+        // destination and all competing claims in the same database snapshot.
+        $otherClaim = self::whereKeyNot($this->id)
+            ->where(fn ($query) => $query->where('telegram_user_id', $id)->orWhere('telegram_chat_id', $chat));
+        $disconnect = DB::table('telegram_disconnects')->where('telegram_user_id', $id);
+        $otherPlaceholder = self::whereKeyNot($this->id)
+            ->whereRaw('lower(email) = ?', ["telegram_{$id}@telegram.meo-mai-moi.local"]);
+
+        return self::whereKey($this->id)
+            ->where('telegram_chat_id', $chat)
+            ->whereNotExists($otherClaim)
+            ->where(fn ($query) => $query->where('telegram_user_id', $id)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('telegram_user_id')
+                    ->whereNotExists($disconnect)
+                    ->whereNotExists($otherPlaceholder)))
+            ->value('telegram_chat_id');
     }
 
     /**
@@ -358,6 +390,9 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
      */
     public function sendPasswordResetNotification($token): void
     {
+        if ($this->hasTelegramPlaceholderEmail()) {
+            return;
+        }
         // Use Laravel's proper notification system
         // This will integrate with your EmailLog system via the CustomPasswordReset notification
         $this->notify(new CustomPasswordReset($token));
@@ -369,7 +404,14 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
      */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new VerifyEmail);
+        if (! $this->hasTelegramPlaceholderEmail()) {
+            $this->notify(new VerifyEmail);
+        }
+    }
+
+    public function canSignInWithPassword(): bool
+    {
+        return $this->has_password && $this->hasVerifiedEmail() && ! $this->hasTelegramPlaceholderEmail();
     }
 
     public function hasTelegramPlaceholderEmail(): bool

@@ -538,7 +538,8 @@ setup_initialize() {
 
         REVERB_APP_ID_INPUT=$(prompt_with_default "REVERB_APP_ID" "836270")
         REVERB_APP_KEY_INPUT=$(prompt_with_default "REVERB_APP_KEY" "mgyigyotlxz3rse8xcu4")
-        REVERB_APP_SECRET_INPUT=$(prompt_with_default "REVERB_APP_SECRET" "o2eqgfdsoxhmzo3u6l6i")
+        # Generate a different signing secret for every fresh installation.
+        REVERB_APP_SECRET_INPUT=$(openssl rand -hex 32) || return 1
         REVERB_HOST_INPUT=$(prompt_with_default "REVERB_HOST" "localhost")
         REVERB_PORT_INPUT=$(prompt_with_default "REVERB_PORT" "8080")
         REVERB_SCHEME_INPUT=$(prompt_with_default "REVERB_SCHEME" "http")
@@ -587,7 +588,7 @@ setup_initialize() {
 
         sed -i "s|^REVERB_APP_ID=.*|REVERB_APP_ID=${REVERB_APP_ID_INPUT}|" "$ENV_FILE"
         sed -i "s|^REVERB_APP_KEY=.*|REVERB_APP_KEY=${REVERB_APP_KEY_INPUT}|" "$ENV_FILE"
-        sed -i "s|^REVERB_APP_SECRET=.*|REVERB_APP_SECRET=${REVERB_APP_SECRET_INPUT}|" "$ENV_FILE"
+        printf 's|^REVERB_APP_SECRET=.*|REVERB_APP_SECRET=%s|\n' "$REVERB_APP_SECRET_INPUT" | sed -i -f - "$ENV_FILE"
         sed -i "s|^REVERB_HOST=.*|REVERB_HOST=\"${REVERB_HOST_INPUT}\"|" "$ENV_FILE"
         sed -i "s|^REVERB_PORT=.*|REVERB_PORT=${REVERB_PORT_INPUT}|" "$ENV_FILE"
         sed -i "s|^REVERB_SCHEME=.*|REVERB_SCHEME=${REVERB_SCHEME_INPUT}|" "$ENV_FILE"

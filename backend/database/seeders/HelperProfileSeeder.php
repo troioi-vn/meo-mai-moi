@@ -30,7 +30,7 @@ class HelperProfileSeeder extends Seeder
 
         $publicSeeds = [
             [
-                'email' => 'invitee@catarchy.space',
+                'email' => 'invitee@'.config('seeder.fixture_domain'),
                 'country' => 'VN',
                 'state' => 'HN',
                 'cities' => array_filter([$hanoi, $daNang]),

@@ -1,4 +1,6 @@
+import { postSignInEmailComplete } from '@/api/generated/sign-in/sign-in'
 import { useState, useEffect, useRef } from 'react'
+import { useAuth } from '@/hooks/use-auth'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -19,10 +21,13 @@ interface ResetPasswordErrorResponse {
 }
 
 export default function ResetPasswordPage() {
-  const { t } = useTranslation(['auth', 'common', 'validation'])
+  const { t } = useTranslation(['auth', 'common', 'validation', 'settings'])
   const { token } = useParams<{ token: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
+  const setup = token === 'setup'
+  const secret = window.location.hash.slice(1)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,7 +52,7 @@ export default function ResetPasswordPage() {
       : !token || !emailParam
         ? 'invalid'
         : null
-  const linkChanged = useInputsChanged([token, searchParams, t])
+  const linkChanged = useInputsChanged([token, searchParams, t, secret])
   if (linkChanged) {
     if (linkProblem === 'missing_email') {
       setError(t('auth:resetPassword.invalidTokenMessage'))
@@ -57,12 +62,17 @@ export default function ResetPasswordPage() {
       setIsValidating(false)
     } else if (emailParam) {
       setEmail(emailParam)
+      if (setup) {
+        setIsValid(/^[a-zA-Z0-9]{64}$/.test(secret))
+        setIsValidating(false)
+      }
     }
   }
 
   useEffect(() => {
     if (linkProblem !== null || !token || !emailParam) return
 
+    if (setup) return
     // Validate the token
     const validateToken = async () => {
       try {
@@ -85,7 +95,7 @@ export default function ResetPasswordPage() {
     }
 
     void validateToken()
-  }, [emailParam, linkProblem, token, t])
+  }, [emailParam, linkProblem, token, t, setup, secret])
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault()
@@ -99,6 +109,17 @@ export default function ResetPasswordPage() {
     setError('')
 
     try {
+      if (setup) {
+        await postSignInEmailComplete({
+          token: secret,
+          email,
+          password,
+          password_confirmation: passwordConfirmation,
+        })
+        setSuccess(true)
+        if (isAuthenticated) window.location.replace('/settings/account')
+        return
+      }
       await api.post('/password/reset', {
         token,
         email,
@@ -199,6 +220,26 @@ export default function ResetPasswordPage() {
     )
   }
 
+  if (success && setup) {
+    return (
+      <AuthPageLayout>
+        <Card>
+          <CardHeader className="text-center">
+            <h1 className="text-2xl font-semibold">{t('settings:ways.verified')}</h1>
+            <CardDescription>{t('settings:ways.signInNow', { email })}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full">
+              <Link replace to="/login">
+                {t('auth:resetPassword.goToLogin')}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </AuthPageLayout>
+    )
+  }
+
   if (success) {
     return (
       <AuthPageLayout>
@@ -233,8 +274,14 @@ export default function ResetPasswordPage() {
     <AuthPageLayout>
       <Card>
         <CardHeader className="text-center">
-          <h1 className="text-2xl font-semibold">{t('auth:forgotPassword.resetPasswordTitle')}</h1>
-          <CardDescription>{t('auth:forgotPassword.resetPasswordDescription')}</CardDescription>
+          <h1 className="text-2xl font-semibold">
+            {setup ? t('settings:ways.setup') : t('auth:forgotPassword.resetPasswordTitle')}
+          </h1>
+          <CardDescription>
+            {setup
+              ? t('settings:ways.setupInfo')
+              : t('auth:forgotPassword.resetPasswordDescription')}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -330,6 +377,8 @@ export default function ResetPasswordPage() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   {t('auth:resetPassword.resetting')}
                 </>
+              ) : setup ? (
+                t('settings:ways.setup')
               ) : (
                 t('auth:resetPassword.submit')
               )}

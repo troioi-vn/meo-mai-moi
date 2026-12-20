@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -40,32 +39,14 @@ class UserProfileTest extends TestCase
     }
 
     #[Test]
-    public function verified_user_with_telegram_placeholder_email_can_change_email_and_must_reverify(): void
+    public function placeholder_cannot_be_replaced_through_profile_before_verification(): void
     {
         Notification::fake();
-
-        $this->user->forceFill([
-            'email' => 'telegram_123456@telegram.meo-mai-moi.local',
-            'email_verified_at' => now(),
-        ])->save();
-
-        $response = $this->putJson('/api/users/me', [
-            'name' => $this->user->name,
-            'email' => 'new.address@example.com',
-        ]);
-
-        $response->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.email', 'new.address@example.com')
-            ->assertJsonPath('data.requires_email_verification', true)
-            ->assertJsonPath('data.verification_email_sent', true)
-            ->assertJsonPath('data.email_verified_at', null);
-
-        $updatedUser = $this->user->fresh();
-        $this->assertSame('new.address@example.com', $updatedUser->email);
-        $this->assertNull($updatedUser->email_verified_at);
-
-        Notification::assertSentTo($updatedUser, VerifyEmail::class);
+        $this->user->forceFill(['email' => 'telegram_123456@telegram.meo-mai-moi.local', 'email_verified_at' => now()])->save();
+        $this->putJson('/api/users/me', ['name' => $this->user->name, 'email' => 'new@example.com'])->assertUnprocessable();
+        $this->assertSame('telegram_123456@telegram.meo-mai-moi.local', $this->user->refresh()->email);
+        $this->assertTrue($this->user->hasVerifiedEmail());
+        Notification::assertNothingSent();
     }
 
     #[Test]
@@ -79,39 +60,10 @@ class UserProfileTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['email']);
+            ->assertJsonPath('errors.email.0', __('messages.auth.email_change_forbidden_verified'));
 
         $this->assertSame($originalEmail, $this->user->fresh()->email);
         $this->assertNotNull($this->user->fresh()->email_verified_at);
-    }
-
-    #[Test]
-    public function verified_user_with_telegram_placeholder_email_can_set_real_email(): void
-    {
-        Notification::fake();
-
-        $this->user->forceFill([
-            'email' => 'telegram_777001@telegram.meo-mai-moi.local',
-            'email_verified_at' => now(),
-        ])->save();
-
-        $response = $this->putJson('/api/users/me', [
-            'name' => $this->user->name,
-            'email' => 'real.owner@example.com',
-        ]);
-
-        $response->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.email', 'real.owner@example.com')
-            ->assertJsonPath('data.requires_email_verification', true)
-            ->assertJsonPath('data.verification_email_sent', true)
-            ->assertJsonPath('data.email_verified_at', null);
-
-        $updatedUser = $this->user->fresh();
-        $this->assertSame('real.owner@example.com', $updatedUser->email);
-        $this->assertNull($updatedUser->email_verified_at);
-
-        Notification::assertSentTo($updatedUser, VerifyEmail::class);
     }
 
     #[Test]

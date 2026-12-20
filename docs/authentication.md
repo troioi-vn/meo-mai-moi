@@ -149,8 +149,9 @@ Important behavior:
 
 ## Email Verification Behavior
 
-- Registration does not log an unverified user into the web session
+- Fortify starts a session on registration. Until verification, a user with a password can change it and delete their account from Settings → Account. The app uses the profile’s `has_password` flag and waits for verification before fetching or managing provider connections.
 - SPA gets a clean JSON response with messaging and can show a "Verify your email" prompt
+- Registration and resend include the local destination in the signed email link. In a signed-out browser or the same account, the verification route signs in the email owner and adds `verified=1` before any fragment. If another account is already signed in, verification confirms the address and leaves that session alone. A standalone message asks the person to refresh the original tab or Mini App. It shows no account details and never opens the destination in the other session.
 - Resend endpoint is throttled and follows Fortify defaults
 
 ## Password Reset & Change
@@ -159,18 +160,27 @@ Important behavior:
 - CustomPasswordReset mailable integrates with EmailConfiguration/EmailLog
 - Tests avoid logging to EmailLog when no active configuration is present
 - Logged-in users change their password from the React SPA via the **Settings → Account** tab
-  - The account tab shows a "Change password" button that opens a modal dialog
+  - Choose **Ways to sign in → Email and password → Manage → Change password**
   - The modal uses the same backend `changePassword` flow as the legacy account page
   - On success, the user is logged out and redirected to `/login` for security
 
-### OAuth Users (No Password)
+## Ways to sign in
 
-- Users registered via Google OAuth initially have no local password set (`password` is null).
-- The `GET /api/users/me` endpoint returns a `has_password` boolean.
-- If `has_password` is `false`, the Settings page replaces the "Change password" button with a "Set password" prompt.
-- This prompt guides the user to use the **Forgot Password** flow to set their initial password via a secure email link.
-- **After password reset**, OAuth users are automatically logged out and their session is invalidated to ensure a clean login with the new password.
-- Authenticated users attempting to use the password change API without a password set will receive a 422 validation error directing them to the password reset flow.
+After verification, **Settings → Account** shows the three ways back to the same pets. The signed-in browser reads `GET /api/sign-in/methods`. A verified contact address without a password can receive a password setup link through Fortify. Removing the password keeps the address. A generated Telegram address never qualifies for password setup or as a backup. The profile field `has_password` only reports whether a hash exists.
+
+For a Telegram-first account, **Add email** sends one link. `POST /api/sign-in/email` stores a pending address for an hour. Sending again replaces the previous link, including when correcting an address. `DELETE /api/sign-in/email` cancels it. Neither operation changes access or the current address. The link opens the password form with a secret in its URL fragment. `POST /api/sign-in/email/complete` consumes it, checks address availability again and saves the verified address and password together. A browser signed into a different account cannot complete it. A signed-out browser shows confirmation and a link to sign in. Opening the link in the original session returns to Account. The existing passwordless Telegram session stays usable in either case.
+
+Both the Fortify profile form and `PUT /api/users/me` allow corrections to an unverified contact email. Changing only capitalization preserves the stored address and verification status. Neither route can replace a verified address or bypass Telegram email setup.
+
+### Connecting providers
+
+1. Start from the account that owns the pets. `POST /api/sign-in/request` creates a five-minute request for one provider, action, account and browser session. Starting again replaces the previous request.
+2. Choose Google in a separate browser tab. Telegram Mini Apps use the SDK to open the external browser. The Google callback records the verified identity without signing the browser in. For Telegram, start the private bot using the request link, or use signed Mini App data through `POST /api/telegram/link-miniapp`.
+3. Return to the original tab or Mini App. Review the provider identity and Meo Mai Moi account before confirming. The screen checks on focus and every three seconds while waiting. `POST /api/sign-in/confirm` checks ownership again and consumes the confirmation. `DELETE /api/sign-in/request` cancels it. Neither conflicts nor expiry move pets or change either account. If bot confirmation times out, try again or open **Settings → Support**. After changing the webhook secret, administrators must register the webhook again as described in [Telegram notifications](./notifications.md#telegram-notifications).
+
+Google sign-in uses the provider ID. Google and contact addresses may differ. Older connections show **Connected** until the next verified Google sign-in supplies the address. To resolve a conflict, sign in to the other account separately, add a backup there and disconnect the provider there first.
+
+Removing a method requires a fresh password or fresh provider proof from a different usable method. Deletion accepts a connected provider with a separate deletion confirmation, or the existing password flow. Provider proofs cannot be reused for another action. These management endpoints reject personal access tokens.
 
 ## Tokens (Programmatic Access)
 
@@ -231,137 +241,78 @@ Operational notes:
 
 - Backend
   - Routes: `GET /auth/google/redirect` (stores optional `redirect` param for SPA-safe relative redirects) and `GET /auth/google/callback`.
-  - Controller: `GoogleAuthController` (Socialite driver `google`) creates or updates users, keeps password nullable for social signups, saves `google_id` and tokens, and auto-verifies email from Google.
+  - Returning users sign in by Google ID. A verified Google address can confirm the same address on that account. A different contact address stays unverified. New users need a verified Google address and start without a password.
   - Avatar handling: Google avatar URLs are validated (HTTPS, Google-hosted domains only), downloaded with a 5MB size limit, and stored via Spatie MediaLibrary. Only known image types (PNG, GIF, WebP, JPEG) are accepted; unknown types are rejected.
-  - Conflicts: if an existing user with the same email but without `google_id` exists, callback redirects to `/login?error=email_exists`.
-  - Missing email from Google redirects to `/login?error=missing_email`; unexpected OAuth errors redirect to `/login?error=oauth_failed`.
+  - When the Google ID is new but the verified Google address already exists (ignoring case), the callback returns to `/login?error=email_exists` with the original destination. The form asks the person to use their existing sign-in method. Neither the Google ID nor the tokens on the existing account change.
+  - Missing and unverified addresses produce `missing_email` and `email_not_verified` and other OAuth errors produce `oauth_failed`. The retry retains the original local destination.
 - Frontend
-  - Login page shows "Sign in with Google" linking to `/auth/google/redirect` (passes `?redirect=` when present and safe).
+  - Login and registration both offer **Continue with Google** and **Continue with Telegram**. Switching forms keeps the destination, including query parameters and fragments. The client and server reject external URLs, backslashes, control characters, traversal and encoded variants. Provider callbacks and API routes cannot be destinations.
   - On return, `LoginPage` surfaces query errors (`email_exists`, `oauth_failed`, `missing_email`) in the form error banner.
 - Environment
   - Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` in both `.env` and `.env.docker.example` (redirect URL must match the Google console configuration).
 
 ## Telegram authentication
 
-Telegram auth uses three complementary paths: **Mini App auto-auth** for users inside the Telegram app, **bot-based account creation** for users who discover the bot directly, and a **"Sign in with Telegram" button** on login/register pages that redirects users to the bot.
+### Optional browser sign-in with OpenID Connect
 
-### Mini App authentication
+**Leave this off in production until real-device checks pass.** The default is the private bot. With the flag on, **Continue with Telegram** and **Connect Telegram** open Telegram authorization in the current browser tab. Signed Mini App launches still use the SDK. Removal and deletion still use their existing proofs.
 
-- Endpoint: `POST /api/auth/telegram/miniapp` (rate limited)
-  - Request body:
-    - `init_data` (required): raw `Telegram.WebApp.initData`
-- Session model: endpoint runs with web session middleware; frontend requests CSRF cookie first so successful Telegram auth persists as a Sanctum session.
-- Verification: `HMAC-SHA256(bot_token, "WebAppData")` → `HMAC-SHA256(check_string, secret)`
-- Used when the app runs inside Telegram as a Mini App (WebApp context).
-- Frontend auto-authenticates on load via `useTelegramMiniAppAuth` hook in `App.tsx`.
-- The frontend hook is resilient to delayed Telegram bootstrap (`window.Telegram.WebApp` / `initData` becoming available after initial render) and retries briefly before giving up.
-- Validates `auth_date` freshness (10-minute window) and applies short replay protection.
+1. Set up the [user bot and authenticated webhook](./notifications.md#telegram-notifications) first. Check bot sign-in on the test environment. Use a separate test bot and accounts.
+2. In [BotFather](https://t.me/BotFather), select that bot → **Login Widget**. Add the exact HTTPS callback URL formed by appending `/auth/telegram/callback` to the public `APP_URL`. Keep **Advanced** on RS256. Keep the browser on the same origin with a Secure, SameSite=Lax session cookie. All instances must share the session and atomic cache stores.
+3. On the test deployment, put `TELEGRAM_OIDC_CLIENT_ID`, `TELEGRAM_OIDC_CLIENT_SECRET`, `TELEGRAM_OIDC_ENABLED=true` and `APP_DEBUG=false` in a private `.env.telegram-oidc` file at the Compose project root (mode 0600). Keep these credentials separate from the bot token and out of the shared backend env. Both public slots load this optional file when created. Admin and E2E do not. Recreate the target slot before switching traffic. With the file absent, the default is the bot.
+4. Check that public settings report `telegram_oidc_enabled` and that the existing browser buttons open Telegram. The authorization code flow uses S256 PKCE, a single-use state bound to the browser and purpose, and a nonce. A new attempt replaces the previous one. The callback has five minutes. Connecting also requires the initiating account and its pending confirmation request. A callback alone cannot connect an account.
 
-### Token-based authentication (fallback)
+Before using real credentials, verify callback privacy. Both public nginx templates and the app container omit query strings and referrers from access logs. The public proxy strips a Telegram callback referrer before forwarding a follow-up request to the app. It suppresses nginx error logs for these requests and the callback itself because upstream errors include the original URL and referrer. The container also suppresses errors on the callback route. Check the HTTP status in the access logs. PHP-FPM records the script path. Run `./utils/test-telegram-proxy.sh` after a local build, then repeat with a dummy code, state and referring URL through the deployed proxy. Verify that none reach the logs or collector. Never log credentials or tokens.
 
-Some Telegram clients (notably Desktop on Linux) open `web_app` buttons in their in-app browser without injecting the Mini App WebApp SDK, making `initData` unavailable. To handle this, the bot embeds a one-time login token in the `web_app` button URL.
+The server uses only `openid profile`. It exchanges the code with HTTP Basic authentication and validates the ID token against [Telegram’s keys](https://oauth.telegram.org/.well-known/jwks.json). It checks RS256, issuer, a single audience matching the client ID, authorized party when present, subject, nonce and timestamps. There is no UserInfo call. The [Telegram guide](https://core.telegram.org/bots/telegram-login#openid-connect) shows a profile `id` distinct from `sub`. The [discovery document](https://oauth.telegram.org/.well-known/openid-configuration) omits `id` from its claims list. Only the signed positive Telegram profile ID can identify a bot or Mini App user. A missing ID, missing nonce, unsupported token format or failed check sends the person back to the bot. Keep the flag off if the provider cannot meet these checks.
 
-- When the bot sends an "Open App" `web_app` button for a known user, it generates a random 64-char token, stores it in cache (`telegram-miniapp-login:{token}` → user ID, 30-day TTL), and appends `?tg_token=TOKEN` to the URL.
-- Endpoint: `POST /api/auth/telegram/token` (rate limited, web session middleware)
-  - Request body: `token` (required, string, 64 chars)
-  - Consumes the cached token (`Cache::pull`), finds the user, then logs in via session.
-- Logout sets a `sessionStorage` flag (`telegram_auth_disabled`) to prevent auto-auth from re-authenticating. The flag is cleared when a fresh `tg_token` arrives from Telegram (new page open).
-- Frontend: `useTelegramMiniAppAuth` hook checks for `tg_token` URL parameter on mount, consumes it (removes from URL via `history.replaceState`), and authenticates via the token endpoint as a fallback when `initData` is not available.
-- Auth priority: tg_token (URL fallback, when present) → initData (standard Mini App).
+#### Before enabling for users
 
-### Bot-based account creation and linking
+Repeat on desktop, iOS Safari and Android Chrome with the Telegram app installed. Record pass or fail without saving credentials or tokens.
 
-The `TelegramWebhookController` handles incoming webhook updates (`message` and `callback_query`). The `TelegramWebhookService` registers both update types in `allowed_updates`.
+- Start with a test account that owns pets in the Mini App. From a pet or invitation link with a query and fragment, sign in from the browser. Check the original tab, destination, user ID, pets and muted preferences. Compare the signed profile ID with the bot and Mini App ID.
+- With an unknown Telegram account, cancel at the first question and verify that no user exists. Try existing-account sign-in with email and Google separately. Review both identities before linking. Try explicit creation with another test identity. Verify that no private delivery address appears until the person starts the bot.
+- Connect from Account, cancel, retry and confirm. Try an identity linked elsewhere. Change browser sessions, wait past expiry, replay a return and start a second attempt in another tab. Check that conflicting or stale attempts cannot switch accounts, create a user or link anything. Disconnect using a backup method and verify that old proofs fail.
+- Cancel at Telegram and use the bot retry for both sign-in and connection. Confirm that a signed Mini App launch still works. Check that the consent screen requests neither a phone number nor messaging access.
 
-**`/start` or `/start login` (no link token):**
+**Rollback** by setting `TELEGRAM_OIDC_ENABLED=false` in the slot env file and recreating the public containers in deployment order. A restart alone keeps the old environment. Check both buttons and a callback started before rollback. They should offer the bot. No account migration, disconnection or change to notification switches is needed.
 
-1. Looks up existing user by `telegram_user_id` OR `telegram_chat_id`.
-2. **Known user**: auto-links `telegram_chat_id`, enables Telegram notifications, sends "already linked" message with a **web_app button** to open the Mini App (localized via user's `locale`).
-3. **Unknown user**: sends a **language selection** keyboard (English, Russian, Ukrainian, Vietnamese). After the user picks a language, shows a welcome message (with a note about linking existing accounts via Settings) and a **"Create new account"** button — all in the chosen language.
+### Returning through the bot
 
-- Primary path: deep link URL `https://t.me/<bot_username>?start=create_account`.
-- Fallback path (when bot username is not configured): `callback_data: create_account`.
+By default, the Telegram buttons on the login and registration pages use `POST /api/auth/telegram/handshake`. The response includes a bot link with a five-minute `hs_` nonce. It carries a locale and an optional relative destination. Opening an expired handshake prompts the person to start over.
 
-**Callback `lang_en` / `lang_ru` / `lang_uk` / `lang_vi` (language selection):**
+The bot handles `/start`, `/start login` and valid handshakes only when the webhook secret is configured and verified. The sender must match the private chat, including on button callbacks. The bot welcomes returning users back. Both returning users and people who create an account get two ways to open the app.
 
-- Stores the chosen locale in cache (`telegram-locale:{chatId}`, 30-day TTL).
-- Sends the localized welcome message with the "Create new account" button.
+- The browser button opens `/auth/telegram/return` with a single-use token valid for five minutes. An authenticated user can also request a one-minute browser handoff with `POST /api/telegram/handoff`. Both links sign in a browser unless it already holds a different account. In that case the link is consumed, the current session stays open, and Account explains how to sign out and request a new link in Telegram.
+- The Mini App button opens the destination without a login token. The app waits for the Telegram SDK and sends signed `init_data` to `POST /api/auth/telegram/miniapp`. Only the signed user identifies the person. The chat the app opened in may belong to a group. A payload is usable once per purpose within ten minutes. Signing out disables automatic sign-in for that browser session.
 
-**Callback `create_account`:**
+Bot messages use the account locale, then handshake locale, cached chat language, Telegram client language and app default, in that order. Configure the user bot and webhook as described in [Telegram notifications](./notifications.md#telegram-notifications).
 
-- Creates a new account via `TelegramUserAuthService`, sets `telegram_chat_id` and `locale` (from cached language preference), enables Telegram notifications for all notification types.
-- Sends confirmation message with a **web_app button** to open the Mini App (user is auto-authenticated via Mini App auth on open).
+### First Telegram visit
 
-**`/start create_account` fallback:**
+An unknown identity sees **Have you used Meo Mai Moi before?** in the private bot or in the Mini App. No account is created at this point. The two bot buttons share a single-use, five-minute request.
 
-- Handles account creation directly from a deep link when `callback_query` updates are unavailable or not delivered.
-- Uses the same creation + linking logic as callback-based `create_account`.
+- **Create an account** uses a private bot callback or a session-bound browser or Mini App choice. The server checks ownership again before creating a Telegram-only account. No email is required.
+- **Use my existing account** in the bot opens the Mini App directly at sign-in. The signed Telegram ID must match the bot request. If the Mini App already has a Meo session, it keeps that session and asks the person to confirm both identities before linking. The Mini App loads the Telegram SDK before routing a launch with `tgWebAppData`. A direct launch asks the same question only if the identity is unknown.
 
-**`/start {token}` (from Settings → Account "Connect Telegram" flow):**
+`POST /api/auth/telegram/miniapp` returns an onboarding token for an unknown visitor. `POST /api/auth/telegram/onboarding` handles the choice, status, confirmation, cancellation and return from Google. The request lasts five minutes. The user signs in with a password or chooses Google in the external browser. This Google flow requires a known Google ID, including on retries. It never registers a Google user. If the handoff expires before Google opens, during the callback or on return to the Mini App, the only retry starts a fresh Telegram request with the original local destination.
 
-- Validates the link token and expiry.
-- Links `telegram_chat_id` and, when Telegram provides it, `telegram_user_id` to the current user, clears the token, enables notifications.
-- If the same Telegram chat or user ID was previously attached to another account, clears that Telegram identity from the old account before linking the current one. This keeps Settings-based linking authoritative over stale Telegram-first accounts.
-- Sends confirmation with a **web_app button**.
+If the browser loses its session or starts another Google flow, the old callback cannot sign in or link an account. A server-authenticated marker in Google’s OAuth state lets the browser offer a fresh Telegram start. The server keeps the original local destination for 15 minutes, then offers the same restart without a destination. The 2,048-byte limit applies to the destination before it is encoded into a login or confirmation URL.
 
-### Web-based Telegram login
+After signing in and verifying your email if necessary, review the Telegram username and ID alongside the Meo Mai Moi account and choose **Connect Telegram**. Confirmation checks the session, account and provider again. Cancellation or expiry leaves the methods unchanged. When a visit started in the bot, confirmation also sends the browser and Mini App buttons for the original destination, using the linked account’s language first. Google users confirm in the external browser. On return, the initiating Mini App can resume once within a minute if the same Telegram ID still belongs to that account. If it expires, reopen the Mini App for a fresh signed launch.
 
-Login and register pages show a "Sign in with Telegram" / "Sign up with Telegram" button (only when `telegram_bot_username` is present in public settings, sourced from `TELEGRAM_USER_BOT_USERNAME`). The button links to `https://t.me/<bot_username>?start=login`, which opens Telegram and triggers the bot's `/start login` flow described above. The `login` parameter is treated identically to a bare `/start`.
+Choosing **Use another email** waits for sign-out and preserves the destination. If sign-out fails, the verification prompt stays open for another attempt. Regular registration returns to the registration form. An existing-account Telegram visit starts again through Telegram because signing out invalidates the session that held the pending request.
 
-### Telegram config matrix
+### Resolving existing accounts
 
-The project uses a user-facing Telegram bot for product features:
+All three entry points use `TelegramIdentityService` and `TelegramUserAuthService`. A linked Telegram user ID identifies the account. If a previous Mini App launch saved a group chat, browser sign-in leaves delivery disabled. A private bot start or signed Mini App launch with the matching ID can supply the private chat, provided no other account claims it. A unique private chat on an older account can fill in a missing ID only if there is no recorded disconnect. A lone verified `telegram_{id}@telegram.meo-mai-moi.local` placeholder can recover a legacy Telegram-only account without a password or Google ID if there is no recorded disconnect. An active provider ID takes precedence over an orphaned placeholder left by an earlier transfer.
 
-- User-facing bot:
-  - Purpose: login buttons, Mini App auth, Telegram webhook flow, user notifications
-  - Env file: `backend/.env`
-  - Variables: `TELEGRAM_USER_BOT_TOKEN`, `TELEGRAM_USER_BOT_USERNAME`, `TELEGRAM_USER_BOT_WEBHOOK_SECRET_TOKEN`
+Onboarding returns HTTP 409 with `data.reason` set to `invalid_token` for an invalid or expired handoff or `conflict` for an identity conflict. A conflict discards the linking proof. Guests can return to normal sign-in. Signed-in visitors can continue to their original destination without connecting Telegram or sign out to use another account.
 
-Environment-specific user bot values:
+Conflicting ID and chat claims, ambiguous legacy matches and attempts to replace another link stop with a localized message. The Mini App returns HTTP 409. Pets and account data stay where they are. Only an unknown identity can create a new Telegram-first account with a generated, verified address and no password.
 
-- `local` and `dev`: `OneMoreTestingBot`
-- `prod`: `meo_mai_moi_bot`
+### Connecting and disconnecting
 
-The ops/deploy bot is the same in all environments: `ServerScratcherBot`.
+**Settings → Account → Ways to sign in** offers [Connect Telegram](./notifications.md#user-linking-flow). Connecting requires a signed-in session and a private bot start with a valid settings link, signed Mini App data or a verified browser proof. Sign-in and linking leave alert preferences alone.
 
-### User creation behavior
-
-- If a user with matching `telegram_user_id` exists, logs them in and updates profile fields.
-- If no `telegram_user_id` match exists, auth falls back to `telegram_chat_id` to re-authenticate already linked accounts opened from bot `web_app` buttons, then backfills `telegram_user_id`.
-- Otherwise creates a Telegram-first account (email: `telegram_{id}@telegram.meo-mai-moi.local`) and marks it verified.
-- Data stored on user: `telegram_user_id`, `telegram_username`, `telegram_first_name`, `telegram_last_name`, `telegram_photo_url`, `telegram_last_authenticated_at`
-- `locale` is set from the cached bot language preference when creating accounts via the bot.
-
-### Frontend integration
-
-- `useTelegramAuth` hook wraps `useTelegramMiniAppAuth` — it only supports Mini App context (no browser-based Telegram auth).
-- `isTelegramAvailable` is `true` only when inside a Telegram Mini App with valid `initData`.
-- Login and register pages use `VITE_TELEGRAM_BOT_USERNAME` as the immediate render-time fallback for the Telegram button, then let `useGetSettingsPublic` override it if the runtime API returns a value.
-- The backend exposes that username from `TELEGRAM_USER_BOT_USERNAME` in `backend/.env`; it is no longer managed from admin DB settings.
-- Telegram account linking is available in Settings → Account via the `TelegramNotificationsCard` component.
-  - In Mini App context, linking is direct via `POST /api/telegram/link-miniapp` using current `init_data` (no redirect needed). This also moves any existing matching Telegram identity from a stale account to the authenticated user.
-  - In browser context, linking uses the token flow (`POST /api/telegram/link-token`) and opens the bot.
-
-### Bot message i18n
-
-All Telegram bot messages are translated via Laravel's `messages.telegram.*` keys in `backend/lang/{en,es,ru,uk,vi}/messages.php`. Locale resolution order:
-
-1. User's `locale` field (if user is known)
-2. Cached `telegram-locale:{chatId}` (set when user picks a language from the selection keyboard)
-3. App default locale (`config('app.locale')`, English)
-
-The `choose_language` prompt is intentionally multilingual (all 4 languages in one string) since it's shown before any language preference is established.
-
-### Key files
-
-- `backend/app/Http/Controllers/Auth/TelegramTokenAuthController.php` — One-time token auth for Mini App fallback
-- `backend/app/Services/TelegramMiniAppAuthService.php` — Mini App signature verification
-- `backend/app/Services/TelegramUserAuthService.php` — Shared user find/create/login logic
-- `backend/app/Http/Controllers/Telegram/TelegramWebhookController.php` — Bot webhook handling (start command, callback queries, account creation, web_app buttons)
-- `backend/app/Http/Controllers/Telegram/LinkTelegramMiniAppController.php` — Direct linking for authenticated Mini App sessions (`/api/telegram/link-miniapp`)
-- `backend/app/Services/TelegramWebhookService.php` — Webhook registration (allowed_updates: message, callback_query)
-- `frontend/src/hooks/use-telegram-auth.ts` — Frontend hook (Mini App only)
-- `frontend/src/hooks/use-telegram-miniapp-auth.ts` — Mini App detection and auto-auth
-- `frontend/src/components/auth/LoginForm.tsx` — "Sign in with Telegram" button (web flow)
-- `frontend/src/pages/auth/RegisterPage.tsx` — "Sign up with Telegram" button (web flow)
-- `frontend/src/components/notifications/TelegramNotificationsCard.tsx` — Account linking UI (Settings → Account)
+A user or administrator can disconnect Telegram only if the account has a Google ID or a verified real email with a password. The server checks again when processing the request. Both disconnect paths cancel pending Telegram confirmations and clear the Telegram profile and delivery address in one transaction. The `telegram_disconnects` table records the Telegram ID and time so old proofs and browser links cannot restore access, even after reconnection. A disconnected identity needs a fresh connection from Settings before it can sign in again. An account with only a leftover private chat shows **Connect Telegram** so its owner can sign in another way and explicitly reconnect.

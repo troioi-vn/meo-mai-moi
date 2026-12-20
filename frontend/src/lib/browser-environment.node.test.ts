@@ -81,8 +81,7 @@ describe('getBrowserEnvironment', () => {
   })
 
   it('treats the Mini App SDK being loaded as no evidence of a Mini App', () => {
-    // index.html loads telegram-web-app.js on every page, so `window.Telegram.WebApp` exists
-    // in desktop Chrome too. Only a non-empty initData means Telegram launched us.
+    // The SDK may be present even when Telegram did not launch the app.
     const environment = getBrowserEnvironment({
       userAgent:
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',

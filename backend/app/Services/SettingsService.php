@@ -107,12 +107,13 @@ class SettingsService
     /**
      * Get public settings that can be exposed to frontend
      *
-     * @return array{email_verification_required: bool, telegram_bot_username: ?string, litter_min_members: int, litter_max_members: int}
+     * @return array{email_verification_required: bool, telegram_bot_username: ?string, telegram_oidc_enabled: bool, litter_min_members: int, litter_max_members: int}
      */
     public function getPublicSettings(): array
     {
         return [
             'email_verification_required' => $this->isEmailVerificationRequired(),
+            'telegram_oidc_enabled' => Telegram\TelegramOidc::enabled(),
             'telegram_bot_username' => $this->getTelegramBotUsername(),
             'litter_min_members' => (int) config('litters.min_members'),
             'litter_max_members' => (int) config('litters.max_members'),

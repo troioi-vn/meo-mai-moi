@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { readStoredResendState } from '@/lib/email-resend-storage'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
-import { useNavigate } from 'react-router-dom'
+import { currentDestination } from '@/lib/auth-destination'
+import { useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Mail, CheckCircle, AlertCircle } from 'lucide-react'
 import { api } from '@/api/axios'
 import { AxiosError } from 'axios'
-import { useAuth } from '@/hooks/use-auth'
+import { useVerificationExit } from '@/hooks/use-verification-exit'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +28,7 @@ interface EmailVerificationPromptProps {
   message: string
   emailSent: boolean
   onVerificationComplete?: () => void
+  onBackToLogin?: () => void
   onUseAnotherEmail?: () => void
 }
 
@@ -40,6 +42,7 @@ export default function EmailVerificationPrompt({
   message,
   emailSent,
   onVerificationComplete,
+  onBackToLogin,
   onUseAnotherEmail,
 }: EmailVerificationPromptProps) {
   const { t } = useTranslation(['auth', 'common'])
@@ -47,9 +50,8 @@ export default function EmailVerificationPrompt({
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)
   const [lastResendSuccess, setLastResendSuccess] = useState(emailSent)
-  const navigate = useNavigate()
-  const { logout } = useAuth()
-
+  const location = useLocation()
+  const { busy, failed, onboarding, exit } = useVerificationExit()
   const RESEND_COOLDOWN_SEC = 60
   const RESEND_MAX_ATTEMPTS = 3
   const storageKey = `emailResend:${email}`
@@ -79,7 +81,9 @@ export default function EmailVerificationPrompt({
     setResendError(null)
 
     try {
-      const data = await api.post<ResendResponse>('/email/verification-notification')
+      const data = await api.post<ResendResponse>('/email/verification-notification', {
+        redirect: currentDestination(location),
+      })
       setResendMessage(data.message)
       setLastResendSuccess(data.email_sent)
     } catch (error) {
@@ -108,16 +112,6 @@ export default function EmailVerificationPrompt({
       } catch {
         /* ignore */
       }
-    }
-  }
-
-  const handleUseAnotherEmail = async () => {
-    onUseAnotherEmail?.()
-
-    try {
-      await logout()
-    } finally {
-      void navigate('/register')
     }
   }
 
@@ -211,9 +205,14 @@ export default function EmailVerificationPrompt({
         )}
 
         <div className="space-y-3">
+          {failed && (
+            <p role="alert" className="text-destructive">
+              {t('auth:mcp.signOutError')}
+            </p>
+          )}
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" className="w-full">
+              <Button disabled={busy} variant="outline" className="w-full">
                 {t('auth:verifyEmail.useAnotherEmail')}
               </Button>
             </AlertDialogTrigger>
@@ -221,14 +220,16 @@ export default function EmailVerificationPrompt({
               <AlertDialogHeader>
                 <AlertDialogTitle>{t('auth:verifyEmail.useAnotherEmailTitle')}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {t('auth:verifyEmail.useAnotherEmailDescription')}
+                  {onboarding
+                    ? t('auth:onboarding.changeEmail')
+                    : t('auth:verifyEmail.useAnotherEmailDescription')}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => {
-                    void handleUseAnotherEmail()
+                    void exit('/register', onUseAnotherEmail)
                   }}
                 >
                   {t('auth:verifyEmail.useAnotherEmail')}
@@ -236,6 +237,16 @@ export default function EmailVerificationPrompt({
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          {onBackToLogin && (
+            <Button
+              disabled={busy}
+              variant="outline"
+              className="w-full"
+              onClick={() => void exit('/login', onBackToLogin)}
+            >
+              {t('auth:forgotPassword.backToLogin')}
+            </Button>
+          )}
         </div>
 
         <div className="text-center text-sm text-muted-foreground">
@@ -248,7 +259,7 @@ export default function EmailVerificationPrompt({
                     <button
                       type="button"
                       className="text-primary hover:underline"
-                      disabled={isResending}
+                      disabled={busy || isResending}
                       onClick={() => {
                         setIsResendDialogOpen(true)
                       }}

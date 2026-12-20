@@ -24,6 +24,7 @@ class TelegramLoginLinkService
     public function __construct(
         private readonly CacheRepository $cache,
         private readonly FrontendPathService $frontendPathService,
+        private readonly TelegramIdentityService $identity,
     ) {}
 
     /** @return array{nonce: string, expires_in: int} */
@@ -63,10 +64,17 @@ class TelegramLoginLinkService
         $token = Str::random(64);
         $ttlSeconds ??= self::RETURN_TOKEN_TTL_SECONDS;
 
+        $path = $this->frontendPathService->sanitize($redirectPath);
         $this->cache->put($this->returnTokenKey($token), [
             'user_id' => $user->id,
-            'redirect_path' => $this->frontendPathService->sanitize($redirectPath),
+            'telegram_id' => $user->telegram_user_id ?? $user->telegram_chat_id,
+            'issued_at_ms' => now()->getTimestampMs(),
+            'redirect_path' => $path,
         ], now()->addSeconds($ttlSeconds));
+
+        if ($path !== null) {
+            $this->cache->put($this->returnTokenKey($token).':destination', $path, now()->addHour());
+        }
 
         return ['token' => $token, 'expires_in' => $ttlSeconds];
     }
@@ -93,8 +101,18 @@ class TelegramLoginLinkService
             return null;
         }
 
+        $this->cache->forget($this->returnTokenKey($token).':destination');
+        if (! $this->cache->add($this->returnTokenKey($token).':spent', true, self::RETURN_TOKEN_TTL_SECONDS)) {
+            return null;
+        }
         $user = User::find($record['user_id'] ?? null);
         if (! $user instanceof User) {
+            return null;
+        }
+
+        $id = $user->telegram_user_id ?? $user->telegram_chat_id;
+        if (! isset($record['issued_at_ms']) || ($record['telegram_id'] ?? null) !== $id
+            || ($id !== null && $this->identity->disconnectedAt((int) $id) >= $record['issued_at_ms'])) {
             return null;
         }
 
@@ -102,6 +120,11 @@ class TelegramLoginLinkService
             'user' => $user,
             'redirect_path' => $this->frontendPathService->sanitize($record['redirect_path'] ?? null),
         ];
+    }
+
+    public function retryPath(string $token): ?string
+    {
+        return $this->frontendPathService->sanitize($this->cache->pull($this->returnTokenKey($token).':destination'));
     }
 
     private function normalizeLocale(mixed $locale): ?string

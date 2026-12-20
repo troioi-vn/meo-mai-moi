@@ -4,69 +4,145 @@ declare(strict_types=1);
 
 namespace App\Services\Telegram;
 
-use App\Enums\NotificationType;
-use App\Models\NotificationPreference;
 use App\Models\User;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 class TelegramIdentityService
 {
-    public function findUser(int $telegramUserId, string $chatId): ?User
+    /** @param array<string, mixed> $data */
+    public function linkTarget(User $target, array $data): User
     {
-        return User::where('telegram_user_id', $telegramUserId)->first()
-            ?? User::where('telegram_chat_id', $chatId)
-                ->whereNull('telegram_user_id')
-                ->first();
+        $owner = $this->resolveForUpdate($data, linking: true);
+        $user = User::lockForUpdate()->findOrFail($target->id);
+        if ($owner && ! $owner->is($user)) {
+            throw new TelegramIdentityConflict;
+        }
+        $this->assertCompatible($user, $data['telegram_user_id']);
+
+        return $user;
     }
 
-    public function linkExistingUser(User $user, string $chatId, int $telegramUserId): void
+    /** @param array<string, mixed> $data */
+    public function link(User $target, array $data): User
     {
-        $this->unlinkFromOtherUsers($user, $chatId, $telegramUserId);
+        return DB::transaction(function () use ($target, $data): User {
+            $user = $this->linkTarget($target, $data);
+            // A sign-in-only proof must not reactivate a revoked legacy chat
+            // when the new provider ID would make it routable again.
+            if (! isset($data['telegram_chat_id']) && $user->telegram_user_id === null
+                && $user->telegram_chat_id !== null && $user->routeNotificationForTelegram() === null) {
+                $data['telegram_chat_id'] = null;
+            }
+            $user->update($this->profile($data) + [
+                'telegram_link_token' => null,
+                'telegram_link_token_issued_at_ms' => null,
+                'telegram_link_token_expires_at' => null,
+            ]);
 
-        $user->update([
-            'telegram_chat_id' => $chatId,
-            'telegram_user_id' => $telegramUserId,
-        ]);
-
-        $this->enableNotifications($user);
+            return $user;
+        });
     }
 
-    public function enableNotifications(User $user): void
+    /**
+     * Called inside the sign-in or link transaction. Serialize even first use,
+     * where no users row exists to lock yet.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function resolveForUpdate(array $data, bool $linking = false): ?User
     {
-        foreach (NotificationType::configurableCases() as $notificationType) {
-            if ($notificationType === NotificationType::EMAIL_VERIFICATION) {
-                continue;
+        $id = $data['telegram_user_id'];
+        $chat = (string) $id;
+        DB::select('select pg_advisory_xact_lock(?)', [$id]);
+
+        $matches = User::where('telegram_user_id', $id)
+            ->orWhere('telegram_chat_id', $chat)
+            ->orWhereRaw('lower(email) = ?', [$this->placeholder($id)])
+            ->orderBy('id')->lockForUpdate()->get();
+
+        // A real provider ID outranks an orphaned address left by an old
+        // transfer. Never choose between competing private chat owners.
+        $active = $matches->filter(fn (User $user) => (int) $user->telegram_user_id === $id || $user->telegram_chat_id === $chat);
+        $owner = $active->first();
+        if ($active->count() > 1) {
+            throw new TelegramIdentityConflict;
+        }
+        if ($owner) {
+            $this->assertCompatible($owner, $id);
+        }
+
+        $cutoff = $this->disconnectedAt($id);
+        if ($cutoff !== null) {
+            // A leftover private chat cannot authorize sign-in after a disconnect.
+            if ($cutoff >= $data['auth_date_ms'] || (! $linking && (int) $owner?->telegram_user_id !== $id)) {
+                throw new TelegramIdentityConflict('disconnected');
             }
 
-            NotificationPreference::updatePreference(
-                $user,
-                $notificationType->value,
-                null,
-                null,
-                true
-            );
+            return $owner;
+        }
+
+        if ($owner?->telegram_user_id !== null || $matches->isEmpty()) {
+            return $owner;
+        }
+
+        if ($matches->count() > 1) {
+            throw new TelegramIdentityConflict;
+        }
+
+        if ($owner) {
+            return $owner;
+        }
+
+        // Only a verified, passwordless Telegram-first orphan can recover
+        // through its old address. Other placeholder matches need resolution.
+        $legacy = $matches->first();
+        $this->assertCompatible($legacy, $id);
+        if (! $legacy->hasVerifiedEmail() || $legacy->has_password || filled($legacy->google_id)) {
+            throw new TelegramIdentityConflict;
+        }
+
+        return $legacy;
+    }
+
+    private function assertCompatible(User $user, int $id): void
+    {
+        // Older Mini App launches saved the group chat as the delivery address.
+        // Only a matching provider ID can replace it with the private chat.
+        if (($user->telegram_user_id !== null && (int) $user->telegram_user_id !== $id)
+            || ($user->telegram_chat_id !== null && $user->telegram_chat_id !== (string) $id && ! $user->hasLegacyTelegramGroupChat())) {
+            throw new TelegramIdentityConflict;
+        }
+
+        // A legacy placeholder-only target can itself belong to a different
+        // Telegram identity, even though neither identity column is populated.
+        if ($user->telegram_user_id === null && $user->telegram_chat_id === null
+            && preg_match('/^telegram_(\d+)@telegram\.meo-mai-moi\.local$/i', $user->email, $parts)
+            && (int) $parts[1] !== $id && $this->disconnectedAt((int) $parts[1]) === null) {
+            throw new TelegramIdentityConflict;
         }
     }
 
-    public function unlinkFromOtherUsers(User $targetUser, string $chatId, ?int $telegramUserId): void
+    public function disconnectedAt(int $id): ?int
     {
-        User::query()
-            ->where('id', '!=', $targetUser->id)
-            ->where(function ($query) use ($chatId, $telegramUserId): void {
-                $query->where('telegram_chat_id', $chatId);
+        return DB::table('telegram_disconnects')->where('telegram_user_id', $id)->value('disconnected_at_ms');
+    }
 
-                if ($telegramUserId !== null) {
-                    $query->orWhere('telegram_user_id', $telegramUserId);
-                }
-            })
-            ->update([
-                'telegram_chat_id' => null,
-                'telegram_user_id' => null,
-                'telegram_username' => null,
-                'telegram_first_name' => null,
-                'telegram_last_name' => null,
-                'telegram_photo_url' => null,
-                'telegram_last_authenticated_at' => null,
-            ]);
+    public function placeholder(int $id): string
+    {
+        return "telegram_{$id}@telegram.meo-mai-moi.local";
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function profile(array $data): array
+    {
+        return Arr::only($data, [
+            'telegram_user_id', 'telegram_chat_id', 'telegram_username',
+            'telegram_first_name', 'telegram_last_name', 'telegram_photo_url',
+        ]) + ['telegram_last_authenticated_at' => now()];
     }
 
     /**
@@ -77,7 +153,7 @@ class TelegramIdentityService
      *   telegram_first_name:?string,
      *   telegram_last_name:?string,
      *   telegram_photo_url:null,
-     *   auth_date:int
+     *   auth_date_ms:int
      * }
      */
     public function dataFromMessageUser(array $telegramFrom): array
@@ -88,11 +164,11 @@ class TelegramIdentityService
             'telegram_first_name' => $this->nullableString($telegramFrom['first_name'] ?? null),
             'telegram_last_name' => $this->nullableString($telegramFrom['last_name'] ?? null),
             'telegram_photo_url' => null,
-            'auth_date' => time(),
+            'auth_date_ms' => now()->getTimestampMs(),
         ];
     }
 
-    public function nullableString(mixed $value): ?string
+    private function nullableString(mixed $value): ?string
     {
         if (! is_string($value)) {
             return null;

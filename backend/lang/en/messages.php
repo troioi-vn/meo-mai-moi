@@ -698,14 +698,21 @@ return [
     |--------------------------------------------------------------------------
     */
     'telegram' => [
+        'used_before' => 'Have you used Meo Mai Moi before?',
+        'existing_account' => 'Use my existing account',
+        'create_account' => 'Create an account',
         'welcome_created' => "Hey! Pleased to see you on :app_name! 🐈\n\nYour account is ready. There are two ways to use the app — come back to your browser, or stay right here in Telegram.",
         'welcome_back' => "Welcome back, :name! 👋\n\nYou're already registered. Open the app in your browser, or stay here in Telegram.",
         'open_telegram_button' => 'Stay in Telegram',
         'open_browser_button' => 'Open in browser',
         'invalid_login_handshake' => 'This browser sign-in request has expired. Please start again from the sign-in page.',
-        'linked' => "Telegram account linked! 🎉\n\nYou'll get notifications from :app_name here. There are two ways to use the app — open it in your browser, or stay right here in Telegram.",
+        'confirmation_unavailable' => 'Telegram confirmation is unavailable. Try another connected method or contact us in Settings → Support.',
+        'confirm_in_account' => 'Return to the tab or Telegram Mini App where you started. Confirm in Settings → Account.',
+        'conflict' => 'This Telegram account conflicts with an existing connection. Sign in separately using your usual method. Your pets stay with their original account.',
+        'disconnected' => 'This Telegram connection has ended. Sign in another way, then reconnect from Settings → Account using a new link or reopen the Mini App.',
+        'last_method' => 'Telegram is your only way to sign in. Add another sign-in method before disconnecting.',
         'identify_error' => 'Unable to identify your Telegram account. Please try again.',
-        'invalid_token' => "This link has expired or is invalid. Please go to Settings → Account and click \"Connect Telegram\" again to get a new link.\n\n<a href=\":url/settings/account\">Open Account Settings</a>",
+        'invalid_token' => 'This link has expired or is invalid. Get a new link in Settings → Account.',
     ],
     'seo' => [
         'questions' => 'Questions and answers',

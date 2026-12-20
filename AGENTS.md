@@ -126,7 +126,7 @@ Pets, placements, and i18n are only part of the app. Each of these is a real, te
 - Fortify auth routes and `/sanctum/csrf-cookie` are intentional exceptions to the OpenAPI-generated client flow
 - Frontend builds into `backend/public/build/`
 - Email configuration is database-driven through Filament admin and can override `.env`
-- Demo seeding creates a stable `demo@catarchy.space` account and curated demo data
+- Demo seeding creates a stable `demo@catarchy.org` account and curated demo data
 - Do not add backward-compatibility shims by default; first confirm they are actually required
 
 ## Internationalization

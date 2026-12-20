@@ -111,6 +111,11 @@ services:
 
   backend_a:
     <<: *backend-common
+    # Keep the optional browser login credentials out of admin and E2E.
+    env_file: &public-slot-env
+      - ./backend/.env
+      - path: ./.env.telegram-oidc
+        required: false
     profiles:
       - slot-a
     environment:
@@ -130,6 +135,7 @@ services:
 
   backend_b:
     <<: *backend-common
+    env_file: *public-slot-env
     profiles:
       - slot-b
     environment:
@@ -195,6 +201,9 @@ services:
       - DB_PASSWORD=${E2E_DB_PASSWORD:-}
       - DEMO_RESEED_EXPECTED_DATABASE=${E2E_DB_DATABASE:-meo_mai_moi_e2e}
       - DEMO_MAILER_PROFILE=mailhog
+      # Test fixtures are confined to the isolated database and loopback app.
+      - SEED_ADMIN_EMAIL=admin@catarchy.space
+      - SEED_ADMIN_PASSWORD=password
       # Uploads stay on e2e_uploads_data even when backend/.env moves media to
       # S3: the bucket belongs to the demo, and the suite's wipe would empty it.
       - MEDIA_STORAGE_DRIVER=local

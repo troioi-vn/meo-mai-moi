@@ -14,9 +14,14 @@ class EmailFailureAnalysisWidget extends BaseWidget
 {
     protected static ?string $heading = 'Recent Email Failures';
 
-    protected static ?int $sort = 4;
+    protected static ?int $sort = 7;
 
     protected int|string|array $columnSpan = 'full';
+
+    public static function canView(): bool
+    {
+        return Notification::query()->failed()->where('created_at', '>=', now()->subDays(7))->exists();
+    }
 
     public function table(Table $table): Table
     {
@@ -71,23 +76,6 @@ class EmailFailureAnalysisWidget extends BaseWidget
                     ->sortable(),
             ])
             ->actions([
-                Action::make('retry')
-                    ->label('Retry')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->action(function (Notification $record): void {
-                        $record->update([
-                            'failed_at' => null,
-                            'failure_reason' => null,
-                            'delivered_at' => null,
-                        ]);
-
-                        // Here you would typically trigger the notification delivery system
-                        // For now, we'll just mark it as delivered
-                        $record->update(['delivered_at' => now()]);
-                    }),
-
                 Action::make('view_details')
                     ->label('View')
                     ->icon('heroicon-o-eye')

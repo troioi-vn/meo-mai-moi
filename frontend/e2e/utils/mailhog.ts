@@ -87,7 +87,8 @@ export class MailHogClient {
 
       // Look for verification URL patterns in both plain text and HTML variants.
       const urlPatterns = [
-        /https?:\/\/[^/\s"]+\/email\/verify\/\d+\/[a-fA-F0-9]+\?expires=\d+&signature=[a-fA-F0-9]+/g,
+        /https?:\/\/[^/\s"]+\/password\/reset\/setup\?email=[^#\s]+#[a-zA-Z0-9]{64}/g,
+        /https?:\/\/[^/\s"]+\/email\/verify\/\d+\/[a-fA-F0-9]+\?expires=\d+(?:&redirect=[^&\s]+)?&signature=[a-fA-F0-9]+/g,
         /https?:\/\/[^/\s"]+\/verify-email\/[a-zA-Z0-9]+/g,
       ]
 

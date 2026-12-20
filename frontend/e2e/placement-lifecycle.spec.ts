@@ -30,7 +30,7 @@ const ADOPTER: TestCredentials = {
 
 // Seeded helper profile accepts `foster_paid` and `pet_sitting`.
 const SITTER: TestCredentials = {
-  email: 'demo@catarchy.space',
+  email: 'demo@catarchy.org',
   password: 'password',
   name: 'Demo Caregiver',
 }

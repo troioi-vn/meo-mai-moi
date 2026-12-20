@@ -26,9 +26,19 @@ class TelegramWebhookController extends Controller
             return response()->json(['ok' => false], 403);
         }
 
-        $update = $request->all();
+        if (blank(config('telegram.user_bot.webhook_secret_token'))) {
+            return $this->okResponse();
+        }
 
-        Log::debug('Telegram webhook received', ['update' => $update]);
+        $update = $request->all();
+        $callback = $update['callback_query'] ?? null;
+        if (is_array($callback)) {
+            $this->startCommandService->choose($callback);
+
+            return $this->okResponse();
+        }
+
+        Log::debug('Telegram webhook received');
 
         $message = $update['message'] ?? null;
         if (! is_array($message)) {
@@ -54,7 +64,7 @@ class TelegramWebhookController extends Controller
         }
 
         $text = is_string($message['text'] ?? null) ? $message['text'] : '';
-        if (str_starts_with($text, '/start')) {
+        if (preg_match('~^/start(?: |$)~', $text)) {
             $this->startCommandService->handle($text, (string) $chatId, $message);
         }
 

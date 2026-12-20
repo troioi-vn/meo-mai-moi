@@ -75,12 +75,15 @@ class TelegramOnboarding
         Cache::forget($this->key($token));
     }
 
-    public function existing(string $token): bool
+    /** @return array{redirect: ?string}|null */
+    public function existing(string $token): ?array
     {
         try {
-            return $this->read($token)['step'] === 'existing';
+            $flow = $this->read($token);
+
+            return $flow['step'] === 'existing' ? ['redirect' => $flow['redirect']] : null;
         } catch (TelegramIdentityConflict) {
-            return false;
+            return null;
         }
     }
 

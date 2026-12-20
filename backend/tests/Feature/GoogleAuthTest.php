@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\FrontendPathService;
 use App\Services\Telegram\TelegramOnboarding;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Exceptions;
@@ -324,6 +326,126 @@ class GoogleAuthTest extends TestCase
         foreach (['https://example.com', '//host', '/\\host', '/%255chost', '/%2fhost', "/\thost", '/x/..//host'] as $bad) {
             $this->assertNull(app(FrontendPathService::class)->sanitize($bad));
         }
+    }
+
+    public function test_lost_session_recovers_only_a_telegram_restart_from_socialite_state(): void
+    {
+        $owner = User::factory()->create(['google_id' => 'known']);
+        $this->actingAs($owner, 'web');
+        $path = '/invite/abc?via=telegram#join';
+        [$token, $state, $http] = $this->startTelegramGoogle($path);
+        $sessionId = session()->getId();
+        $this->withCookie(config('session.cookie'), $sessionId)->postJson('/logout')->assertOk();
+        $this->assertNotSame($sessionId, session()->getId());
+        $this->assertGuest();
+        $this->assertFalse(session()->has('state'));
+        $this->assertFalse(session()->has('google_onboarding'));
+
+        $url = '/auth/google/callback?'.http_build_query([
+            'state' => $state, 'code' => 'unused', 'redirect' => '/ignored', 'onboarding' => $token,
+        ]);
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $restart = 'https://frontend.test/login?telegram_restart=expired';
+        $this->get($url)->assertRedirect($restart.'&redirect='.rawurlencode($path))
+            ->assertSessionMissing('google_onboarding')->assertSessionMissing('telegram_account')->assertSessionMissing('state');
+        $this->postJson('/api/auth/telegram/onboarding', ['token' => $token, 'action' => 'status'])->assertConflict();
+
+        $this->travel(16)->minutes();
+        $this->get($url)->assertRedirect($restart);
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
+        $this->assertNull($owner->refresh()->telegram_user_id);
+        $this->assertSame(2, $http->count(), 'A stale callback must never exchange the code.');
+    }
+
+    public function test_stale_telegram_callback_does_not_consume_another_sessions_google_proof(): void
+    {
+        [, $state, $http] = $this->startTelegramGoogle('/pets/4');
+        session()->invalidate();
+        $other = User::factory()->create();
+        $this->actingAs($other, 'web')->withSession([
+            'google_proof' => 'pending-proof', 'state' => 'another-state', 'google_redirect' => '/settings/account',
+        ])->get('/auth/google/callback?state='.rawurlencode($state))
+            ->assertRedirect('https://frontend.test/login?telegram_restart=expired&redirect=%2Fpets%2F4')
+            ->assertSessionHas('state', 'another-state')->assertSessionHas('google_proof', 'pending-proof')
+            ->assertSessionHas('google_redirect', '/settings/account')->assertSessionMissing('google_onboarding');
+        $this->assertAuthenticatedAs($other);
+        $this->assertNull($other->refresh()->telegram_user_id);
+        $this->assertSame(2, $http->count());
+    }
+
+    public function test_untrusted_callback_data_cannot_choose_a_restart_destination(): void
+    {
+        [, $state, $http] = $this->startTelegramGoogle('/invite/private');
+        session()->invalidate();
+        $this->get('/auth/google/callback?'.http_build_query([
+            'state' => 'tg.broken'.substr($state, 10), 'redirect' => '/invite/private', 'telegram_restart' => 'expired',
+        ]))->assertRedirect('https://frontend.test/login?error=oauth_failed');
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+        $this->assertSame(2, $http->count());
+    }
+
+    public function test_long_destination_survives_unknown_google_retry_and_confirmation(): void
+    {
+        $owner = User::factory()->create(['google_id' => 'known']);
+        $path = '/requests/3?q='.str_repeat('a', 2000).'&lang=vi#details';
+        [$token, $state] = $this->startTelegramGoogle($path);
+        $this->get('/auth/google/callback?state='.rawurlencode($state).'&code=unused')
+            ->assertRedirect('https://frontend.test/login?error=unknown_google&redirect='.rawurlencode($path).'&onboarding='.$token);
+        $this->assertGuest();
+        $this->assertSame(1, User::count());
+
+        Socialite::forgetDrivers();
+        [, $retryState] = $this->startTelegramGoogle($path, 'known', $token);
+        $this->get('/auth/google/callback?state='.rawurlencode($retryState).'&code=unused')
+            ->assertRedirect('https://frontend.test/login?onboarding='.$token.'&redirect='.rawurlencode($path));
+        $this->assertAuthenticatedAs($owner);
+        $this->assertNull($owner->refresh()->telegram_user_id);
+        $this->postJson('/api/auth/telegram/onboarding', ['action' => 'status', 'token' => $token])
+            ->assertOk()->assertJsonPath('data.step', 'confirm')->assertJsonPath('data.redirect', $path);
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_unsafe_or_oversized_destinations_are_dropped_without_losing_the_flow(): void
+    {
+        foreach (['//outside.example', '/'.str_repeat('a', 2048)] as $path) {
+            Socialite::forgetDrivers();
+            [$token, $state] = $this->startTelegramGoogle($path);
+            $this->get('/auth/google/callback?state='.rawurlencode($state).'&code=unused')
+                ->assertRedirect('https://frontend.test/login?error=unknown_google&onboarding='.$token);
+            $this->get('/auth/google/callback?state='.rawurlencode($state).'&redirect=/forged')
+                ->assertRedirect('https://frontend.test/login?telegram_restart=expired');
+        }
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
+    /**
+     * Exercise real Socialite state handling. Only the two Google HTTP responses are fake.
+     *
+     * @return array{string, string, MockHandler}
+     */
+    private function startTelegramGoogle(string $path, string $googleId = 'unlinked', ?string $token = null): array
+    {
+        $http = new MockHandler([
+            new Response(200, [], '{"access_token":"test-access-token"}'),
+            new Response(200, [], json_encode(['sub' => $googleId, 'email' => 'new@example.com', 'email_verified' => true], JSON_THROW_ON_ERROR)),
+        ]);
+        config(['services.google' => [
+            'client_id' => 'test', 'client_secret' => 'test', 'redirect' => '/auth/google/callback',
+            'guzzle' => ['handler' => $http],
+        ]]);
+        $token ??= app(TelegramOnboarding::class)->start([
+            'telegram_user_id' => 718, 'telegram_chat_id' => '718', 'telegram_username' => 'linh',
+            'auth_date_ms' => now()->getTimestampMs(),
+        ], $path, 'en', 'existing');
+        $response = $this->get('/auth/google/redirect?'.http_build_query(['onboarding' => $token, 'redirect' => '/ignored']))->assertRedirect();
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+        $response->assertSessionHas('state', $query['state'])->assertSessionHas('google_onboarding', $token);
+        $this->assertStringNotContainsString($token, $query['state']);
+
+        return [$token, $query['state'], $http];
     }
 
     private function mockProviderThrowing(\Throwable $exception): void

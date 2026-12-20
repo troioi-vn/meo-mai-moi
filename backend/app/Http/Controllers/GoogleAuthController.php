@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Support\TelegramGoogleProvider;
 use App\Models\User;
 use App\Services\FrontendPathService;
 use App\Services\SignInMethods;
@@ -29,24 +30,29 @@ class GoogleAuthController extends Controller
 
     public function redirect(Request $request): RedirectResponse
     {
+        abort_if($request->has(['proof', 'onboarding']), 422);
         $redirectPath = $this->paths->sanitize($request->string('redirect')->toString());
 
-        $request->session()->put('google_redirect', $redirectPath);
-        $request->session()->forget(['state', 'google_proof', 'google_onboarding']);
+        $request->session()->forget(['state', 'google_redirect', 'google_proof', 'google_onboarding']);
         if ($request->has('onboarding')) {
             $token = $request->string('onboarding')->toString();
-            if (! $this->onboarding->existing($token)) {
-                return $this->restartTelegram($request);
+            $flow = $this->onboarding->existing($token);
+            if ($flow === null) {
+                return $this->restartTelegram($redirectPath);
             }
+            $redirectPath = $flow['redirect'];
             $request->session()->put('google_onboarding', $token);
         }
+        $request->session()->put('google_redirect', $redirectPath);
         if ($request->has('proof')) {
             $request->validate(['proof' => ['required', 'alpha_num:ascii', 'size:40']]);
             $request->session()->put('google_proof', $request->query('proof'));
         }
 
         /** @var GoogleProvider $provider */
-        $provider = Socialite::driver('google');
+        $provider = $request->has('onboarding')
+            ? Socialite::buildProvider(TelegramGoogleProvider::class, config('services.google'))
+            : Socialite::driver('google');
 
         if ($request->hasAny(['proof', 'onboarding'])) {
             $provider->with(['prompt' => 'select_account']);
@@ -59,6 +65,12 @@ class GoogleAuthController extends Controller
 
     public function callback(Request $request, SignInMethods $methods): RedirectResponse|Response
     {
+        // Never consume another tab's login or Settings proof for a stale callback.
+        $restart = TelegramGoogleProvider::staleRestart($request);
+        if ($restart !== null) {
+            return $this->restartTelegram($this->paths->sanitize($restart['redirect']));
+        }
+
         $proof = $request->session()->pull('google_proof');
         if ($proof !== null) {
             try {
@@ -92,8 +104,8 @@ class GoogleAuthController extends Controller
         }
 
         $token = $request->session()->get('google_onboarding');
-        if ($token !== null && ! $this->onboarding->existing($token)) {
-            return $this->restartTelegram($request);
+        if ($token !== null && $this->onboarding->existing($token) === null) {
+            return $this->restartTelegram($this->consumeRedirect($request));
         }
         $existingGoogleUser = User::where('google_id', $googleUser->getId())->first();
 
@@ -109,10 +121,10 @@ class GoogleAuthController extends Controller
             $request->session()->regenerate();
             $request->session()->put('telegram_account', ['token' => $token, 'id' => $existingGoogleUser->id, 'google' => (string) $googleUser->getId()]);
 
-            return $this->redirectToFrontend('/login?'.http_build_query([
+            return $this->loginPage([
                 'onboarding' => $token,
                 'redirect' => $this->consumeRedirect($request),
-            ]));
+            ]);
         }
 
         if ($existingGoogleUser) {
@@ -137,9 +149,7 @@ class GoogleAuthController extends Controller
         // An email match is not proof of control of the existing account.
         $email = trim($email);
         if (User::whereRaw('lower(email) = lower(?)', [$email])->exists()) {
-            $params = ['error' => 'email_exists', 'redirect' => $this->consumeRedirect($request)];
-
-            return $this->redirectToFrontend('/login?'.http_build_query($params));
+            return $this->failure($request, 'email_exists');
         }
 
         $user = DB::transaction(function () use ($googleUser, $email): User {
@@ -301,24 +311,26 @@ class GoogleAuthController extends Controller
         };
     }
 
-    private function restartTelegram(Request $request): RedirectResponse
+    private function restartTelegram(?string $destination): RedirectResponse
     {
-        // Never fall through to a login form that can register a new Google ID.
-        $query = http_build_query([
-            'telegram_restart' => 'expired',
-            'redirect' => $this->consumeRedirect($request),
-        ]);
-
-        return redirect()->away(frontend_url().'/login?'.$query);
+        return $this->loginPage(['telegram_restart' => 'expired', 'redirect' => $destination]);
     }
 
     private function failure(Request $request, string $error): RedirectResponse
     {
-        return $this->redirectToFrontend('/login?'.http_build_query([
+        return $this->loginPage([
             'error' => $error,
             'redirect' => $this->consumeRedirect($request),
             'onboarding' => $request->session()->get('google_onboarding'),
-        ]));
+        ]);
+    }
+
+    /** @param array<string, string|null> $params */
+    private function loginPage(array $params): RedirectResponse
+    {
+        // The length limit applies to the local destination before encoding,
+        // not to the fixed login route and its additional parameters.
+        return redirect()->away(frontend_url().'/login?'.http_build_query($params));
     }
 
     private function consumeRedirect(Request $request): ?string

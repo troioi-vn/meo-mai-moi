@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import type { AxiosResponse } from 'axios'
 import i18n from '@/i18n'
+import { trackAdoptionResult } from '@/lib/adoption-analytics'
 import { holdInFlightWrite, isWriteMethod, trackInFlightWrites } from '@/lib/in-flight-writes'
 import {
   getApiErrorCode,
@@ -137,6 +138,7 @@ api.interceptors.response.use(
   // Cast to AxiosResponseInterceptor to satisfy Axios's type system
   ((response: AxiosResponse<unknown>) => {
     checkAppVersion(response)
+    if (response.config.method === 'post') trackAdoptionResult(response.headers['x-adoption-event'])
     return unwrapEnvelope(response)
   }) as AxiosResponseInterceptor,
   async (error: AxiosError) => {

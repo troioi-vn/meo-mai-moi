@@ -48,7 +48,7 @@ use OpenApi\Attributes as OA;
             description: 'Question received and queued for review',
             headers: [new OA\Header(
                 header: 'X-Adoption-Event',
-                description: 'Only on a new adoption action. Absent on replays.',
+                description: 'Sent for every question created on an adoption listing. This endpoint does not deduplicate retries.',
                 schema: new OA\Schema(type: 'string', enum: ['adoption_question_sent']),
             )],
             content: new OA\JsonContent(properties: [

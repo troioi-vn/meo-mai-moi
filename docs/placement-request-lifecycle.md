@@ -263,9 +263,14 @@ device. The sequence cannot prove that a particular search click led to a partic
 
 Views and intent count once per listing per tab session, with in-memory deduplication when storage
 is blocked. Only the tab keeps the listing key. The API signals new writes through the
-`X-Adoption-Event` response header, which is absent on idempotent replays. The SPA sends only
-allowlisted event names. It uses route templates for all pageviews and keeps only the external
-referrer origin on entry. It omits page titles, fragments, free text and raw query parameters.
+`X-Adoption-Event` response header. Idempotent replays of responses and handover confirmations
+omit the header. Questions count once per created record. A retry that creates another question
+counts again, even if a signed-in client supplies the same idempotency key.
+
+The SPA sends only allowlisted event names. It uses route templates for all pageviews and keeps
+only the external referrer origin on entry. Both app shells use `strict-origin` so the HTTP
+`Referer` header also omits paths and queries on same-origin collection requests.
+The payload omits page titles, fragments, free text and raw query parameters.
 Home page entries can retain three fixed directory campaigns for AlternativeTo, Hostly and the MCP
 Registry. Old page paths and new route templates should be compared separately.
 

@@ -80,9 +80,11 @@ describe('RequestDetailPage', () => {
     const stop = startAnalytics('test-site', [])
     server.use(
       http.get('http://localhost:3000/api/placement-requests/1', () =>
-        HttpResponse.json({ data: quickRequestPayload() })
+        HttpResponse.json({ success: true, data: quickRequestPayload() })
       ),
-      http.get('http://localhost:3000/api/helper-profiles', () => HttpResponse.json({ data: [] })),
+      http.get('http://localhost:3000/api/helper-profiles', () =>
+        HttpResponse.json({ success: true, data: [] })
+      ),
       http.post('http://localhost:3000/api/placement-requests/1/responses', () =>
         HttpResponse.json(
           { success: true, data: { id: 5, status: 'responded' } },
@@ -128,7 +130,7 @@ describe('RequestDetailPage', () => {
     const stop = startAnalytics('test-site', [])
     server.use(
       http.get('http://localhost:3000/api/placement-requests/1', () =>
-        HttpResponse.json({ data: quickRequestPayload(overrides) })
+        HttpResponse.json({ success: true, data: quickRequestPayload(overrides) })
       )
     )
     try {

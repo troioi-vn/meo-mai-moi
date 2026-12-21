@@ -22,6 +22,7 @@ interface ImportMeta {
 }
 
 interface Window {
+  umami?: { track: (payload: Record<string, unknown>) => unknown }
   Pusher?: unknown
   Echo?: import('laravel-echo').default
   Telegram?: {

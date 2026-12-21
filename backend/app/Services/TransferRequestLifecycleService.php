@@ -8,6 +8,7 @@ use App\Enums\NotificationType;
 use App\Enums\PetRelationshipType;
 use App\Enums\PlacementRequestStatus;
 use App\Enums\PlacementRequestType;
+use App\Enums\TransferConfirmationResult;
 use App\Enums\TransferRequestStatus;
 use App\Models\GroupPet;
 use App\Models\Pet;
@@ -28,26 +29,31 @@ class TransferRequestLifecycleService
 
     public function confirm(TransferRequest $transferRequest, User $actor): bool
     {
+        return $this->confirmWithResult($transferRequest, $actor) !== TransferConfirmationResult::FAILED;
+    }
+
+    public function confirmWithResult(TransferRequest $transferRequest, User $actor): TransferConfirmationResult
+    {
         if ($transferRequest->status === TransferRequestStatus::CONFIRMED) {
-            return true;
+            return TransferConfirmationResult::ALREADY_CONFIRMED;
         }
 
         if ($transferRequest->status !== TransferRequestStatus::PENDING) {
-            return false;
+            return TransferConfirmationResult::FAILED;
         }
 
-        $transitioned = DB::transaction(function () use ($transferRequest, $actor): bool {
+        $result = DB::transaction(function () use ($transferRequest, $actor): TransferConfirmationResult {
             $locked = TransferRequest::query()
                 ->whereKey($transferRequest->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($locked->status === TransferRequestStatus::CONFIRMED) {
-                return false;
+                return TransferConfirmationResult::ALREADY_CONFIRMED;
             }
 
             if ($locked->status !== TransferRequestStatus::PENDING) {
-                return false;
+                return TransferConfirmationResult::FAILED;
             }
 
             $locked->update([
@@ -57,7 +63,7 @@ class TransferRequestLifecycleService
 
             $placement = $locked->placementRequest;
             if (! $placement instanceof PlacementRequest) {
-                return true;
+                return TransferConfirmationResult::CONFIRMED;
             }
 
             $placement->update([
@@ -74,37 +80,28 @@ class TransferRequestLifecycleService
             /** @var User|null $helper */
             $helper = $locked->toUser;
 
+            $result = TransferConfirmationResult::CONFIRMED;
             if ($pet && $owner && $helper) {
-                match ($placement->request_type) {
-                    PlacementRequestType::PERMANENT => $this->completePermanentHandover(
-                        $pet,
-                        $owner,
-                        $helper,
-                        $actor,
-                    ),
-                    PlacementRequestType::FOSTER_PAID,
-                    PlacementRequestType::FOSTER_FREE => $this->petRelationshipService->addFoster(
-                        $pet,
-                        $helper,
-                        $actor,
-                        now(),
-                    ),
-                    default => null,
-                };
+                if ($placement->request_type === PlacementRequestType::PERMANENT) {
+                    $this->completePermanentHandover($pet, $owner, $helper, $actor);
+                    $result = TransferConfirmationResult::ADOPTION_COMPLETED;
+                } elseif (in_array($placement->request_type, [PlacementRequestType::FOSTER_PAID, PlacementRequestType::FOSTER_FREE], true)) {
+                    $this->petRelationshipService->addFoster($pet, $helper, $actor, now());
+                }
             }
 
             if ($locked->placement_request_response_id) {
                 $placement->rejectOtherResponses($locked->placement_request_response_id);
             }
 
-            return true;
+            return $result;
         });
 
-        if ($transitioned) {
+        if ($result === TransferConfirmationResult::CONFIRMED || $result === TransferConfirmationResult::ADOPTION_COMPLETED) {
             $this->notifyConfirmed($transferRequest->fresh());
         }
 
-        return $transferRequest->fresh()->status === TransferRequestStatus::CONFIRMED;
+        return $result;
     }
 
     public function reject(TransferRequest $transferRequest): bool

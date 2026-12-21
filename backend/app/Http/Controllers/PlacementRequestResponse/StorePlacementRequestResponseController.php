@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\PlacementRequestResponse;
 
 use App\Enums\NotificationType;
+use App\Enums\PlacementRequestType;
 use App\Enums\PlacementResponseStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PlacementRequestResponseResource;
@@ -50,6 +51,11 @@ use OpenApi\Attributes as OA;
         new OA\Response(
             response: 201,
             description: 'Response submitted successfully',
+            headers: [new OA\Header(
+                header: 'X-Adoption-Event',
+                description: 'Only on a new adoption action. Absent on replays.',
+                schema: new OA\Schema(type: 'string', enum: ['adoption_response_sent']),
+            )],
             content: new OA\JsonContent(
                 properties: [
                     new OA\Property(property: 'success', type: 'boolean', example: true),
@@ -228,9 +234,15 @@ class StorePlacementRequestResponseController extends Controller
             );
         }
 
-        return $this->sendSuccess(
+        $result = $this->sendSuccess(
             new PlacementRequestResponseResource($response),
             201
         );
+
+        if ($placementRequest->request_type === PlacementRequestType::PERMANENT) {
+            $result->header('X-Adoption-Event', 'adoption_response_sent');
+        }
+
+        return $result;
     }
 }

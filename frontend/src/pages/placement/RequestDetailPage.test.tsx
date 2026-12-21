@@ -5,6 +5,7 @@ import RequestDetailPage from '@/pages/placement/RequestDetailPage'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
 import i18n from '@/i18n'
+import { startAnalytics } from '@/lib/adoption-analytics'
 import { toast } from 'sonner'
 import type { User } from '@/types/user'
 import { getGetHelperProfilesQueryKey } from '@/api/generated/helper-profiles/helper-profiles'
@@ -71,6 +72,73 @@ describe('RequestDetailPage', () => {
     // Reset mocks
     vi.clearAllMocks()
     mockUseParams.mockReturnValue({ id: '1' })
+  })
+
+  it('counts one guest view and intent across sign-in and a response only after creation', async () => {
+    const track = vi.fn<(payload: Record<string, unknown>) => void>()
+    window.umami = { track }
+    const stop = startAnalytics('test-site', [])
+    server.use(
+      http.get('http://localhost:3000/api/placement-requests/1', () =>
+        HttpResponse.json({ data: quickRequestPayload() })
+      ),
+      http.get('http://localhost:3000/api/helper-profiles', () => HttpResponse.json({ data: [] })),
+      http.post('http://localhost:3000/api/placement-requests/1/responses', () =>
+        HttpResponse.json(
+          { success: true, data: { id: 5, status: 'responded' } },
+          {
+            status: 201,
+            headers: { 'X-Adoption-Event': 'adoption_response_sent' },
+          }
+        )
+      )
+    )
+    const names = () => track.mock.calls.map(([hit]) => hit.name)
+    try {
+      const guest = renderWithProviders(<RequestDetailPage />)
+      await guest.user.click(await screen.findByRole('button', { name: /adopt minnie now/i }))
+      expect(names()).toEqual(['adoption_listing_view', 'adoption_contact_intent'])
+      guest.unmount()
+
+      renderWithRouter(<RequestDetailPage />, {
+        initialAuthState: { user: signedInVisitor, isAuthenticated: true },
+        route: '/requests/1?resume=respond',
+      })
+      await waitFor(() => {
+        expect(names()).toEqual([
+          'adoption_listing_view',
+          'adoption_contact_intent',
+          'adoption_response_sent',
+        ])
+      })
+    } finally {
+      stop()
+      delete window.umami
+    }
+  })
+
+  it.each([
+    { request_type: 'foster_free' },
+    { viewer_role: 'owner' },
+    { viewer_role: 'helper' },
+    { status: 'finalized' },
+  ])('excludes %o from public adoption views', async (overrides) => {
+    const track = vi.fn()
+    window.umami = { track }
+    const stop = startAnalytics('test-site', [])
+    server.use(
+      http.get('http://localhost:3000/api/placement-requests/1', () =>
+        HttpResponse.json({ data: quickRequestPayload(overrides) })
+      )
+    )
+    try {
+      renderWithProviders(<RequestDetailPage />)
+      await screen.findByTestId('pet-information-card')
+      expect(track).not.toHaveBeenCalled()
+    } finally {
+      stop()
+      delete window.umami
+    }
   })
 
   it('renders the link to an eligible city in the listing', async () => {

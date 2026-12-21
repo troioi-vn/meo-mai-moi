@@ -8,6 +8,7 @@ import { getGetHelperProfilesQueryKey } from '@/api/generated/helper-profiles/he
 import { postPlacementRequestsIdResponses } from '@/api/generated/placement-request-responses/placement-request-responses'
 import { useDirtyFormState } from '@/hooks/use-app-update'
 import { usePendingResponseIntent } from '@/hooks/use-pending-response-intent'
+import { trackListingAction } from '@/lib/adoption-analytics'
 import { toast } from '@/lib/i18n-toast'
 import type { PlacementRequestDetail } from '@/types/placement'
 
@@ -151,9 +152,21 @@ export function usePlacementResponse({
     submitResponse,
   ])
 
+  const listingId =
+    request?.request_type === 'permanent' &&
+    request.status === 'open' &&
+    request.viewer_role === 'public'
+      ? request.id
+      : undefined
+
+  useEffect(() => {
+    if (listingId !== undefined) trackListingAction('adoption_listing_view', listingId)
+  }, [listingId])
+
   const quickRespond = () => {
     if (!request) return
 
+    if (listingId !== undefined) trackListingAction('adoption_contact_intent', listingId)
     if (!isAuthenticated) {
       saveIntent({ requestId: request.id, message: '', phone: '' })
       void navigate(signInHref)
@@ -166,6 +179,7 @@ export function usePlacementResponse({
   const submitProfileResponse = handleSubmit(({ profileId, message }) => {
     const submittedProfileId = resolveProfileId(profileId)
     if (!request || !submittedProfileId) return
+    if (listingId !== undefined) trackListingAction('adoption_contact_intent', listingId)
     submitResponse({
       kind: 'profile',
       requestId: request.id,

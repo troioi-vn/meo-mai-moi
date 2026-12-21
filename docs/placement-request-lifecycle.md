@@ -237,3 +237,39 @@ existing route names for client compatibility:
 
 Both actions support idempotency keys and optimistic concurrency through `base_version`. Invalid
 state transitions return `409 Conflict` without changing the request.
+
+## Reading adoption outcomes in Umami
+
+In the app's Umami property, select complete weeks after rollout. In **Events**, compare these
+counts for permanent adoption listings. Only the last event means a successful placement.
+
+| Event | What happened |
+| --- | --- |
+| `adoption_listing_view` | An open listing loaded for a public viewer, including a signed-in visitor without an existing role on the request. |
+| `adoption_contact_intent` | The visitor tapped the quick adoption action or submitted the profile form. A guest may still need to sign in. |
+| `adoption_response_sent` | The server created a new adoption response, including one resumed after sign-in. |
+| `adoption_question_sent` | The server received a public question for moderation. This is a separate contact path. |
+| `adoption_confirmed` | A permanent handover transferred ownership and finalized the request. Acceptance alone, foster placements, returns and repeat confirmations do not count. |
+
+Build a funnel from listing view to response sent to confirmed. To investigate sign-in friction,
+insert contact intent before response sent. Review questions separately because the same person can
+ask a question and apply. Opening a chat does not prove that a message was sent.
+
+For Google traffic, segment visits by the external search referrer (exclude `accounts.google.com`)
+and entry page. Listing entries use `/requests/:id`, city entries use `/requests/in/:country/:city`,
+and localized routes keep their prefix, for example `/vi/requests/:id`. Compare the funnel with
+total confirmations over a longer window. Handover may happen in another visit or on a different
+device. The sequence cannot prove that a particular search click led to a particular adoption.
+
+Views and intent count once per listing per tab session, with in-memory deduplication when storage
+is blocked. Only the tab keeps the listing key. The API signals new writes through the
+`X-Adoption-Event` response header, which is absent on idempotent replays. The SPA sends only
+allowlisted event names. It uses route templates for all pageviews and keeps only the external
+referrer origin on entry. It omits page titles, fragments, free text and raw query parameters.
+Home page entries can retain three fixed directory campaigns for AlternativeTo, Hostly and the MCP
+Registry. Old page paths and new route templates should be compared separately.
+
+Browser counts can miss blocked analytics, visits ending before the tracker loads, admin actions
+and direct API calls. For an operational cross-check, count confirmed transfers by `confirmed_at`
+for finalized permanent requests over the same interval. Keep that count aggregate. There is no
+historical event backfill or cross-device identifier.

@@ -140,31 +140,21 @@ class MailgunWebhookController extends Controller
 
     private function updateNotificationOnDelivered(EmailLog $emailLog): void
     {
-        if (! $emailLog->notification_id) {
-            return;
-        }
-        $notification = Notification::find($emailLog->notification_id);
-        if ($notification) {
-            $notification->update([
-                'delivered_at' => now(),
-                'failed_at' => null,
-                'failure_reason' => null,
-            ]);
-        }
+        Notification::whereKey($emailLog->notification_id)->update([
+            'delivered_at' => now(),
+            'failed_at' => null,
+            'failure_reason' => null,
+        ]);
     }
 
     private function updateNotificationOnFailed(EmailLog $emailLog, string $reason): void
     {
-        if (! $emailLog->notification_id) {
-            return;
-        }
-        $notification = Notification::find($emailLog->notification_id);
-        if ($notification) {
-            $notification->update([
-                'failed_at' => now(),
-                'failure_reason' => $reason,
-                'delivered_at' => null,
-            ]);
-        }
+        // Update by key, not through a loaded model: Eloquent would skip delivered_at when it
+        // was null at load time, and the sender may have set it since.
+        Notification::whereKey($emailLog->notification_id)->update([
+            'failed_at' => now(),
+            'failure_reason' => $reason,
+            'delivered_at' => null,
+        ]);
     }
 }

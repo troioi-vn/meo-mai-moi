@@ -72,18 +72,10 @@ class EmailLogCorrelationTest extends TestCase
 
     public function test_failure_reported_during_a_notification_email_is_kept(): void
     {
-        $user = User::factory()->create();
-        $type = NotificationType::PLACEMENT_REQUEST_RESPONSE->value;
-        $notification = Notification::factory()->create([
-            'user_id' => $user->id,
-            'type' => $type,
-            'delivered_at' => null,
-            'failed_at' => null,
-            'failure_reason' => null,
-        ]);
+        $notification = $this->createPendingNotification();
         $this->reportPermanentFailureWhileSending();
 
-        (new SendNotificationEmail($user, $type, ['pet_id' => 1], $notification->id))->handle();
+        $this->sendNotificationEmail($notification);
 
         $this->assertCount(1, $this->sent);
         $this->assertSame(
@@ -94,6 +86,42 @@ class EmailLogCorrelationTest extends TestCase
         $this->assertNotNull($notification->failed_at);
         $this->assertSame('Mailbox does not exist', $notification->failure_reason);
         $this->assertNull($notification->delivered_at);
+    }
+
+    public function test_failure_wins_when_the_sender_finishes_during_the_webhook(): void
+    {
+        $notification = $this->createPendingNotification();
+        $emailLog = EmailLog::create([
+            'notification_id' => $notification->id,
+            'recipient_email' => 'test@example.com',
+            'subject' => 'Test',
+            'body' => 'Test',
+            'status' => 'accepted',
+        ]);
+        // The sender records its delivery right after the webhook has read the notification.
+        Notification::retrieved(function (Notification $loaded): void {
+            Notification::whereKey($loaded->id)->update(['delivered_at' => now()]);
+        });
+
+        $this->postMailgunEvent('failed', 'test@example.com', ['email_log_id' => $emailLog->id]);
+
+        $stored = Notification::query()->toBase()->find($notification->id);
+        $this->assertNotNull($stored->failed_at);
+        $this->assertNull($stored->delivered_at);
+    }
+
+    public function test_delivery_time_reported_during_sending_is_kept(): void
+    {
+        $this->freezeSecond();
+        $deliveredAt = now();
+        $notification = $this->createPendingNotification();
+        $this->reportWhileSending('delivered', function (): void {
+            $this->travel(5)->minutes();
+        });
+
+        $this->sendNotificationEmail($notification);
+
+        $this->assertTrue($deliveredAt->equalTo($notification->refresh()->delivered_at));
     }
 
     public function test_first_message_id_wins_when_the_caller_holds_a_stale_log(): void
@@ -136,32 +164,73 @@ class EmailLogCorrelationTest extends TestCase
         $this->assertTrue($result['success'], $result['error'] ?? '');
     }
 
+    private function createPendingNotification(): Notification
+    {
+        return Notification::factory()->create([
+            'type' => NotificationType::PLACEMENT_REQUEST_RESPONSE->value,
+            'delivered_at' => null,
+            'failed_at' => null,
+            'failure_reason' => null,
+        ]);
+    }
+
+    private function sendNotificationEmail(Notification $notification): void
+    {
+        (new SendNotificationEmail(
+            $notification->user,
+            $notification->type,
+            ['pet_id' => 1],
+            $notification->id
+        ))->handle();
+    }
+
     /**
      * Deliver Mailgun's webhook while the sender is still waiting for its transport.
      */
+    private function reportWhileSending(string $mailgunEvent, ?callable $afterwards = null): void
+    {
+        Event::listen(MessageSending::class, function (MessageSending $event) use ($mailgunEvent, $afterwards): void {
+            $variables = $event->message->getHeaders()->get('X-Mailgun-Variables')?->getBodyAsString();
+
+            $this->postMailgunEvent(
+                $mailgunEvent,
+                $event->message->getTo()[0]->getAddress(),
+                json_decode((string) $variables, true)
+            );
+
+            if ($afterwards) {
+                $afterwards();
+            }
+        });
+    }
+
     private function reportPermanentFailureWhileSending(): void
     {
+        $this->reportWhileSending('failed');
+    }
+
+    /**
+     * @param  array<string, mixed>  $variables
+     */
+    private function postMailgunEvent(string $mailgunEvent, string $recipient, array $variables): void
+    {
         config(['services.mailgun.webhook_signing_key' => 'test-webhook-key']);
+        $timestamp = (string) time();
 
-        Event::listen(MessageSending::class, function (MessageSending $event): void {
-            $variables = $event->message->getHeaders()->get('X-Mailgun-Variables')?->getBodyAsString();
-            $timestamp = (string) time();
-
-            $this->postJson('/api/webhooks/mailgun', [
-                'signature' => [
-                    'timestamp' => $timestamp,
-                    'token' => 'token',
-                    'signature' => hash_hmac('sha256', $timestamp.'token', 'test-webhook-key'),
-                ],
-                'event-data' => [
-                    'event' => 'failed',
-                    'severity' => 'permanent',
-                    'recipient' => $event->message->getTo()[0]->getAddress(),
-                    'user-variables' => json_decode((string) $variables, true),
-                    'delivery-status' => ['message' => 'Mailbox does not exist'],
-                ],
-            ])->assertOk();
-        });
+        $this->postJson('/api/webhooks/mailgun', [
+            'signature' => [
+                'timestamp' => $timestamp,
+                'token' => 'token',
+                'signature' => hash_hmac('sha256', $timestamp.'token', 'test-webhook-key'),
+            ],
+            'event-data' => [
+                'event' => $mailgunEvent,
+                'severity' => $mailgunEvent === 'failed' ? 'permanent' : null,
+                'recipient' => $recipient,
+                'user-variables' => $variables,
+                'delivery-status' => ['message' => 'Mailbox does not exist'],
+            ],
+        ])->assertOk();
     }
 
     private function assertSentEmailMatches(EmailLog $emailLog): void

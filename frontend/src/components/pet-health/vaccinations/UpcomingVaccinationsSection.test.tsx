@@ -1,4 +1,5 @@
-import { render, screen, waitFor, userEvent } from '@/testing'
+import { onlineManager } from '@tanstack/react-query'
+import { act, render, screen, waitFor, userEvent } from '@/testing'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test'
 import { UpcomingVaccinationsSection } from './UpcomingVaccinationsSection'
 import { server } from '@/testing/mocks/server'
@@ -101,6 +102,44 @@ describe('UpcomingVaccinationsSection', () => {
 
     expect(await screen.findAllByText('FVRCP')).toHaveLength(2)
     expect(screen.getAllByText('Rabies')).toHaveLength(2)
+  })
+
+  it('withdraws photo deletion on disconnect and restores it on reconnect in the open viewer', async () => {
+    const withPhoto = { ...mockVaccinations[0], photo_url: '/card.png' }
+    const remove = vi.fn(() => HttpResponse.json({ data: mockVaccinations[0] }))
+    server.use(
+      http.get('http://localhost:3000/api/pets/1/vaccinations', () =>
+        HttpResponse.json({ data: { data: [withPhoto], links: {}, meta: {} } })
+      ),
+      http.delete('http://localhost:3000/api/pets/1/vaccinations/1/photo', remove)
+    )
+    render(<UpcomingVaccinationsSection petId={1} petName="Milo" species="dog" canEdit={true} />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(await screen.findByRole('button', { name: 'Vaccination record' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete photo' }))
+    expect(screen.getByRole('alertdialog')).toBeVisible()
+
+    try {
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Delete photo' })).not.toBeInTheDocument()
+      expect(remove).not.toHaveBeenCalled()
+    } finally {
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+    }
+    await user.click(await screen.findByRole('button', { name: 'Delete photo' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => {
+      expect(remove).toHaveBeenCalledTimes(1)
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   })
 
   it('retries a failed photo on the new dose without repeating the renewal', async () => {

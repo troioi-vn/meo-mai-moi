@@ -232,7 +232,7 @@ export function UpcomingVaccinationsSection({
           open={section.photoModalOpen}
           onOpenChange={section.setPhotoModalOpen}
           initialIndex={0}
-          canDelete={canEdit && !section.photoModalRecord.completed_at}
+          canDelete={canEdit && online && !section.photoModalRecord.completed_at}
           onDelete={async () => {
             const recordId = section.photoModalRecord?.id
             if (recordId == null) return

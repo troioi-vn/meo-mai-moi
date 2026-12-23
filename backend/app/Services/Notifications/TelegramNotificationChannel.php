@@ -112,7 +112,8 @@ class TelegramNotificationChannel implements NotificationChannelInterface
 
         if ($link) {
             $fullLink = str_starts_with($link, 'http') ? $link : config('app.url').$link;
-            $text .= "\n\n<a href=\"{$fullLink}\">Open in Meo Mai Moi</a>";
+            $label = $this->escape($data['link_label'] ?? 'Open in Meo Mai Moi');
+            $text .= "\n\n<a href=\"{$fullLink}\">{$label}</a>";
         }
 
         return $text;

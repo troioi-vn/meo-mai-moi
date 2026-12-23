@@ -16,6 +16,10 @@ class VaccinationReminderMail extends NotificationMail
 
     protected function getSubject(): string
     {
+        if (isset($this->data['title'])) {
+            return $this->data['title'];
+        }
+
         $petName = null;
         if (isset($this->data['pet_id'])) {
             $pet = Pet::find($this->data['pet_id']);

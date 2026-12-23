@@ -23,6 +23,8 @@ class VaccinationRecord extends Model implements HasMedia
 
     use InteractsWithMedia;
 
+    protected $hidden = ['reminder_due_at'];
+
     protected $fillable = [
         'pet_id',
         'vaccine_name',

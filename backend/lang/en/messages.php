@@ -623,7 +623,10 @@ return [
         ],
         'vaccination_reminder' => [
             'title' => 'Vaccination reminder',
-            'intro' => 'This is a friendly reminder that :pet is due for :vaccine on :date.',
+            'intro' => ':pet is due for :vaccine on :date.',
+            'short_summary' => ':count vaccinations are coming up. Open the app to see the dates.',
+            'view_dates' => 'View vaccinations',
+            'view_pets' => 'View my pets',
             'intro_without_pet' => 'This is a reminder that your pet is due for :vaccine on :date.',
             'due_soon' => 'This is a friendly reminder that :pet is due for :vaccine soon.',
             'due_soon_without_pet' => 'This is a reminder that your pet is due for :vaccine soon.',

@@ -22,6 +22,7 @@ use App\Models\Notification;
 use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Services\EmailConfigurationService;
+use App\Services\Notifications\VaccinationReminderSummary;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -113,6 +114,21 @@ class SendNotificationEmail implements ShouldQueue
 
             if (! $notificationType) {
                 throw new \InvalidArgumentException("Invalid notification type: {$this->type}");
+            }
+
+            if ($notificationType === NotificationType::VACCINATION_REMINDER) {
+                // Jobs queued before the upgrade carried just one record.
+                $dates = $this->data['vaccination_dates'] ?? [];
+                if (isset($this->data['vaccination_record_id'], $this->data['due_at'])) {
+                    $dates[$this->data['vaccination_record_id']] = $this->data['due_at'];
+                }
+                $summary = app(VaccinationReminderSummary::class)->forDelivery($this->user, $dates);
+                if (! $summary || ! NotificationPreference::isEmailEnabled($this->user, $this->type)) {
+                    $notification->delete();
+
+                    return;
+                }
+                $this->data = $summary;
             }
 
             // Create the appropriate mail class

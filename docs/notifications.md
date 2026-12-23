@@ -60,6 +60,10 @@ Path: Admin → Notifications → Templates
 2. File default for type/channel using locale fallback chain
 3. Final safety fallback logs a warning
 
+Vaccination email overrides apply to a single vaccination. They receive the pet, vaccine name
+and saved date. When more than one vaccination is due, the built-in grouped email lists every
+date together so a single-record template cannot hide the other vaccinations.
+
 ## Direct In-App Operational Alerts
 
 Some internal admin alerts bypass the template registry and call `NotificationService::sendInApp()` directly because they are operational review cues rather than user-facing communications.

@@ -14,7 +14,7 @@ Artisan::command('inspire', function (): void {
 // Custom commands are auto-discovered via PSR-4 in app/Console/Commands
 
 // Schedule: vaccination reminders once daily at 09:00 server time
-// Sends reminders 3 days before vaccinations are due
+// Summarize unsent dates from today through three days ahead
 Schedule::command('reminders:vaccinations')
     ->dailyAt('09:00')
     ->withoutOverlapping();

@@ -6,11 +6,14 @@ namespace App\Listeners;
 
 use App\Enums\EmailLogStatus;
 use App\Models\EmailLog;
+use App\Services\EmailLogCorrelationService;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Log;
 
 class UpdateEmailLogOnSent
 {
+    public function __construct(private readonly EmailLogCorrelationService $correlation) {}
+
     /**
      * Mark the email's log as accepted and keep the message id for later webhooks.
      */
@@ -29,12 +32,9 @@ class UpdateEmailLogOnSent
                 return;
             }
 
-            $headers = $emailLog->headers ?? [];
-            $headers['mailgun_user_variables'] = $variables;
             // The transport's id is the one Mailgun reports in webhooks. The original
             // message has no Message-ID header unless the sender set one.
-            $headers['message-id'] ??= EmailLog::normalizeMessageId($event->sent->getMessageId());
-            $emailLog->update(['headers' => $headers]);
+            $this->correlation->remember($emailLog, $event->sent->getMessageId(), $variables);
 
             // A webhook may already have moved the log further along.
             if ($emailLog->status === EmailLogStatus::PENDING) {

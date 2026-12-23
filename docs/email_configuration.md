@@ -101,11 +101,13 @@ Configure webhook in Mailgun dashboard to track delivery events:
 POST /webhooks/mailgun
 ```
 
-Required events: `delivered`, `opened`, `clicked`, `unsubscribed`, `complained`, `permanent_fail`
+Required events: `delivered`, `opened`, `clicked`, `unsubscribed`, `complained`, `permanent_fail`, `temporary_fail`
+
+Register `temporary_fail` only once the environment runs a version released after `v2026.12.7`. Up to that version, the app records temporary failures as permanent.
 
 Webhook requests are rejected unless the Mailgun signing key is configured and the request contains a valid, fresh signature. Invalid signature attempts are logged with a sanitized failure reason (`missing_signing_key`, `missing_signature_fields`, `expired_signature_timestamp`, or `signature_mismatch`) to make delivery/debugging issues visible without logging the raw signature payload.
 
-An event is matched to its email log by the `email_log_id` we attach in `X-Mailgun-Variables`, then by message id together with the recipient. Events that match neither are answered with `202` and logged, never applied to another email for the same recipient. Mailgun reports temporary failures as `failed` with `severity: temporary`; these leave the log and notification unchanged while Mailgun retries.
+An event is matched to its email log by the `email_log_id` we attach in `X-Mailgun-Variables`, then by message id. The recipient has to match in both cases. Events that match neither are answered with `202` and logged, never applied to another email for the same recipient. Mailgun reports temporary failures as `failed` with `severity: temporary`; these leave the log's delivery status and the notification's failure state unchanged while Mailgun retries, though the event may still fill in the log's message id and variables.
 
 ## New Features
 

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\CustomPasswordReset;
 use App\Services\EmailConfiguration\ConfigurationTester;
 use App\Services\EmailConfiguration\MailConfigBuilder;
+use App\Services\EmailLogCorrelationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
@@ -65,6 +66,26 @@ class EmailLogCorrelationTest extends TestCase
 
         $this->assertTrue($result['success'], $result['error'] ?? '');
         $this->assertSentEmailMatches(EmailLog::where('recipient_email', 'admin@example.com')->sole());
+    }
+
+    public function test_first_message_id_wins_when_the_caller_holds_a_stale_log(): void
+    {
+        $service = app(EmailLogCorrelationService::class);
+        $emailLog = EmailLog::create([
+            'recipient_email' => 'test@example.com',
+            'subject' => 'Test',
+            'body' => 'Test',
+            'status' => 'pending',
+        ]);
+        $stale = EmailLog::findOrFail($emailLog->id);
+
+        $service->remember($emailLog, '<first@example.com>', []);
+        $this->assertNull($stale->headers);
+        $service->remember($stale, 'second@example.com', ['email_log_id' => $emailLog->id]);
+
+        $expected = ['message-id' => 'first@example.com', 'mailgun_user_variables' => ['email_log_id' => $emailLog->id]];
+        $this->assertEquals($expected, $stale->headers);
+        $this->assertEquals($expected, $emailLog->refresh()->headers);
     }
 
     private function assertSentEmailMatches(EmailLog $emailLog): void

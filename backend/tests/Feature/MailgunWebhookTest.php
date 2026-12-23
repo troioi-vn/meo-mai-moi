@@ -272,18 +272,29 @@ class MailgunWebhookTest extends TestCase
         ];
     }
 
-    public function test_webhook_ignores_forwarded_copy_with_the_same_message_id(): void
+    #[DataProvider('forwardedVariables')]
+    public function test_webhook_ignores_forwarded_copy_of_a_logged_email(bool $keepsVariables): void
     {
         $emailLog = $this->createAcceptedLog(['message-id' => 'original@mg.test.com']);
 
         $payload = $this->buildWebhookPayload('delivered', $emailLog);
-        unset($payload['event-data']['user-variables']);
+        if (! $keepsVariables) {
+            unset($payload['event-data']['user-variables']);
+        }
         $payload['event-data']['recipient'] = 'owner@elsewhere.test';
         $payload['event-data']['message']['headers']['message-id'] = 'original@mg.test.com';
 
         $this->postJson('/api/webhooks/mailgun', $payload)->assertStatus(202);
 
         $this->assertEquals(EmailLogStatus::ACCEPTED, $emailLog->refresh()->status);
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function forwardedVariables(): array
+    {
+        return ['with our variables' => [true], 'without variables' => [false]];
     }
 
     public function test_webhook_does_not_replace_a_stored_message_id(): void
@@ -296,12 +307,16 @@ class MailgunWebhookTest extends TestCase
         $this->assertSame('original@mg.test.com', $emailLog->refresh()->headers['message-id']);
     }
 
-    public function test_webhook_ignores_malformed_email_log_id(): void
+    #[DataProvider('malformedEmailLogIds')]
+    public function test_webhook_ignores_malformed_email_log_id(mixed $emailLogId): void
     {
+        // Log 1 has to exist: a JSON true would otherwise be read as its id.
         $emailLog = $this->createAcceptedLog();
+        EmailLog::whereKey($emailLog->id)->update(['id' => 1]);
+        $emailLog = EmailLog::findOrFail(1);
 
         $payload = $this->buildWebhookPayload('delivered', $emailLog);
-        $payload['event-data']['user-variables']['email_log_id'] = 'not-a-number';
+        $payload['event-data']['user-variables']['email_log_id'] = $emailLogId;
 
         $this->postJson('/api/webhooks/mailgun', $payload)->assertStatus(202);
 
@@ -392,6 +407,14 @@ class MailgunWebhookTest extends TestCase
                 'event' => 'delivered',
                 'recipient' => 'test@example.com',
             ]);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function malformedEmailLogIds(): array
+    {
+        return ['text' => ['not-a-number'], 'boolean' => [true], 'array' => [[1]]];
     }
 
     /**

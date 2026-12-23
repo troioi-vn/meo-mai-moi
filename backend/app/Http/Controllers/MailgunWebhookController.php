@@ -6,12 +6,15 @@ namespace App\Http\Controllers;
 
 use App\Models\EmailLog;
 use App\Models\Notification;
+use App\Services\EmailLogCorrelationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class MailgunWebhookController extends Controller
 {
+    public function __construct(private readonly EmailLogCorrelationService $correlation) {}
+
     public function handle(Request $request): JsonResponse
     {
         $payload = $request->all();
@@ -38,7 +41,7 @@ class MailgunWebhookController extends Controller
             ?? data_get($payload, 'event-data.reason')
             ?? 'Unknown';
 
-        $emailLog = $this->findEmailLog($userVariables, $messageId, $recipient);
+        $emailLog = $this->correlation->find(data_get($userVariables, 'email_log_id'), $messageId, $recipient);
 
         if (! $emailLog) {
             Log::warning('Mailgun webhook received but EmailLog not found', [
@@ -50,17 +53,8 @@ class MailgunWebhookController extends Controller
             return response()->json(['message' => 'EmailLog not found'], 202);
         }
 
-        // Persist message-id/header info on first touch for later correlation
-        $headers = $emailLog->headers ?? [];
-        if (is_string($messageId) && $messageId !== '' && ! isset($headers['message-id'])) {
-            $headers['message-id'] = EmailLog::normalizeMessageId($messageId);
-        }
-        if (! empty($userVariables)) {
-            $headers['mailgun_user_variables'] = $userVariables;
-        }
-        if (! empty($headers)) {
-            $emailLog->update(['headers' => $headers]);
-        }
+        // Keep what later events need to find this log
+        $this->correlation->remember($emailLog, $messageId, is_array($userVariables) ? $userVariables : []);
 
         // Map Mailgun events to our statuses
         $eventNormalized = is_string($event) ? strtolower($event) : null;
@@ -108,31 +102,6 @@ class MailgunWebhookController extends Controller
         }
 
         return response()->json(['message' => 'ok']);
-    }
-
-    /**
-     * Find the email this event is about, or null when it is not one we logged.
-     *
-     * Never fall back to the recipient alone. The Mailgun domain also reports events for
-     * mail we did not log, such as inbound mail forwarded to an admin's own address.
-     */
-    private function findEmailLog(mixed $userVariables, mixed $messageId, mixed $recipient): ?EmailLog
-    {
-        $emailLogId = filter_var(data_get($userVariables, 'email_log_id'), FILTER_VALIDATE_INT);
-        $emailLog = $emailLogId === false ? null : EmailLog::find($emailLogId);
-
-        if ($emailLog || ! is_string($messageId) || $messageId === '' || ! is_string($recipient)) {
-            return $emailLog;
-        }
-
-        // A forwarded email keeps its message-id, so the recipient has to match as well.
-        // Older rows may still have the id in angle brackets.
-        $normalizedId = EmailLog::normalizeMessageId($messageId);
-
-        return EmailLog::whereIn('headers->message-id', [$normalizedId, "<{$normalizedId}>"])
-            ->whereRaw('lower(recipient_email) = ?', [strtolower($recipient)])
-            ->latest()
-            ->first();
     }
 
     /**

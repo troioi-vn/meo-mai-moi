@@ -83,6 +83,26 @@ class EmailLog extends Model
     }
 
     /**
+     * Strip the angle brackets, which Mailgun's API returns and its webhooks leave out.
+     */
+    public static function normalizeMessageId(string $messageId): string
+    {
+        return trim($messageId, ' <>');
+    }
+
+    /**
+     * Value for the X-Mailgun-Variables header. Mailgun echoes it back in webhooks,
+     * which is how a delivery event finds its way to this row.
+     */
+    public function mailgunVariables(): string
+    {
+        return json_encode(array_filter([
+            'email_log_id' => $this->id,
+            'notification_id' => $this->notification_id,
+        ]), JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Check if this email can be retried.
      */
     public function canRetry(): bool

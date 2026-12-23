@@ -38,17 +38,7 @@ class MailgunWebhookController extends Controller
             ?? data_get($payload, 'event-data.reason')
             ?? 'Unknown';
 
-        $emailLog = null;
-
-        if (isset($userVariables['email_log_id'])) {
-            $emailLog = EmailLog::find($userVariables['email_log_id']);
-        }
-
-        if (! $emailLog && $recipient) {
-            $emailLog = EmailLog::where('recipient_email', $recipient)
-                ->orderByDesc('created_at')
-                ->first();
-        }
+        $emailLog = $this->findEmailLog($userVariables, $messageId, $recipient);
 
         if (! $emailLog) {
             Log::warning('Mailgun webhook received but EmailLog not found', [
@@ -62,8 +52,8 @@ class MailgunWebhookController extends Controller
 
         // Persist message-id/header info on first touch for later correlation
         $headers = $emailLog->headers ?? [];
-        if ($messageId && (! isset($headers['message-id']))) {
-            $headers['message-id'] = $messageId;
+        if (is_string($messageId) && $messageId !== '' && ! isset($headers['message-id'])) {
+            $headers['message-id'] = EmailLog::normalizeMessageId($messageId);
         }
         if (! empty($userVariables)) {
             $headers['mailgun_user_variables'] = $userVariables;
@@ -94,6 +84,13 @@ class MailgunWebhookController extends Controller
         } elseif (in_array($eventNormalized, ['complained'])) {
             // Recipient marked as spam
             $emailLog->markAsComplained();
+        } elseif ($severity === 'temporary') {
+            // Mailgun reports temporary failures as event "failed" with severity "temporary",
+            // so this has to be checked before the permanent failures. Mailgun keeps retrying.
+            Log::info('Temporary email delivery failure, keeping pending for retry', [
+                'email_log_id' => $emailLog->id,
+                'reason' => $reason,
+            ]);
         } elseif (
             in_array($eventNormalized, ['failed', 'rejected', 'bounced']) ||
             ($eventNormalized === 'delivery-failure') ||
@@ -102,12 +99,6 @@ class MailgunWebhookController extends Controller
             // Permanent failure
             $emailLog->markAsPermanentFail($reason);
             $this->updateNotificationOnFailed($emailLog, $reason);
-        } elseif ($eventNormalized === 'temporary_fail' || $severity === 'temporary') {
-            // Temporary failure - keep as pending for retry
-            Log::info('Temporary email delivery failure, keeping pending for retry', [
-                'email_log_id' => $emailLog->id,
-                'reason' => $reason,
-            ]);
         } else {
             // Unknown event, just log it
             Log::info('Unknown Mailgun event received', [
@@ -117,6 +108,31 @@ class MailgunWebhookController extends Controller
         }
 
         return response()->json(['message' => 'ok']);
+    }
+
+    /**
+     * Find the email this event is about, or null when it is not one we logged.
+     *
+     * Never fall back to the recipient alone. The Mailgun domain also reports events for
+     * mail we did not log, such as inbound mail forwarded to an admin's own address.
+     */
+    private function findEmailLog(mixed $userVariables, mixed $messageId, mixed $recipient): ?EmailLog
+    {
+        $emailLogId = filter_var(data_get($userVariables, 'email_log_id'), FILTER_VALIDATE_INT);
+        $emailLog = $emailLogId === false ? null : EmailLog::find($emailLogId);
+
+        if ($emailLog || ! is_string($messageId) || $messageId === '' || ! is_string($recipient)) {
+            return $emailLog;
+        }
+
+        // A forwarded email keeps its message-id, so the recipient has to match as well.
+        // Older rows may still have the id in angle brackets.
+        $normalizedId = EmailLog::normalizeMessageId($messageId);
+
+        return EmailLog::whereIn('headers->message-id', [$normalizedId, "<{$normalizedId}>"])
+            ->whereRaw('lower(recipient_email) = ?', [strtolower($recipient)])
+            ->latest()
+            ->first();
     }
 
     /**

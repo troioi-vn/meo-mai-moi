@@ -105,6 +105,8 @@ Required events: `delivered`, `opened`, `clicked`, `unsubscribed`, `complained`,
 
 Webhook requests are rejected unless the Mailgun signing key is configured and the request contains a valid, fresh signature. Invalid signature attempts are logged with a sanitized failure reason (`missing_signing_key`, `missing_signature_fields`, `expired_signature_timestamp`, or `signature_mismatch`) to make delivery/debugging issues visible without logging the raw signature payload.
 
+An event is matched to its email log by the `email_log_id` we attach in `X-Mailgun-Variables`, then by message id together with the recipient. Events that match neither are answered with `202` and logged, never applied to another email for the same recipient. Mailgun reports temporary failures as `failed` with `severity: temporary`; these leave the log and notification unchanged while Mailgun retries.
+
 ## New Features
 
 ### Test Email Address for Mailgun

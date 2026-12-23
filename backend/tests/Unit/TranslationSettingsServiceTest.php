@@ -164,6 +164,7 @@ class TranslationSettingsServiceTest extends TestCase
         }
         $this->assertStringNotContainsString('<en>', $afterText);
         $this->assertStringContainsString('Never translate the names of pets', $afterText);
+        $this->assertStringContainsString('Apart from those copied names, write each translation only in its own language', $afterText);
 
         $onlySpanish = $this->service->buildPrompt('Hello world', sourceLanguage: 'en', targetLocales: ['es']);
         $this->assertStringContainsString('<es>', $onlySpanish);

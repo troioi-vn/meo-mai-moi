@@ -5,66 +5,42 @@ declare(strict_types=1);
 namespace App\Listeners;
 
 use App\Models\EmailLog;
+use App\Services\EmailLogCorrelationService;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Log;
 
 class UpdateEmailLogOnSent
 {
+    public function __construct(private readonly EmailLogCorrelationService $correlation) {}
+
     /**
-     * Handle the event when an email is successfully sent.
+     * Mark the email's log as accepted and keep the message id for later webhooks.
      */
     public function handle(MessageSent $event): void
     {
         try {
-            // Find the corresponding EmailLog entry by recipient email and subject
-            $recipients = collect($event->message->getTo())->keys();
-            $subject = $event->message->getSubject();
+            $variables = json_decode(
+                $event->message->getHeaders()->get('X-Mailgun-Variables')?->getBodyAsString() ?? '',
+                true
+            );
+            $emailLog = is_array($variables)
+                ? EmailLog::query()->whereKey($variables['email_log_id'] ?? null)->first()
+                : null;
 
-            if ($recipients->isEmpty()) {
+            if (! $emailLog) {
                 return;
             }
 
-            $recipientEmail = $recipients->first();
+            // The transport's id is the one Mailgun reports in webhooks. The original
+            // message has no Message-ID header unless the sender set one.
+            $this->correlation->remember($emailLog, $event->sent->getMessageId(), $variables);
 
-            // Find the most recent pending EmailLog entry for this recipient and subject
-            $emailLog = EmailLog::where('recipient_email', $recipientEmail)
-                ->where('subject', $subject)
-                ->where('status', 'pending')
-                ->latest()
-                ->first();
+            $emailLog->markAsAccepted('Email accepted by Laravel Mail system');
 
-            if ($emailLog) {
-                // Persist select headers for later correlation (e.g., Message-ID)
-                try {
-                    $headers = $event->message->getHeaders();
-                    $messageId = $headers->get('Message-ID')?->getBodyAsString();
-                    $xMailgunVars = $headers->get('X-Mailgun-Variables')?->getBodyAsString();
-                    $existing = $emailLog->headers ?? [];
-                    if ($messageId) {
-                        $existing['message-id'] = $messageId;
-                    }
-                    if ($xMailgunVars) {
-                        // Store as decoded JSON if possible
-                        $decoded = json_decode($xMailgunVars, true);
-                        $existing['mailgun_user_variables'] = is_array($decoded) ? $decoded : $xMailgunVars;
-                    }
-                    if (! empty($existing)) {
-                        $emailLog->update(['headers' => $existing]);
-                    }
-                } catch (\Throwable $e) {
-                    // Non-fatal: capture minimal context for troubleshooting
-                    Log::debug('Non-fatal error persisting email headers', [
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-
-                $emailLog->markAsAccepted('Email accepted by Laravel Mail system');
-
-                Log::info('EmailLog updated after successful email sending', [
-                    'email_log_id' => $emailLog->id,
-                    'recipient' => $recipientEmail,
-                ]);
-            }
+            Log::info('EmailLog updated after successful email sending', [
+                'email_log_id' => $emailLog->id,
+                'recipient' => $emailLog->recipient_email,
+            ]);
         } catch (\Exception $e) {
             Log::error('Failed to update EmailLog after email sent', [
                 'error' => $e->getMessage(),

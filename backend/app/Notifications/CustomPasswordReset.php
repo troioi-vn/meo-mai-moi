@@ -10,6 +10,7 @@ use App\Services\EmailConfigurationService;
 use App\Services\Notifications\NotificationLocaleResolver;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Mime\Email;
 
 class CustomPasswordReset extends Notification
 {
@@ -51,9 +52,18 @@ class CustomPasswordReset extends Notification
     public function toMail(object $notifiable): PasswordResetMail
     {
         // Create EmailLog entry for admin tracking (following your system's pattern)
-        $this->createEmailLogEntry($notifiable);
+        $emailLog = $this->createEmailLogEntry($notifiable);
 
-        return new PasswordResetMail($notifiable, $this->getToken());
+        $mail = new PasswordResetMail($notifiable, $this->getToken());
+
+        if ($emailLog) {
+            $variables = $emailLog->mailgunVariables();
+            $mail->withSymfonyMessage(function (Email $message) use ($variables): void {
+                $message->getHeaders()->addTextHeader('X-Mailgun-Variables', $variables);
+            });
+        }
+
+        return $mail;
     }
 
     /**
@@ -72,14 +82,14 @@ class CustomPasswordReset extends Notification
     /**
      * Create EmailLog entry following the existing system pattern.
      */
-    protected function createEmailLogEntry(object $notifiable): void
+    protected function createEmailLogEntry(object $notifiable): ?EmailLog
     {
         try {
             // Get active email configuration; if none, skip logging in tests to avoid FK errors
             $emailService = app(EmailConfigurationService::class);
             $activeConfig = $emailService->getActiveConfiguration();
             if (! $activeConfig) {
-                return;
+                return null;
             }
             $configId = $activeConfig->id;
 
@@ -99,7 +109,7 @@ class CustomPasswordReset extends Notification
             ])->render();
 
             // Create EmailLog entry for admin panel viewing
-            EmailLog::create([
+            return EmailLog::create([
                 'user_id' => $notifiable->id,
                 'email_configuration_id' => $configId,
                 'recipient_email' => $notifiable->email,
@@ -112,6 +122,8 @@ class CustomPasswordReset extends Notification
                 'user_id' => $notifiable->id,
                 'error' => $e->getMessage(),
             ]);
+
+            return null;
         }
     }
 }

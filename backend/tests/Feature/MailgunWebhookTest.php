@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class MailgunWebhookTest extends TestCase
@@ -200,15 +201,21 @@ class MailgunWebhookTest extends TestCase
     public function test_webhook_keeps_temporary_fail_as_pending(): void
     {
         $user = User::factory()->create(['email' => 'test@example.com']);
+        $notification = Notification::factory()->create([
+            'user_id' => $user->id,
+            'type' => 'email_notification',
+            'failed_at' => null,
+        ]);
         $emailLog = EmailLog::create([
             'user_id' => $user->id,
+            'notification_id' => $notification->id,
             'recipient_email' => 'test@example.com',
             'subject' => 'Test Subject',
             'body' => 'Test body',
             'status' => 'pending',
         ]);
 
-        $payload = $this->buildWebhookPayload('temporary_fail', $emailLog, 'temporary');
+        $payload = $this->buildWebhookPayload('failed', $emailLog, 'temporary');
 
         $response = $this->postJson('/api/webhooks/mailgun', $payload);
 
@@ -216,6 +223,104 @@ class MailgunWebhookTest extends TestCase
         $emailLog->refresh();
         // Status should remain pending for retry
         $this->assertEquals(EmailLogStatus::PENDING, $emailLog->status);
+        $this->assertNull($emailLog->permanent_fail_at);
+        $this->assertNull($notification->refresh()->failed_at);
+    }
+
+    public function test_webhook_ignores_event_that_only_shares_a_recipient(): void
+    {
+        $emailLog = $this->createAcceptedLog(['message-id' => 'original@mg.test.com']);
+
+        $payload = $this->buildWebhookPayload('delivered', $emailLog);
+        unset($payload['event-data']['user-variables']);
+        $payload['event-data']['message']['headers']['message-id'] = 'forwarded@elsewhere.test';
+
+        $this->postJson('/api/webhooks/mailgun', $payload)->assertStatus(202);
+
+        $emailLog->refresh();
+        $this->assertEquals(EmailLogStatus::ACCEPTED, $emailLog->status);
+        $this->assertNull($emailLog->delivered_at);
+        $this->assertSame(['message-id' => 'original@mg.test.com'], $emailLog->headers);
+    }
+
+    #[DataProvider('storedMessageIds')]
+    public function test_webhook_matches_by_message_id_without_user_variables(string $storedId): void
+    {
+        $emailLog = $this->createAcceptedLog(['message-id' => $storedId]);
+        $newerLog = $this->createAcceptedLog(['message-id' => 'newer@mg.test.com']);
+
+        $payload = $this->buildWebhookPayload('delivered', $emailLog);
+        unset($payload['event-data']['user-variables']);
+        $payload['event-data']['recipient'] = 'Test@Example.com';
+        $payload['event-data']['message']['headers']['message-id'] = 'original@mg.test.com';
+
+        $this->postJson('/api/webhooks/mailgun', $payload)->assertStatus(200);
+
+        $this->assertEquals(EmailLogStatus::DELIVERED, $emailLog->refresh()->status);
+        $this->assertSame($storedId, $emailLog->headers['message-id']);
+        $this->assertEquals(EmailLogStatus::ACCEPTED, $newerLog->refresh()->status);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function storedMessageIds(): array
+    {
+        return [
+            'bare' => ['original@mg.test.com'],
+            'angle brackets' => ['<original@mg.test.com>'],
+        ];
+    }
+
+    #[DataProvider('forwardedVariables')]
+    public function test_webhook_ignores_forwarded_copy_of_a_logged_email(bool $keepsVariables): void
+    {
+        $emailLog = $this->createAcceptedLog(['message-id' => 'original@mg.test.com']);
+
+        $payload = $this->buildWebhookPayload('delivered', $emailLog);
+        if (! $keepsVariables) {
+            unset($payload['event-data']['user-variables']);
+        }
+        $payload['event-data']['recipient'] = 'owner@elsewhere.test';
+        $payload['event-data']['message']['headers']['message-id'] = 'original@mg.test.com';
+
+        $this->postJson('/api/webhooks/mailgun', $payload)->assertStatus(202);
+
+        $this->assertEquals(EmailLogStatus::ACCEPTED, $emailLog->refresh()->status);
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function forwardedVariables(): array
+    {
+        return ['with our variables' => [true], 'without variables' => [false]];
+    }
+
+    public function test_webhook_does_not_replace_a_stored_message_id(): void
+    {
+        $emailLog = $this->createAcceptedLog(['message-id' => 'original@mg.test.com']);
+
+        $this->postJson('/api/webhooks/mailgun', $this->buildWebhookPayload('delivered', $emailLog))
+            ->assertStatus(200);
+
+        $this->assertSame('original@mg.test.com', $emailLog->refresh()->headers['message-id']);
+    }
+
+    #[DataProvider('malformedEmailLogIds')]
+    public function test_webhook_ignores_malformed_email_log_id(mixed $emailLogId): void
+    {
+        // Log 1 has to exist: a JSON true would otherwise be read as its id.
+        $emailLog = $this->createAcceptedLog();
+        EmailLog::whereKey($emailLog->id)->update(['id' => 1]);
+        $emailLog = EmailLog::findOrFail(1);
+
+        $payload = $this->buildWebhookPayload('delivered', $emailLog);
+        $payload['event-data']['user-variables']['email_log_id'] = $emailLogId;
+
+        $this->postJson('/api/webhooks/mailgun', $payload)->assertStatus(202);
+
+        $this->assertEquals(EmailLogStatus::ACCEPTED, $emailLog->refresh()->status);
     }
 
     public function test_webhook_rejects_invalid_signature(): void
@@ -302,6 +407,28 @@ class MailgunWebhookTest extends TestCase
                 'event' => 'delivered',
                 'recipient' => 'test@example.com',
             ]);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function malformedEmailLogIds(): array
+    {
+        return ['text' => ['not-a-number'], 'boolean' => [true], 'array' => [[1]]];
+    }
+
+    /**
+     * @param  array<string, string>|null  $headers
+     */
+    private function createAcceptedLog(?array $headers = null): EmailLog
+    {
+        return EmailLog::create([
+            'recipient_email' => 'test@example.com',
+            'subject' => 'Test Subject',
+            'body' => 'Test body',
+            'headers' => $headers,
+            'status' => 'accepted',
+        ]);
     }
 
     /**

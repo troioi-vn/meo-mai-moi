@@ -83,6 +83,18 @@ class EmailLog extends Model
     }
 
     /**
+     * Value for the X-Mailgun-Variables header. Mailgun echoes it back in webhooks,
+     * which is how a delivery event finds its way to this row.
+     */
+    public function mailgunVariables(): string
+    {
+        return json_encode(array_filter([
+            'email_log_id' => $this->id,
+            'notification_id' => $this->notification_id,
+        ]), JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Check if this email can be retried.
      */
     public function canRetry(): bool
@@ -91,16 +103,23 @@ class EmailLog extends Model
     }
 
     /**
-     * Mark as accepted (Mailgun accepted for delivery).
+     * Mark as accepted (Mailgun accepted for delivery), unless the log has moved on.
+     *
+     * A webhook can report the outcome before the sender gets here, so the database
+     * checks the status, not this possibly stale model.
      */
     public function markAsAccepted(?string $smtpResponse = null): void
     {
-        $this->update([
-            'status' => EmailLogStatus::ACCEPTED,
-            'smtp_response' => $smtpResponse,
-            'sent_at' => now(),
-            'error_message' => null,
-        ]);
+        self::whereKey($this->id)
+            ->where('status', EmailLogStatus::PENDING)
+            ->update([
+                'status' => EmailLogStatus::ACCEPTED,
+                'smtp_response' => $smtpResponse,
+                'sent_at' => now(),
+                'error_message' => null,
+            ]);
+
+        $this->refresh();
     }
 
     /**

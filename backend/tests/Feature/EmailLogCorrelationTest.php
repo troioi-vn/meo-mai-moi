@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\EmailLogStatus;
+use App\Enums\NotificationType;
+use App\Jobs\SendNotificationEmail;
 use App\Models\EmailConfiguration;
 use App\Models\EmailLog;
+use App\Models\Notification;
 use App\Models\User;
 use App\Notifications\CustomPasswordReset;
 use App\Services\EmailConfiguration\ConfigurationTester;
 use App\Services\EmailConfiguration\MailConfigBuilder;
 use App\Services\EmailLogCorrelationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -49,23 +53,47 @@ class EmailLogCorrelationTest extends TestCase
 
     public function test_configuration_test_email_can_be_matched_to_its_log(): void
     {
-        // Keep the test off the network while the tester installs its own mailer.
-        $builder = $this->createStub(MailConfigBuilder::class);
-        $builder->method('build')->willReturn(['mailers' => ['smtp' => ['transport' => 'array']]]);
-        $builder->method('fromAddress')->willReturn(['address' => 'noreply@example.com', 'name' => 'Test']);
+        $this->sendConfigurationTest();
 
-        $result = (new ConfigurationTester($builder))->testConfiguration('smtp', [
-            'host' => 'smtp.example.com',
-            'port' => 587,
-            'username' => 'user@example.com',
-            'password' => 'validpassword123',
-            'encryption' => 'tls',
-            'from_address' => 'noreply@example.com',
-            'from_name' => 'Test',
-        ], 'admin@example.com');
-
-        $this->assertTrue($result['success'], $result['error'] ?? '');
         $this->assertSentEmailMatches(EmailLog::where('recipient_email', 'admin@example.com')->sole());
+    }
+
+    public function test_failure_reported_during_a_configuration_test_is_kept(): void
+    {
+        $this->reportPermanentFailureWhileSending();
+
+        $this->sendConfigurationTest();
+
+        $emailLog = EmailLog::where('recipient_email', 'admin@example.com')->sole();
+        $this->assertCount(1, $this->sent);
+        $this->assertSame(EmailLogStatus::FAILED, $emailLog->status);
+        $this->assertSame('Mailbox does not exist', $emailLog->error_message);
+    }
+
+    public function test_failure_reported_during_a_notification_email_is_kept(): void
+    {
+        $user = User::factory()->create();
+        $type = NotificationType::PLACEMENT_REQUEST_RESPONSE->value;
+        $notification = Notification::factory()->create([
+            'user_id' => $user->id,
+            'type' => $type,
+            'delivered_at' => null,
+            'failed_at' => null,
+            'failure_reason' => null,
+        ]);
+        $this->reportPermanentFailureWhileSending();
+
+        (new SendNotificationEmail($user, $type, ['pet_id' => 1], $notification->id))->handle();
+
+        $this->assertCount(1, $this->sent);
+        $this->assertSame(
+            EmailLogStatus::FAILED,
+            EmailLog::where('notification_id', $notification->id)->sole()->status
+        );
+        $notification->refresh();
+        $this->assertNotNull($notification->failed_at);
+        $this->assertSame('Mailbox does not exist', $notification->failure_reason);
+        $this->assertNull($notification->delivered_at);
     }
 
     public function test_first_message_id_wins_when_the_caller_holds_a_stale_log(): void
@@ -86,6 +114,54 @@ class EmailLogCorrelationTest extends TestCase
         $expected = ['message-id' => 'first@example.com', 'mailgun_user_variables' => ['email_log_id' => $emailLog->id]];
         $this->assertEquals($expected, $stale->headers);
         $this->assertEquals($expected, $emailLog->refresh()->headers);
+    }
+
+    private function sendConfigurationTest(): void
+    {
+        // Keep the test off the network while the tester installs its own mailer.
+        $builder = $this->createStub(MailConfigBuilder::class);
+        $builder->method('build')->willReturn(['mailers' => ['smtp' => ['transport' => 'array']]]);
+        $builder->method('fromAddress')->willReturn(['address' => 'noreply@example.com', 'name' => 'Test']);
+
+        $result = (new ConfigurationTester($builder))->testConfiguration('smtp', [
+            'host' => 'smtp.example.com',
+            'port' => 587,
+            'username' => 'user@example.com',
+            'password' => 'validpassword123',
+            'encryption' => 'tls',
+            'from_address' => 'noreply@example.com',
+            'from_name' => 'Test',
+        ], 'admin@example.com');
+
+        $this->assertTrue($result['success'], $result['error'] ?? '');
+    }
+
+    /**
+     * Deliver Mailgun's webhook while the sender is still waiting for its transport.
+     */
+    private function reportPermanentFailureWhileSending(): void
+    {
+        config(['services.mailgun.webhook_signing_key' => 'test-webhook-key']);
+
+        Event::listen(MessageSending::class, function (MessageSending $event): void {
+            $variables = $event->message->getHeaders()->get('X-Mailgun-Variables')?->getBodyAsString();
+            $timestamp = (string) time();
+
+            $this->postJson('/api/webhooks/mailgun', [
+                'signature' => [
+                    'timestamp' => $timestamp,
+                    'token' => 'token',
+                    'signature' => hash_hmac('sha256', $timestamp.'token', 'test-webhook-key'),
+                ],
+                'event-data' => [
+                    'event' => 'failed',
+                    'severity' => 'permanent',
+                    'recipient' => $event->message->getTo()[0]->getAddress(),
+                    'user-variables' => json_decode((string) $variables, true),
+                    'delivery-status' => ['message' => 'Mailbox does not exist'],
+                ],
+            ])->assertOk();
+        });
     }
 
     private function assertSentEmailMatches(EmailLog $emailLog): void

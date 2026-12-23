@@ -103,16 +103,23 @@ class EmailLog extends Model
     }
 
     /**
-     * Mark as accepted (Mailgun accepted for delivery).
+     * Mark as accepted (Mailgun accepted for delivery), unless the log has moved on.
+     *
+     * A webhook can report the outcome before the sender gets here, so the database
+     * checks the status, not this possibly stale model.
      */
     public function markAsAccepted(?string $smtpResponse = null): void
     {
-        $this->update([
-            'status' => EmailLogStatus::ACCEPTED,
-            'smtp_response' => $smtpResponse,
-            'sent_at' => now(),
-            'error_message' => null,
-        ]);
+        self::whereKey($this->id)
+            ->where('status', EmailLogStatus::PENDING)
+            ->update([
+                'status' => EmailLogStatus::ACCEPTED,
+                'smtp_response' => $smtpResponse,
+                'sent_at' => now(),
+                'error_message' => null,
+            ]);
+
+        $this->refresh();
     }
 
     /**

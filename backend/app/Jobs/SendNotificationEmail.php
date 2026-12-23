@@ -232,12 +232,13 @@ class SendNotificationEmail implements ShouldQueue
             // Mark email as accepted in log (Mailgun accepted for delivery)
             $this->emailLog->markAsAccepted('Email accepted by mail system');
 
-            // Update notification with delivery timestamp
-            $notification->update([
-                'delivered_at' => now(),
-                'failed_at' => null,
-                'failure_reason' => null,
-            ]);
+            // Record the delivery, unless a webhook has already reported a failure
+            Notification::whereKey($notification->id)
+                ->whereNull('failed_at')
+                ->update([
+                    'delivered_at' => now(),
+                    'failure_reason' => null,
+                ]);
 
             Log::info('Email notification sent successfully', [
                 'notification_id' => $this->notificationId,

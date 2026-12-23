@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Listeners;
 
-use App\Enums\EmailLogStatus;
 use App\Models\EmailLog;
 use App\Services\EmailLogCorrelationService;
 use Illuminate\Mail\Events\MessageSent;
@@ -36,10 +35,7 @@ class UpdateEmailLogOnSent
             // message has no Message-ID header unless the sender set one.
             $this->correlation->remember($emailLog, $event->sent->getMessageId(), $variables);
 
-            // A webhook may already have moved the log further along.
-            if ($emailLog->status === EmailLogStatus::PENDING) {
-                $emailLog->markAsAccepted('Email accepted by Laravel Mail system');
-            }
+            $emailLog->markAsAccepted('Email accepted by Laravel Mail system');
 
             Log::info('EmailLog updated after successful email sending', [
                 'email_log_id' => $emailLog->id,

@@ -20,7 +20,7 @@ Pet profiles use a flexible relationship system that supports multiple user role
 
 ### Relationship Types
 
-The system supports five relationship types:
+The system supports five relationship types.
 
 - **Owner**: Full access with ownership rights, including the ability to transfer ownership, manage relationships, and delete the pet
 - **Foster**: View access during a temporary fostering placement; no edit or ownership rights
@@ -30,46 +30,29 @@ The system supports five relationship types:
 
 ### Access Levels
 
-#### Owner/Editor View (`/pets/:id`)
+#### Authenticated profile (`/pets/:id`)
 
-The full pet profile is accessible to users with an active direct relationship that grants view access. Edit controls require owner or editor (foster/sitter are view-only today).
+Direct owners, editors and active members of a group sharing the pet can edit the profile. Active fosters and sitters can open this page in read-only mode, even for a private pet. A person with several roles keeps the permissions granted by each.
 
-- **Owners**: Full access including ownership transfer, relationship management, and pet deletion
-- **Editors**: Edit access for pet management assistance
-- **Fosters / Sitters**: View-only access via active relationships (no main-app edit)
-- **Admins**: Operational access stays on Filament/admin surfaces; main-app API does not grant admin-role shortcuts
-
-Full view includes:
-
-- All basic pet information
-- Health records (weight, vaccinations, medical records) for editors/owners
-- Placement requests with management capabilities (owners and active members of the pet's group, not editors; see `docs/group-placement.md`)
-- Relationship management — invite people via QR/link, view pending invitations, change owner/editor/viewer roles, and remove sharing access while keeping at least one owner
-- Leave button for editors and co-owners (hidden for the last remaining owner)
-- Edit controls when `viewer_permissions.can_edit` is true
+- Health records require edit access for both reading and writing. This includes vaccination history, notes and photos, weight history, medical records and microchips. The species determines which sections are available.
+- Direct owners and active members of a group sharing the pet can manage placements. See [Group placements](./group-placement.md).
+- Only direct owners can manage sharing, transfer ownership or delete the pet. The last owner cannot leave.
+- An admin role grants no extra access in the main app. Operational access stays in Filament.
 
 #### Viewer Access
 
-Users with viewer relationships can access the pet profile but cannot make changes:
-
-- Read-only access to basic information
-- Can view health records and placement requests
-- Cannot edit information or manage relationships
-- Cannot perform ownership transfers
-
-On the public view page, viewers see a banner with a **Leave** button to voluntarily end their access.
+A Viewer invitation grants read-only access to basic pet information and placement requests through the limited profile. It does not grant access to health records or permission to edit the pet, manage sharing or transfer ownership.
 
 ### View Page (`/pets/:id/view`)
 
-A limited profile view is accessible based on several conditions. The view page is accessible if:
+Either profile endpoint allows a user to view a pet when at least one of these conditions holds.
 
-1. **User is the pet owner** - Owners can always view their pets
-2. **User has a PetRelationship** - Users with 'owner' or 'viewer' relationship type can view
-3. **Pet status is "lost"** - Lost pets are publicly viewable to help find them
-4. **Pet has an active placement request** - Pets up for adoption/fostering (status: 'open') are publicly viewable
-5. **User is involved in a pending transfer** - Helpers who are recipients of a pending transfer request (placement request status: 'pending_transfer') can view
+- The user has an active owner, editor, viewer, foster or sitter relationship.
+- The user is an active member of a group sharing the pet.
+- The user is the intended recipient of a pending transfer.
+- The pet is lost or has an open placement request. Guests can also see these pets.
 
-View page includes (whitelisted fields only):
+The limited profile shows these fields.
 
 - Basic info: name, sex, age, species
 - Location: country, state, city (no street address)
@@ -79,16 +62,16 @@ View page includes (whitelisted fields only):
 - Active placement requests
 - Viewer permission flags (relationship awareness, no edit controls)
 
-View page **excludes**:
+The limited profile omits the following details.
 
-- User/relationship information
+- The pet’s relationship list and group access sources
 - Exact address
-- Health records (unless user has appropriate relationship)
+- Health records, even for owners
 - Edit permissions
 
 ## Routing Logic
 
-When a user visits `/invite/:token`:
+### Invitation route (`/invite/:token`)
 
 ```
 Fetch invitation preview (public endpoint)
@@ -99,61 +82,39 @@ Fetch invitation preview (public endpoint)
     └── Decline → Record decision, navigate home
 ```
 
-When a user visits `/pets/:id`:
+### Profile route (`/pets/:id`)
 
 ```
-Does user have edit relationship (owner/foster/editor) with pet?
-├── YES → Show full view (PetProfilePage)
-└── NO → Does user have viewer relationship?
-    ├── YES → Show viewer view (read-only full profile)
-    └── NO → Is pet publicly viewable (lost OR active placement)?
-        ├── YES → Redirect to /pets/:id/view
-        └── NO → Show "Access Restricted" message
+After a successful profile fetch
+├── Can edit → Show the editable profile
+├── Active foster or sitter → Show the read-only profile
+├── Viewer or publicly viewable pet → Redirect to /pets/:id/view
+└── Otherwise → Show "Access Restricted"
 ```
 
-When a user visits `/pets/:id/view`:
+A failed profile fetch shows an error. A pending transfer recipient without another role can use the limited profile.
 
-```
-Can user view the pet? (owner, viewer relationship, pending transfer recipient, or publicly viewable)
-├── YES → Show view page (PetPublicProfilePage)
-│   └── Does user have relationship with pet? → Show info banner
-└── NO → Show "Not publicly available" error
-```
-
-## Relationship Holders Viewing Public Profile
-
-When a user with a relationship to a pet visits the public view:
-
-- They see the public profile with a banner indicating their relationship: "You are viewing the public profile of [pet name]."
-- The "Respond to Placement Request" button is replaced with a message: "You cannot respond to placement requests for pets you have a relationship with."
+On `/pets/:id/view`, owners see a public profile banner and cannot respond to their own open placement requests. Viewers who are not owners see a **Leave** button. The public page never includes health records.
 
 ## API Endpoints
 
 ### GET /api/pets/{id}
 
-Full pet profile endpoint (existing).
+The profile endpoint accepts optional authentication. The access conditions above apply. Signed-in users receive `viewer_permissions` with these fields.
 
-- **Auth**: Optional (uses `optional.auth` middleware)
-- **Access**: Users with active relationships (owner/foster/sitter/editor/viewer), pending transfer recipients, or publicly viewable pets (lost / open placement). No main-app admin-role shortcut.
-- **Returns**: Full pet data with normalized `viewer_permissions`
-  - `can_edit` (owner/editor, or Group member with the pet in an active Group)
-  - `can_delete`, `can_manage_people`, `can_transfer_ownership` (direct owner only)
-  - `can_view_contact` (authenticated non-owners who can view)
-  - `is_owner` / `is_editor` / `is_viewer` / `is_foster` / `is_sitter`
-  - `access_sources` (private responses only)
+- `can_edit` for direct owners, editors and active members of a group sharing the pet
+- `can_manage_placements` for direct owners and active members of a group sharing the pet
+- `can_delete`, `can_manage_people` and `can_transfer_ownership` for direct owners
+- `can_view_contact` for authenticated non-owners
+- `is_owner`, `is_editor`, `is_viewer`, `is_foster`, `is_sitter` and `access_sources`
+
+Health records are fetched separately. A successful profile request alone does not authorize those reads.
+
 ### GET /api/pets/{id}/view
 
-View pet profile endpoint.
+The limited endpoint also accepts optional authentication. It returns whitelisted fields and only three permission flags.
 
-- **Auth**: Optional
-- **Access**:
-  - Pet owner (always)
-  - Users with 'owner' or 'viewer' PetRelationship
-  - Helpers involved in pending transfers (PlacementRequest status: 'pending_transfer')
-  - Anyone for publicly viewable pets (lost OR active placement request)
-- **Returns**: Whitelisted fields only
-
-Response includes:
+Example response excerpt for a Viewer
 
 ```json
 {
@@ -170,20 +131,14 @@ Response includes:
     "status": "active",
     "pet_type_id": 1,
     "photo_url": "...",
-    "photos": [...],
-    "pet_type": {...},
-    "categories": [...],
-    "placement_requests": [...],
+    "photos": [],
+    "pet_type": {"id": 1, "slug": "cat", "name": "Cat"},
+    "categories": [],
+    "placement_requests": [],
     "viewer_permissions": {
       "is_owner": false,
       "is_viewer": true,
       "has_active_relationship": true
-    }
-      "is_editor": false,
-      "can_edit": false,
-      "can_manage_people": false,
-      "has_active_relationship": true,
-      "can_view_contact": true
     }
   }
 }
@@ -193,7 +148,7 @@ Response includes:
 
 ### Frontend
 
-- `PetProfilePage.tsx` - Owner view with full profile and health records
+- `PetProfilePage.tsx` - Editable profile or read-only care profile
 - `PetPublicProfilePage.tsx` - Public view with limited information; includes leave banner for viewers
 - `PetRelationshipsSection.tsx` - Relationship management: invite people, view pending invitations, remove/leave
 - `ResourceInvitationPage.tsx` - Shared page for accepting/declining resource invitations (`/invite/:token`)

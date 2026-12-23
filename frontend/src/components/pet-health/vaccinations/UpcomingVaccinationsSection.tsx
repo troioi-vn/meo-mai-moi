@@ -1,15 +1,14 @@
-import { Plus, Settings2 } from 'lucide-react'
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HealthRecordPhotoModal } from '@/components/pet-health/HealthRecordPhotoModal'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRows } from '@/components/ui/skeleton-layout'
-import { Switch } from '@/components/ui/switch'
-import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { VaccinationForm } from './VaccinationForm'
-import { VaccinationRecordItem } from './VaccinationRecordItem'
+import { UpcomingVaccination, VaccinationRecordItem } from './VaccinationRecordItem'
 import { VaccinationRenewDialog } from './VaccinationRenewDialog'
 import { getVaccinationRecordPhoto } from './vaccinationPhoto'
 import { useVaccinationSection } from './useVaccinationSection'
@@ -19,8 +18,7 @@ interface UpcomingVaccinationsSectionProps {
   petName: string
   canEdit: boolean
   onVaccinationChange?: () => void
-  /** Pet's birthday for calculating default booster interval */
-  petBirthday?: string | null
+  species?: string
 }
 
 export function UpcomingVaccinationsSection({
@@ -28,16 +26,25 @@ export function UpcomingVaccinationsSection({
   petName,
   canEdit,
   onVaccinationChange,
-  petBirthday,
+  species,
 }: UpcomingVaccinationsSectionProps) {
   const { t } = useTranslation(['pets', 'common'])
   const section = useVaccinationSection({ petId, petName, onVaccinationChange })
+  const online = useNetworkStatus()
+  const [expanded, setExpanded] = useState(false)
+  const records = expanded ? section.recorded : section.recorded.slice(0, 3)
   const formRef = useRevealForm(section.adding)
   const photoModalPhoto = section.photoModalRecord
     ? getVaccinationRecordPhoto(section.photoModalRecord)
     : null
 
-  if (section.loading) {
+  if (
+    section.loading &&
+    !section.adding &&
+    section.editingId === null &&
+    !section.renewingRecord &&
+    !section.pendingPhoto
+  ) {
     return (
       <Card>
         <CardHeader>
@@ -53,43 +60,35 @@ export function UpcomingVaccinationsSection({
   return (
     <>
       <Card className="isolate overflow-hidden">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-semibold">{t('vaccinations.title')}</CardTitle>
-            {canEdit && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('profile.vaccinationSettings')}
-                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                  >
-                    <Settings2 className="h-4 w-4" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-3" align="end">
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="show-history"
-                      checked={section.showHistory}
-                      onCheckedChange={section.handleShowHistoryToggle}
-                    />
-                    <Label
-                      htmlFor="show-history"
-                      className="text-sm text-muted-foreground cursor-pointer"
-                    >
-                      {t('vaccinations.showHistory')}
-                    </Label>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
+        <CardHeader className="pb-0">
+          <CardTitle className="text-lg font-semibold">{t('vaccinations.title')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {section.adding ? (
-            <div ref={formRef} className="scroll-mt-24 rounded-md border p-4">
+          {section.pendingPhoto ? (
+            <div className="space-y-2">
+              <p role="alert" className="text-sm">
+                {t('vaccinations.form.photoFailed')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  disabled={!online || section.submitting}
+                  onClick={() => void section.retryPhoto()}
+                >
+                  {t('photos.retryUpload')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={section.submitting}
+                  onClick={section.discardPhoto}
+                >
+                  {t('photos.removeSelected')}
+                </Button>
+              </div>
+            </div>
+          ) : section.adding ? (
+            <div ref={formRef} className="scroll-mt-24">
               <VaccinationForm
                 allowFinanceExpense
                 onSubmit={section.handleCreate}
@@ -99,24 +98,54 @@ export function UpcomingVaccinationsSection({
                 }}
                 submitting={section.submitting}
                 serverError={section.serverError}
-                petBirthday={petBirthday}
+                species={species}
               />
             </div>
           ) : (
             <>
-              {section.displayedVaccinations.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-2">
-                  {section.showHistory ? t('vaccinations.noHistory') : t('vaccinations.noUpcoming')}
-                </p>
-              ) : (
-                <div className="max-h-96 overflow-y-auto pr-4">
-                  <ul className="space-y-2">
-                    {section.displayedVaccinations.map((record) => (
+              {section.error && (
+                <div role="alert" className="text-sm text-muted-foreground">
+                  {t('vaccinations.incomplete')}
+                  <Button variant="link" size="sm" onClick={() => void section.reload()}>
+                    {t('common:actions.tryAgain')}
+                  </Button>
+                </div>
+              )}
+              <section>
+                <h3 className="text-sm font-semibold">{t('vaccinations.upcoming')}</h3>
+                {section.upcomingVaccinations.length > 0 ? (
+                  <ul className="divide-y">
+                    {section.upcomingVaccinations.map((record) => (
+                      <UpcomingVaccination
+                        key={record.id}
+                        record={record}
+                        petId={petId}
+                        canEdit={canEdit}
+                        onRenew={() => {
+                          section.setRenewingRecord(record)
+                        }}
+                        onExportCalendar={() => void section.handleExportCalendar(record)}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  !section.error && (
+                    <p className="py-2 text-sm text-muted-foreground">
+                      {t('vaccinations.noUpcoming')}
+                    </p>
+                  )
+                )}
+              </section>
+              <section className="border-t pt-4">
+                <h3 className="text-sm font-semibold">{t('vaccinations.recorded')}</h3>
+                {records.length > 0 ? (
+                  <ul className="divide-y">
+                    {records.map((record) => (
                       <VaccinationRecordItem
                         key={record.id}
                         record={record}
                         petId={petId}
-                        petBirthday={petBirthday}
+                        species={species}
                         canEdit={canEdit}
                         isEditing={section.editingId === record.id}
                         submitting={section.submitting}
@@ -142,20 +171,34 @@ export function UpcomingVaccinationsSection({
                         onReactivate={() => {
                           void section.handleReactivate(record.id)
                         }}
-                        onRenew={() => {
-                          section.setRenewingRecord(record)
-                        }}
-                        onExportCalendar={() => {
-                          void section.handleExportCalendar(record)
-                        }}
                         onOpenPhoto={() => {
                           section.openPhotoModal(record)
                         }}
                       />
                     ))}
                   </ul>
-                </div>
-              )}
+                ) : (
+                  !section.error && (
+                    <p className="py-2 text-sm text-muted-foreground">
+                      {t('vaccinations.noHistory')}
+                    </p>
+                  )
+                )}
+                {section.recorded.length > 3 && (
+                  <Button
+                    variant="link"
+                    className="px-0"
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      setExpanded(!expanded)
+                    }}
+                  >
+                    {expanded
+                      ? t('common:actions.showLess')
+                      : t('vaccinations.showAll', { total: section.recorded.length })}
+                  </Button>
+                )}
+              </section>
 
               {canEdit && (
                 <Button
@@ -176,7 +219,7 @@ export function UpcomingVaccinationsSection({
 
       <VaccinationRenewDialog
         record={section.renewingRecord}
-        petBirthday={petBirthday}
+        species={species}
         submitting={section.submitting}
         serverError={section.serverError}
         onSubmit={section.handleRenew}
@@ -189,7 +232,7 @@ export function UpcomingVaccinationsSection({
           open={section.photoModalOpen}
           onOpenChange={section.setPhotoModalOpen}
           initialIndex={0}
-          canDelete={canEdit && !section.photoModalRecord.completed_at}
+          canDelete={canEdit && online && !section.photoModalRecord.completed_at}
           onDelete={async () => {
             const recordId = section.photoModalRecord?.id
             if (recordId == null) return

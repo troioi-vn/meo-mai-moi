@@ -1,6 +1,7 @@
 import { useNetworkStatus } from '@/hooks/use-network-status'
 import React, { useRef, useState } from 'react'
-import { addMonths, parseISO } from 'date-fns'
+import { addMonths, addWeeks, format, isValid, parseISO } from 'date-fns'
+import { useController, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
@@ -22,7 +23,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { ImagePlus, Trash2, X } from 'lucide-react'
+import { ImagePlus, Trash2, Undo2, X } from 'lucide-react'
 import { useMediaUpload } from '@/hooks/use-media-upload'
 import { MediaImage } from '@/components/ui/MediaImage'
 import {
@@ -31,18 +32,6 @@ import {
 } from '@/components/finance/FinanceExpenseFields'
 import { useDirtyFormState } from '@/hooks/use-app-update'
 import { getLocalToday } from '@/lib/format-date'
-
-const VACCINATION_TYPES = [
-  'Rabies',
-  'FVRCP',
-  'FeLV (Feline Leukemia Virus)',
-  'Chlamydia felis',
-  'Bordetella',
-  'DHPP (DAPP)',
-  'Leptospirosis',
-  'Canine Influenza',
-  'Lyme disease vaccine',
-]
 
 export interface VaccinationFormValues {
   vaccine_name: string
@@ -53,7 +42,14 @@ export interface VaccinationFormValues {
   finance_expense?: FinanceExpenseInput | null
 }
 
-// Photo is handled separately after record creation
+interface VaccinationFields {
+  vaccine_name: string
+  administered_at: string
+  due_at: string
+  interval: string
+  unit: string
+  notes: string
+}
 
 // Normalize date string to YYYY-MM-DD format for HTML date input
 const normalizeDate = (dateStr: string | undefined | null, defaultDate?: string): string => {
@@ -65,41 +61,16 @@ const normalizeDate = (dateStr: string | undefined | null, defaultDate?: string)
   return d.toISOString().split('T')[0] ?? ''
 }
 
-/** Default booster interval: pet age < 6 months => 1 month, otherwise 12 months */
-const getDefaultBoosterInterval = (
-  petBirthday: string | null | undefined,
-  administeredAt: string
-): number => {
-  if (!petBirthday) return 12
-  const birthday = parseISO(petBirthday.slice(0, 10))
-  const sixMonthsOld = addMonths(birthday, 6)
-  return parseISO(administeredAt) < sixMonthsOld ? 1 : 12
+function intervalDate(given: string, amount: string, unit: string) {
+  const count = Number(amount)
+  if (!given || !/^\d+$/.test(amount) || !Number.isSafeInteger(count) || count < 1) return ''
+  const date = parseISO(given)
+  const next =
+    unit === 'weeks'
+      ? addWeeks(date, count)
+      : addMonths(date, unit === 'years' ? count * 12 : count)
+  return isValid(next) && next.getFullYear() <= 9999 ? format(next, 'yyyy-MM-dd') : ''
 }
-
-/** Calculate due date: administered_at + booster months - early days */
-const computeDueDate = (
-  administeredAt: string,
-  boosterMonths: number,
-  earlyDays: number
-): string => {
-  if (!administeredAt) return ''
-  const date = new Date(administeredAt)
-  if (Number.isNaN(date.getTime())) return ''
-  // The date-only input parses at UTC midnight. Keep the arithmetic in UTC through DST changes.
-  date.setUTCMonth(date.getUTCMonth() + boosterMonths)
-  date.setUTCDate(date.getUTCDate() - earlyDays)
-  return date.toISOString().split('T')[0] ?? ''
-}
-
-/** Parse a numeric input string, clamping to [min, max] and treating empty/NaN as 0 */
-const parseNumericInput = (val: string, min: number, max: number): number => {
-  if (val === '') return 0
-  const parsed = parseInt(val, 10)
-  if (Number.isNaN(parsed)) return 0
-  return Math.max(min, Math.min(max, parsed))
-}
-
-const DEFAULT_SCHEDULE_EARLY_DAYS = 7
 
 export const VaccinationForm: React.FC<{
   initial?: Partial<VaccinationFormValues>
@@ -107,7 +78,11 @@ export const VaccinationForm: React.FC<{
   onCancel: () => void
   submitting?: boolean
   serverError?: string | null
-  petBirthday?: string | null
+  species?: string
+  completed?: boolean
+  onReactivate?: () => void
+  pendingCreate?: boolean
+  renewing?: boolean
   /** Existing photo URL for the record being edited */
   existingPhotoUrl?: string | null
   /** Called to delete the existing photo from the server */
@@ -123,7 +98,11 @@ export const VaccinationForm: React.FC<{
   onCancel,
   submitting,
   serverError,
-  petBirthday,
+  species,
+  completed = false,
+  onReactivate,
+  pendingCreate = false,
+  renewing = false,
   existingPhotoUrl,
   onDeleteExistingPhoto,
   onDelete,
@@ -131,44 +110,76 @@ export const VaccinationForm: React.FC<{
   allowFinanceExpense = false,
 }) => {
   const { t } = useTranslation(['pets', 'common'])
-  const [vaccineName, setVaccineName] = useState(initial?.vaccine_name ?? '')
-  const [initialAdministeredAt] = useState(() =>
-    normalizeDate(initial?.administered_at, getLocalToday())
-  )
-  const [administeredAt, setAdministeredAt] = useState<string>(initialAdministeredAt)
-  const [customBoosterInterval, setCustomBoosterInterval] = useState<string | null>(null)
-  const boosterInterval =
-    customBoosterInterval ?? String(getDefaultBoosterInterval(petBirthday, administeredAt))
-  const [scheduleEarly, setScheduleEarly] = useState(String(DEFAULT_SCHEDULE_EARLY_DAYS))
-  const [dueDateOverride, setDueDateOverride] = useState<string | null>(() =>
-    initial?.due_at === undefined ? null : normalizeDate(initial.due_at)
-  )
-  const dueAt =
-    dueDateOverride ??
-    computeDueDate(
-      administeredAt,
-      parseNumericInput(boosterInterval, 0, 120),
-      parseNumericInput(scheduleEarly, 0, 365)
-    )
-  const [notes, setNotes] = useState(initial?.notes ?? '')
+  const formId = React.useId()
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const suggestions =
+    species === 'dog'
+      ? [
+          t('vaccinations.names.rabies'),
+          'DHPP (DAPP)',
+          t('vaccinations.names.leptospirosis'),
+          'Bordetella',
+          t('vaccinations.names.influenza'),
+          t('vaccinations.names.lyme'),
+        ]
+      : [
+          t('vaccinations.names.rabies'),
+          'FVRCP',
+          t('vaccinations.names.felv'),
+          'Chlamydia felis',
+          'Bordetella',
+        ]
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    clearErrors,
+    formState: { isDirty, errors },
+  } = useForm<VaccinationFields>({
+    defaultValues: {
+      vaccine_name: initial?.vaccine_name ?? '',
+      administered_at: normalizeDate(initial?.administered_at, getLocalToday()),
+      due_at: normalizeDate(initial?.due_at),
+      interval: '',
+      unit: 'months',
+      notes: initial?.notes ?? '',
+    },
+  })
+  const { field: administered } = useController({
+    control,
+    name: 'administered_at',
+    rules: { required: t('vaccinations.validation.administeredDateRequired') },
+  })
+  const { field: savedDate } = useController({
+    control,
+    name: 'due_at',
+    rules: {
+      validate: (value, fields) =>
+        Boolean(fields.interval) ||
+        !value ||
+        value >= fields.administered_at ||
+        t('vaccinations.validation.dueDateAfterAdministered'),
+    },
+  })
+  const [showInterval, setShowInterval] = useState(false)
+  const [interval, unit] = useWatch({ control, name: ['interval', 'unit'] })
+  const dueAt = interval ? intervalDate(administered.value, interval, unit) : savedDate.value
+  const chooseDate = (date: string) => {
+    setValue('interval', '', { shouldDirty: true })
+    setValue('unit', 'months', { shouldDirty: true })
+    setShowInterval(false)
+    savedDate.onChange(date)
+    clearErrors(['due_at', 'interval'])
+  }
   const [photo, setPhoto] = useState<File | null>(null)
   const [financeExpense, setFinanceExpense] = useState<FinanceExpenseInput | null>(null)
   const isOnline = useNetworkStatus()
-  const expenseUnavailable = !isOnline && financeExpense !== null
+  const photoUnavailable = !isOnline || pendingCreate
+  const blocked =
+    (!isOnline && (renewing || financeExpense !== null)) || (photoUnavailable && photo !== null)
   const photoInputRef = useRef<HTMLInputElement>(null)
-  // Hold a background app update once the user has changed anything.
-  const draftSnapshot = JSON.stringify([
-    vaccineName,
-    administeredAt,
-    boosterInterval,
-    scheduleEarly,
-    dueAt,
-    notes,
-    photo?.name ?? null,
-    financeExpense,
-  ])
-  const [initialDraftSnapshot] = useState(draftSnapshot)
-  useDirtyFormState(draftSnapshot !== initialDraftSnapshot)
+  useDirtyFormState(isDirty || photo !== null || financeExpense !== null)
   const {
     selectFiles,
     previews,
@@ -183,53 +194,17 @@ export const VaccinationForm: React.FC<{
   const [existingPhotoVisible, setExistingPhotoVisible] = useState(Boolean(existingPhotoUrl))
   const [viewingPhoto, setViewingPhoto] = useState(false)
   const [deletingExistingPhoto, setDeletingExistingPhoto] = useState(false)
-  const [errors, setErrors] = useState<{
-    vaccine_name?: string
-    administered_at?: string
-    due_at?: string
-  }>({})
-
-  const handleBoosterIntervalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCustomBoosterInterval(e.target.value.replace(/\D/g, ''))
-    setDueDateOverride(null)
-  }
-
-  const handleScheduleEarlyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setScheduleEarly(e.target.value.replace(/\D/g, ''))
-    setDueDateOverride(null)
-  }
-
-  const handleNumericBlur = (
-    setter: (v: string) => void,
-    value: string,
-    min: number,
-    max: number
-  ) => {
-    setter(String(parseNumericInput(value, min, max)))
-  }
-
-  const handleSubmit = async (e: React.SubmitEvent) => {
-    e.preventDefault()
-    if (expenseUnavailable) return
-    const newErrors: typeof errors = {}
-    if (!vaccineName || vaccineName.trim().length === 0)
-      newErrors.vaccine_name = t('vaccinations.validation.vaccineNameRequired')
-    if (!administeredAt)
-      newErrors.administered_at = t('vaccinations.validation.administeredDateRequired')
-    if (dueAt && administeredAt && new Date(dueAt) < new Date(administeredAt)) {
-      newErrors.due_at = t('vaccinations.validation.dueDateAfterAdministered')
-    }
-    setErrors(newErrors)
-    if (Object.keys(newErrors).length > 0) return
+  const submit = handleSubmit(async (values) => {
+    if (blocked) return
     await onSubmit({
-      vaccine_name: vaccineName.trim(),
-      administered_at: administeredAt,
+      vaccine_name: values.vaccine_name,
+      administered_at: values.administered_at,
       due_at: dueAt || null,
-      notes: notes.trim() || null,
+      notes: values.notes.trim() || null,
       photo: photo ?? undefined,
       finance_expense: financeExpense,
     })
-  }
+  })
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -245,7 +220,7 @@ export const VaccinationForm: React.FC<{
   }
 
   const handleDeleteExistingPhoto = async () => {
-    if (!onDeleteExistingPhoto) return
+    if (!onDeleteExistingPhoto || photoUnavailable) return
     setDeletingExistingPhoto(true)
     try {
       await onDeleteExistingPhoto()
@@ -260,31 +235,34 @@ export const VaccinationForm: React.FC<{
   return (
     <form
       onSubmit={(e) => {
-        void handleSubmit(e)
+        void submit(e)
       }}
-      className="space-y-4"
+      className="space-y-3"
       noValidate
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium">{t('vaccinations.form.vaccineLabel')}</label>
+          <label className="block text-sm font-medium" htmlFor={formId}>
+            {t('vaccinations.form.vaccineLabel')}
+          </label>
           <input
             type="text"
-            list="vaccination-types"
-            value={vaccineName}
-            onChange={(e) => {
-              setVaccineName(e.target.value)
-            }}
+            id={formId}
+            list={formId + '-names'}
+            {...register('vaccine_name', {
+              validate: (value) =>
+                value.trim().length > 0 || t('vaccinations.validation.vaccineNameRequired'),
+            })}
             className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
             placeholder={t('vaccinations.form.vaccinePlaceholder')}
           />
-          <datalist id="vaccination-types">
-            {VACCINATION_TYPES.map((vaccine) => (
+          <datalist id={formId + '-names'}>
+            {suggestions.map((vaccine) => (
               <option key={vaccine} value={vaccine} />
             ))}
           </datalist>
           {errors.vaccine_name && (
-            <p className="text-xs text-destructive mt-1">{errors.vaccine_name}</p>
+            <p className="text-xs text-destructive mt-1">{errors.vaccine_name.message}</p>
           )}
         </div>
         <div>
@@ -293,89 +271,113 @@ export const VaccinationForm: React.FC<{
           </label>
           <div className="mt-1">
             <YearMonthDatePicker
-              value={administeredAt}
-              onChange={setAdministeredAt}
+              value={administered.value}
+              onChange={administered.onChange}
               placeholder={t('vaccinations.form.selectDate')}
               className="w-full"
             />
           </div>
           {errors.administered_at && (
-            <p className="text-xs text-destructive mt-1">{errors.administered_at}</p>
+            <p className="text-xs text-destructive mt-1">{errors.administered_at.message}</p>
           )}
         </div>
-        <div>
-          <label className="block text-sm font-medium">
-            {t('vaccinations.form.boosterInterval')}
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium" htmlFor={formId + '-due'}>
+            {t('vaccinations.form.dueAt')}{' '}
+            <span className="text-muted-foreground">({t('vaccinations.form.optional')})</span>
           </label>
-          <div className="relative mt-1">
-            <input
-              type="text"
-              inputMode="numeric"
-              value={boosterInterval}
-              onChange={handleBoosterIntervalChange}
-              onBlur={() => {
-                if (customBoosterInterval !== null) {
-                  handleNumericBlur(setCustomBoosterInterval, customBoosterInterval, 0, 120)
-                }
-              }}
-              className="w-full rounded-md border px-3 py-2 pr-20 text-sm"
-            />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-              {t('vaccinations.form.boosterIntervalUnit')}
-            </span>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <div className="min-w-40 flex-1">
+              <YearMonthDatePicker
+                id={formId + '-due'}
+                value={dueAt}
+                onChange={chooseDate}
+                placeholder={t('vaccinations.form.selectDate')}
+                allowFuture
+              />
+            </div>
+            {dueAt && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('vaccinations.form.clearDueDate')}
+                title={t('vaccinations.form.clearDueDate')}
+                onClick={() => {
+                  chooseDate('')
+                }}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+            {!showInterval && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="px-0"
+                onClick={() => {
+                  setShowInterval(true)
+                }}
+              >
+                {t('vaccinations.form.useInterval')}
+              </Button>
+            )}
           </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium">
-            {t('vaccinations.form.scheduleEarly')}
-          </label>
-          <div className="relative mt-1">
-            <input
-              type="text"
-              inputMode="numeric"
-              value={scheduleEarly}
-              onChange={handleScheduleEarlyChange}
-              onBlur={() => {
-                handleNumericBlur(setScheduleEarly, scheduleEarly, 0, 365)
-              }}
-              className="w-full rounded-md border px-3 py-2 pr-14 text-sm"
-            />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-              {t('vaccinations.form.scheduleEarlyUnit')}
-            </span>
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium">{t('vaccinations.form.dueAt')}</label>
-          <div className="mt-1">
-            <YearMonthDatePicker
-              value={dueAt}
-              onChange={setDueDateOverride}
-              placeholder={t('vaccinations.form.selectDate')}
-              className="w-full"
-              allowFuture
-            />
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!dueAt}
-            onClick={() => {
-              setDueDateOverride('')
-            }}
-          >
-            {t('vaccinations.form.clearDueDate')}
-          </Button>
-          {errors.due_at && <p className="text-xs text-destructive mt-1">{errors.due_at}</p>}
+          {showInterval && (
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="#"
+                aria-label={t('vaccinations.form.interval')}
+                {...register('interval', {
+                  validate: (value, fields) =>
+                    !value ||
+                    Boolean(intervalDate(fields.administered_at, value, fields.unit)) ||
+                    t('vaccinations.validation.interval'),
+                  deps: ['due_at'],
+                })}
+                className="w-16 rounded-md border px-3 py-2 text-sm"
+              />
+              <select
+                aria-label={t('vaccinations.form.unit')}
+                {...register('unit', { deps: ['interval'] })}
+                className="rounded-md border bg-background px-2 py-2 text-sm"
+              >
+                <option value="weeks">{t('vaccinations.form.weeks')}</option>
+                <option value="months">{t('vaccinations.form.months')}</option>
+                <option value="years">{t('vaccinations.form.years')}</option>
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  chooseDate(savedDate.value)
+                }}
+              >
+                {t('common:actions.cancel')}
+              </Button>
+            </div>
+          )}
+          {errors.interval || errors.due_at ? (
+            <p className="mt-1 text-xs text-destructive">
+              {errors.interval?.message ?? errors.due_at?.message}
+            </p>
+          ) : (
+            !completed &&
+            dueAt && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {dueAt < today ? t('vaccinations.form.past') : t('vaccinations.form.reminder')}
+              </p>
+            )
+          )}
         </div>
         <div className="sm:col-span-2">
           <label className="block text-sm font-medium">{t('vaccinations.form.notes')}</label>
           <textarea
-            value={notes}
-            onChange={(e) => {
-              setNotes(e.target.value)
-            }}
+            {...register('notes')}
             className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
             rows={3}
           />
@@ -410,7 +412,7 @@ export const VaccinationForm: React.FC<{
                     <button
                       type="button"
                       className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-0.5 hover:bg-destructive/90"
-                      disabled={deletingExistingPhoto}
+                      disabled={deletingExistingPhoto || photoUnavailable}
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -425,6 +427,7 @@ export const VaccinationForm: React.FC<{
                     <AlertDialogFooter>
                       <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
                       <AlertDialogAction
+                        disabled={photoUnavailable}
                         onClick={() => {
                           void handleDeleteExistingPhoto()
                         }}
@@ -449,6 +452,7 @@ export const VaccinationForm: React.FC<{
               />
               <button
                 type="button"
+                aria-label={t('photos.removeSelected')}
                 onClick={handleRemovePhoto}
                 className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-0.5 hover:bg-destructive/90"
               >
@@ -463,6 +467,7 @@ export const VaccinationForm: React.FC<{
               variant="outline"
               size="sm"
               className="h-8 text-xs"
+              disabled={photoUnavailable}
               onClick={() => photoInputRef.current?.click()}
             >
               <ImagePlus className="h-3 w-3 mr-1" />
@@ -472,7 +477,15 @@ export const VaccinationForm: React.FC<{
             </Button>
           )}
         </div>
+        {photoUnavailable && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {photo && !renewing
+              ? t('vaccinations.form.photoReconnect')
+              : t('vaccinations.form.photoOffline')}
+          </p>
+        )}
         <input
+          disabled={photoUnavailable}
           ref={photoInputRef}
           type="file"
           accept="image/*"
@@ -507,10 +520,7 @@ export const VaccinationForm: React.FC<{
         <FinanceExpenseFields value={financeExpense} onChange={setFinanceExpense} />
       )}
       <div className="flex items-center gap-2">
-        <Button
-          type="submit"
-          disabled={Boolean(submitting) || Boolean(deleting) || expenseUnavailable}
-        >
+        <Button type="submit" disabled={Boolean(submitting) || Boolean(deleting) || blocked}>
           {submitting ? t('vaccinations.form.saving') : t('vaccinations.form.save')}
         </Button>
         <Button
@@ -557,6 +567,18 @@ export const VaccinationForm: React.FC<{
           </AlertDialog>
         )}
       </div>
+      {completed && onReactivate && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onReactivate}
+          disabled={Boolean(submitting) || Boolean(deleting) || !isOnline}
+        >
+          <Undo2 className="h-3 w-3" />
+          {t('vaccinations.reactivate')}
+        </Button>
+      )}
     </form>
   )
 }

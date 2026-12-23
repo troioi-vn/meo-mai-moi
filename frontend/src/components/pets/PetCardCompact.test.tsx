@@ -244,14 +244,15 @@ describe('PetCardCompact', () => {
       pet_type: typeWithVaccinations,
     }
 
-    // Mock vaccination items to show "Up to date"
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-12-01T12:00:00Z'))
     ;(useVaccinations as any).mockReturnValue({
       items: [
         {
           id: 1,
           vaccine_name: 'Rabies',
           administered_at: '2023-01-01',
-          due_at: '2029-01-01', // Far future to be "Up to date"
+          due_at: '2029-01-01', // 31 days ahead, outside the 30-day window
         },
       ],
       loading: false,
@@ -260,15 +261,14 @@ describe('PetCardCompact', () => {
     renderWithRouter(<PetCardCompact pet={petWithVaccinations} />)
 
     // The VaccinationStatusBadge should render based on the mock items
-    // "Up to date" is the translated text for status 'up_to_date'
-    expect(screen.getByText('Up to date')).toBeInTheDocument()
+    // "No boosters due soon" is the translated text for status 'up_to_date'
+    expect(screen.getByText('No boosters due soon')).toBeInTheDocument()
   })
 
   it('does not render vaccination status when not supported', () => {
-    // Pet type WITHOUT vaccinations capability (e.g. slug: 'dog' - currently only cat supported in helper)
     const typeWithoutVaccinations = {
       ...mockPetType,
-      slug: 'dog',
+      slug: 'rabbit',
     }
 
     const petWithoutVaccinations = {
@@ -291,7 +291,7 @@ describe('PetCardCompact', () => {
 
     renderWithRouter(<PetCardCompact pet={petWithoutVaccinations} />)
 
-    expect(screen.queryByText('Up to date')).not.toBeInTheDocument()
+    expect(screen.queryByText('No boosters due soon')).not.toBeInTheDocument()
   })
 
   it('shows medium photo with thumb preview when photos array is populated', () => {

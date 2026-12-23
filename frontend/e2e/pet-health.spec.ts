@@ -74,12 +74,17 @@ test.describe('Pet Health', () => {
 
     const vaccinationCreateForm = page.locator('form').last()
     await vaccinationCreateForm.getByPlaceholder('e.g. Rabies').fill(vaccineName)
+    await expect(vaccinationCreateForm.getByRole('button', { name: 'Clear due date' })).toHaveCount(
+      0
+    )
+    await vaccinationCreateForm.getByRole('button', { name: 'Use an interval' }).click()
+    await vaccinationCreateForm.getByLabel('Interval', { exact: true }).fill('2')
     await vaccinationCreateForm.getByRole('button', { name: 'Save', exact: true }).click()
 
     const vaccinationItem = page.locator('li').filter({ hasText: vaccineName }).first()
     await expect(vaccinationItem).toBeVisible({ timeout: 10000 })
 
-    await vaccinationItem.getByRole('button').last().click()
+    await page.getByRole('button', { name: `Edit ${vaccineName} vaccination` }).click()
     const vaccinationEditForm = page.locator('form').last()
     await vaccinationEditForm.getByPlaceholder('e.g. Rabies').fill(updatedVaccineName)
     await vaccinationEditForm.getByRole('button', { name: 'Clear due date' }).click()
@@ -97,9 +102,7 @@ test.describe('Pet Health', () => {
     await expect(page.getByText('Vaccination updated')).toBeVisible({ timeout: 10000 })
     await expect(page.getByText('No upcoming vaccinations scheduled.')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Vaccination display options' }).click()
-    await page.getByRole('switch', { name: 'Show history' }).click()
-    await page.keyboard.press('Escape')
+    await expect(vaccinationSection.getByText('Recorded', { exact: true })).toBeVisible()
 
     const updatedVaccinationItem = page
       .locator('li')

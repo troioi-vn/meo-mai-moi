@@ -12,7 +12,7 @@ import { getLocalToday } from '@/lib/format-date'
 
 interface VaccinationRenewDialogProps {
   record: VaccinationRecordWithId | null
-  petBirthday?: string | null
+  species?: string
   submitting: boolean
   serverError: string | null
   onSubmit: (values: VaccinationFormValues) => Promise<void>
@@ -29,7 +29,7 @@ function getRenewInitialValues(record: VaccinationRecordWithId): Partial<Vaccina
 
 export function VaccinationRenewDialog({
   record,
-  petBirthday,
+  species,
   submitting,
   serverError,
   onSubmit,
@@ -58,13 +58,14 @@ export function VaccinationRenewDialog({
         </DialogHeader>
         {record && (
           <VaccinationForm
+            renewing
             allowFinanceExpense
             initial={getRenewInitialValues(record)}
             onSubmit={onSubmit}
             onCancel={onClose}
             submitting={submitting}
             serverError={serverError}
-            petBirthday={petBirthday}
+            species={species}
           />
         )}
       </DialogContent>

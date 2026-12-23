@@ -33,16 +33,6 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 
-const getExactBirthday = (pet: Pick<Pet, 'birthday_year' | 'birthday_month' | 'birthday_day'>) => {
-  if (!pet.birthday_year || !pet.birthday_month || !pet.birthday_day) {
-    return null
-  }
-
-  const month = String(pet.birthday_month).padStart(2, '0')
-  const day = String(pet.birthday_day).padStart(2, '0')
-  return `${String(pet.birthday_year)}-${month}-${day}`
-}
-
 const getPetQueryErrorMessage = (queryError: unknown, t: (key: string) => string): string => {
   if (axios.isAxiosError(queryError) && queryError.response?.status === 404) {
     return t('pets:messages.notFound')
@@ -260,7 +250,7 @@ const PetProfilePage: React.FC = () => {
 
   // Check capabilities for this pet type
   const supportsWeight = petSupportsCapability(pet.pet_type, 'weight')
-  const supportsVaccinations = petSupportsCapability(pet.pet_type, 'vaccinations')
+  const supportsVaccinations = canEdit && petSupportsCapability(pet.pet_type, 'vaccinations')
   const supportsMedical = petSupportsCapability(pet.pet_type, 'medical')
   const supportsMicrochips = petSupportsCapability(pet.pet_type, 'microchips')
   const supportsPlacement = petSupportsCapability(pet.pet_type, 'placement')
@@ -381,7 +371,7 @@ const PetProfilePage: React.FC = () => {
                       petName={pet.name}
                       canEdit={canEdit}
                       onVaccinationChange={handleVaccinationChange}
-                      petBirthday={getExactBirthday(pet)}
+                      species={pet.pet_type?.slug.toLowerCase()}
                     />
                   </div>
                 )}

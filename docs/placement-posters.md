@@ -6,7 +6,7 @@ Choose a photo, then drag it or focus the photo and use arrow keys to reposition
 
 Choose the poster language independently of the app language: English, Spanish, Russian, Ukrainian, or Vietnamese. Notes use an available translation for that language. If it is unavailable, an editor notice explains that the original notes will print. The notice itself is hidden in print.
 
-The facts line uses the existing species, sex and precision-aware age. Vaccination wording comes from the existing pet-card health summary in the authorized My Pets sections response. It is omitted if that response has no matching summary. No sterilization status is inferred.
+The facts line uses the existing species, sex and precision-aware age. Posters omit vaccination and sterilization status.
 
 ## Sharing an edited poster
 

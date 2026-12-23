@@ -225,18 +225,13 @@
     "deleteSuccess": "Vaccination record deleted",
     "deleteError": "Failed to delete vaccination record",
     "noUpcoming": "No upcoming vaccinations scheduled.",
-    "noHistory": "No vaccination history.",
-    "showHistory": "Show history",
+    "noHistory": "No vaccinations recorded here.",
     "form": {
       "vaccineLabel": "Vaccine",
       "vaccinePlaceholder": "e.g. Rabies",
       "administeredOn": "Administered on",
       "selectDate": "Select date",
-      "boosterInterval": "Booster interval",
-      "boosterIntervalUnit": "months",
-      "scheduleEarly": "Schedule early",
-      "scheduleEarlyUnit": "days",
-      "dueAt": "Due at (optional)",
+      "dueAt": "When did the vet say to come back?",
       "clearDueDate": "Clear due date",
       "notes": "Notes (optional)",
       "photo": "Photo",
@@ -248,7 +243,18 @@
       "photoAlt": "Vaccination record",
       "selectedPhotoAlt": "Selected photo",
       "viewPhotoTitle": "Vaccination photo",
-      "viewPhotoDescription": "View photo for this vaccination record"
+      "viewPhotoDescription": "View photo for this vaccination record",
+      "useInterval": "Use an interval",
+      "interval": "Interval",
+      "unit": "Unit",
+      "weeks": "weeks",
+      "months": "months",
+      "years": "years",
+      "photoOffline": "Photos need a connection and a synced record.",
+      "photoReconnect": "Reconnect or remove the photo to save.",
+      "photoFailed": "Vaccination saved. The photo didn’t upload.",
+      "reminder": "Owners and editors can get one reminder up to 3 days before the date.",
+      "past": "This date has passed. No reminder will be sent."
     },
     "deletePhoto": {
       "title": "Delete photo?",
@@ -261,7 +267,8 @@
     "validation": {
       "vaccineNameRequired": "Vaccine name is required",
       "administeredDateRequired": "Administered date is required",
-      "dueDateAfterAdministered": "Due date must be on or after the administered date"
+      "dueDateAfterAdministered": "Due date must be on or after the administered date",
+      "interval": "Enter a positive whole number that gives a valid date."
     },
     "calendarExport": {
       "action": "Add reminder to calendar",
@@ -269,6 +276,18 @@
       "missingDueDate": "Due date is required to add this reminder to calendar",
       "success": "Calendar reminder prepared",
       "error": "Failed to generate calendar reminder file"
+    },
+    "upcoming": "Upcoming",
+    "recorded": "Recorded",
+    "showAll": "Show all ({{total}})",
+    "overdue": "Overdue since {{date}}",
+    "incomplete": "Some vaccination records could not be loaded.",
+    "names": {
+      "rabies": "Rabies",
+      "leptospirosis": "Leptospirosis",
+      "influenza": "Canine influenza",
+      "lyme": "Lyme disease",
+      "felv": "FeLV (feline leukemia)"
     }
   },
   "weight": {
@@ -600,7 +619,6 @@
     "showChart": "Show weight chart",
     "editWeightEntry": "Edit weight entry",
     "deleteWeightEntry": "Delete weight entry",
-    "vaccinationSettings": "Vaccination display options",
     "editVaccination": "Edit {{vaccine}} vaccination",
     "editMedical": "Edit medical record",
     "viewAll": "View all {{count}} records",
@@ -610,16 +628,16 @@
     "month": "Month",
     "year": "Year",
     "status": {
-      "up_to_date": "Vaccinations up to date",
+      "up_to_date": "No boosters due soon",
       "due_soon": "Vaccinations due soon",
       "overdue": "Vaccinations overdue",
       "unknown": "No vaccination due dates"
     },
     "compactStatus": {
-      "up_to_date": "Up to date",
+      "up_to_date": "No boosters due soon",
       "due_soon": "Due soon",
       "overdue": "Overdue",
-      "unknown": "No records"
+      "unknown": "No next date"
     }
   }
 }

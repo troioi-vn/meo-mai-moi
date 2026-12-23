@@ -177,7 +177,7 @@ it('prints a ready translation and removes the fallback notice', async () => {
   expect(screen.queryByText(/A translation is not ready/)).not.toBeInTheDocument()
 })
 
-it('gets vaccination wording from the existing authorized sections response', async () => {
+it('omits vaccination status on authorized posters', async () => {
   server.use(
     http.get('http://localhost:3000/api/my-pets/sections', () =>
       HttpResponse.json({
@@ -202,7 +202,8 @@ it('gets vaccination wording from the existing authorized sections response', as
     },
   })
   const vaccination = i18n.getFixedT('en')('pets:profile.status.due_soon')
-  expect(await screen.findByText(new RegExp(vaccination))).toBeInTheDocument()
+  await screen.findByAltText('Minnie')
+  expect(screen.queryByText(new RegExp(vaccination))).not.toBeInTheDocument()
 })
 
 it('responds to touch dragging through pointer events', async () => {

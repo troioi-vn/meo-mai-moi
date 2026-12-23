@@ -226,6 +226,80 @@ test.describe('Offline Mode', () => {
     await expect(page.getByRole('link', { name: petName, exact: true })).toHaveCount(0)
   })
 
+  test('keeps a dog’s upcoming and recorded vaccinations in sync offline', async ({ page }) => {
+    test.setTimeout(60000)
+    await login(page, TEST_USER.email, TEST_USER.password)
+    const { petId } = await createPetViaApiAndOpenProfile(
+      page,
+      `Offline dog ${String(Date.now())}`,
+      { petTypeName: 'Dog' }
+    )
+    const card = page.locator('#vaccinations')
+    await expect(card.getByText('No vaccinations recorded here.')).toBeVisible()
+    await expect(page.locator('#medical-records')).toHaveCount(0)
+    await emulateOffline(page)
+    await expect(page.getByTitle('Offline', { exact: true })).toBeVisible()
+    await card.getByRole('button', { name: 'Add new vaccination entry' }).click()
+    await card.getByLabel('Vaccine', { exact: true }).fill('Dại')
+    await card.getByText('Use an interval').click()
+    await card.getByLabel('Interval', { exact: true }).fill('3')
+    await card.getByLabel('Unit', { exact: true }).selectOption('weeks')
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card.getByText('Dại', { exact: true })).toHaveCount(2)
+    await card.getByRole('button', { name: 'Edit Dại vaccination' }).click()
+    await card.getByRole('button', { name: 'Clear due date' }).click()
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card.getByText('Dại', { exact: true })).toHaveCount(1)
+    await expect(card.getByText('No upcoming vaccinations scheduled.')).toBeVisible()
+    const replay = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith(`/api/pets/${String(petId)}/vaccinations`) &&
+        response.ok()
+    )
+    await emulateOnline(page)
+    const created = await replay
+    expect(await created.json()).toMatchObject({ data: { vaccine_name: 'Dại' } })
+    await expect(page.getByText(/syncing changes/i)).toHaveCount(0, { timeout: 15000 })
+    await page.reload()
+    await expect(card.getByText('Dại', { exact: true })).toHaveCount(1)
+    await emulateOffline(page)
+    await expect(page.getByTitle('Offline', { exact: true })).toBeVisible()
+    await card.getByRole('button', { name: 'Edit Dại vaccination' }).click()
+    await card.getByText('Use an interval').click()
+    await card.getByLabel('Interval', { exact: true }).fill('2')
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card.getByText('Dại', { exact: true })).toHaveCount(2)
+    const updated = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        response.url().includes(`/api/pets/${String(petId)}/vaccinations/`) &&
+        response.ok()
+    )
+    await emulateOnline(page)
+    await updated
+    await expect(page.getByText(/syncing changes/i)).toHaveCount(0, { timeout: 15000 })
+    await page.reload()
+    await expect(card.getByText('Dại', { exact: true })).toHaveCount(2)
+    await emulateOffline(page)
+    await expect(page.getByTitle('Offline', { exact: true })).toBeVisible()
+    await card.getByRole('button', { name: 'Edit Dại vaccination' }).click()
+    await card.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(card.getByText('No vaccinations recorded here.')).toBeVisible()
+    const deleted = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'DELETE' &&
+        response.url().includes(`/api/pets/${String(petId)}/vaccinations/`) &&
+        response.ok()
+    )
+    await emulateOnline(page)
+    await deleted
+    await expect(page.getByText(/syncing changes/i)).toHaveCount(0, { timeout: 15000 })
+    await page.reload()
+    await expect(card.getByText('No vaccinations recorded here.')).toBeVisible()
+  })
+
   test('queues medical record creation offline and persists after reconnect', async ({ page }) => {
     await login(page, TEST_USER.email, TEST_USER.password)
 

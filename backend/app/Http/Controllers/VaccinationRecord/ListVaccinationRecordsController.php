@@ -79,7 +79,7 @@ class ListVaccinationRecordsController extends Controller
         }
         // 'all' returns everything without filter
 
-        $items = $query->orderByDesc('administered_at')->paginate(25);
+        $items = $query->orderByDesc('administered_at')->orderByDesc('id')->paginate(25);
         $payload = $this->paginatedResponse($items, [
             'meta' => array_merge($this->paginatedResponse($items)['meta'], [
                 'path' => $items->path(),

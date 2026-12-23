@@ -37,14 +37,13 @@ describe('health form calendar dates', () => {
     )
   })
 
-  it('updates an automatic schedule when the administration date crosses the anniversary', async () => {
+  it('leaves the next date blank even when the date given changes', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2025-04-01T12:00:00Z'))
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     const { user } = renderWithRouter(
       <VaccinationForm
         initial={{ vaccine_name: 'Rabies', administered_at: '2025-02-25' }}
-        petBirthday="2024-08-30"
         onSubmit={onSubmit}
         onCancel={vi.fn()}
       />
@@ -54,7 +53,7 @@ describe('health form calendar dates', () => {
     await user.click(screen.getByRole('button', { name: /February 28/ }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ administered_at: '2025-02-28', due_at: '2026-02-21' })
+      expect.objectContaining({ administered_at: '2025-02-28', due_at: null })
     )
   })
 
@@ -89,28 +88,40 @@ describe('health form calendar dates', () => {
   })
 
   it.each([
-    ['2025-02-25', '2024-11-15', '2025-03-18', '1'],
-    ['2025-01-25', '2024-08-01T00:00:00.000000Z', '2025-02-18', '1'],
-    ['2025-02-01', '2024-08-30', '2025-02-22', '1'],
-    ['2025-02-28', '2024-08-30', '2026-02-21', '12'],
-  ])(
-    'calculates the booster date for %s in New York',
-    (administeredAt, birthday, dueAt, interval) => {
-      vi.stubEnv('TZ', 'America/New_York')
-      const onSubmit = vi.fn().mockResolvedValue(undefined)
-      renderWithRouter(
-        <VaccinationForm
-          initial={{ vaccine_name: 'Rabies', administered_at: administeredAt }}
-          petBirthday={birthday}
-          onSubmit={onSubmit}
-          onCancel={vi.fn()}
-        />
-      )
-      expect(screen.getByDisplayValue(interval)).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ due_at: dueAt }))
-    }
-  )
+    ['2025-02-25', 'weeks', '2025-03-11', '2'],
+    ['2025-01-31', 'months', '2025-02-28', '1'],
+    ['2024-02-29', 'years', '2025-02-28', '1'],
+  ])('counts %s by calendar %s in New York', (administeredAt, unit, dueAt, interval) => {
+    vi.stubEnv('TZ', 'America/New_York')
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithRouter(
+      <VaccinationForm
+        initial={{ vaccine_name: 'Rabies', administered_at: administeredAt }}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />
+    )
+    fireEvent.click(screen.getByText('Use an interval'))
+    expect(screen.getByLabelText('Interval')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: unit } })
+    fireEvent.change(screen.getByLabelText('Interval'), { target: { value: interval } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ due_at: dueAt }))
+  })
+
+  it('suggests dog names in the active language and keeps a custom name', () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithRouter(<VaccinationForm species="dog" onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const field = screen.getByLabelText<HTMLInputElement>('Vaccine')
+    const names = Array.from(field.list?.options ?? [], (option) => option.value)
+    expect(names).toContain('DHPP (DAPP)')
+    expect(names).not.toContain('FVRCP')
+    fireEvent.change(field, { target: { value: 'Dại + DHPP' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ vaccine_name: 'Dại + DHPP', due_at: null })
+    )
+  })
 
   it.each([
     ['2025-03-18', '2025-03-18'],
@@ -141,9 +152,10 @@ describe('health form calendar dates', () => {
         expect.objectContaining({ administered_at: '2025-02-24', due_at: expectedDueAt })
       )
 
-      fireEvent.change(screen.getByDisplayValue('12'), { target: { value: '1' } })
+      await user.click(screen.getByText('Use an interval'))
+      fireEvent.change(screen.getByLabelText('Interval'), { target: { value: '1' } })
       await user.click(screen.getByRole('button', { name: 'Save' }))
-      expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ due_at: '2025-03-17' }))
+      expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ due_at: '2025-03-24' }))
     }
   )
 })

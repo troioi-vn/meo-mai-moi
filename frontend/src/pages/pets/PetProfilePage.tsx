@@ -33,16 +33,6 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 
-const getExactBirthday = (pet: Pick<Pet, 'birthday_year' | 'birthday_month' | 'birthday_day'>) => {
-  if (!pet.birthday_year || !pet.birthday_month || !pet.birthday_day) {
-    return null
-  }
-
-  const month = String(pet.birthday_month).padStart(2, '0')
-  const day = String(pet.birthday_day).padStart(2, '0')
-  return `${String(pet.birthday_year)}-${month}-${day}`
-}
-
 const getPetQueryErrorMessage = (queryError: unknown, t: (key: string) => string): string => {
   if (axios.isAxiosError(queryError) && queryError.response?.status === 404) {
     return t('pets:messages.notFound')
@@ -381,7 +371,7 @@ const PetProfilePage: React.FC = () => {
                       petName={pet.name}
                       canEdit={canEdit}
                       onVaccinationChange={handleVaccinationChange}
-                      petBirthday={getExactBirthday(pet)}
+                      species={pet.pet_type?.slug.toLowerCase()}
                     />
                   </div>
                 )}

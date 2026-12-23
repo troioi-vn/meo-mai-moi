@@ -24,7 +24,6 @@ export function useVaccinationSection({
   onVaccinationChange,
 }: UseVaccinationSectionOptions) {
   const { t } = useTranslation(['pets', 'common'])
-  const [showHistory, setShowHistory] = useState(false)
   const {
     items,
     loading,
@@ -33,10 +32,11 @@ export function useVaccinationSection({
     remove,
     renew,
     reactivate,
-    setStatus,
+    error,
+    reload,
     uploadPhoto,
     deletePhoto,
-  } = useVaccinations(petId, 'active', { allPages: !showHistory })
+  } = useVaccinations(petId, 'all', { allPages: true })
 
   const typedItems = items.filter(
     (item): item is VaccinationRecordWithId => typeof item.id === 'number'
@@ -52,7 +52,9 @@ export function useVaccinationSection({
   const [photoModalRecord, setPhotoModalRecord] = useState<VaccinationRecordWithId | null>(null)
 
   const upcomingVaccinations = getUpcomingVaccinations(typedItems)
-  const displayedVaccinations = showHistory ? typedItems : upcomingVaccinations
+  const recorded = typedItems.sort((a, b) =>
+    (b.administered_at ?? '').slice(0, 10).localeCompare((a.administered_at ?? '').slice(0, 10))
+  )
 
   const notifyChange = () => {
     onVaccinationChange?.()
@@ -60,11 +62,6 @@ export function useVaccinationSection({
 
   const clearFormState = () => {
     setServerError(null)
-  }
-
-  const handleShowHistoryToggle = (checked: boolean) => {
-    setShowHistory(checked)
-    setStatus(checked ? 'all' : 'active')
   }
 
   const handleCreate = async (values: VaccinationFormValues) => {
@@ -218,12 +215,13 @@ export function useVaccinationSection({
     setServerError,
     deletingId,
     submitting,
-    showHistory,
+    error,
+    reload,
     photoModalOpen,
     setPhotoModalOpen,
     photoModalRecord,
-    displayedVaccinations,
-    handleShowHistoryToggle,
+    upcomingVaccinations,
+    recorded,
     handleCreate,
     handleUpdate,
     handleDelete,

@@ -99,8 +99,8 @@ describe('UpcomingVaccinationsSection', () => {
     )
     render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={true} />)
 
-    expect(await screen.findByText('FVRCP')).toBeVisible()
-    expect(screen.getByText('Rabies')).toBeVisible()
+    expect(await screen.findAllByText('FVRCP')).toHaveLength(2)
+    expect(screen.getAllByText('Rabies')).toHaveLength(2)
   })
 
   it('opens renewal without focusing a form field', async () => {
@@ -109,6 +109,7 @@ describe('UpcomingVaccinationsSection', () => {
     const renewButtons = await screen.findAllByRole('button', { name: /^renew$/i })
     await user.click(renewButtons[0]!)
     await screen.findByRole('dialog')
+    expect(screen.queryByRole('button', { name: 'Clear due date' })).not.toBeInTheDocument()
     expect(document.activeElement?.matches('input, textarea, [role="combobox"]')).toBe(false)
   })
 
@@ -131,14 +132,11 @@ describe('UpcomingVaccinationsSection', () => {
     render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={true} />)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await screen.findByText('No upcoming vaccinations scheduled.')
-    await user.click(screen.getAllByRole('button')[0]!)
-    await user.click(await screen.findByRole('switch'))
-    await user.keyboard('{Escape}')
     await user.click(await screen.findByRole('button', { name: 'Make active again' }))
     await waitFor(() => {
       expect(screen.queryByText('Renewed')).not.toBeInTheDocument()
     })
-    expect(screen.getByText('Due June 1, 2024')).toBeInTheDocument()
+    expect(screen.getByText('Overdue since June 1, 2024')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^renew$/i })).toBeInTheDocument()
     expect(toastSuccessMock).toHaveBeenCalledWith('pets:vaccinations.reactivateSuccess')
   })
@@ -158,8 +156,8 @@ describe('UpcomingVaccinationsSection', () => {
   it('displays upcoming vaccinations', async () => {
     render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={true} />)
     await waitFor(() => {
-      expect(screen.getByText('Rabies')).toBeInTheDocument()
-      expect(screen.getByText('FVRCP')).toBeInTheDocument()
+      expect(screen.getAllByText('Rabies')).toHaveLength(2)
+      expect(screen.getAllByText('FVRCP')).toHaveLength(2)
     })
   })
 
@@ -333,5 +331,63 @@ describe('UpcomingVaccinationsSection', () => {
     await waitFor(() => {
       expect(onVaccinationChange).toHaveBeenCalled()
     })
+  })
+
+  it('shows all pages of recorded doses to viewers, newest first, including renewed and undated doses', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/pets/:petId/vaccinations', ({ request }) => {
+        const params = new URL(request.url).searchParams
+        const page = params.get('page')
+        const data =
+          params.get('status') !== 'all'
+            ? []
+            : page === '2'
+              ? [
+                  {
+                    ...mockVaccinations[0],
+                    id: 26,
+                    vaccine_name: 'Oldest',
+                    administered_at: '2020-01-01',
+                    completed_at: '2021-01-01',
+                  },
+                ]
+              : Array.from({ length: 25 }, (_, i) => ({
+                  ...mockVaccinations[0],
+                  id: i + 1,
+                  vaccine_name: 'Dose ' + String(i + 1),
+                  due_at: null,
+                  administered_at: '2024-01-' + String(i + 1).padStart(2, '0'),
+                }))
+        return HttpResponse.json({ data: { data, meta: { last_page: 2 } } })
+      })
+    )
+    render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={false} />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    expect(await screen.findByText('Dose 25')).toBeVisible()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.queryByText('Oldest')).not.toBeInTheDocument()
+    await user.click(screen.getByText('Show all (26)'))
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(26)
+    expect(items[0]).toHaveTextContent('Dose 25')
+    expect(items[25]).toHaveTextContent('Oldest')
+    expect(items[25]).toHaveTextContent('Renewed')
+    expect(screen.getByText('No upcoming vaccinations scheduled.')).toBeVisible()
+  })
+
+  it('warns about an unavailable page without claiming there is no history', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/pets/:petId/vaccinations', ({ request }) =>
+        new URL(request.url).searchParams.get('page') === '2'
+          ? HttpResponse.json({}, { status: 500 })
+          : HttpResponse.json({ data: { data: [], meta: { last_page: 2 } } })
+      )
+    )
+    render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={false} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some vaccination records could not be loaded.'
+    )
+    expect(screen.queryByText('No vaccinations recorded here.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No upcoming vaccinations scheduled.')).not.toBeInTheDocument()
   })
 })

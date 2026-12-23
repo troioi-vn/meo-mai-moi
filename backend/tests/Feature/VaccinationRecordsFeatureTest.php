@@ -327,14 +327,18 @@ class VaccinationRecordsFeatureTest extends TestCase
         $this->getJson("/api/pets/{$this->cat->id}/vaccinations")->assertForbidden();
     }
 
-    public function test_dog_is_gated_for_vaccinations()
+    public function test_owner_can_record_and_clear_a_dogs_next_date(): void
     {
         Sanctum::actingAs($this->owner);
-
-        $this->postJson("/api/pets/{$this->dog->id}/vaccinations", [
+        $url = "/api/pets/{$this->dog->id}/vaccinations";
+        $id = $this->postJson($url, [
             'vaccine_name' => 'Rabies',
-            'administered_at' => '2024-06-01',
-        ])->assertStatus(422)->assertJsonPath('error_code', 'FEATURE_NOT_AVAILABLE_FOR_PET_TYPE');
+            'administered_at' => today()->toDateString(),
+            'due_at' => today()->addYear()->toDateString(),
+        ])->assertCreated()->json('data.id');
+
+        $this->putJson("$url/$id", ['due_at' => null])->assertOk()->assertJsonPath('data.due_at', null);
+        $this->getJson("$url?status=all")->assertOk()->assertJsonPath('data.data.0.vaccine_name', 'Rabies');
     }
 
     public function test_owner_can_renew_vaccination()

@@ -86,7 +86,7 @@ class VaccinationRemindersCommandTest extends TestCase
         $this->assertEquals($countAfterFirst, $countAfterSecond);
     }
 
-    public function test_command_respects_capability_gating()
+    public function test_command_reminds_dog_owners()
     {
         $user = User::factory()->create();
         $dogType = PetType::where('slug', 'dog')->first();
@@ -102,14 +102,13 @@ class VaccinationRemindersCommandTest extends TestCase
 
         Artisan::call('reminders:vaccinations', ['--days' => 3]);
 
-        // No notifications should be created for dogs (vaccinations disabled)
-        $this->assertDatabaseMissing('notifications', [
+        $this->assertDatabaseHas('notifications', [
             'user_id' => $user->id,
             'type' => NotificationType::VACCINATION_REMINDER->value,
         ]);
 
         $record->refresh();
-        $this->assertNull($record->reminder_sent_at);
+        $this->assertNotNull($record->reminder_sent_at);
     }
 
     public function test_command_sends_to_owners_and_editors_but_not_viewers()

@@ -114,7 +114,7 @@ class TranslationSettingsServiceTest extends TestCase
 
     public function test_returns_default_model_and_prompt_when_not_configured(): void
     {
-        $this->assertSame('openai/gpt-4o-mini', $this->service->getModel());
+        $this->assertSame('tencent/hy4-flash', $this->service->getModel());
         $this->assertSame('en', $this->service->getSourceLanguage());
         $this->assertStringContainsString('{text}', $this->service->getPromptTemplate());
         $this->assertStringContainsString('{source_language}', $this->service->getPromptTemplate());
@@ -163,6 +163,7 @@ class TranslationSettingsServiceTest extends TestCase
             $this->assertStringContainsString("<{$locale}>", $afterText);
         }
         $this->assertStringNotContainsString('<en>', $afterText);
+        $this->assertStringContainsString('Never translate the names of pets', $afterText);
 
         $onlySpanish = $this->service->buildPrompt('Hello world', sourceLanguage: 'en', targetLocales: ['es']);
         $this->assertStringContainsString('<es>', $onlySpanish);

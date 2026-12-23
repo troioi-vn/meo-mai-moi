@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HealthRecordPhotoModal } from '@/components/pet-health/HealthRecordPhotoModal'
@@ -19,6 +19,7 @@ interface UpcomingVaccinationsSectionProps {
   canEdit: boolean
   onVaccinationChange?: () => void
   species?: string
+  children?: ReactNode
 }
 
 export function UpcomingVaccinationsSection({
@@ -27,6 +28,7 @@ export function UpcomingVaccinationsSection({
   canEdit,
   onVaccinationChange,
   species,
+  children,
 }: UpcomingVaccinationsSectionProps) {
   const { t } = useTranslation(['pets', 'common'])
   const section = useVaccinationSection({ petId, petName, onVaccinationChange })
@@ -214,6 +216,7 @@ export function UpcomingVaccinationsSection({
               )}
             </>
           )}
+          {children}
         </CardContent>
       </Card>
 

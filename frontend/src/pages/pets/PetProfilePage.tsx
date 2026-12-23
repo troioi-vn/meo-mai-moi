@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { PetInfoCard } from '@/components/pets/PetInfoCard'
 import { PetHealthTiles, type HealthSection } from '@/components/pets/PetHealthTiles'
 import { WeightHistoryCard } from '@/components/pet-health/weights/WeightHistoryCard'
+import { VaccinationGuide } from '@/components/pet-health/vaccinations/VaccinationGuide'
 import { UpcomingVaccinationsSection } from '@/components/pet-health/vaccinations/UpcomingVaccinationsSection'
 import { MedicalRecordsSection } from '@/components/pet-health/medical/MedicalRecordsSection'
 import { MicrochipsSection } from '@/components/pet-health/microchips/MicrochipsSection'
@@ -372,7 +373,9 @@ const PetProfilePage: React.FC = () => {
                       canEdit={canEdit}
                       onVaccinationChange={handleVaccinationChange}
                       species={pet.pet_type?.slug.toLowerCase()}
-                    />
+                    >
+                      <VaccinationGuide pet={pet} />
+                    </UpcomingVaccinationsSection>
                   </div>
                 )}
                 {supportsMedical && (

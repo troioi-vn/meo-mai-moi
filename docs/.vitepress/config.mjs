@@ -73,6 +73,7 @@ export default defineConfig({
         text: "Domain Features",
         items: [
           { text: "Pet Profiles", link: "/pet-profiles" },
+          { text: "Vaccination Guide", link: "/vaccination-guide" },
           { text: "Pet Relationships", link: "/pet-relationship-system" },
           {
             text: "Placement Request Lifecycle",

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, renderWithRouter, screen, waitFor } from '@/testing'
+import i18n from '@/i18n'
 import { VaccinationForm } from './vaccinations/VaccinationForm'
 import { WeightForm } from './weights/WeightForm'
 
@@ -80,6 +81,32 @@ describe('health form calendar dates', () => {
         screen.queryByText(/owners and editors can get one reminder up to 3 days before the date/i)
       )
     ).toBe(!completed)
+  })
+
+  it.each([
+    ['ru', '1', 'неделя', 'месяц', 'год'],
+    ['ru', '2', 'недели', 'месяца', 'года'],
+    ['ru', '11', 'недель', 'месяцев', 'лет'],
+    ['uk', '21', 'тиждень', 'місяць', 'рік'],
+    ['es', '1', 'semana', 'mes', 'año'],
+    ['vi', '3', 'tuần', 'tháng', 'năm'],
+    ['en', '1', 'week', 'month', 'year'],
+  ])('inflects interval units in %s for %s', async (locale, amount, weeks, months, years) => {
+    try {
+      await i18n.changeLanguage(locale)
+      renderWithRouter(<VaccinationForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+      fireEvent.click(screen.getByText(i18n.t('pets:vaccinations.form.useInterval')))
+      fireEvent.change(screen.getByLabelText(i18n.t('pets:vaccinations.form.interval')), {
+        target: { value: amount },
+      })
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        weeks,
+        months,
+        years,
+      ])
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+    }
   })
 
   it('rejects an invalid interval and restores the saved date on cancel', async () => {

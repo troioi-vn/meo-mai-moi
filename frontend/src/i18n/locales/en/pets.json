@@ -295,6 +295,7 @@
       "groupAdvice": "Shelters need their own plan. Ask your vet if your pets need one too.",
       "vet": "Follow your vet’s plan.",
       "source": "WSAVA vaccination guidelines, 2024",
+      "sourceOffline": "Connect to open the guidelines.",
       "cat": {
         "core": "For every cat",
         "combination": "Combination vaccine (FVRCP)",

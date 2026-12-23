@@ -8,6 +8,7 @@ import {
 import type { TFunction } from 'i18next'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import type { Pet } from '@/types/pet'
 
 function guideAge(pet: Pet, t: TFunction) {
@@ -32,6 +33,7 @@ function guideAge(pet: Pet, t: TFunction) {
 
 export function VaccinationGuide({ pet }: { pet: Pet }) {
   const { t } = useTranslation('pets')
+  const online = useNetworkStatus()
   const species = pet.pet_type?.slug.toLowerCase()
   if (pet.status === 'deceased' || (species !== 'cat' && species !== 'dog')) return null
   const age = guideAge(pet, t)
@@ -99,14 +101,21 @@ export function VaccinationGuide({ pet }: { pet: Pet }) {
         </div>
         <p className="text-muted-foreground">
           {t('vaccinations.guide.vet')}{' '}
-          <a
-            className="underline underline-offset-2"
-            href="https://wsava.org/global-guidelines/vaccination-guidelines/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('vaccinations.guide.source')}
-          </a>
+          {online ? (
+            <a
+              className="underline underline-offset-2"
+              href="https://wsava.org/global-guidelines/vaccination-guidelines/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('vaccinations.guide.source')}
+            </a>
+          ) : (
+            <>
+              <span>{t('vaccinations.guide.source')}</span>{' '}
+              <span className="block">{t('vaccinations.guide.sourceOffline')}</span>
+            </>
+          )}
         </p>
       </div>
     </details>

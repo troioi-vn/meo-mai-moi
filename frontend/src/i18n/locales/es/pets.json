@@ -295,6 +295,7 @@
       "groupAdvice": "Los refugios necesitan un plan específico. Si en casa viven muchos animales, pregunta a tu veterinario qué conviene cambiar.",
       "vet": "Sigue el plan de tu veterinario.",
       "source": "Guías de vacunación de la WSAVA, 2024",
+      "sourceOffline": "Conéctate a internet para abrir la guía.",
       "cat": {
         "core": "Para todos los gatos",
         "combination": "Triple felina (FVRCP)",

@@ -294,6 +294,7 @@
       "groupAdvice": "Trạm cứu hộ cần có lịch tiêm riêng. Nếu nhà bạn nuôi nhiều con, hãy hỏi bác sĩ thú y xem có cần điều chỉnh lịch tiêm không.",
       "vet": "Hãy theo lịch tiêm bác sĩ thú y đã dặn.",
       "source": "Hướng dẫn tiêm phòng của WSAVA năm 2024",
+      "sourceOffline": "Cần có mạng để mở tài liệu hướng dẫn.",
       "cat": {
         "core": "Cho tất cả mèo",
         "combination": "Vắc-xin phối hợp (FVRCP)",

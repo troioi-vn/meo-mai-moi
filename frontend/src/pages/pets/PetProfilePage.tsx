@@ -5,7 +5,7 @@ import { getGetPetsIdQueryKey } from '@/api/generated/pets/pets'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PetProfileSkeleton } from '@/components/pets/PetProfileSkeleton'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -249,15 +249,21 @@ const PetProfilePage: React.FC = () => {
     )
   }
 
-  // Check capabilities for this pet type
-  const supportsWeight = petSupportsCapability(pet.pet_type, 'weight')
-  const supportsVaccinations = canEdit && petSupportsCapability(pet.pet_type, 'vaccinations')
-  const supportsMedical = petSupportsCapability(pet.pet_type, 'medical')
-  const supportsMicrochips = petSupportsCapability(pet.pet_type, 'microchips')
-  const supportsPlacement = petSupportsCapability(pet.pet_type, 'placement')
+  // A local pet can show the guide before it has a server ID for health records.
+  const recordType = pet.id > 0 ? pet.pet_type : undefined
+  const supportsWeight = petSupportsCapability(recordType, 'weight')
+  const supportsVaccinations = canEdit && petSupportsCapability(recordType, 'vaccinations')
+  const supportsMedical = petSupportsCapability(recordType, 'medical')
+  const supportsMicrochips = petSupportsCapability(recordType, 'microchips')
+  const supportsPlacement = petSupportsCapability(recordType, 'placement')
 
+  const guideOnly =
+    pet.id < 0 &&
+    canEdit &&
+    pet.status !== 'deceased' &&
+    petSupportsCapability(pet.pet_type, 'vaccinations')
   const supportsHealth =
-    supportsWeight || supportsVaccinations || supportsMedical || supportsMicrochips
+    guideOnly || supportsWeight || supportsVaccinations || supportsMedical || supportsMicrochips
   const showRelationships = Boolean(pet.relationships) && (canEdit || canManagePeople)
   const showPeople = showRelationships || groupAccessSources.length > 0
   const availableTabs = profileTabs.filter(
@@ -364,6 +370,18 @@ const PetProfilePage: React.FC = () => {
                   <div id="weight" tabIndex={-1} className="scroll-mt-24">
                     <WeightHistoryCard petId={pet.id} canEdit={canEdit} />
                   </div>
+                )}
+                {guideOnly && (
+                  <Card id="vaccinations">
+                    <CardHeader className="pb-0">
+                      <CardTitle className="text-lg font-semibold">
+                        {t('vaccinations.title')}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <VaccinationGuide pet={pet} />
+                    </CardContent>
+                  </Card>
                 )}
                 {supportsVaccinations && (
                   <div id="vaccinations" tabIndex={-1} className="scroll-mt-24">

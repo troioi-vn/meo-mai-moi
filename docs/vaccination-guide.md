@@ -1,8 +1,10 @@
 # Vaccination guide
 
-The question at the bottom of a cat’s or dog’s vaccination card opens a short guide for a conversation with a vet. It starts closed on each visit. It is hidden for deceased pets. The text ships with the app in English, Spanish, Russian, Ukrainian and Vietnamese, so it works offline. The source link needs a connection.
+The question at the bottom of a cat’s or dog’s vaccination card opens a short guide for a conversation with a vet. It starts closed on each visit. It is hidden for deceased pets. The text ships with the app in English, Spanish, Russian, Ukrainian and Vietnamese, so it works offline. Offline, the source appears as plain text with a connection hint. The link returns on reconnect.
 
 The guide uses the species and, for the age line alone, an exact birthday. It never reads vaccination records, assigns a risk level, chooses local rules, sets dates or sends reminders. A blank history in the app tells us nothing about doses given elsewhere.
+
+For an offline edit, the profile uses the saved species ID and the cached list of pet types. If no type matches, the guide stays hidden. For a new pet awaiting its first sync, the vaccination card shows just the guide. Adding a record requires the pet’s server ID.
 
 ## Sources and review
 
@@ -19,6 +21,7 @@ The tables pair the English interface text with short excerpts from the relevant
 | Guide text | Source and rationale |
 | --- | --- |
 | Which vaccines should I ask about? | Closed disclosure label. |
+| Connect to open the guidelines. | Offline hint next to the source title. |
 | `{{name}} is {{age}} old.` | Profile age in days for the first week, then whole weeks until six months, months until the first birthday and years thereafter. An approximate, missing, invalid or future birthday leaves this line out. |
 | Rabies. Vaccination is essential where rabies circulates regularly. Local rules come first. Ask your vet when to start and when to come back. | Executive summary, rabies. “In areas of the world where rabies is endemic, vaccination against rabies virus should be considered essential for both dogs and cats” even without a legal requirement. Cat table, rabies. “Follow local regulations as a priority.” Dog table, rabies. “Follow any local laws or regulations as a priority.” Product guidance also affects timing. |
 | Shelters need their own plan. Ask your vet if your pets need one too. | Executive summary, shelters and non-core vaccines. “The VGG minimum shelter guidelines state that all dogs and cats entering such establishments should be vaccinated before, or at the time of their entry” and “multi-pet household” is a lifestyle consideration. A large household does not automatically follow a shelter protocol. |

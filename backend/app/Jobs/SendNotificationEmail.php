@@ -383,10 +383,6 @@ class SendNotificationEmail implements ShouldQueue
      */
     private function createFallbackNotification(\Throwable $exception): void
     {
-        if (! NotificationType::allowsInAppFallback($this->type)) {
-            return;
-        }
-
         try {
             // Check if user has in-app notifications enabled for this type
             $preferences = NotificationPreference::getPreference($this->user, $this->type);

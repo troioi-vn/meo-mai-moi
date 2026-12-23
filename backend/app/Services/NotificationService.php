@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\NotificationType;
 use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Services\Notifications\EmailConfigurationStatusBuilder;
@@ -160,7 +159,7 @@ class NotificationService
      */
     private function handleFallbackIfNeeded(User $user, string $type, array $data, NotificationPreference $preferences, bool $emailSent, bool $inAppSent): void
     {
-        if ($preferences->email_enabled && ! $emailSent && ! $inAppSent && NotificationType::allowsInAppFallback($type)) {
+        if ($preferences->email_enabled && ! $emailSent && ! $inAppSent) {
             $this->logFallbackAttempt($user, $type);
             $this->fallbackChannel->send($user, $type, $data);
         }

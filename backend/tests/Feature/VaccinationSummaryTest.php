@@ -111,15 +111,19 @@ class VaccinationSummaryTest extends TestCase
         $this->assertSame(0, VaccinationRecord::whereNotNull('reminder_sent_at')->count());
     }
 
-    public function test_nine_cats_fit_in_one_reminder_even_when_the_body_exceeds_the_message_column(): void
+    public function test_nine_cats_fit_in_one_bell_fallback_when_email_fails(): void
     {
+        NotificationPreference::updatePreference($this->owner, NotificationType::VACCINATION_REMINDER->value, true, false, false);
         foreach (range(1, 9) as $number) {
             $cat = $this->cat("Cat $number");
             $this->vaccination($cat, 'FVRCP', 1);
             $this->vaccination($cat, 'Rabies', 1);
         }
         $this->artisan('reminders:vaccinations')->assertSuccessful();
+        $this->assertFalse(Notification::bellVisible()->exists());
+        Queue::pushed(SendNotificationEmail::class)->sole()->failed(new \RuntimeException('Email delivery failed'));
         $bell = Notification::bellVisible()->sole();
+        $this->assertSame('in_app_fallback', $bell->data['channel']);
         $this->assertGreaterThan(255, mb_strlen($bell->getBellBody()));
         $this->assertSame(9, substr_count($bell->getBellBody(), 'FVRCP'));
         $this->assertSame(9, substr_count($bell->getBellBody(), 'Rabies'));
@@ -146,7 +150,7 @@ class VaccinationSummaryTest extends TestCase
         $this->assertSame('/pets/'.$this->cat->id.'#vaccinations', $editorBell->link);
         $this->assertSame('Nhắc nhở tiêm phòng', $editorBell->getBellTitle());
         $this->assertStringNotContainsString('Bao', json_encode($editorBell->data));
-        $this->assertStringContainsString('Bao', $ownerBell->getBellBody());
+        $this->assertStringContainsString('Bao: FeLV', $ownerBell->getBellBody());
         $this->assertSame(1, substr_count($ownerBell->getBellBody(), 'Miu'));
         $this->assertStringContainsString('FVRCP', $ownerBell->getBellBody());
         $this->assertStringContainsString('Rabies', $ownerBell->getBellBody());

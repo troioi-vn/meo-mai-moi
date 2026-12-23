@@ -45,12 +45,6 @@ enum NotificationType: string implements HasColor, HasLabel
     case NEW_MESSAGE = 'new_message';
     case CHAT_DIGEST = 'chat_digest';
 
-    public static function allowsInAppFallback(string $type): bool
-    {
-        // Vaccination reminders only belong on explicitly enabled channels.
-        return $type !== self::VACCINATION_REMINDER->value;
-    }
-
     public function getGroup(): string
     {
         return match ($this) {

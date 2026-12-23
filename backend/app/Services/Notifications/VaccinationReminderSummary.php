@@ -48,7 +48,7 @@ final class VaccinationReminderSummary
         $singlePet = count($groups) === 1;
         $lines = [];
         foreach ($groups as $group) {
-            $lines[] = $group['name'].' — '.implode(', ', $group['items']);
+            $lines[] = $group['name'].': '.implode(', ', $group['items']);
         }
         $body ??= implode(' • ', $lines);
 

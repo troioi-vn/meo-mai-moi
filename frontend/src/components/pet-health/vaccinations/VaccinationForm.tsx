@@ -61,6 +61,12 @@ const normalizeDate = (dateStr: string | undefined | null, defaultDate?: string)
   return d.toISOString().split('T')[0] ?? ''
 }
 
+function intervalUnit(locale: string, amount: string, unit: string) {
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' })
+    .formatToParts(Number(amount))
+    .find((part) => part.type === 'unit')?.value
+}
+
 function intervalDate(given: string, amount: string, unit: string) {
   const count = Number(amount)
   if (!given || !/^\d+$/.test(amount) || !Number.isSafeInteger(count) || count < 1) return ''
@@ -109,7 +115,7 @@ export const VaccinationForm: React.FC<{
   deleting,
   allowFinanceExpense = false,
 }) => {
-  const { t } = useTranslation(['pets', 'common'])
+  const { t, i18n } = useTranslation(['pets', 'common'])
   const formId = React.useId()
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const suggestions =
@@ -345,9 +351,9 @@ export const VaccinationForm: React.FC<{
                 {...register('unit', { deps: ['interval'] })}
                 className="rounded-md border bg-background px-2 py-2 text-sm"
               >
-                <option value="weeks">{t('vaccinations.form.weeks')}</option>
-                <option value="months">{t('vaccinations.form.months')}</option>
-                <option value="years">{t('vaccinations.form.years')}</option>
+                <option value="weeks">{intervalUnit(i18n.language, interval, 'week')}</option>
+                <option value="months">{intervalUnit(i18n.language, interval, 'month')}</option>
+                <option value="years">{intervalUnit(i18n.language, interval, 'year')}</option>
               </select>
               <Button
                 type="button"

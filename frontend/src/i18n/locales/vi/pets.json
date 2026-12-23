@@ -246,9 +246,6 @@
       "useInterval": "Nhập khoảng thời gian",
       "interval": "Khoảng thời gian",
       "unit": "Đơn vị",
-      "weeks": "tuần",
-      "months": "tháng",
-      "years": "năm",
       "photoOffline": "Cần có mạng và bản ghi đã đồng bộ để thêm ảnh.",
       "photoReconnect": "Kết nối lại hoặc bỏ ảnh để lưu.",
       "photoFailed": "Đã lưu thông tin tiêm phòng. Không tải được ảnh lên.",
@@ -287,6 +284,44 @@
       "influenza": "Cúm chó",
       "lyme": "Bệnh Lyme",
       "felv": "FeLV (bệnh bạch cầu ở mèo)"
+    },
+    "guide": {
+      "question": "Nên hỏi bác sĩ về mũi tiêm nào?",
+      "age": "{{name}} · {{age}}",
+      "rabies": "Bệnh dại",
+      "rabiesAdvice": "Ở nơi thường xuyên có ca bệnh dại, tiêm phòng là việc cần thiết. Hãy làm theo quy định địa phương trước tiên. Hỏi bác sĩ thú y khi nào nên tiêm mũi đầu và khi nào cần tiêm nhắc lại.",
+      "unknown": "Không rõ trước đây đã tiêm những gì?",
+      "groupAdvice": "Trạm cứu hộ cần có lịch tiêm riêng. Nếu nhà bạn nuôi nhiều con, hãy hỏi bác sĩ thú y xem có cần điều chỉnh lịch tiêm không.",
+      "vet": "Hãy theo lịch tiêm bác sĩ thú y đã dặn.",
+      "source": "Hướng dẫn tiêm phòng của WSAVA năm 2024",
+      "sourceOffline": "Cần có mạng để mở tài liệu hướng dẫn.",
+      "cat": {
+        "core": "Cho tất cả mèo",
+        "combination": "Vắc-xin phối hợp (FVRCP)",
+        "protection": "Giúp phòng bệnh giảm bạch cầu ở mèo và các bệnh do vi-rút herpes và calici gây ra.",
+        "young": "Mèo con có thể bắt đầu tiêm từ 6 tuần tuổi. Cứ 3–4 tuần tiêm một mũi cho đến khi mèo được ít nhất 16 tuần tuổi. Hãy hỏi bác sĩ xem có cần tiêm thêm một mũi khi mèo khoảng 6 tháng tuổi không.",
+        "adult": "Mèo ít có nguy cơ mắc bệnh thường được tiêm nhắc lại lúc 3 tuổi. Sau đó, các mũi nhắc lại cách nhau ít nhất 3 năm. Mèo có nguy cơ cao hơn có thể cần tiêm nhắc lại hằng năm.",
+        "risk": "Tùy nơi ở và thói quen sinh hoạt của mèo",
+        "initial": "Hãy cho bác sĩ thú y biết. Nếu mèo đã hơn 16 tuần tuổi, hãy hỏi xem có nên bắt đầu với hai mũi vắc-xin phối hợp cách nhau 2–4 tuần không.",
+        "group": "Nhiều mèo sống chung?",
+        "felv": "Bệnh bạch cầu do vi-rút ở mèo (FeLV)",
+        "felvAdvice": "Ở nơi FeLV phổ biến, nên tiêm cho tất cả mèo dưới 1 tuổi và cả mèo trưởng thành được ra ngoài hoặc sống cùng những con được ra ngoài. Chỉ tiêm khi kết quả xét nghiệm FeLV âm tính. Hai mũi đầu cách nhau 3–4 tuần, sau mũi thứ hai 1 năm thì tiêm nhắc lại."
+      },
+      "dog": {
+        "core": "Cho tất cả chó",
+        "combination": "Vắc-xin phối hợp",
+        "protection": "Giúp phòng bệnh Care, bệnh do adenovirus và bệnh Parvo.",
+        "young": "Chó con có thể bắt đầu tiêm từ 6 tuần tuổi. Cứ 3–4 tuần tiêm một mũi cho đến khi chó được ít nhất 16 tuần tuổi. Hãy hỏi bác sĩ xem có cần tiêm thêm một mũi khi chó khoảng 6 tháng tuổi không.",
+        "adult": "Chó thường được tiêm nhắc lại lúc 3 tuổi. Sau đó, các mũi nhắc lại cách nhau ít nhất 3 năm.",
+        "risk": "Tùy nơi ở và thói quen sinh hoạt của chó",
+        "initial": "Hãy cho bác sĩ thú y biết. Nếu chó đã hơn 16 tuần tuổi, hãy hỏi xem nên bắt đầu với một hay hai mũi vắc-xin phối hợp.",
+        "group": "Nhiều chó sống chung?",
+        "certificate": "DA2PP còn giúp phòng bệnh phó cúm. Hãy hỏi bác sĩ thú y xem chó có cần tiêm phòng phó cúm không và bao lâu thì tiêm nhắc lại.",
+        "lepto": "Bệnh xoắn khuẩn (Leptospira)",
+        "leptoAdvice": "Nên tiêm cho tất cả chó ở nơi bệnh phổ biến và có vắc-xin phòng được các chủng gây bệnh tại địa phương. Hai mũi đầu cách nhau 2–4 tuần, sau đó tiêm nhắc lại hằng năm.",
+        "other": "Bệnh do vi khuẩn Bordetella và bệnh Lyme",
+        "otherAdvice": "Một số chó cần tiêm các vắc-xin này. Hãy hỏi bác sĩ thú y xem chó nhà bạn có nguy cơ mắc bệnh không."
+      }
     }
   },
   "weight": {
@@ -501,7 +536,11 @@
     "approx": "~{{text}}",
     "approxSymbol": "~{{text}}",
     "lessThanYearApprox": "~<1 tuổi",
-    "born": "Ngày sinh: {{date}}"
+    "born": "Ngày sinh: {{date}}",
+    "week_one": "{{count}} tuần",
+    "week_few": "{{count}} tuần",
+    "week_many": "{{count}} tuần",
+    "week_other": "{{count}} tuần"
   },
   "litter": {
     "addLitter": "Thêm một lứa",

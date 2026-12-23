@@ -125,6 +125,11 @@ test.describe('Offline Mode', () => {
 
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?$/, { timeout: 10000 })
     await expect(page.getByText(petName, { exact: true })).toBeVisible({ timeout: 10000 })
+    await page.getByText(petName, { exact: true }).click()
+    const card = page.locator('#vaccinations')
+    await card.getByText('Which vaccines should I ask about?').click()
+    await expect(card.getByText('For every cat')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Add new vaccination entry' })).toHaveCount(0)
 
     await emulateOnline(page)
   })
@@ -193,6 +198,26 @@ test.describe('Offline Mode', () => {
     await expect(page.getByText(updatedDescription, { exact: true })).toBeVisible()
   })
 
+  test('uses the species saved offline before replaying a pet edit', async ({ page }) => {
+    await login(page, TEST_USER.email, TEST_USER.password)
+    const { petId } = await createPetViaApiAndOpenProfile(
+      page,
+      `Species edit ${String(Date.now())}`
+    )
+    await gotoApp(page, `/pets/${String(petId)}?edit=details`)
+    await expect(page.locator('#pet_type_id')).toHaveValue('Cat')
+    await emulateOffline(page)
+    await page.locator('#pet_type_id').click()
+    await page.getByRole('option', { name: 'Dog', exact: true }).click()
+    await page.getByRole('button', { name: 'Update pet', exact: true }).click()
+
+    const card = page.locator('#vaccinations')
+    await card.getByText('Which vaccines should I ask about?').click()
+    await expect(card.getByText('For every dog')).toBeVisible()
+    await expect(card.getByText(/FVRCP|FeLV/)).toHaveCount(0)
+    await emulateOnline(page)
+  })
+
   test('queues pet deletion offline and keeps it deleted after reconnect', async ({ page }) => {
     await login(page, TEST_USER.email, TEST_USER.password)
 
@@ -239,6 +264,15 @@ test.describe('Offline Mode', () => {
     await expect(page.locator('#medical-records')).toHaveCount(0)
     await emulateOffline(page)
     await expect(page.getByTitle('Offline', { exact: true })).toBeVisible()
+    const guide = card.getByText('Which vaccines should I ask about?')
+    await guide.click()
+    await expect(card.getByText('For every dog')).toBeVisible()
+    await expect(
+      card.getByText('WSAVA vaccination guidelines, 2024', { exact: true })
+    ).toBeVisible()
+    await expect(card.getByText('Connect to open the guidelines.')).toBeVisible()
+    await expect(card.locator('a[href*="wsava.org"]')).toHaveCount(0)
+    await guide.click()
     await card.getByRole('button', { name: 'Add new vaccination entry' }).click()
     await card.getByLabel('Vaccine', { exact: true }).fill('Dại')
     await card.getByText('Use an interval').click()
@@ -260,6 +294,8 @@ test.describe('Offline Mode', () => {
     await emulateOnline(page)
     const created = await replay
     expect(await created.json()).toMatchObject({ data: { vaccine_name: 'Dại' } })
+    await expect(card.locator('a[href*="wsava.org"]')).toHaveCount(1)
+    await expect(card.getByText('Connect to open the guidelines.')).toHaveCount(0)
     await expect(page.getByText(/syncing changes/i)).toHaveCount(0, { timeout: 15000 })
     await page.reload()
     await expect(card.getByText('Dại', { exact: true })).toHaveCount(1)

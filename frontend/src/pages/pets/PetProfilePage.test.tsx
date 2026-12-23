@@ -347,6 +347,14 @@ describe('PetProfilePage section tabs', () => {
     ).toBeNull()
   })
 
+  it('withholds the vaccination card when the species ID has no matching cached type', async () => {
+    mockPetData.pet_type_id = 999
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
+    expect(await screen.findByRole('heading', { level: 1, name: mockPetData.name })).toBeVisible()
+    expect(screen.queryByTestId('vaccinations-section')).toBeNull()
+    expect(screen.queryByRole('button', { name: /next vaccination/i })).toBeNull()
+  })
+
   it('uses the server overdue flag for the vaccination tile', async () => {
     mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
     const dueDate = new Date()

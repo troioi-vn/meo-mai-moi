@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isProjectableOperation } from '@/offline/projections/operation-status'
 import { useGetMyPetsSections, useGetPetsId } from '@/api/generated/pets/pets'
-import type { Pet } from '@/types/pet'
+import { useGetPetTypes } from '@/api/generated/pet-types/pet-types'
+import type { Pet, PetType } from '@/types/pet'
 import {
   isPetCreatePayload,
   isPetDeletePayload,
@@ -158,6 +159,8 @@ export function useProjectedPetSections(sectionsQuery: ReturnType<typeof useGetM
 }
 
 export function useProjectedPet(petId: number) {
+  // Observe the same persisted list as the form without fetching it for each profile.
+  const { data: petTypes } = useGetPetTypes<PetType[]>({ query: { enabled: false } })
   const serverQuery = useGetPetsId(petId, {
     query: { enabled: petId > 0 },
   })
@@ -215,12 +218,13 @@ export function useProjectedPet(petId: number) {
       petId
     )
 
-    if (projected) {
-      return projected
-    }
+    const detail = projected ?? findProjectedPetInSections(projectedSections, petId)
+    if (!detail || detail.pet_type?.id === detail.pet_type_id) return detail
 
-    return findProjectedPetInSections(projectedSections, petId)
-  }, [operations, petId, projectedSections, serverQuery.data])
+    // Queued forms carry only the ID. Never use the previous species for health advice.
+    const petType = petTypes?.find((type) => type.id === detail.pet_type_id)
+    return { ...detail, pet_type: petType }
+  }, [operations, petId, petTypes, projectedSections, serverQuery.data])
 
   const isPendingCreate = useMemo(
     () =>

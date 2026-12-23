@@ -63,6 +63,31 @@ describe('pet projections', () => {
     expect(updatedPet ? getPetOfflineOperationStatus(updatedPet) : undefined).toBe('pending')
   })
 
+  it('retains an exact birthday before an offline create syncs', () => {
+    const birthday = new Date().toISOString().slice(0, 10)
+    const pet = pendingPetToPet({
+      localEntityId: 'kitten',
+      data: { birthday_precision: 'day', birthday },
+    })
+    expect(pet.birthday).toBe(birthday)
+    expect(pet.birthday_precision).toBe('day')
+  })
+
+  it('uses the latest queued species without losing earlier profile edits', () => {
+    const pet = projectPetDetail(
+      basePet,
+      [],
+      [
+        { petId: basePet.id, data: { name: 'Milo', pet_type_id: 1 } },
+        { petId: basePet.id, data: { pet_type_id: 2 } },
+      ],
+      [],
+      [],
+      basePet.id
+    )
+    expect(pet).toMatchObject({ name: 'Milo', pet_type_id: 2 })
+  })
+
   it('projects detail view for offline-created pets', () => {
     const pending = {
       localEntityId: 'local-2',

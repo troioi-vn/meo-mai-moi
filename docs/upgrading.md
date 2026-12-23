@@ -325,6 +325,12 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### Filament 5.12.7 with the translatable plugin (December 2026)
+
+Filament `5.12.5` -> `5.12.7` and `lara-zeus/spatie-translatable` `2.2.3` -> `2.2.4`, nothing else. Filament `5.12.6` changed the signature of an internal search helper that the plugin calls, so with plugin `2.2.3` every search in the Cities, Categories and Pet Types admin lists throws `ArgumentCountError`. Composer allows that pair, so `composer.json` now requires the plugin at `^2.2.4`.
+
+Local lesson: the plugin calls Filament helpers marked `@internal`, so any Filament patch can break it again. `TranslatableListSearchTest` searches all three lists in a non-English locale. Run it on every Filament bump.
+
 ### Vite+ 1.10, Laravel 13.46 and PHPUnit 13.5 (December 2026)
 
 In-range refresh on both sides (Laravel `13.46`, Filament `5.12.5`, Reverb `1.15`; Lucide `1.91`, TanStack Query `5.108.7`, React Hook Form `7.93`, Orval `8.53`, jsdom `31.2`, the Radix packages), plus Vite+ `1.9.0` -> `1.10.0` with its core `8.4.2000` (Vitest stays on `5.1.2`), and Playwright `1.66.0` with the `.woodpecker/test.yml` image tag. `unpdf` `3` is left for its own branch: its only caller is `e2e/placement-poster.spec.ts`, which is outside the `@smoke` run, so verify it with that spec. The refresh clears every `composer audit` advisory, including those against Laravel `<13.46` and `spomky-labs/pki-framework` `<1.6.4`. The generated OpenAPI spec is byte-identical.

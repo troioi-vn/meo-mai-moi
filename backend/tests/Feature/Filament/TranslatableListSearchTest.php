@@ -11,6 +11,7 @@ use App\Models\Category;
 use App\Models\City;
 use App\Models\PetType;
 use App\Models\User;
+use Database\Seeders\PetTypeSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +36,7 @@ class TranslatableListSearchTest extends TestCase
     #[DataProvider('translatedLists')]
     public function test_list_can_be_searched_by_translated_name(string $page, string $model, string $permission): void
     {
-        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->seed([RolesAndPermissionsSeeder::class, PetTypeSeeder::class]);
         $admin = User::factory()->create();
         $admin->assignRole('admin');
         $admin->givePermissionTo(Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']));

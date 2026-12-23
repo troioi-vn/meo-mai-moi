@@ -624,6 +624,7 @@ return [
         'vaccination_reminder' => [
             'title' => 'Recordatorio de vacuna',
             'intro' => 'A :pet le toca la vacuna :vaccine el :date.',
+            'short_summary' => 'Hay :count vacunas próximas. Abre la aplicación para ver las fechas.',
             'view_dates' => 'Ver vacunas',
             'view_pets' => 'Ver mis mascotas',
             'intro_without_pet' => 'Te recordamos que a tu mascota le toca :vaccine el :date.',

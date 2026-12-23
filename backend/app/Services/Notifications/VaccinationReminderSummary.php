@@ -21,12 +21,20 @@ final class VaccinationReminderSummary
     {
         $locale = $this->locales->resolve($user);
         $title = __('messages.emails.vaccination_reminder.title', [], $locale);
+        $singleRecord = [];
         $dates = [];
         $groups = [];
         foreach ($records as $record) {
             $dates[$record->id] = $record->due_at->toDateString();
             $date = $record->due_at->locale($locale)->isoFormat('LL');
             if (count($records) === 1) {
+                // Existing single-dose email templates use these fields.
+                $singleRecord = [
+                    'pet_id' => $record->pet_id,
+                    'vaccination_record_id' => $record->id,
+                    'vaccine_name' => $record->vaccine_name,
+                    'due_at' => $dates[$record->id],
+                ];
                 $body = __('messages.emails.vaccination_reminder.intro', [
                     'pet' => $record->pet->name,
                     'vaccine' => $record->vaccine_name,
@@ -54,7 +62,7 @@ final class VaccinationReminderSummary
             'link_label' => __('messages.emails.vaccination_reminder.'.($singlePet ? 'view_dates' : 'view_pets'), [], $locale),
             'groups' => $groups,
             'vaccination_dates' => $dates,
-        ];
+        ] + $singleRecord;
     }
 
     /**

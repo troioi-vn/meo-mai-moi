@@ -383,8 +383,7 @@ class SendNotificationEmail implements ShouldQueue
      */
     private function createFallbackNotification(\Throwable $exception): void
     {
-        // A vaccination reminder should only appear on enabled channels.
-        if ($this->type === NotificationType::VACCINATION_REMINDER->value) {
+        if (! NotificationType::allowsInAppFallback($this->type)) {
             return;
         }
 

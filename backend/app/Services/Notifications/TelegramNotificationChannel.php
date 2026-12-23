@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Notifications;
 
+use App\Enums\NotificationType;
 use App\Models\User;
 use App\Services\Telegram\TelegramTokenRedactor;
 use Illuminate\Support\Facades\Log;
@@ -104,6 +105,16 @@ class TelegramNotificationChannel implements NotificationChannelInterface
         $body = $data['body'] ?? '';
         $link = $data['link'] ?? null;
 
+        $label = $data['link_label'] ?? 'Open in Meo Mai Moi';
+
+        // Telegram counts visible characters after parsing HTML entities.
+        if ($type === NotificationType::VACCINATION_REMINDER->value
+            && mb_strlen("$title\n\n$body\n\n$label") > 4096) {
+            $body = __('messages.emails.vaccination_reminder.short_summary', [
+                'count' => count($data['vaccination_dates']),
+            ], $data['locale']);
+        }
+
         $text = "<b>{$this->escape($title)}</b>";
 
         if ($body) {
@@ -112,7 +123,7 @@ class TelegramNotificationChannel implements NotificationChannelInterface
 
         if ($link) {
             $fullLink = str_starts_with($link, 'http') ? $link : config('app.url').$link;
-            $label = $this->escape($data['link_label'] ?? 'Open in Meo Mai Moi');
+            $label = $this->escape($label);
             $text .= "\n\n<a href=\"{$fullLink}\">{$label}</a>";
         }
 

@@ -701,6 +701,7 @@ return [
         'vaccination_reminder' => [
             'title' => 'Nhắc nhở tiêm phòng',
             'intro' => ':pet đến hạn tiêm :vaccine vào ngày :date.',
+            'short_summary' => 'Có :count mũi tiêm sắp đến hạn. Mở ứng dụng để xem lịch tiêm.',
             'view_dates' => 'Xem lịch tiêm phòng',
             'view_pets' => 'Xem thú cưng của tôi',
             'intro_without_pet' => 'Xin nhắc bạn rằng thú cưng của bạn đến hạn tiêm :vaccine vào ngày :date.',

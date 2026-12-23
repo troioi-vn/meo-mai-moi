@@ -10,6 +10,7 @@ use App\Jobs\SendNotificationEmail;
 use App\Mail\VaccinationReminderMail;
 use App\Models\Notification;
 use App\Models\NotificationPreference;
+use App\Models\NotificationTemplate;
 use App\Models\Pet;
 use App\Models\PetRelationship;
 use App\Models\PetType;
@@ -187,6 +188,58 @@ class VaccinationSummaryTest extends TestCase
         $this->artisan('reminders:vaccinations')->assertSuccessful();
         $this->artisan('reminders:vaccinations')->assertSuccessful();
         Queue::assertPushed(SendNotificationEmail::class, 2);
+    }
+
+    public function test_telegram_only_recipient_gets_one_short_localized_message_for_a_large_summary(): void
+    {
+        config()->set('telegram.user_bot.token', 'test-token');
+        $this->owner->update(['locale' => 'vi', 'telegram_chat_id' => '123']);
+        NotificationPreference::updatePreference($this->owner, NotificationType::VACCINATION_REMINDER->value, false, false, true);
+        $telegram = $this->mock(Telegram::class);
+        $telegram->shouldReceive('setToken')->andReturnSelf();
+        $telegram->shouldReceive('sendMessage')->andReturn(new Response(200));
+
+        foreach (range(1, 16) as $number) {
+            $this->vaccination($this->cat, str_pad((string) $number, 255, 'X'), 1);
+        }
+
+        $this->artisan('reminders:vaccinations')->assertSuccessful();
+        $this->artisan('reminders:vaccinations')->assertSuccessful();
+        $telegram->shouldHaveReceived('sendMessage')->once()->withArgs(function (array $params): bool {
+            $this->assertLessThanOrEqual(4096, mb_strlen($params['text']));
+            $this->assertStringContainsString('16 mũi tiêm', $params['text']);
+            $this->assertStringContainsString('/pets/'.$this->cat->id.'#vaccinations', $params['text']);
+
+            return true;
+        });
+        Queue::assertNotPushed(SendNotificationEmail::class);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_single_vaccination_override_keeps_its_fields_and_cannot_hide_a_grouped_reminder(): void
+    {
+        NotificationTemplate::create([
+            'type' => NotificationType::VACCINATION_REMINDER->value,
+            'channel' => 'email',
+            'locale' => 'en',
+            'engine' => 'blade',
+            'status' => 'active',
+            'body_template' => '<p>Custom reminder for {{ $pet->name }} ({{ $pet_id }}), {{ $vaccine_name }} on {{ $due_at }}</p><p>{{ $message }}{{ $notes }}</p>',
+        ]);
+        $first = $this->vaccination($this->cat, 'FVRCP', 1);
+        $summary = app(VaccinationReminderSummary::class);
+        $dates = [$first->id => $first->due_at->toDateString()];
+        $single = new VaccinationReminderMail($this->owner, NotificationType::VACCINATION_REMINDER, $summary->forDelivery($this->owner, $dates));
+        $single->assertSeeInHtml('Custom reminder for Miu ('.$this->cat->id.'), FVRCP on '.$dates[$first->id]);
+        $single->assertSeeInHtml('Miu is due for FVRCP');
+        $single->assertDontSeeInHtml('Private notes');
+
+        $second = $this->vaccination($this->cat, 'Rabies', 2);
+        $dates[$second->id] = $second->due_at->toDateString();
+        $grouped = new VaccinationReminderMail($this->owner, NotificationType::VACCINATION_REMINDER, $summary->forDelivery($this->owner, $dates));
+        $grouped->assertSeeInOrderInHtml(['Miu', 'FVRCP', 'Rabies', 'View vaccinations']);
+        $grouped->assertDontSeeInHtml('{{ $pet');
+        $grouped->assertDontSeeInHtml('Private notes');
     }
 
     public static function locales(): array

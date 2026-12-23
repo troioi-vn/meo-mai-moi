@@ -160,7 +160,7 @@ class NotificationService
      */
     private function handleFallbackIfNeeded(User $user, string $type, array $data, NotificationPreference $preferences, bool $emailSent, bool $inAppSent): void
     {
-        if ($preferences->email_enabled && ! $emailSent && ! $inAppSent && $type !== NotificationType::VACCINATION_REMINDER->value) {
+        if ($preferences->email_enabled && ! $emailSent && ! $inAppSent && NotificationType::allowsInAppFallback($type)) {
             $this->logFallbackAttempt($user, $type);
             $this->fallbackChannel->send($user, $type, $data);
         }

@@ -252,7 +252,7 @@
       "photoOffline": "Cần có mạng và bản ghi đã đồng bộ để thêm ảnh.",
       "photoReconnect": "Kết nối lại hoặc bỏ ảnh để lưu.",
       "photoFailed": "Đã lưu thông tin tiêm phòng. Không tải được ảnh lên.",
-      "reminder": "Ứng dụng kiểm tra hằng ngày từ 3 ngày trước hạn. Chủ nuôi và người chỉnh sửa có thể nhận một lời nhắc nếu đã bật.",
+      "reminder": "Chủ nuôi và người chỉnh sửa có thể nhận một lời nhắc, sớm nhất là 3 ngày trước hạn.",
       "past": "Ngày này đã qua. Ứng dụng sẽ không gửi lời nhắc."
     },
     "deletePhoto": {

@@ -23,7 +23,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { ImagePlus, Trash2, X } from 'lucide-react'
+import { ImagePlus, Trash2, Undo2, X } from 'lucide-react'
 import { useMediaUpload } from '@/hooks/use-media-upload'
 import { MediaImage } from '@/components/ui/MediaImage'
 import {
@@ -80,6 +80,7 @@ export const VaccinationForm: React.FC<{
   serverError?: string | null
   species?: string
   completed?: boolean
+  onReactivate?: () => void
   pendingCreate?: boolean
   renewing?: boolean
   /** Existing photo URL for the record being edited */
@@ -99,6 +100,7 @@ export const VaccinationForm: React.FC<{
   serverError,
   species,
   completed = false,
+  onReactivate,
   pendingCreate = false,
   renewing = false,
   existingPhotoUrl,
@@ -281,7 +283,8 @@ export const VaccinationForm: React.FC<{
         </div>
         <div className="sm:col-span-2">
           <label className="block text-sm font-medium" htmlFor={formId + '-due'}>
-            {t('vaccinations.form.dueAt')}
+            {t('vaccinations.form.dueAt')}{' '}
+            <span className="text-muted-foreground">({t('vaccinations.form.optional')})</span>
           </label>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <div className="min-w-40 flex-1">
@@ -564,6 +567,18 @@ export const VaccinationForm: React.FC<{
           </AlertDialog>
         )}
       </div>
+      {completed && onReactivate && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onReactivate}
+          disabled={Boolean(submitting) || Boolean(deleting) || !isOnline}
+        >
+          <Undo2 className="h-3 w-3" />
+          {t('vaccinations.reactivate')}
+        </Button>
+      )}
     </form>
   )
 }

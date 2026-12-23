@@ -1,4 +1,4 @@
-import { CalendarPlus, Pencil, RefreshCw, Undo2 } from 'lucide-react'
+import { CalendarPlus, Pencil, RefreshCw } from 'lucide-react'
 import { formatDate } from '@/lib/format-date'
 import { useTranslation } from 'react-i18next'
 import { useNetworkStatus } from '@/hooks/use-network-status'
@@ -51,7 +51,6 @@ export function VaccinationRecordItem({
   onOpenPhoto,
 }: VaccinationRecordItemProps) {
   const { t, i18n } = useTranslation(['pets', 'common'])
-  const online = useNetworkStatus()
   const isCompleted = record.completed_at !== null && record.completed_at !== undefined
   const photo = getVaccinationRecordPhoto(record)
   const vaccineLabel = record.vaccine_name ?? t('common:status.unknown')
@@ -61,6 +60,7 @@ export function VaccinationRecordItem({
       {isEditing ? (
         <VaccinationForm
           completed={isCompleted}
+          onReactivate={canEdit ? onReactivate : undefined}
           pendingCreate={record.id < 0}
           initial={{
             vaccine_name: record.vaccine_name ?? '',
@@ -116,31 +116,17 @@ export function VaccinationRecordItem({
               </button>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-1">
-            {canEdit && isCompleted && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1"
-                onClick={onReactivate}
-                disabled={submitting || !online}
-              >
-                <Undo2 className="h-3 w-3" />
-                {t('vaccinations.reactivate')}
-              </Button>
-            )}
-            {canEdit && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                aria-label={t('profile.editVaccination', { vaccine: vaccineLabel })}
-                onClick={onEdit}
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+          {canEdit && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 text-muted-foreground hover:text-foreground"
+              aria-label={t('profile.editVaccination', { vaccine: vaccineLabel })}
+              onClick={onEdit}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       )}
     </li>

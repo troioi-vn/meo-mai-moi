@@ -253,7 +253,7 @@
       "photoOffline": "Las fotos requieren conexión y un registro sincronizado.",
       "photoReconnect": "Vuelve a conectarte o quita la foto para guardar.",
       "photoFailed": "Vacunación guardada. No se pudo subir la foto.",
-      "reminder": "Revisamos las fechas a diario desde 3 días antes. Los dueños y editores con recordatorios activados pueden recibir un aviso.",
+      "reminder": "Los dueños y editores pueden recibir un recordatorio hasta 3 días antes.",
       "past": "Esta fecha ya pasó. No se enviará ningún recordatorio."
     },
     "deletePhoto": {

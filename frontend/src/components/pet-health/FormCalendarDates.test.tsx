@@ -63,22 +63,24 @@ describe('health form calendar dates', () => {
     }
   )
 
-  it.each([true, false])(
-    'only explains daily reminders for active doses (completed %s)',
-    (completed) => {
-      vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date('2025-04-01T14:00:00Z'))
-      renderWithRouter(
-        <VaccinationForm
-          completed={completed}
-          initial={{ vaccine_name: 'DHPP', due_at: '2025-04-01' }}
-          onSubmit={vi.fn()}
-          onCancel={vi.fn()}
-        />
+  it.each([true, false])('only explains reminders for active doses (completed %s)', (completed) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2025-04-01T14:00:00Z'))
+    renderWithRouter(
+      <VaccinationForm
+        completed={completed}
+        initial={{ vaccine_name: 'DHPP', due_at: '2025-04-01' }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    expect(screen.getByText('When did the vet say to come back?')).toHaveTextContent('(optional)')
+    expect(
+      Boolean(
+        screen.queryByText(/owners and editors can get one reminder up to 3 days before the date/i)
       )
-      expect(Boolean(screen.queryByText(/check daily/i))).toBe(!completed)
-    }
-  )
+    ).toBe(!completed)
+  })
 
   it('rejects an invalid interval and restores the saved date on cancel', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })

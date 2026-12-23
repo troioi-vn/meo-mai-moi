@@ -244,14 +244,15 @@ describe('PetCardCompact', () => {
       pet_type: typeWithVaccinations,
     }
 
-    // Mock vaccination items to show "No boosters due soon"
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-12-01T12:00:00Z'))
     ;(useVaccinations as any).mockReturnValue({
       items: [
         {
           id: 1,
           vaccine_name: 'Rabies',
           administered_at: '2023-01-01',
-          due_at: '2029-01-01', // Far future to be "No boosters due soon"
+          due_at: '2029-01-01', // 31 days ahead, outside the 30-day window
         },
       ],
       loading: false,

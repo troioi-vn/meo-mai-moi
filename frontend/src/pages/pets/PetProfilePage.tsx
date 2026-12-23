@@ -250,7 +250,7 @@ const PetProfilePage: React.FC = () => {
 
   // Check capabilities for this pet type
   const supportsWeight = petSupportsCapability(pet.pet_type, 'weight')
-  const supportsVaccinations = petSupportsCapability(pet.pet_type, 'vaccinations')
+  const supportsVaccinations = canEdit && petSupportsCapability(pet.pet_type, 'vaccinations')
   const supportsMedical = petSupportsCapability(pet.pet_type, 'medical')
   const supportsMicrochips = petSupportsCapability(pet.pet_type, 'microchips')
   const supportsPlacement = petSupportsCapability(pet.pet_type, 'placement')

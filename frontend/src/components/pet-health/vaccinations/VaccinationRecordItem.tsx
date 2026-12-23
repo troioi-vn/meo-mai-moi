@@ -60,6 +60,8 @@ export function VaccinationRecordItem({
     <li className="py-2">
       {isEditing ? (
         <VaccinationForm
+          completed={isCompleted}
+          pendingCreate={record.id < 0}
           initial={{
             vaccine_name: record.vaccine_name ?? '',
             administered_at: record.administered_at ?? '',

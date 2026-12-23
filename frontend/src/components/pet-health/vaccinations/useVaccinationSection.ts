@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useDirtyFormState } from '@/hooks/use-app-update'
 import { useVaccinations } from '@/hooks/useVaccinations'
 import { toast } from '@/lib/i18n-toast'
 import { getUpcomingVaccinations } from '@/utils/vaccinationStatus'
@@ -64,18 +65,35 @@ export function useVaccinationSection({
     setServerError(null)
   }
 
-  const handleCreate = async (values: VaccinationFormValues) => {
+  const [pendingPhoto, setPendingPhoto] = useState<{ id: number; file: File } | null>(null)
+  useDirtyFormState(pendingPhoto !== null)
+
+  // A photo is a separate request. Never repeat the dose or expense to retry it.
+  const savePhoto = async (id: number, file: File) => {
+    try {
+      await uploadPhoto(id, file)
+      setPendingPhoto(null)
+    } catch {
+      setPendingPhoto({ id, file })
+    }
+  }
+
+  const retryPhoto = async () => {
+    if (!pendingPhoto) return
+    setSubmitting(true)
+    try {
+      await savePhoto(pendingPhoto.id, pendingPhoto.file)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleCreate = async ({ photo, ...values }: VaccinationFormValues) => {
     setServerError(null)
     setSubmitting(true)
     try {
       const record = await create(values)
-      if (values.photo && record.id) {
-        try {
-          await uploadPhoto(record.id, values.photo)
-        } catch {
-          toast.error('pets:medical.uploadError')
-        }
-      }
+      if (photo && record.id) await savePhoto(record.id, photo)
       setAdding(false)
       notifyChange()
     } catch {
@@ -85,18 +103,12 @@ export function useVaccinationSection({
     }
   }
 
-  const handleUpdate = async (id: number, values: VaccinationFormValues) => {
+  const handleUpdate = async (id: number, { photo, ...values }: VaccinationFormValues) => {
     setServerError(null)
     setSubmitting(true)
     try {
       await update(id, values)
-      if (values.photo) {
-        try {
-          await uploadPhoto(id, values.photo)
-        } catch {
-          toast.error('pets:medical.uploadError')
-        }
-      }
+      if (photo) await savePhoto(id, photo)
       setEditingId(null)
       toast.success('pets:vaccinations.updateSuccess')
       notifyChange()
@@ -120,12 +132,13 @@ export function useVaccinationSection({
     }
   }
 
-  const handleRenew = async (values: VaccinationFormValues) => {
+  const handleRenew = async ({ photo, ...values }: VaccinationFormValues) => {
     if (!renewingRecord) return
     setServerError(null)
     setSubmitting(true)
     try {
-      await renew(renewingRecord.id, values)
+      const record = await renew(renewingRecord.id, values)
+      if (photo && record.id) await savePhoto(record.id, photo)
       setRenewingRecord(null)
       toast.success('pets:vaccinations.renewSuccess')
       notifyChange()
@@ -222,6 +235,11 @@ export function useVaccinationSection({
     photoModalRecord,
     upcomingVaccinations,
     recorded,
+    pendingPhoto,
+    retryPhoto,
+    discardPhoto: () => {
+      setPendingPhoto(null)
+    },
     handleCreate,
     handleUpdate,
     handleDelete,

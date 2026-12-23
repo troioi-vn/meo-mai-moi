@@ -103,6 +103,31 @@ describe('UpcomingVaccinationsSection', () => {
     expect(screen.getAllByText('Rabies')).toHaveLength(2)
   })
 
+  it('retries a failed photo on the new dose without repeating the renewal', async () => {
+    const renew = vi.fn(() => HttpResponse.json({ data: { ...mockVaccinations[0], id: 42 } }))
+    const upload = vi
+      .fn()
+      .mockImplementationOnce(() =>
+        HttpResponse.json({ message: 'Upload failed' }, { status: 422 })
+      )
+      .mockImplementationOnce(() => HttpResponse.json({ data: { id: 42 } }))
+    server.use(
+      http.post('http://localhost:3000/api/pets/1/vaccinations/:recordId/renew', renew),
+      http.post('http://localhost:3000/api/pets/1/vaccinations/42/photo', upload)
+    )
+    render(<UpcomingVaccinationsSection petId={1} petName="Milo" species="dog" canEdit={true} />)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click((await screen.findAllByRole('button', { name: /^renew$/i }))[0]!)
+    const dialog = await screen.findByRole('dialog')
+    const input = dialog.querySelector<HTMLInputElement>('input[type=file]')!
+    await user.upload(input, new File(['photo'], 'card.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('button', { name: 'Retry photo upload' }))
+    await screen.findByText('Recorded')
+    expect(renew).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledTimes(2)
+  })
+
   it('opens renewal without focusing a form field', async () => {
     render(<UpcomingVaccinationsSection petId={1} petName="Milo" canEdit={true} />)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -333,7 +358,7 @@ describe('UpcomingVaccinationsSection', () => {
     })
   })
 
-  it('shows all pages of recorded doses to viewers, newest first, including renewed and undated doses', async () => {
+  it('shows all pages of recorded doses in read-only mode, newest first, including renewed and undated doses', async () => {
     server.use(
       http.get('http://localhost:3000/api/pets/:petId/vaccinations', ({ request }) => {
         const params = new URL(request.url).searchParams

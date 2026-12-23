@@ -186,6 +186,7 @@ describe('PetProfilePage redirect logic', () => {
       await screen.findByRole('heading', { name: 'Care Access Pet', level: 1 })
     ).toBeInTheDocument()
     expect(screen.queryByTestId('public-view')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('vaccinations-section')).not.toBeInTheDocument()
     expect(screen.queryByText('Access restricted')).not.toBeInTheDocument()
   })
 

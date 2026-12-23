@@ -250,7 +250,10 @@
       "weeks": "weeks",
       "months": "months",
       "years": "years",
-      "reminder": "Owners and editors with reminders on get one reminder up to 3 days before the date.",
+      "photoOffline": "Photos need a connection and a synced record.",
+      "photoReconnect": "Reconnect or remove the photo to save.",
+      "photoFailed": "Vaccination saved. The photo didn’t upload.",
+      "reminder": "We check daily from 3 days before the date. Owners and editors with reminders on may get one alert.",
       "past": "This date has passed. No reminder will be sent."
     },
     "deletePhoto": {

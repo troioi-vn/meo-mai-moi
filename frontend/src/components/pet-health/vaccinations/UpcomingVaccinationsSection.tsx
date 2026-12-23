@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { HealthRecordPhotoModal } from '@/components/pet-health/HealthRecordPhotoModal'
+import { useNetworkStatus } from '@/hooks/use-network-status'
 import { useRevealForm } from '@/hooks/use-reveal-form'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,6 +30,7 @@ export function UpcomingVaccinationsSection({
 }: UpcomingVaccinationsSectionProps) {
   const { t } = useTranslation(['pets', 'common'])
   const section = useVaccinationSection({ petId, petName, onVaccinationChange })
+  const online = useNetworkStatus()
   const [expanded, setExpanded] = useState(false)
   const records = expanded ? section.recorded : section.recorded.slice(0, 3)
   const formRef = useRevealForm(section.adding)
@@ -36,7 +38,13 @@ export function UpcomingVaccinationsSection({
     ? getVaccinationRecordPhoto(section.photoModalRecord)
     : null
 
-  if (section.loading) {
+  if (
+    section.loading &&
+    !section.adding &&
+    section.editingId === null &&
+    !section.renewingRecord &&
+    !section.pendingPhoto
+  ) {
     return (
       <Card>
         <CardHeader>
@@ -56,7 +64,30 @@ export function UpcomingVaccinationsSection({
           <CardTitle className="text-lg font-semibold">{t('vaccinations.title')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {section.adding ? (
+          {section.pendingPhoto ? (
+            <div className="space-y-2">
+              <p role="alert" className="text-sm">
+                {t('vaccinations.form.photoFailed')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  disabled={!online || section.submitting}
+                  onClick={() => void section.retryPhoto()}
+                >
+                  {t('photos.retryUpload')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={section.submitting}
+                  onClick={section.discardPhoto}
+                >
+                  {t('photos.removeSelected')}
+                </Button>
+              </div>
+            </div>
+          ) : section.adding ? (
             <div ref={formRef} className="scroll-mt-24">
               <VaccinationForm
                 allowFinanceExpense

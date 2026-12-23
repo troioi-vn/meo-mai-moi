@@ -58,6 +58,7 @@ export function VaccinationRenewDialog({
         </DialogHeader>
         {record && (
           <VaccinationForm
+            renewing
             allowFinanceExpense
             initial={getRenewInitialValues(record)}
             onSubmit={onSubmit}

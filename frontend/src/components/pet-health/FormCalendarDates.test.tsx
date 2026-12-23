@@ -1,12 +1,104 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { fireEvent, renderWithRouter, screen } from '@/testing'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, renderWithRouter, screen, waitFor } from '@/testing'
 import { VaccinationForm } from './vaccinations/VaccinationForm'
 import { WeightForm } from './weights/WeightForm'
 
 describe('health form calendar dates', () => {
   afterEach(() => {
+    act(() => {
+      onlineManager.setOnline(true)
+    })
+    vi.restoreAllMocks()
     vi.useRealTimers()
     vi.unstubAllEnvs()
+  })
+
+  it.each(['reconnect', 'remove'])(
+    'holds a dog photo across disconnection until %s',
+    async (action) => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
+      const onSubmit = vi.fn().mockResolvedValue(undefined)
+      const { user, container } = renderWithRouter(
+        <VaccinationForm
+          species="dog"
+          initial={{ vaccine_name: 'DHPP' }}
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      )
+      const input = container.querySelector<HTMLInputElement>('input[type=file]')!
+      const photo = new File(['photo'], 'card.png', { type: 'image/png' })
+      const save = screen.getByRole('button', { name: 'Save' })
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      expect(screen.getByRole('button', { name: 'Attach photo' })).toBeDisabled()
+      expect(input).toBeDisabled()
+      expect(save).toBeEnabled()
+      act(() => {
+        onlineManager.setOnline(true)
+      })
+      await user.upload(input, photo)
+      act(() => {
+        onlineManager.setOnline(false)
+      })
+      expect(save).toBeDisabled()
+      await user.click(save)
+      expect(onSubmit).not.toHaveBeenCalled()
+      if (action === 'reconnect') {
+        act(() => {
+          onlineManager.setOnline(true)
+        })
+      } else {
+        await user.click(screen.getByRole('button', { name: 'Remove selected photo' }))
+      }
+      await user.click(save)
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vaccine_name: 'DHPP',
+          photo: action === 'reconnect' ? photo : undefined,
+        })
+      )
+    }
+  )
+
+  it.each([true, false])(
+    'only explains daily reminders for active doses (completed %s)',
+    (completed) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2025-04-01T14:00:00Z'))
+      renderWithRouter(
+        <VaccinationForm
+          completed={completed}
+          initial={{ vaccine_name: 'DHPP', due_at: '2025-04-01' }}
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      )
+      expect(Boolean(screen.queryByText(/check daily/i))).toBe(!completed)
+    }
+  )
+
+  it('rejects an invalid interval and restores the saved date on cancel', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2025-04-01T14:00:00Z'))
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const { user } = renderWithRouter(
+      <VaccinationForm
+        initial={{ vaccine_name: 'DHPP', due_at: '2025-04-02' }}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />
+    )
+    await user.click(screen.getByText('Use an interval'))
+    await user.type(screen.getByLabelText('Interval'), '0')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText(/enter a positive whole number/i)).toBeVisible()
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ due_at: '2025-04-02' }))
   })
 
   it('can clear the due date after correcting the administration date', async () => {
@@ -60,7 +152,7 @@ describe('health form calendar dates', () => {
   it.each([
     ['Asia/Ho_Chi_Minh', '2025-02-18T18:00:00Z', '2025-02-19'],
     ['America/Los_Angeles', '2025-02-19T02:00:00Z', '2025-02-18'],
-  ])('defaults to today in %s', (timeZone, instant, expectedDate) => {
+  ])('defaults to today in %s', async (timeZone, instant, expectedDate) => {
     vi.stubEnv('TZ', timeZone)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(instant))
@@ -82,16 +174,18 @@ describe('health form calendar dates', () => {
       />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(saveVaccination).toHaveBeenCalledWith(
-      expect.objectContaining({ administered_at: expectedDate })
-    )
+    await waitFor(() => {
+      expect(saveVaccination).toHaveBeenCalledWith(
+        expect.objectContaining({ administered_at: expectedDate })
+      )
+    })
   })
 
   it.each([
     ['2025-02-25', 'weeks', '2025-03-11', '2'],
     ['2025-01-31', 'months', '2025-02-28', '1'],
     ['2024-02-29', 'years', '2025-02-28', '1'],
-  ])('counts %s by calendar %s in New York', (administeredAt, unit, dueAt, interval) => {
+  ])('counts %s by calendar %s in New York', async (administeredAt, unit, dueAt, interval) => {
     vi.stubEnv('TZ', 'America/New_York')
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderWithRouter(
@@ -106,10 +200,12 @@ describe('health form calendar dates', () => {
     fireEvent.change(screen.getByLabelText('Unit'), { target: { value: unit } })
     fireEvent.change(screen.getByLabelText('Interval'), { target: { value: interval } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ due_at: dueAt }))
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ due_at: dueAt }))
+    })
   })
 
-  it('suggests dog names in the active language and keeps a custom name', () => {
+  it('suggests dog names in the active language and keeps a custom name', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderWithRouter(<VaccinationForm species="dog" onSubmit={onSubmit} onCancel={vi.fn()} />)
     const field = screen.getByLabelText<HTMLInputElement>('Vaccine')
@@ -118,9 +214,11 @@ describe('health form calendar dates', () => {
     expect(names).not.toContain('FVRCP')
     fireEvent.change(field, { target: { value: 'Dại + DHPP' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ vaccine_name: 'Dại + DHPP', due_at: null })
-    )
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ vaccine_name: 'Dại + DHPP', due_at: null })
+      )
+    })
   })
 
   it.each([

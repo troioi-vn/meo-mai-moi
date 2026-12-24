@@ -20,9 +20,27 @@ The [dev](../utils/deploy-ci-dev-ab.sh) and [production](../utils/deploy-ci-prod
 
 ## Releases
 
-Use [release.sh](../utils/release.sh) for the mechanical steps. `next` proposes `vYYYY.M.N` with an unpadded month and a counter starting at one. Check `preflight`, review `notes` and obtain release approval. The bump changes [version.php](../backend/config/version.php) and pushes dev. Keep `X-App-Version` exposed in CORS. Verify CI, the dev deployment and the full browser report for that revision before the release PR from dev to main.
+Use [release.sh](../utils/release.sh) with Git, authenticated GitHub CLI and Python 3.10+. Set `RELEASE_DEV_URL`, `RELEASE_PROD_URL` and `RELEASE_E2E_URL` to the site and report origins in private configuration. The Android wrapper has a [separate release](android-twa.md).
 
-Production deploys on the main merge. The release tag belongs to that PR's merge commit, even if main has advanced. Verify the production version before publishing. Keep site and report origins in private configuration. The Android wrapper has a [separate release](android-twa.md).
+### Prepare and approve
+
+1. Pause other merges into dev. Run `./utils/release.sh preflight` on clean, synced dev. `next` proposes `vYYYY.M.N` with an unpadded month and a counter starting at one. Confirm the version and edit the output of `notes` into the release notes file.
+2. Run `./utils/release.sh bump "$NEW"`. It changes [version.php](../backend/config/version.php) on `release/bump-$NEW`, returns to dev and pushes only the bump branch. Open its PR into dev with T3, review and merge normally. Keep `X-App-Version` exposed in CORS.
+3. Verify `push/test`, `push/deploy-dev`, the live dev version and `./utils/release.sh e2e "$DEV_SHA"` for the merged commit. Without a SHA, `e2e` pins origin/dev at startup. It waits up to `RELEASE_WAIT_TIMEOUT` seconds (default 1800) for the [full browser report](e2e-ci.md). Report all counts. A failed, flaky, missing or unexecuted test requires investigation. Any exception needs explicit acceptance of the specific shortfall and manual handling outside automated recovery.
+4. Open the dev → main PR titled `Release $NEW` with the exact notes as its body. Run `./utils/release.sh status "$NEW" "$PR_NUMBER"`. Check the head again if dev advances. **Merging deploys production.** Obtain explicit approval for this release, confirm the required `ci/woodpecker/pr/test` passed on that head and use T3 to create a merge commit.
+
+### Recover and publish
+
+After an interruption, start with `./utils/release.sh status`. It reads remote refs, pending bump branches, open PRs and the PR associated with main when there is no open release. Use `status NEW PR` to disambiguate. Both forms are read-only. The release PR head identifies the dev pipeline and its archived report even when another dev commit has the same version. The live dev response then describes only the current deployment.
+
+Use the following **only for an explicitly approved, merged release**. The first command needs the original notes file and a one-line `RELEASE_TITLE` beginning with the version. Once an annotated tag exists, use the second form to recover its title and notes.
+
+```bash
+./utils/release.sh resume "$NEW" "$PR_NUMBER" "$NOTES" --approved
+./utils/release.sh resume "$NEW" "$PR_NUMBER" --approved
+```
+
+`resume` checks once. If CI or deployment is pending, check status again later. It requires the tested tree on the exact main merge, successful test and deploy workflows, and both the production `/api/version` body and `X-App-Version`. It can create the missing annotated tag, push a matching local tag and publish a missing GitHub Release. It verifies existing publication and never merges, retries CI, moves tags or edits releases. Stop on conflicting evidence, a draft, a newer main or an API failure. Run `python3 -B utils/test_release.py` for the offline recovery tests.
 
 ## Volume safety and debugging
 

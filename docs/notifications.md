@@ -10,6 +10,10 @@ Bell events update counts across sessions through private channels. Unread messa
 
 Check the active email configuration in Filament before changing environment variables. [EmailConfigurationService](../backend/app/Services/EmailConfigurationService.php) can replace Laravel's runtime mailer and sender from the database. Check the actual destination with a test message and inspect queue failures and delivery logs separately. Keep local/test mail in MailHog. A queue accepting a job does not prove delivery.
 
+For Mailgun delivery tracking, set `MAILGUN_WEBHOOK_SIGNING_KEY` in the backend and check for a signing key override in the active Filament configuration. In Mailgun, point `delivered`, `permanent_fail` and `temporary_fail` at `POST /api/webhooks/mailgun` on the public HTTPS origin. Enable `opened`, `clicked`, `unsubscribed` and `complained` there if tracked. Verify a test delivery in the email log.
+
+The [webhook](../backend/app/Http/Controllers/MailgunWebhookController.php) returns 400 for missing or invalid signatures and 202 for an unmatched log. Temporary failures leave delivery pending while Mailgun retries. Permanent failures mark the message failed. **On v2026.12.7 and earlier, leave `temporary_fail` off** because those versions can record retries as permanent failures.
+
 [Locale selection](../backend/app/Services/Notifications/NotificationLocaleResolver.php) starts with the user's preference, then request language when available and the app default. For each candidate locale, [template resolution](../backend/app/Services/Notifications/NotificationTemplateResolver.php) checks an active database override before its file default. Only then does it try the next locale, ending with English. Compare an override with the file default before resetting it. Check variables against [the registry](../backend/config/notification_templates.php).
 
 A vaccination email override covers a single vaccination. Grouped reminders use the built-in list so no other due dates disappear. Check renewed records and grouped reminders together when changing their delivery.
@@ -20,7 +24,9 @@ Opening the signed `/unsubscribe` link routes the user to a confirmation dialog.
 
 ## Web push
 
-Use a secure origin and a controlling worker. Supply the same VAPID public key to the root Compose build and the Laravel runtime. Keep the private key and subject on the backend. The frontend key is baked in at build time. After changing keys rebuild the image and check the browser subscription as well as the server configuration. Device subscriptions use the signed-in session.
+Use a secure origin and a controlling worker. Supply the same VAPID public key to the root Compose build and the Laravel runtime. Keep the private key and subject on the backend. The frontend key is baked in at build time. **Keep the VAPID key pair across deployments.** The [client](../frontend/src/hooks/use-push-notifications.ts) reuses existing subscriptions bound to the original public key. Rotating keys can silently stop alerts.
+
+If rotation is unavoidable, update both configurations and rebuild. On each affected device, load the updated app, sign in and choose **Settings → Notifications → Disable on this device**. With permission granted the app can resubscribe automatically. If it stays disabled, choose **Enable device notifications**. Verify an alert arrives.
 
 ## Telegram Notifications
 

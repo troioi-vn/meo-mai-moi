@@ -24,14 +24,18 @@ curl --fail-with-body --show-error --silent \
   "$BASE_URL/api/pets/$PET_ID/weights"
 ```
 
-A successful create returns 201 with the record in `data`. Send nonnegative kilograms and a valid date in `YYYY-MM-DD` format. Only one record per pet per calendar date is allowed. Inspect the field errors on 422. Invalid weight, invalid date and an occupied date all need different handling. A repeated date alone cannot prove that your earlier write succeeded.
+A successful create returns 201 with the record in `data`. Send nonnegative kilograms and validate the date locally as a real calendar day in `YYYY-MM-DD` format. Only one measurement per pet per day is allowed.
+
+On 422, inspect the top-level `errors` object. `errors.weight_kg` flags the weight. Both invalid and occupied dates produce `errors.record_date` without a separate reason code. Never discard a measurement based on that field alone.
+
+After a timeout, [retry with the original key](#retrying-writes). If the outcome remains uncertain, use a token with `health:read` or `read` for `GET /api/pets/{pet}/weights?page=1`. Check `data.data` for the measurement date and weight, following `data.links.next` as needed. With only `health:write` or no clear match, keep the measurement for review.
 
 For a scale, calibrate the load cell and HX711 amplifier against a known mass. Have the ESP32 wait for a stable reading, subtract the platform weight and store the net value, measurement date and key together before sending. Keep the original date across midnight retries. Omit `tare_weight_kg` for equipment. That field can also write the signed-in person's own weight history. Use a client that verifies the server certificate.
 
 ## Retrying writes
 
-- On routes with `idempotent`, generate one `Idempotency-Key` per intended operation. After a timeout or 425, back off and resend the same request with the same key. A successful replay can return the original result even if the resource later changed. An altered payload or different target with that key can return 409 with `data.code = idempotency_conflict`.
-- For versioned edits, read the target first. Send its timestamp exactly as returned in `base_version`. On a stale version, reload and reconcile before submitting a new operation. Missing or blank versions waive the check. See [offline sync](offline-mode.md).
+- On routes with `idempotent`, generate one `Idempotency-Key` per intended operation. After a timeout or 425, back off and resend the same request with the same key. The server caches successful results for [24 hours by default](../backend/config/offline.php). A replay can return the original result even if the resource later changed. After cache loss or expiry the same key can start a new write. An altered payload or different target with that key can return 409 with `data.code = idempotency_conflict`.
+- For versioned edits, send the original `updated_at` as `base_version`. On a stale version, reload and reconcile before submitting a new operation. A missing or blank version skips the [shared comparison](offline-mode.md#writes-and-sync), but endpoint validation can still reject it. For example, [deleting a weight](../backend/app/Http/Controllers/WeightHistory/DeleteWeightController.php) with a `health:write` token requires `base_version`, `expected_weight_kg` and `expected_record_date`.
 - Inspect the conflict before retrying. A scoped create may report matching pet, group or ledger IDs. Use `allow_duplicate: true` only after confirming a distinct resource. An active placement conflict has its own code. A different key cannot resolve it.
 - On 429 honor `Retry-After`. The shared authenticated and public limits coexist with route-specific write limits. Development limits can be more permissive.
 

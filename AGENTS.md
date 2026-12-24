@@ -89,7 +89,7 @@ Route::post('/pets/{pet}/photos', StorePetPhotoController::class)
 - `idempotent` is for offline-capable writes. Reads the `Idempotency-Key` header; requests without it pass through unchanged. In-progress duplicates return `425` so clients can distinguish them from `409` payload conflicts.
 - Throttling has three layers: `throttle:authenticated` on authenticated groups, route-specific write throttles, and `throttle:public-api` on public listings. Dev and test limits are relaxed.
 
-For optimistic concurrency on offline-capable writes, use `App\Services\Offline\OfflineVersionService`. `base_version` is the model's `updated_at` serialized as JSON; an absent or empty value is permissive by design, so a client that does not send one is not blocked.
+For optimistic concurrency on offline-capable writes, use `App\Services\Offline\OfflineVersionService`. `base_version` is the model's `updated_at` serialized as JSON. The shared comparison skips missing or blank versions. Endpoint validation can still require a version, as when deleting a weight with a `health:write` token.
 
 Then add OpenAPI annotations and run `vp run api:generate`.
 

@@ -588,15 +588,15 @@ Main breakage areas:
 
 ## Current Versions
 
-| Dependency                 | Version |
-| -------------------------- | ------- |
-| PHP                        | ^8.5    |
-| Laravel                    | ^13.0   |
-| Filament                   | ^5.2    |
-| PHPUnit                    | ^13.5   |
-| React                      | ^19.3   |
-| Vite+ (frontend toolchain) | 1.10.0  |
-| Vite+ (root helper pin)    | 1.10.0  |
-| TypeScript                 | ~7.0    |
-| dependency-cruiser         | ^18.0   |
-| @types/node                | ^26.1   |
+| Dependency                 | Version  |
+| -------------------------- | -------- |
+| PHP                        | ^8.5     |
+| Laravel                    | ^13      |
+| Filament                   | ^5.2     |
+| PHPUnit                    | ^13.5    |
+| React                      | ^19.3.1  |
+| Vite+ (frontend toolchain) | 1.12.0   |
+| Vite+ (root helper pin)    | 1.12.0   |
+| TypeScript                 | ~7.1.2   |
+| dependency-cruiser         | ^18.9.1  |
+| @types/node                | ^26.6.12 |

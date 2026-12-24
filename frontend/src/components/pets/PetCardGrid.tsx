@@ -18,7 +18,7 @@ export function PetCardGrid({
       className={cn(
         'grid',
         compact
-          ? 'grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'
+          ? 'grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'
           : 'grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4',
         className
       )}
@@ -44,9 +44,9 @@ export function PetCardGridSkeleton({
       <PetCardGrid compact={compact} className={className}>
         {Array.from({ length: compact ? 8 : 4 }, (_, index) =>
           compact ? (
-            <div key={index} className="overflow-hidden rounded-lg border bg-card shadow-sm">
-              <Skeleton className="aspect-square w-full rounded-none" />
-              <div className="space-y-1.5 p-2">
+            <div key={index} className="overflow-hidden rounded-xl">
+              <Skeleton className="aspect-square w-full rounded-xl" />
+              <div className="space-y-1.5 px-0.5 pt-1.5">
                 <Skeleton className="h-3 w-3/4" />
                 <Skeleton className="h-2.5 w-1/2" />
               </div>

@@ -1,12 +1,12 @@
 import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Mars, Venus, ChevronUp, ChevronDown, Pencil, Clock } from 'lucide-react'
+import { Mars, Venus, ArrowUpRight, ArrowDownRight, Pencil, Clock } from 'lucide-react'
 import type { Pet, PetHealthSummary } from '@/types/pet'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from '@/lib/i18n-toast'
 import { cn } from '@/lib/utils'
 import {
@@ -26,7 +26,7 @@ import {
   petSupportsCapability,
 } from '@/types/pet'
 import { formatRequestType } from '@/types/placement'
-import { VaccinationStatusBadge } from '@/components/pet-health/vaccinations/VaccinationStatusBadge'
+import { PetCardVaccinations } from './PetCardVaccinations'
 import { useTranslation } from 'react-i18next'
 import { MediaImage } from '@/components/ui/MediaImage'
 import { deriveImageUrl, deriveThumbUrl } from '@/utils/petImages'
@@ -180,7 +180,7 @@ export const PetCard: React.FC<PetCardProps> = ({
   return (
     <Card
       className={cn(
-        'flex flex-col overflow-hidden rounded-lg pt-0 shadow-sm transition-shadow duration-200 hover:shadow-lg',
+        'min-w-0 gap-0 rounded-2xl py-0 shadow-sm',
         selectionMode && selected && 'ring-2 ring-primary',
         selectionMode && !selectable && 'opacity-60'
       )}
@@ -262,60 +262,47 @@ export const PetCard: React.FC<PetCardProps> = ({
         </Link>
       )}
 
-      <CardHeader className="pb-2">
-        {/* Pet name + optional edit icon */}
-        <CardTitle className="flex items-center gap-2 text-2xl font-bold">
-          <Link to={primaryRoute} className="text-primary hover:underline leading-tight">
+      <CardHeader className="min-w-0 px-4 py-3.5">
+        <CardTitle className="flex min-w-0 items-center gap-2 text-2xl font-bold tracking-tight">
+          <Link to={primaryRoute} className="min-w-0 wrap-anywhere leading-tight hover:underline">
             {pet.name}
           </Link>
+          {pet.sex === 'male' && (
+            <Mars className="size-4 shrink-0 text-blue-500 dark:text-blue-300" />
+          )}
+          {pet.sex === 'female' && (
+            <Venus className="size-4 shrink-0 text-pink-500 dark:text-pink-300" />
+          )}
           {canEdit && (
             <Link
               to={petEditRoute}
-              className="text-muted-foreground/60 hover:text-foreground transition-colors"
+              className="-my-1 -mr-2 ml-auto grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={t('pets:actions.editProfile')}
             >
-              <Pencil className="h-4 w-4" />
+              <Pencil className="size-4" />
             </Link>
           )}
+        </CardTitle>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span>{ageStr}</span>
+          {showPrivateHealthSummary && supportsWeight && (
+            <PetWeightDisplay healthSummary={pet.health_summary} />
+          )}
+        </div>
+        {birthDateStr && (
+          <span className="text-xs text-muted-foreground">
+            {t('pets:age.born', { date: birthDateStr })}
+          </span>
+        )}
+
+        <div className="mt-1 flex flex-wrap gap-2 empty:hidden">
           {offlineOperationStatus && (
             <Badge variant="secondary" className="text-xs">
               {t(`common:status.operation.${offlineOperationStatus}`, {
                 defaultValue: t('common:status.pending'),
               })}
             </Badge>
-          )}
-        </CardTitle>
-
-        {/* Sex icon + birth date + age */}
-        <CardDescription className="flex items-center gap-1.5">
-          {pet.sex &&
-            pet.sex !== 'not_specified' &&
-            (pet.sex === 'male' ? (
-              <Mars className="h-4 w-4 shrink-0 text-blue-500" />
-            ) : (
-              <Venus className="h-4 w-4 shrink-0 text-pink-500" />
-            ))}
-          <span>
-            {birthDateStr ? (
-              <>
-                {birthDateStr}
-                <span className="text-muted-foreground/60"> ({ageStr})</span>
-              </>
-            ) : (
-              ageStr
-            )}
-          </span>
-        </CardDescription>
-
-        {/* Weight with trend indicator */}
-        {showPrivateHealthSummary && supportsWeight && (
-          <PetWeightDisplay healthSummary={pet.health_summary} />
-        )}
-
-        {/* Status / placement badges */}
-        <div className="mt-2 flex flex-wrap gap-2">
-          {showPrivateHealthSummary && supportsVaccinations && (
-            <PetVaccinationStatusBadge healthSummary={pet.health_summary} />
           )}
           {hasFulfilledPlacement && (
             <Badge variant="success" className="rounded-full">
@@ -344,6 +331,16 @@ export const PetCard: React.FC<PetCardProps> = ({
           })}
         </div>
       </CardHeader>
+
+      {showPrivateHealthSummary &&
+        supportsVaccinations &&
+        pet.viewer_permissions?.can_edit !== false && (
+          <PetCardVaccinations
+            petId={pet.id}
+            status={pet.health_summary?.vaccination_status}
+            canExpand={!!pet.viewer_permissions?.can_edit && !selectionMode}
+          />
+        )}
 
       {/* Only render the action area when there is a button to show */}
       {showRespondButton && (
@@ -413,15 +410,8 @@ export const PetCard: React.FC<PetCardProps> = ({
   )
 }
 
-function PetVaccinationStatusBadge({ healthSummary }: { healthSummary?: PetHealthSummary | null }) {
-  const status = healthSummary?.vaccination_status
-
-  if (!status) return null
-
-  return <VaccinationStatusBadge status={status} className="rounded-full" />
-}
-
 function PetWeightDisplay({ healthSummary }: { healthSummary?: PetHealthSummary | null }) {
+  const { i18n } = useTranslation()
   const latestWeight = healthSummary?.latest_weight_kg
   const previousWeight = healthSummary?.previous_weight_kg
 
@@ -437,10 +427,10 @@ function PetWeightDisplay({ healthSummary }: { healthSummary?: PetHealthSummary 
       : null
 
   return (
-    <div className="flex items-center gap-1 text-sm text-muted-foreground">
-      <span>{latestWeight} kg</span>
-      {trend === 'up' && <ChevronUp className="h-3.5 w-3.5 text-amber-500" />}
-      {trend === 'down' && <ChevronDown className="h-3.5 w-3.5 text-sky-500" />}
+    <div className="flex items-center gap-1 text-sm tabular-nums">
+      <span>{latestWeight.toLocaleString(i18n.language)} kg</span>
+      {trend === 'up' && <ArrowUpRight className="size-3.5 text-muted-foreground" />}
+      {trend === 'down' && <ArrowDownRight className="size-3.5 text-muted-foreground" />}
     </div>
   )
 }

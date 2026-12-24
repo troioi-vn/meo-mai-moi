@@ -519,6 +519,9 @@
     "deleted": "Đã xóa"
   },
   "age": {
+    "shortYear": "{{count}} năm",
+    "shortMonth": "{{count}} thg",
+    "shortDay": "{{count}} ngày",
     "yearsMonths": "{{years}} {{months}}",
     "unknown": "Không rõ tuổi",
     "year_one": "{{count}} tuổi",
@@ -672,7 +675,7 @@
     },
     "compactStatus": {
       "up_to_date": "Chưa có mũi nhắc lại nào sắp đến hạn",
-      "due_soon": "Sắp đến hạn",
+      "due_soon": "Sắp đến",
       "overdue": "Quá hạn",
       "unknown": "Chưa có ngày hẹn"
     }

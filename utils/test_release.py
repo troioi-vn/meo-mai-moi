@@ -8,6 +8,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -65,6 +66,18 @@ esac
             self.assertEqual(lines[-2], "switch dev")
             self.assertEqual([line for line in lines if line.startswith("push ")],
                              [f"push --no-follow-tags origin {branch}:{branch}"])
+
+            # Exercise both format checks independently of the current month's next number.
+            for suffix, valid in (("9.2", True), ("10.12", True), ("13.1", False),
+                                  ("09.1", False), ("10.0", False)):
+                candidate = f"v{today.year}.{suffix}"
+                with self.subTest(version=candidate):
+                    self.assertEqual(bool(re.fullmatch(release.VERSION, candidate)), valid)
+                    result = subprocess.run(["bash", script, "bump", candidate], env=env,
+                                            capture_output=True, text=True)
+                    # Mock Git has no tags, so a valid counter above one reaches the next-number guard.
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("expected" if valid else "not a vYYYY.M.N version", result.stderr)
 
 
 class Recovery(unittest.TestCase):
@@ -185,6 +198,42 @@ class Recovery(unittest.TestCase):
         with self.assertRaisesRegex(release.Blocked, "ambiguous"):
             self.cli("status")
         self.assertEqual(self.writes, [])
+
+    def test_discovery_ignores_forks_and_deleted_repositories(self):
+        unrelated = [dict(self.pr, number=number, state="open", head=dict(ref="dev", repo=repo))
+                     for number, repo in enumerate([None, dict(full_name="fork/meo-mai-moi")], 242)]
+        self.api_data["pulls"] = unrelated
+        self.assertIn("PR #241 merged", self.cli("status"))
+        self.remote["refs/heads/dev"] = HEAD
+        self.pr.update(merged=False, state="open")
+        self.api_data["pulls"].append(self.pr)
+        self.assertIn("PR #241 open", self.cli("status"))
+        self.assertEqual(self.writes, [])
+
+    def test_open_pr_needs_notes_before_merge_guidance(self):
+        self.remote["refs/heads/dev"] = HEAD
+        self.pr.update(merged=False, state="open")
+        for body in (None, "", " \r\n\t"):
+            with self.subTest(body=body), patch.dict(self.pr, body=body):
+                with self.assertRaisesRegex(release.Blocked, "release notes"):
+                    self.cli("status", VERSION, "241")
+        self.assertEqual(self.writes, [])
+
+    def test_live_dev_error_only_blocks_while_dev_is_the_release_head(self):
+        self.push_tag()
+        read = self.read
+
+        def unavailable_dev(service, path):
+            if service == "DEV":
+                raise OSError("unavailable")
+            return read(service, path)
+
+        with patch.object(self, "read", unavailable_dev):
+            self.remote["refs/heads/dev"] = HEAD
+            self.blocked()
+            self.remote["refs/heads/dev"] = LATER
+            self.assertIn("Current dev: unavailable", self.cli(*RESUME))
+            self.assertEqual(self.writes, ["release"])
 
     def test_no_approval_or_unmerged_release(self):
         with self.assertRaises(SystemExit):

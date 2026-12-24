@@ -78,6 +78,12 @@ def version_at(sha):
     return versions[0]
 
 
+def release_branches(pr):
+    head, base = pr["head"], pr["base"]
+    return (head["ref"] == "dev" and base["ref"] == "main"
+            and (head["repo"] or {}).get("full_name") == base["repo"]["full_name"] == REPO)
+
+
 def discover(remote):
     dev, main = remote["refs/heads/dev"], remote["refs/heads/main"]
     current, live = version_at(dev), version_at(main)
@@ -96,12 +102,12 @@ def discover(remote):
             action = "local only, inspect before pushing the bump branch"
         print(f"Pending bump {name}: {action}")
 
-    candidates = [p for p in opened if p["base"]["ref"] == "main" and p["head"]["ref"] == "dev"]
+    candidates = [p for p in opened if release_branches(p)]
     if not candidates:
         if current != live:
             print(f"Pending on dev: verify {current} at {dev} including e2e, then open dev → main in T3")
         candidates = [p for p in api(f"commits/{main}/pulls")
-                      if p["merge_commit_sha"] == main and p["base"]["ref"] == "main"]
+                      if p["merge_commit_sha"] == main and release_branches(p)]
     numbers = [p["number"] for p in candidates]
     require(len(numbers) == 1, f"ambiguous or missing release PR {numbers}, use status NEW PR")
     return (current if candidates[0]["state"] == "open" else live), numbers[0]
@@ -280,7 +286,7 @@ def finish(version, merge, body, tag, notes_file, original):
 
 
 # Record independent failures so an unavailable report does not hide a published
-# release or the state of production. Any failed read closes the write path.
+# release or the state of production. A failed read of required evidence blocks writes.
 ERRORS = (Blocked, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError)
 
 
@@ -291,8 +297,7 @@ def inspect_release(args, remote, version, number):
     merge = pr["merge_commit_sha"] if pr["merged"] is True else None
     state = "merged" if merge else pr["state"]
     print(f"Release {version} PR #{number} {state}, dev head {head}, merge {merge}")
-    require(pr["number"] == number and pr["base"]["ref"] == "main" and pr["head"]["ref"] == "dev"
-            and pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"] == REPO
+    require(pr["number"] == number and release_branches(pr)
             and pr["title"] == f"Release {version}" and re.fullmatch(SHA, head),
             "expected the same-repository dev → main release PR")
     require(version_at(head) == version, "release head version mismatch")
@@ -320,7 +325,9 @@ def inspect_release(args, remote, version, number):
 
     tag = probe("tag", tag_info, version, merge, remote)
     release = probe("GitHub Release", published, version)
-    if tag:
+    if not (pr.get("body") or "").strip():
+        failures.append("release PR body must contain the release notes")
+    elif tag:
         probe("annotation", validate_notes, version, *tag[1:], pr["body"])
     if release:
         probe("publication", verify_publication, release, tag)

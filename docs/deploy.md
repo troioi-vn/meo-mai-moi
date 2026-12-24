@@ -31,7 +31,7 @@ Use [release.sh](../utils/release.sh) with Git, authenticated GitHub CLI and Pyt
 
 ### Recover and publish
 
-After an interruption, start with `./utils/release.sh status`. It reads remote refs, pending bump branches, open PRs and the PR associated with main when there is no open release. Use `status NEW PR` to disambiguate. Both forms are read-only. The release PR head identifies the dev pipeline and its archived report even when another dev commit has the same version. The live dev response then describes only the current deployment.
+After an interruption, start with `./utils/release.sh status`. It reads remote refs, pending bump branches, open release PRs from this repository’s dev branch and the PR associated with main when there is no open release. Use `status NEW PR` to disambiguate. Both forms are read-only. The release PR head identifies the dev pipeline and its archived report even when another dev commit has the same version. Once dev advances, its live version is informational. An outage there does not block publication of the earlier release.
 
 Use the following **only for an explicitly approved, merged release**. The first command needs the original notes file and a one-line `RELEASE_TITLE` beginning with the version. Once an annotated tag exists, use the second form to recover its title and notes.
 
@@ -40,7 +40,7 @@ Use the following **only for an explicitly approved, merged release**. The first
 ./utils/release.sh resume "$NEW" "$PR_NUMBER" --approved
 ```
 
-`resume` checks once. If CI or deployment is pending, check status again later. It requires the tested tree on the exact main merge, successful test and deploy workflows, and both the production `/api/version` body and `X-App-Version`. It can create the missing annotated tag, push a matching local tag and publish a missing GitHub Release. It verifies existing publication and never merges, retries CI, moves tags or edits releases. Stop on conflicting evidence, a draft, a newer main or an API failure. Run `python3 -B utils/test_release.py` for the offline recovery tests.
+`resume` checks once. If CI or deployment is pending, check status again later. It requires the tested tree on the exact main merge, successful test and deploy workflows, and both the production `/api/version` body and `X-App-Version`. It can create the missing annotated tag, push a matching local tag and publish a missing GitHub Release. It verifies existing publication and never merges, retries CI, moves tags or edits releases. Stop on conflicting evidence, a draft, a newer main or a failure to read required release evidence. Run `python3 -B utils/test_release.py` for the offline recovery tests.
 
 ## Volume safety and debugging
 

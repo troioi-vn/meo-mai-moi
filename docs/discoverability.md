@@ -51,7 +51,7 @@ The SPA catch-all serves the shell with `noindex` everywhere, and with `404` whe
 
 It does not list pet profiles. `/pets/{id}/view` works without a session, but these are people's own animals, and a machine-readable index of all of them is a privacy problem rather than a traffic win. A pet reaches search engines through the listing its owner chose to open.
 
-`backend/public/robots.txt` advertises both this sitemap and the docs one, and disallows the signed-in paths. Those are auth-walled anyway, so that part is about crawl budget: a crawler following them only ever gets the same empty shell.
+`backend/public/robots.txt` advertises this sitemap and disallows the signed-in paths. Those are auth-walled anyway, so that part is about crawl budget: a crawler following them only ever gets the same empty shell.
 
 It also disallows three surfaces that are public but would compete with a page we do describe: `/helper/{id}` (the owner's view of a profile the public reads at `/helpers/{id}`), `/pets/{id}` (the full profile behind `/pets/{id}/view`), and `/requests/{id}/poster` (the print view of a listing). `Allow: /pets/*/view` keeps the public pet page crawlable through longest-match precedence, which RFC 9309 standardised.
 

@@ -458,6 +458,8 @@ export default defineConfig({
         // Pair with web manifest start_url `/build/index.html` so installed PWAs cold-
         // start against a precached document instead of Laravel's dynamic `/` route.
         navigateFallbackDenylist: [
+          // Old docs bookmarks redirect at nginx. Workbox matches pathname + search.
+          /^\/docs(?:[/?]|$)/,
           /^\/api\//,
           /^\/auth\//,
           /^\/demo\/login(?:\/|$)/,

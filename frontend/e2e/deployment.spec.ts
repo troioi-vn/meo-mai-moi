@@ -30,6 +30,35 @@ test.describe('deployment verification @deployment', () => {
     await expect(page.locator('#root')).toBeVisible()
   })
 
+  test('redirects old docs bookmarks directly to GitHub without forwarding queries', async ({
+    request,
+  }) => {
+    const repo = 'https://github.com/troioi-vn/meo-mai-moi'
+    for (const path of ['/docs', '/docs/', '/docs/unknown.html?next=https://example.com']) {
+      const response = await request.get(path, { maxRedirects: 0 })
+      expect(response.status()).toBe(301)
+      expect(response.headers().location).toBe(`${repo}/tree/main/docs`)
+    }
+
+    for (const guide of [
+      'api-integration',
+      'pet-relationship-system',
+      'placement-request-lifecycle',
+    ]) {
+      const response = await request.get(`/docs/${guide}.html?source=blog`, { maxRedirects: 0 })
+      expect(response.status()).toBe(301)
+      expect(response.headers().location).toBe(`${repo}/blob/main/docs/${guide}.md`)
+    }
+  })
+
+  test('a returning visitor reaches the server for retired docs paths', async ({ page }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+    // Exercise a navigation without following a redirect off site.
+    const response = await page.goto('/docs/sitemap.xml')
+    expect(response?.status()).toBe(410)
+  })
+
   test('reports a version', async ({ request }) => {
     const response = await request.get('/api/version')
     expect(response.ok(), `/api/version returned ${response.status()}`).toBe(true)

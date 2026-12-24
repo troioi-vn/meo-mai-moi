@@ -65,6 +65,7 @@ frontend/bundle-analysis.html
 backend/.phpunit.result.cache
 
 # Build caches
+/docs/.vitepress/
 backend/.deptrac.cache
 backend/.php-cs-fixer.cache
 

@@ -100,7 +100,6 @@ If your shell does not recognize `vp`, the repo is still usable with `bun run ..
     - **Main App**: http://localhost:8000
     - **Admin Panel**: http://localhost:8001 (admin@catarchy.space / password)
     - **API Docs**: http://localhost:8000/api/documentation
-    - **Project Docs**: http://localhost:8000/docs (VitePress)
 
     Admin port settings (`ADMIN_HOST_BIND`, `ADMIN_HOST_PORT`, `VITE_ADMIN_URL`) belong in the repo-root `.env`. `ADMIN_URL` belongs in `backend/.env`.
 
@@ -123,7 +122,6 @@ If your shell does not recognize `vp`, the repo is still usable with `bun run ..
     # Access via HTTPS
     # https://localhost (browser will show security warning - click "Advanced" → "Proceed")
     # https://localhost:8001
-    # https://localhost/docs
     ```
 
     **Why HTTPS in dev?**

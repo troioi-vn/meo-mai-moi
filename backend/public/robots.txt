@@ -29,4 +29,3 @@ Allow: /pets/*/view
 Disallow: /requests/*/poster
 
 Sitemap: https://meo-mai-moi.com/sitemap.xml
-Sitemap: https://meo-mai-moi.com/docs/sitemap.xml

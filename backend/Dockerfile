@@ -126,6 +126,7 @@ RUN if [ "$INSTALL_DEV" = "true" ]; then composer install --no-interaction --pre
 USER root
 
 # Copy configurations and the new entrypoint script
+COPY backend/nginx-docs-redirects.conf /etc/nginx/snippets/docs-redirects.conf
 COPY backend/nginx-docker.conf /etc/nginx/sites-available/default
 COPY backend/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

@@ -543,7 +543,6 @@ else
     fi
     
     # Pre-build to minimize downtime
-    # (Documentation and Docker images are built while old containers are still running)
     if [ "$SKIP_BUILD" = "true" ]; then
         note "⚠️  Skipping Docker build (--skip-build): will use existing local images."
     else

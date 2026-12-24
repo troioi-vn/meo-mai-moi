@@ -8,7 +8,7 @@ The Play artifact is an Android App Bundle (AAB). APKs are only for local device
 QA. Android `versionCode` and `versionName` describe wrapper releases and are
 independent of the web app's `X-App-Version`.
 
-Private Play Console state, signing-certificate fingerprints, keystore custody,
+Private Play Console state, keystore custody,
 testing participants, and live deployment details are intentionally documented
 outside this public repository.
 
@@ -72,7 +72,7 @@ keytool -list -v -keystore /private/path/upload-keystore.jks -alias upload
 
 ## Generate and update the wrapper
 
-Run initialization from the repository root and choose `android/` as the output
+Only for a new wrapper, run initialization from the repository root and choose `android/` as the output
 directory when prompted:
 
 ```bash
@@ -87,7 +87,7 @@ relative and local (for example `upload-keystore.jks`); do not commit the
 keystore or either password.
 
 After editing `android/twa-manifest.json`, regenerate Bubblewrap-owned Android
-files from inside `android/`:
+files from inside `android/`. Substitute the intended version for this example.
 
 ```bash
 bubblewrap update --appVersionName=1.0.1
@@ -129,30 +129,11 @@ secret store.
 
 ## Digital Asset Links
 
-The version-code-1 signed APK was installed and launched successfully on a real
-Android phone on 2026-07-16. It currently opens with the Chrome Custom Tab
-header because production still returns the SPA HTML shell at the well-known
-URL. This is expected until the prepared Digital Asset Links file is deployed;
-it is not an APK or application-layout defect.
-
-Serve JSON with an `application/json` content type at the exact well-known URL:
-
-```json
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "com.meomaimoi.app",
-      "sha256_cert_fingerprints": [
-        "ANDROID_APP_SIGNING_SHA256"
-      ]
-    }
-  }
-]
-```
-
-Validate the deployed body and headers rather than accepting an HTTP 200 alone:
+Serve [the checked-in file](../frontend/public/.well-known/assetlinks.json) at
+the exact well-known URL with content type `application/json`. Verify that
+`delegate_permission/common.handle_all_urls` names the package and includes
+the SHA-256 fingerprint of the certificate that signed the installed build.
+An HTTP 200 can also come from the SPA fallback. Check both body and headers.
 
 ```bash
 curl --fail --silent --show-error \
@@ -168,26 +149,19 @@ the installed certificate and Chrome's TWA logs on the device:
 adb logcat -v brief | grep -E 'TWAProviderPicker|OriginVerifier|digital_asset_links'
 ```
 
-Re-test after installing through the distribution track: store-installed builds
-use the store app-signing certificate, not the local upload certificate.
+Re-test after installing through the distribution track with the Play app-signing certificate.
 
 ## Distributor-specific UI
 
-Do not treat `(display-mode: standalone)` as proof that the app came from Google
-Play; normal browser-installed PWAs use the same display mode. The wrapper must
-provide an explicit, testable app context that survives in-app navigation and
-deep-link launches.
+Both the browser-installed PWA and the Play wrapper can run in standalone mode.
+The wrapper supplies `app_context=google_play_twa` on startup, shortcuts and
+fresh Android App Links. The [frontend](../frontend/src/lib/google-play-twa.ts)
+saves the marker in tab-scoped session storage before removing it from the URL.
+If storage fails, the marker stays in the URL. Cookies and local storage are
+shared with normal browser tabs and would hide support links there too.
 
-The frontend marker persists in session storage, which does not leak into
-ordinary Chrome tabs that share the origin's cookies and local storage. Verify
-that fresh Android App Link launches supply the marker; add a small launcher
-customization if Bubblewrap's default deep-link path bypasses its configured
-start URL.
-
-In the Google Play context, Patreon and other external paid-support CTAs are
-hidden. They remain visible on the website and normal installed PWA. Patreon
-currently grants storage and supporter benefits, so it is not merely an
-unconditional donation.
+Check that external paid-support links such as Patreon are hidden in Play
+launches and remain available in the ordinary website and installed PWA.
 
 ## Wrapper release checklist
 
@@ -199,3 +173,12 @@ unconditional donation.
 6. Exercise auth, deep links, uploads/camera, back navigation, external links,
    offline cold start, notifications, and distributor-specific UI gating.
 7. Record wrapper-specific release notes separately from web release notes.
+
+## Changing artwork
+
+Keep the web manifest ID `/`, scope, start URL and legacy light/dark and `/build/` manifest paths stable. Installed devices can keep checking old URLs with version queries. The browser controls the initial native splash before React runs. Web artwork and the Play wrapper have separate release cycles.
+
+1. Edit `frontend/branding/`. Keep the main mark legible when small, maskable artwork inside the central 80% on an opaque background and the notification silhouette monochrome. Keep an editable loading mark and simplified favicon.
+2. From `frontend/` run `vp run icons:generate`, `vp run icons:test`, `bun run build` and `vp run icons:validate`. Check generated Android and web files. Commit source and generated assets together. The manifest sync hashes icon bytes into URLs, including shortcuts, and mirrors the manifests to `backend/public`.
+3. Verify current JSON with revalidation on all manifest paths, including old query strings, and PNG responses for the advertised icons. The manifests intentionally advertise ordinary icons only. Keep maskable files available. Changing maskability prompted review on an existing Android installation but did not establish that old production artwork was replaced. Restoring the entries can trigger a second review.
+4. Keep an existing installation with old artwork for testing. Record the browser, OS, launcher and WebAPK version before and after checking for an update. Accept any review prompt and verify the actual launcher and splash. A service worker reload alone cannot prove a native update. Check iOS separately. Wrapper resources require a new wrapper build.

@@ -60,7 +60,7 @@ All notable changes to this project are documented here, following the [Keep a C
   - **RENAMED** `clean-translation-placeholders.js` to `.cjs` for consistency.
   - Added npm scripts `i18n:unused`, `i18n:missing`, `i18n:check`, and `i18n:clean-placeholders` to [frontend/package.json](frontend/package.json).
   - **DOCUMENTED** `i18next-scanner` TypeScript parsing limitations: The scanner cannot parse modern TypeScript syntax (interfaces, type annotations, complex destructuring) and shows parsing errors for most `.tsx` files. Updated documentation to recommend manual key management and alternative approaches until scanner compatibility improves.
-  - Comprehensive documentation in [docs/i18n.md](docs/i18n.md) covering best practices for translation maintenance and current tooling limitations.
+  - Comprehensive documentation in [docs/i18n.md](https://github.com/troioi-vn/meo-mai-moi/blob/c99795128df8b9c928bc8e504dbe7131eedbc67d/docs/i18n.md) covering best practices for translation maintenance and current tooling limitations.
 
 - **i18n Testing Best Practices Enforcement**: Standardized i18n testing patterns across all modified test files (30+ tests) to ensure consistent and robust internationalization coverage.
   - Unified render approach: All tests now use `renderWithRouter()` helper from `@/testing` instead of custom render functions, ensuring proper i18n provider wrapping via `AllTheProviders`.

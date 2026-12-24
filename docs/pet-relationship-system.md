@@ -1,369 +1,42 @@
-# Pet Relationship System
+# Pet relationships, groups and finances
 
-How access to a pet is granted, scoped, and ended.
+## Fostering scenario
 
-## Overview
+When a helper agrees to foster, the rescue accepts the response first. The helper confirms **after receiving the animal**. Confirmation starts a foster relationship. The original owners keep ownership and the group keeps the pet. Once the pet comes back, the owner side marks it returned to end that placement. Sitting starts at acceptance instead. See the [handover steps](placement-request-lifecycle.md#lifecycle-summary).
 
-A pet can have several people attached to it at the same time. Each attachment is a `PetRelationship` row with a type, an access level, a `start_at`, and an optional `end_at`. Nothing is deleted when a relationship ends, so the history of who cared for a pet and when stays queryable.
-
-This is what makes co-ownership, fostering, and delegated editing work without special cases.
-
-## Relationship types
-
-The system supports five distinct relationship types. Access decisions are centralized in `PetAccessService` (distinct from `PetCapabilityService`, which answers which features a pet type supports).
-
-### Owner
-
-- **Access Level**: Full access including ownership transfer, relationship management, and pet deletion
-- **Use Cases**: Primary pet owners, co-owners
-- **Capabilities**:
-  - Edit all pet information
-  - Manage health records
-  - Transfer ownership
-  - Add/remove other relationships
-  - Delete the pet profile
-
-### Foster
-
-- **Access Level**: View-only for temporary caretaking (current implementation)
-- **Use Cases**: Temporary fostering, animal shelter caretakers
-- **Capabilities**:
-  - View pet information and health records
-  - Appears in `fostering_active` / `fostering_past` My Pets sections
-  - Cannot edit pet information, transfer ownership, or manage other relationships
-- **Note**: Future foster editing would be a deliberate, separately tested change. Do not assume foster implies edit access.
-
-### Sitter
-
-- **Access Level**: View-only for temporary sitting
-- **Use Cases**: Short-term sitting via placement flows
-- **Capabilities**:
-  - View pet information
-  - Appears in the `shared` My Pets section
-  - Cannot edit or manage relationships
-
-### Editor
-
-- **Access Level**: Edit access for pet management assistance
-- **Use Cases**: Veterinarians, family members helping with pet care
-- **Capabilities**:
-  - Edit pet information
-  - Update health records
-  - Cannot manage placement requests (owners and group members only)
-  - Cannot transfer ownership
-  - Cannot manage other relationships
-
-### Viewer
-
-- **Access Level**: Read-only access
-- **Use Cases**: Family members, friends, interested adopters
-- **Capabilities**:
-  - View pet information
-  - View health records
-  - Cannot make any changes
-
-## Access sources and groups
-
-Authenticated private responses may include `access_sources` listing every active applicable source. Sources may be:
-
-- `{ "type": "relationship", "role": "owner" }` for direct `PetRelationship` rows
-- `{ "type": "group", "id": 12, "name": "Catarchy Rescue", "role": "member" }` for active Group membership with an active pet assignment
-
-Group membership never creates owner/editor/viewer `PetRelationship` rows. Group access grants editor-equivalent view/update for pet care, but never satisfies direct-owner checks (delete, transfer, manage people, or add/remove the pet from a Group).
-
-Main-app authorization does not use global admin-role shortcuts. Admin operational access stays on Filament/admin surfaces.
-## Data model
-
-### PetRelationship model
-
-```php
-class PetRelationship extends Model
-{
-    protected $fillable = [
-        'user_id',
-        'pet_id',
-        'relationship_type', // PetRelationshipType enum
-        'start_at',
-        'end_at', // null = active relationship
-        'created_by', // user who created this relationship
-    ];
-}
-```
-
-### Database schema
-
-**pet_relationships table**:
-
-- `id`: Primary key
-- `user_id`: Foreign key to users table
-- `pet_id`: Foreign key to pets table
-- `relationship_type`: Enum (`owner`, `foster`, `sitter`, `editor`, `viewer`)
-- `start_at`: When relationship began
-- `end_at`: When relationship ended (nullable; null = active)
-- `created_by`: Foreign key to users table (who created relationship)
-- `created_at`, `updated_at`: Timestamps
-
-## Relationship lifecycle
-
-### Creating relationships
-
-Relationships are created with a start date and are active until an end date is set:
-
-```php
-// Create a new owner relationship
-$relationship = PetRelationshipService::createRelationship(
-    $user,
-    $pet,
-    PetRelationshipType::OWNER,
-    $createdByUser,
-    $startDate // optional, defaults to today
-);
-```
-
-### Ending relationships
-
-Active relationships (where `end_at` is null) can be ended by setting an end date:
-
-```php
-PetRelationshipService::endRelationship($relationship, $endDate);
-```
-
-### Transferring ownership
-
-Ownership transfers create a new owner relationship while ending the previous one:
-
-```php
-PetRelationshipService::transferOwnership($pet, $fromUser, $toUser, $createdBy);
-```
-
-## Resource invitations (pets)
-
-Owners can invite others to become co-owners, editors, or viewers via a shareable link or QR code. Pet, Group, and Ledger invitations share the same resource-invitation lifecycle.
-
-### Invitation flow
-
-1. **Owner creates invitation** — selects a role (owner/editor/viewer) and receives a unique link + QR code
-2. **Link is shared** — via QR scan, copy-paste, or messaging
-3. **Recipient opens link** — sees pet info, role, inviter name, and a countdown timer
-4. **Recipient accepts or declines** — accepting creates the relationship; declining records the decision
-
-### Unauthenticated recipients
-
-When a recipient opens an invite link without being logged in (common when scanning a QR code in the browser), two complementary mechanisms preserve the invitation through the auth flow:
-
-- **Redirect param chain**: The invite page redirects to `/login?redirect=/invite/{token}`. If the user navigates from login to registration, the `?redirect=` param is carried along. After successful login or registration, the user is redirected back to the invite page.
-- **localStorage fallback** (`pendingResourceInvitationToken`): Before redirecting to login, the invite token is saved to `localStorage`. When the user becomes authenticated (via any method — email login, registration, Google OAuth), `App.tsx` checks for a pending token and redirects to the invite page. The token is cleared from `localStorage` once consumed. A one-time migration also reads the legacy `pendingInviteToken` key. This covers cases where the redirect param is lost (e.g., OAuth flows, browser restarts).
-
-### Invitation model
-
-```
-resource_invitations table:
-  id, type (pet|group|ledger), invited_by_user_id, token (unique, 64 chars),
-  status (pending|accepted|declined|revoked|expired),
-  expires_at, accepted_by_user_id, accepted_at, declined_at, revoked_at
-
-pet_resource_invitations detail table:
-  resource_invitation_id (PK/FK), pet_id, relationship_type (owner|editor|viewer)
-```
-
-- Pet invitations expire after **1 hour** (configured in `config/resource_invitations.php`)
-- The `token` is a 64-character random string used in the URL: `/invite/{token}`
-- Expiry transitions are persisted by `ResourceInvitationService` during preview/accept (models do not mutate themselves on read)
-
-### Role assignment logic
-
-Accepting an invitation creates the requested active relationship without ending other active relationship types. This preserves the domain rule that a user can hold concurrent relationship types, such as owner plus viewer, when history or adjacent workflows require it.
-
-- Exact-role accepts are idempotent
-- Higher-role accepts do not erase lower-role relationships
-- Preview exposes both `already_has_access` and `already_has_invited_role`
-- Owner-managed role changes use the editable sharing role group (`owner`, `editor`, `viewer`) and intentionally set exactly one active sharing role for that user
-
-### Invitation management
-
-- **List pending**: Owners see all pending invitations with countdown timers, share URLs, and a share button to re-open the QR/link dialog
-- **Accepted while viewing**: If a pending invitation is accepted while an owner has the QR/link dialog open, the dialog closes and the People list refreshes
-- **Revoke**: Owners can cancel a pending invitation before it's accepted
-- **Self-invite guard**: Users cannot accept their own invitations (422)
-- **Expired guard**: Attempting to accept an expired invitation returns 410
-- Losing direct ownership eagerly revokes pending invitations issued by that former owner
-
-### API endpoints
-
-```
-POST   /api/pets/{pet}/invitations                       # Create invitation (owner only)
-GET    /api/pets/{pet}/invitations                       # List pending (owner only)
-DELETE /api/pets/{pet}/invitations/{id}                  # Revoke (owner only)
-POST   /api/pets/{pet}/users                             # Add an owner/editor/viewer by user id (owner only)
-PUT    /api/pets/{pet}/users/{user}                      # Change owner/editor/viewer role (owner only)
-DELETE /api/pets/{pet}/users/{user}                      # Remove owner/editor/viewer sharing access (owner only)
-GET    /api/resource-invitations/{token}                 # Preview (public, optional auth)
-POST   /api/resource-invitations/{token}/accept          # Accept (authenticated)
-POST   /api/resource-invitations/{token}/decline         # Decline (authenticated)
-```
-
-### Frontend
-
-- **PetRelationshipsSection** — "Add person" button opens a dialog with role selection, then shows QR code + copyable link. Pending invitations are listed with countdown timers and share/revoke buttons. Owners can click owner/editor/viewer badges in the People list to change a person's role or remove their sharing access. Share URLs come from the API (`invitation_url` via configured frontend origin).
-- **ResourceInvitationPage** (`/invite/:token`) — shared recipient page; saves the token to `localStorage` as `pendingResourceInvitationToken` and redirects unauthenticated users to login with a return URL. Clears the stored token only after acceptance, decline, or a terminal invalid state.
-
-## Leaving and removing relationships
-
-### Leave
-
-Any user with an active relationship can leave a pet voluntarily, **except** the last remaining owner (a pet must always have at least one owner).
-
-```
-POST /api/pets/{pet}/leave
-```
-
-- Ends all active relationships for the requesting user
-- Returns 409 if the user is the sole owner
-- Available from both the pet profile page (editors/co-owners) and the public profile page (viewers)
-
-### Remove
-
-Owners can remove owner/editor/viewer sharing access from another user, including co-owners, as long as at least one active owner remains.
-
-```
-DELETE /api/pets/{pet}/users/{user}
-```
-
-- Only accessible to pet owners
-- Returns 409 if attempting to remove the last owner
-
-### Change role
-
-Owners can change another user's editable sharing role among owner, editor, and viewer. This ends the user's other active owner/editor/viewer relationships for the pet and creates or keeps the selected role.
-
-```
-PUT /api/pets/{pet}/users/{user}
-{
-  "relationship_type": "editor"
-}
-```
-
-- Only accessible to pet owners
-- Co-owners have the same management permissions as the original owner
-- Users cannot change their own role through this endpoint
-- Returns 409 if the requested change would leave the pet with no active owner
+A foster or sitter can view the pet. To let a caregiver edit health records, grant editor access separately. Review that grant on return because ending the placement only ends the associated care relationship.
 
 ## Access control
 
-### Permission checking
+[PetAccessService](../backend/app/Services/PetAccessService.php) combines all active sources. A person can be an owner, editor, viewer, foster or sitter, with several relationships at once. A direct relationship records its start and remains active while `end_at` is null. End it to preserve history. Never infer authority from who created the pet or from an admin role in the main app.
 
-Use `PetAccessService` for access decisions. Narrow model helpers such as `hasRelationshipWith` and `isOwnedBy` remain for relationship existence checks. Broad helpers `canBeViewedBy` / `canBeEditedBy` are deprecated.
+| Access source | View | Edit | Manage placements | Manage people, transfer or delete |
+| --- | --- | --- | --- | --- |
+| Direct owner, including co-owner | Yes | Yes | Yes | Yes |
+| Direct editor | Yes | Yes | No | No |
+| Viewer, foster or sitter alone | Yes | No | No | No |
+| Active member or admin of a group holding the pet | Yes | Yes | Yes | No |
 
-```php
-$access = app(PetAccessService::class);
+Use the private response's `viewer_permissions` for available actions. The server rechecks permissions, resource ownership and species capabilities. [Request-specific roles](placement-request-lifecycle.md#group-placement) can further restrict placement actions.
 
-$access->canView($user, $pet);
-$access->canEdit($user, $pet);
-$access->isDirectOwner($user, $pet);
-$access->canManagePeople($user, $pet);
-$access->accessSources($user, $pet);
-$access->viewerPermissions($user, $pet);
+A lost pet or a pet with an open listing may be viewed publicly. A pending recipient can still view the pet when the request leaves the public list. Neither path grants edit access. Keep group names and `access_sources` out of public responses. Check separate policies for private media.
 
-// Policy still gates routes:
-$user->can('update', $pet); // PetPolicy delegates to PetAccessService
-```
+## Resource invitations (pets)
 
-Special view paths (not edit access, not direct relationships):
+Share the `/invite/{token}` link privately. Preserve it across sign-in and verification. Preview distinguishes having some access from already holding the invited role. Pet links default to one hour, group and ledger links to seven days ([configuration](../backend/config/resource_invitations.php)). The service handles expiry when previewing and accepting. A person cannot accept their own link. Revoke outstanding invitations when the issuing owner loses ownership.
 
-- Public placement (`OPEN`) or lost-pet status
-- Pending transfer recipients
+Accepting a pet invitation adds exactly the invited role and preserves other roles. Accepting the same role again must not duplicate it. By contrast, an owner changing someone else's sharing role replaces their owner/editor/viewer roles with the selected one. Removing sharing leaves separate care roles alone. Leaving ends the person's active direct relationships. Remove, change and leave must preserve at least one owner. Check for group access before promising that someone has lost all visibility.
 
-### Viewer permissions
+## My Pets sections
 
-Authenticated private responses include a normalized `viewer_permissions` object:
+A group membership and a pet assignment are independent of direct relationships. Both must be active. A pet can belong to multiple groups. Protect the last group admin under a group row lock. Detachments during open requests or pending transfers would strand volunteers, so those transitions are blocked.
 
-```json
-{
-  "viewer_permissions": {
-    "can_edit": true,
-    "can_delete": false,
-    "can_manage_people": false,
-    "can_transfer_ownership": false,
-    "can_view_contact": true,
-    "is_owner": false,
-    "is_editor": true,
-    "is_viewer": false,
-    "is_foster": false,
-    "is_sitter": false,
-    "access_sources": [
-      { "type": "relationship", "role": "editor" }
-    ]
-  }
-}
-```
+**All pets** deduplicates direct and group access. A group filter requires active membership. Historical `group_past` entries retain the rescue's record after adoption with no access sources and every permission false. They cannot confer rights over the adopter's pet.
 
-- `is_*` fields describe active direct relationships only
-- `can_edit` may become true via Group membership; delete / manage people / transfer remain direct-owner-only
-- Public responses expose only a safe subset (`is_owner`, `is_viewer`, `has_active_relationship`) and never include `access_sources` or Group names
+## Finances
 
-### My Pets sections
+A ledger is the sole finance authorization boundary. All active members have equal permissions. Group membership and pet ownership grant no ledger access. Ledger membership grants no pet access. A ledger can link one group to synchronize available pets through [LedgerGroupSynchronization](../backend/app/Services/Finance/LedgerGroupSynchronization.php). Membership stays independent.
 
-`GET /api/my-pets/sections` returns deduplicated sections with priority `owned > fostering_active > shared > fostering_past`. Every current pet card includes normalized `viewer_permissions`.
+Keep amounts as positive integer minor units. Income or expense gives the direction. A ledger has one currency, fixed after the first transaction even if later soft-deleted. Disabling a currency prevents new selection while preserving history. Account totals measure **net activity**. They cannot establish a bank balance. Archive labels and end memberships without destroying history.
 
-- Default (All pets): union of directly accessible pets and Group-accessible pets, deduplicated
-- Optional `?group_id=`: pets currently assigned to that Group; requires active Group membership
-- Existing owned/fostering/shared filters remain meaningful within the chosen context
-
-See also Groups collaboration: pets may belong to multiple Groups or none; Group UI is hidden until the user belongs to at least one Group.
-
-## API integration
-
-### Relationship management endpoints
-
-Sharing is managed through `/api/pets/{pet}/users` and resource invitations; the full list is under [API endpoints](#api-endpoints). Adding a user directly works only for a suggested collaborator: take the ID from `GET /api/pets/{pet}/relationship-suggestions`. Any other user ID returns `422`, so invite everyone else through a resource invitation. Request body:
-
-```jsonc
-// POST /api/pets/{pet}/users
-{
-  "user_id": 123,
-  "relationship_type": "editor"
-}
-```
-
-There is no ownership-transfer endpoint in the main API. Ownership changes through placement handover (`PetRelationshipService::transferAllOwnership`) or by granting another user the `owner` role.
-
-### Querying relationships
-
-```php
-// Get all active relationships for a pet
-$relationships = $pet->activeRelationships;
-
-// Get all pets for a user by relationship type
-$ownedPets = PetRelationshipService::getPetsByRelationshipType($user, PetRelationshipType::OWNER);
-$fosteredPets = PetRelationshipService::getPetsByRelationshipType($user, PetRelationshipType::FOSTER);
-```
-
-## Business logic examples
-
-### Fostering scenario
-
-1. Owner creates placement request for fostering
-2. Helper accepts and confirms handover
-3. System creates foster relationship for helper
-4. Owner retains owner relationship
-5. When fostering ends, foster relationship is ended
-
-### Ownership transfer
-
-1. Owner initiates transfer (permanent placement)
-2. New owner confirms handover
-3. System creates new owner relationship for new owner
-4. Previous owner relationship is ended
-5. Historical record maintained
-
-### Co-ownership
-
-1. Multiple users can have active owner relationships
-2. All owners have full access and transfer capabilities
-3. Relationship history tracks all ownership changes
-
-## Related documentation
-
-- [Pet Profiles](./pet-profiles.md) - How relationships affect profile access
-- [Placement Request Lifecycle](./placement-request-lifecycle.md) - How relationships work in placement scenarios
-- [Architecture](./architecture.md) - Technical implementation details
+Creating a supported care record with `finance_expense` must commit the record, transaction, pet availability and link together. When deleting a linked record choose `linked_transaction=keep` or `delete` and enforce the corresponding permissions. Deleting the transaction directly removes the link and preserves the health record. Serve private receipts only through an authorized download.

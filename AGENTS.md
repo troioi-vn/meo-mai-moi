@@ -9,6 +9,10 @@ Meo Mai Moi is a pet care platform focused on rescue, rehoming, adoption, and on
 
 The app is larger than the pet-and-placement core it started as. Before assuming a subsystem does not exist, check the Subsystem Map below.
 
+## Documentation
+
+Keep decisions, domain rules, operating procedures and evidence that code cannot explain. Update the closest existing guide and link to tests, source or OpenAPI for details. Leave endpoint inventories, completed plans and experiment logs out of the guides.
+
 ## Canonical Commands
 
 - Start local stack with sample data: `./utils/deploy.sh --seed`
@@ -85,7 +89,7 @@ Route::post('/pets/{pet}/photos', StorePetPhotoController::class)
 - `idempotent` is for offline-capable writes. Reads the `Idempotency-Key` header; requests without it pass through unchanged. In-progress duplicates return `425` so clients can distinguish them from `409` payload conflicts.
 - Throttling has three layers: `throttle:authenticated` on authenticated groups, route-specific write throttles, and `throttle:public-api` on public listings. Dev and test limits are relaxed.
 
-For optimistic concurrency on offline-capable writes, use `App\Services\Offline\OfflineVersionService`. `base_version` is the model's `updated_at` serialized as JSON; an absent or empty value is permissive by design, so a client that does not send one is not blocked.
+For optimistic concurrency on offline-capable writes, use `App\Services\Offline\OfflineVersionService`. `base_version` is the model's `updated_at` serialized as JSON. The shared comparison skips missing or blank versions. Endpoint validation can still require a version, as when deleting a weight with a `health:write` token.
 
 Then add OpenAPI annotations and run `vp run api:generate`.
 
@@ -100,8 +104,8 @@ Pets, placements, and i18n are only part of the app. Each of these is a real, te
 | Subsystem | Where | Notes |
 | --- | --- | --- |
 | Pets and health | `Http/Controllers/Pet`, `MedicalRecord`, `VaccinationRecord`, `WeightHistory`, `PetMicrochip` | `PetAccessService` and `Services/PetCapability` decide who can do what |
-| Placements and rehoming | `Http/Controllers/PlacementRequest`, `PlacementRequestResponse`, `TransferRequest` | Lifecycle in `docs/placement-request-lifecycle.md`. Who may act is `PetAccessService::canManagePlacements()` (owner or active group member), never `placement_requests.user_id` — see `docs/group-placement.md` |
-| Public Q&A | `Http/Controllers/PlacementQuestion`, `Services/Placement/PlacementQuestion*` | Anonymous questions on a listing, published only once the rescue side answers. Design in `docs/placement-qa.md`. Altcha guards the write; `altcha.single_use` burns each solution on first use |
+| Placements and rehoming | `Http/Controllers/PlacementRequest`, `PlacementRequestResponse`, `TransferRequest` | Lifecycle in `docs/placement-request-lifecycle.md`. Who may act is `PetAccessService::canManagePlacements()` (owner or active group member), never `placement_requests.user_id` — see `docs/placement-request-lifecycle.md#group-placement` |
+| Public Q&A | `Http/Controllers/PlacementQuestion`, `Services/Placement/PlacementQuestion*` | Anonymous questions on a listing, published only after the rescue side answers or approves. Design in `docs/placement-qa.md`. Altcha guards the write; `altcha.single_use` burns each solution on first use |
 | Groups | `Http/Controllers/Group`, `Services/Groups` | Shared pet management for rescues |
 | Finance / ledgers | `Http/Controllers/Finance`, `Services/Finance`, 9 `Ledger*` models | A Ledger is the sole authorization boundary; amounts are integer minor units |
 | Habits | `Http/Controllers/Habit`, `Services/Habit*` | Recurring care tasks with day check-ins |
@@ -119,7 +123,7 @@ Pets, placements, and i18n are only part of the app. Each of these is a real, te
 - `PetRelationship` supports concurrent relationship types: owner, foster, sitter, editor, viewer, each with `start_at` / `end_at`
 - Main app authorization uses relationship and ownership rules; admin-role shortcuts belong only to admin surfaces
 - Email verification is required by default
-- Demo login flow uses `POST /api/demo/login-token` and `GET /demo/login?token=...`; tokens are opaque, single-use, cache-backed, and short-lived
+- Demo login flow uses `POST /api/demo/login-token` and `GET /api/demo/login?token=...`; tokens are opaque, single-use, cache-backed, and short-lived
 - App versioning uses both the `X-App-Version` response header and the frontend PWA update flow
 - App versions are calendar-based `vYYYY.M.N`: month without a leading zero, `N` counts releases within the month from 1 (`v2026.10.1`). Tags up to `v1.19.12` predate the scheme
 - When bumping the app version, update `backend/config/version.php` and keep `X-App-Version` exposed in CORS
@@ -179,7 +183,7 @@ A feature or a substantial fix gets a branch in its own worktree:
 
 ## Dependency Upgrades
 
-Full protocol in `docs/upgrading.md`. In short: patch and minor are routine but still need the full verification suite; majors get their own branch. The Vite+ toolchain moves as one: `vite-plus` (root and `frontend` `package.json`), the `vite` alias to `@voidzero-dev/vite-plus-core` (`devDependencies` and `overrides` in both), and `vitest` in `frontend`, pinned to the version `vite-plus` bundles.
+Full protocol in `docs/development.md#dependency-upgrades`. In short: patch and minor are routine but still need the full verification suite; majors get their own branch. The Vite+ toolchain moves as one: `vite-plus` (root and `frontend` `package.json`), the `vite` alias to `@voidzero-dev/vite-plus-core` (`devDependencies` and `overrides` in both), and `vitest` in `frontend`, pinned to the version `vite-plus` bundles.
 
 ## Key Files
 
@@ -187,13 +191,13 @@ Full protocol in `docs/upgrading.md`. In short: patch and minor are routine but 
 - `backend/app/Traits/ApiResponseTrait.php` for response standardization
 - `backend/bootstrap/app.php` for middleware aliases and the API exception envelope
 - `backend/routes/api.php` for the full API surface and its middleware conventions
-- `docs/api-conventions.md` for envelope, OpenAPI, and generated-client rules
+- `docs/api-integration.md#api-conventions` for envelope, OpenAPI, and generated-client rules
 - `docs/authentication.md` for Fortify, Sanctum, and verification flows
 - `docs/offline-mode.md` for what offline mode does and does not promise
 - `docs/placement-request-lifecycle.md` for the rehoming state machine
-- `docs/group-placement.md` for who may act on a placement and why, plus the ownership-handover and concurrency rules
+- `docs/placement-request-lifecycle.md#group-placement` for who may act on a placement and why, plus the ownership-handover and concurrency rules
 - `docs/development.md` for local setup, seeded accounts, and test workflow
-- `docs/upgrading.md` for the dependency upgrade protocol
+- `docs/development.md#dependency-upgrades` for the dependency upgrade protocol
 - `backend/deptrac.yaml` for architecture rules
 - `backend/config/version.php` for the app version exposed by `X-App-Version`
 - `backend/config/demo.php` for demo login identity, TTL, and redirect target

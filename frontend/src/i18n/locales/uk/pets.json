@@ -522,6 +522,9 @@
     "deleted": "Видалено"
   },
   "age": {
+    "shortYear": "{{count}} р.",
+    "shortMonth": "{{count}} міс.",
+    "shortDay": "{{count}} дн.",
     "yearsMonths": "{{years}} {{months}}",
     "unknown": "Вік невідомий",
     "year_one": "{{count}} рік",
@@ -682,7 +685,7 @@
     },
     "compactStatus": {
       "up_to_date": "Немає найближчих щеплень",
-      "due_soon": "Незабаром термін",
+      "due_soon": "Незабаром",
       "overdue": "Прострочені",
       "unknown": "Немає наступної дати"
     }

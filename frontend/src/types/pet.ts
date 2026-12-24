@@ -263,8 +263,13 @@ export const formatPetAge = (
   pet: Pick<Pet, 'birthday' | 'birthday_year' | 'birthday_month' | 'birthday_day'> & {
     birthday_precision?: string
   },
-  t: TFunction
+  t: TFunction,
+  compact = false
 ): string => {
+  const yearLabel = (count: number) =>
+    compact ? t('pets:age.shortYear', { count }) : t('pets:age.year', { count })
+  const monthLabel = (count: number) =>
+    compact ? t('pets:age.shortMonth', { count }) : t('pets:age.month', { count })
   const precision = pet.birthday_precision ?? (pet.birthday ? 'day' : 'unknown')
   const today = new Date()
   switch (precision) {
@@ -281,10 +286,10 @@ export const formatPetAge = (
 
         // More than 1 year old
         if (years > 0) {
-          const yearStr = t('pets:age.year', { count: years })
+          const yearStr = yearLabel(years)
           // Show months only if there's at least 1 month
           if (months > 0) {
-            const monthStr = t('pets:age.month', { count: months })
+            const monthStr = monthLabel(months)
             return t('pets:age.yearsMonths', { years: yearStr, months: monthStr })
           }
           return yearStr
@@ -292,11 +297,13 @@ export const formatPetAge = (
 
         // Less than 1 year but at least 1 month
         if (months > 0) {
-          return t('pets:age.month', { count: months })
+          return monthLabel(months)
         }
 
         // Less than 1 month
-        return t('pets:age.day', { count: days })
+        return compact
+          ? t('pets:age.shortDay', { count: days })
+          : t('pets:age.day', { count: days })
       }
       return t('pets:age.unknown')
     }
@@ -311,10 +318,10 @@ export const formatPetAge = (
         const monthsDiff =
           (today.getFullYear() - pet.birthday_year) * 12 +
           (today.getMonth() + 1 - pet.birthday_month)
-        const text = t('pets:age.month', { count: Math.max(0, monthsDiff) })
+        const text = monthLabel(Math.max(0, monthsDiff))
         return t('pets:age.approx', { text })
       }
-      const text = t('pets:age.year', { count: years })
+      const text = yearLabel(years)
       return t('pets:age.approxSymbol', { text })
     }
     case 'year': {
@@ -323,7 +330,7 @@ export const formatPetAge = (
       if (years <= 0) {
         return t('pets:age.lessThanYearApprox')
       }
-      const text = t('pets:age.year', { count: years })
+      const text = yearLabel(years)
       return t('pets:age.approxSymbol', { text })
     }
     case 'unknown':

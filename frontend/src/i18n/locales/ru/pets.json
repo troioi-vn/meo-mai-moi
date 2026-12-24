@@ -522,6 +522,9 @@
     "deleted": "Удален"
   },
   "age": {
+    "shortYear": "{{count}} г.",
+    "shortMonth": "{{count}} мес.",
+    "shortDay": "{{count}} дн.",
     "yearsMonths": "{{years}} {{months}}",
     "unknown": "Возраст неизвестен",
     "year_one": "{{count}} год",
@@ -678,7 +681,7 @@
     },
     "compactStatus": {
       "up_to_date": "Ближайших прививок нет",
-      "due_soon": "Скоро срок",
+      "due_soon": "Скоро",
       "overdue": "Просрочены",
       "unknown": "Нет следующей даты"
     }

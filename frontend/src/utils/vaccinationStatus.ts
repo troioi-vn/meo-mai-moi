@@ -4,6 +4,12 @@ export type VaccinationStatusType = 'up_to_date' | 'overdue' | 'due_soon' | 'unk
 // Type alias for compatibility with VaccinationStatusBadge component
 export type VaccinationStatus = VaccinationStatusType
 
+export function isVaccinationAlert(
+  status: VaccinationStatusType | null | undefined
+): status is 'overdue' | 'due_soon' {
+  return status === 'overdue' || status === 'due_soon'
+}
+
 /**
  * Check if a vaccination record is active (not completed).
  */

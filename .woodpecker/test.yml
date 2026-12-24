@@ -1,10 +1,8 @@
 # The correctness gate. It runs on every pull request and on every push to dev
 # and main, and GitHub requires it before a PR may merge.
 #
-# It runs on caterver, apart from the deploy agent, and takes no secrets on a
-# pull request: a PR can make this workflow go red and do nothing else. The PHP
-# image is pulled with a Woodpecker registry credential scoped to this repo,
-# which the agent uses and no step can read.
+# PRs stay on the test agent and take no secrets. Only the agent can read
+# the repo-scoped registry credential that pulls the PHP image.
 #
 # Browser e2e here is only the @smoke subset, against `php artisan serve` on a
 # fresh database. The full suite needs the built image behind nginx and TLS, so
@@ -14,8 +12,18 @@ when:
   - event: [push, manual]
     branch: [dev, main]
 
+# Woodpecker schedules a whole workflow before running any steps. Keep one
+# matrix row (no check-name suffix) and one copy of the gate. Read inside out:
+# only push passes the branch through, and only main yields the TEST_RUNNER
+# string that the outer replacement swaps for the release runner. In particular
+# a pull_request can have CI_COMMIT_BRANCH=main. See routing_test.go.
+matrix:
+  include:
+    - TEST_RUNNER: caterver
+      RELEASE_RUNNER: catarchy2
+
 labels:
-  hostname: caterver
+  hostname: ${TEST_RUNNER/${CI_PIPELINE_EVENT/push/${CI_COMMIT_BRANCH/main/${TEST_RUNNER}}}/${RELEASE_RUNNER}}
 
 clone:
   git:
@@ -34,37 +42,18 @@ services:
       POSTGRES_DB: meo_mai_moi_testing
 
 steps:
-  # A release merges dev into main, so the merge commit's tree is the PR head's
-  # tree, which this workflow has just passed as ci/woodpecker/pr/test. When
-  # that holds, this writes .ci-reused and every later step exits green at once,
-  # instead of production waiting on a second full run of the same files. Any
-  # doubt, an API error included, leaves the marker absent and the gate runs.
+  # Clear even a checked-in marker on every event. Only a verified main push
+  # can create it again. A failed lookup leaves the full gate in place.
   reuse:
-    image: alpine:3.24
+    image: node:26
     commands:
-      # Always scheduled, so the steps after it can depend on it on any event.
-      - if [ "${CI_PIPELINE_EVENT}" != push ] || [ "${CI_COMMIT_BRANCH}" != main ]; then exit 0; fi
-      # A failed install is doubt too: run the gate rather than block it.
-      - apk add --no-cache curl jq >/dev/null || exit 0
+      - rm -f .ci-reused
       - |
-        api="https://api.github.com/repos/${CI_REPO}"
-        commit="$$(curl -fsS "$$api/commits/${CI_COMMIT_SHA}")" || exit 0
-        tree="$$(printf '%s' "$$commit" | jq -r .commit.tree.sha)"
-        head="$$(printf '%s' "$$commit" | jq -r '.parents[1].sha // empty')"
-        [ -n "$$head" ] || { echo "Not a merge commit; running the gate."; exit 0; }
-        head_tree="$$(curl -fsS "$$api/commits/$$head" | jq -r .commit.tree.sha)" || exit 0
-        [ "$$tree" = "$$head_tree" ] || { echo "Merge tree differs from $$head; running the gate."; exit 0; }
-        state="$$(curl -fsS "$$api/commits/$$head/statuses?per_page=100" \
-          | jq -r '[.[] | select(.context == "ci/woodpecker/pr/test")][0].state // empty')" || exit 0
-        if [ "$$state" = success ]; then
-          echo "Tree $$tree passed on $$head; skipping the rest of the gate."
-          touch .ci-reused
-        else
-          echo "pr/test on $$head is '$${state:-missing}'; running the gate."
+        if [ "$$CI_PIPELINE_EVENT" = push ] && [ "$$CI_COMMIT_BRANCH" = main ]; then
+          node .woodpecker/verify-release.mjs || echo "Release unverified. Running the full gate."
         fi
 
-  # Shared setup for the two checks below, which then run side by side: vendor/
-  # and the OpenAPI spec stay in the workspace for both.
+  # Shared setup. Both checks use vendor/ and the OpenAPI spec in the workspace.
   deps:
     # The runtime base backend/Dockerfile builds the app image from. Bump this
     # tag together with PHP_RUNTIME_IMAGE there; ci-check-pins.sh fails on drift.
@@ -111,14 +100,29 @@ steps:
       - timeout 60 sh -c 'until pg_isready -h postgres -U user -q; do sleep 1; done'
       - ../utils/test-backend.sh
 
+  # The release runner shares memory with other services. Serialize the two
+  # suites there. Filtering out this dependency keeps them parallel elsewhere.
+  release_backend_done:
+    image: node:26
+    depends_on: [backend]
+    when:
+      - event: push
+        branch: main
+    commands:
+      - *skip-if-reused
+      - echo "Backend complete. Starting frontend tests on the release runner."
+
   frontend:
     # A real Node, not oven/bun: bun's image only has a node wrapper, and vp
     # runs Vitest on Node.
     image: node:26
     depends_on:
       - deps
+      - name: release_backend_done
+        optional: true
     commands:
       - *skip-if-reused
+      - node --test .woodpecker/verify-release.test.mjs
       - npm install --global bun@1.3.10
       - cd frontend
       - bun install --frozen-lockfile

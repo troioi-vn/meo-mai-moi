@@ -20,6 +20,22 @@ For the local HTTPS runner, generate certificates with `./utils/generate-dev-cer
 
 [The PR gate](../.woodpecker/test.yml) uses `@smoke` tests against a built SPA served by Artisan with a disposable PostgreSQL database. Tag individual tests that need only the app and a session. The smoke server has no nginx, TLS, MailHog or queue worker. Its startup wipes the configured database. Leave proxy, upload and delivery cases in the full suite.
 
+## Release gate
+
+Only a push to `main` moves the [test workflow](../.woodpecker/test.yml) to the release runner. Every PR, including one targeting `main`, stays on the test runner without step secrets. Dev pushes and manual runs also stay there and always run the full gate. [Production](../.woodpecker/deploy-prod.yml) requires a successful `test` workflow in the same pipeline. Dev deployment runs independently.
+
+The [verifier](../.woodpecker/verify-release.mjs) compares the checked-out merge tree with its second parent's tree. GitHub must identify a single merged PR with that head. Its latest `ci/woodpecker/pr/test` status must be successful. Its linked Woodpecker run must have completed the full gate for that PR into `main`. A PR into `dev` can have the same head and check name with only affected frontend tests.
+
+Both APIs are read without credentials. A timeout, rate limit, missing or conflicting result leaves the reuse marker absent. Woodpecker assigns a runner to the entire workflow, so the full fallback runs on the release runner too. Backend and frontend tests run sequentially there to limit peak memory. Even a successful reuse starts PostgreSQL and needs the gate images.
+
+Run the evidence tests and compile the routing cases with the server's workflow builder from the app root. The second test uses Go and jq and runs no deployment commands.
+
+```sh
+node --test .woodpecker/verify-release.test.mjs
+woodpecker=$(go mod download -json go.woodpecker-ci.org/woodpecker/v3@v3.21.0 | jq -er .Dir)
+go test -C "$woodpecker" "$PWD/.woodpecker/routing_test.go"
+```
+
 ## Order of operations
 
 1. [Dev deployment](../utils/deploy-ci-dev-ab.sh) verifies the inactive slot and switches the proxy. The public demo is already live when the browser work begins.

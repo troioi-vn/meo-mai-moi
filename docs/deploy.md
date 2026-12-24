@@ -29,7 +29,6 @@ See `./utils/deploy.sh --help` for the full manual/operator options.
 - Docker and Docker Compose installed
 - Git installed and configured on the server
 - Production: HTTPS terminated at your reverse proxy (nginx/caddy/traefik/Cloudflare)
-- No host-level Bun installation is required for docs builds
 
 ## Environment configuration
 
@@ -64,7 +63,6 @@ If these files don't exist, the deploy script will create them interactively (or
   - `HTTPS_HTTP_HOST_BIND`, `HTTPS_HTTP_HOST_PORT`
   - `HTTPS_HTTPS_HOST_BIND`, `HTTPS_HTTPS_HOST_PORT`
 - Telegram user-bot runtime config lives in `backend/.env`, not root `.env`: `TELEGRAM_USER_BOT_TOKEN`, `TELEGRAM_USER_BOT_USERNAME`, `TELEGRAM_USER_BOT_WEBHOOK_SECRET_TOKEN`
-- Optional: `DOCS_STRICT_LINKS` controls whether docs dead links fail builds in development (`false` by default in development, `true` by default in staging/production)
 
 Umami note: these `VITE_UMAMI_*` values are build-time inputs for the frontend bundle. After changing them, rebuild/redeploy the backend image so the SPA assets are regenerated with the new analytics configuration.
 
@@ -74,17 +72,6 @@ Umami note: these `VITE_UMAMI_*` values are build-time inputs for the frontend b
 - `APP_URL` (e.g., https://example.com or https://localhost)
 - `DB_*` (DB host, name, user, password - must match root `.env` POSTGRES\_\* values)
 - Optional: `DEPLOY_HOST_PORT` to override the host port used by deployment verification. If omitted, deploy verification follows `BACKEND_HOST_PORT` from the root `.env`, then falls back to `8000`.
-
-## Documentation build contract
-
-- Docs are built in a disposable Bun Docker container (`oven/bun:1`) during deploy.
-- The backend serves docs by bind-mounting `docs/.vitepress/dist` to `/var/www/public/docs`.
-- Deploy validates docs artifacts before starting containers.
-  - In `staging` and `production`, deployment fails if `docs/.vitepress/dist/index.html` is missing.
-  - In `production`, deployment also fails if the docs mount source is empty.
-- Dead-link policy:
-  - `production` and `staging`: strict by default (`DOCS_STRICT_LINKS=true` behavior).
-  - `development`: non-strict by default (`DOCS_STRICT_LINKS=false`), so deploy can continue with existing docs artifact if the docs rebuild fails.
 
 ## Deployments
 
@@ -115,7 +102,7 @@ Typical Woodpecker flow:
    - `BACKEND_IMAGE_PULL_POLICY=missing`
    - `DEPLOY_USE_PREBUILT_IMAGE=false`
 4. the script builds the backend image on the target host, reusing the host Docker
-   layer cache, then builds docs on-host, verifies the inactive slot, and switches
+   layer cache, verifies the inactive slot, and switches
    the reverse proxy
 5. send deployment notifications, if configured:
    - deploy started
@@ -354,7 +341,6 @@ Access:
 
 - App: http://localhost:8000 or https://localhost
 - Admin: http(s)://localhost/admin
-- Docs: http(s)://localhost/docs
 
 ### Staging / Production
 
@@ -370,7 +356,6 @@ Notes:
 - CI-based production rollout prefers the A/B entrypoint above, which verifies the inactive slot before the public switch.
 - Migrations run via the deploy script only (the container's entrypoint has `RUN_MIGRATIONS=false` to avoid race conditions).
 - Backups are managed outside this repository by shared infrastructure; deploy scripts no longer create repo-managed backups.
-- Deploy fails fast if docs artifacts are missing/invalid for staging and production.
 - In external PostgreSQL mode, backup and restore helpers must use client tools compatible with the shared server version; prefer the shared DB container over the app container for `pg_dump`/`psql`.
 
 ## Branch strategy

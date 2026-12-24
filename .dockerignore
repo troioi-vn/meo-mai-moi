@@ -33,9 +33,8 @@ backend/vendor
 backend/storage
 backend/bootstrap/cache
 
-# Docs build output
-docs/.vitepress/cache
-docs/.vitepress/dist
+# Repository documentation
+docs/
 
 # Project-specific build artifacts & logs
 backups/

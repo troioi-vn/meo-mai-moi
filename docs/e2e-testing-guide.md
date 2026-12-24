@@ -22,9 +22,10 @@ Before the first run:
 2. Opt in to reseeding in `backend/.env`: `DEMO_RESEED_ALLOWED=true` and `DEMO_RESEED_EXPECTED_DATABASE` set to your `DB_DATABASE`. Without both, `demo:reseed` refuses.
 3. Run `vp run e2e --initialize` once. The database has no demo sentinel yet, and this run writes it.
 
-::: danger Reseeding wipes your local database
-Every reseed runs `migrate:fresh` on the database the backend points at, which is your local dev database. Anything you created there by hand is gone. To keep it, run `vp run e2e --no-reseed` against data that is already seeded.
-:::
+> [!WARNING]
+> **Reseeding wipes your local database**
+>
+> Every reseed runs `migrate:fresh` on the database the backend points at, which is your local dev database. Anything you created there by hand is gone. To keep it, run `vp run e2e --no-reseed` against data that is already seeded.
 
 ```bash
 # Run e2e tests with environment setup and fresh seeded data
@@ -116,9 +117,10 @@ vp run e2e:reset e2e/profile.spec.ts
 
 This requires a local Docker Unix socket. It names the socket, Compose project and database, starts the local PostgreSQL, backend and MailHog services, then calls the guarded `demo:reseed` command. Use an up-to-date local image and a database already initialized for reseeding. The reset requires the local `db:5432` connection and refuses `DB_URL`.
 
-::: danger It wipes the shared local database
-The default Compose project is shared by every worktree. `PLAYWRIGHT_BASE_URL` selects the browser's destination independently of the database reset. The reset requires explicitly selecting the reset configuration. `e2e:reset` is the shortcut. After seeding the MailHog configuration, the reset restarts the backend queue worker and the admin queue worker if its service is running. Both then use MailHog for test email.
-:::
+> [!WARNING]
+> **It wipes the shared local database**
+>
+> The default Compose project is shared by every worktree. `PLAYWRIGHT_BASE_URL` selects the browser's destination independently of the database reset. The reset requires explicitly selecting the reset configuration. `e2e:reset` is the shortcut. After seeding the MailHog configuration, the reset restarts the backend queue worker and the admin queue worker if its service is running. Both then use MailHog for test email.
 
 `SKIP_E2E_SETUP=true` still works and wins if both are set. CI and `utils/e2e-run.sh` set it, and the script does its own reseeding.
 

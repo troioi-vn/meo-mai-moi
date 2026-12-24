@@ -325,6 +325,12 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### Laravel 13.49 and Vite+ 1.12 (December 2026)
+
+Vite+ 1.12.0 bundles core 8.4.5000 and Vitest 5.1.2. Keep jsdom pinned to 31.2.0 until Vitest can read blobs from newer jsdom versions. With 31.3.0, `URL.createObjectURL(file)` failed in 11 tests across six files. Start with `vp test run src/components/ui/ImageCropperDialog.test.tsx` from `frontend/` when revisiting the pin.
+
+Filament 5.12.7 requires OpenSpout 4.x. Its entire allowed range is covered by [the spreadsheet reader advisory](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg). The app uses the XLSX writer for placement exports. This refresh updated the other locked packages with a partial Composer update and left audit blocking enabled. Check whether Filament allows a fixed release before the next refresh or any spreadsheet import work.
+
 ### Filament 5.12.7 with the translatable plugin (December 2026)
 
 Filament `5.12.5` -> `5.12.7` and `lara-zeus/spatie-translatable` `2.2.3` -> `2.2.4`, nothing else. Filament `5.12.6` changed the signature of an internal search helper that the plugin calls, so with plugin `2.2.3` every search in the Cities, Categories and Pet Types admin lists throws `ArgumentCountError`. Composer allows that pair, so `composer.json` now requires the plugin at `^2.2.4`.

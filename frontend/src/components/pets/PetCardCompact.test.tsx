@@ -257,6 +257,7 @@ describe('PetCardCompact', () => {
       expect(screen.getByText(label)).toBeVisible()
       expect(screen.getByRole('button', { name: /Vaccinations/ })).toBeInTheDocument()
     } else {
+      expect(screen.getByRole('button')).not.toHaveAccessibleName(/vaccination|booster/i)
       expect(
         screen.queryByText(/Overdue|Due soon|No boosters|No next date/i)
       ).not.toBeInTheDocument()

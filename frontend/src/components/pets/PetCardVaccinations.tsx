@@ -5,7 +5,11 @@ import { useVaccinations } from '@/hooks/useVaccinations'
 import { formatDate } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 import type { PetHealthSummary } from '@/types/pet'
-import { calculateVaccinationStatus, getUpcomingVaccinations } from '@/utils/vaccinationStatus'
+import {
+  isVaccinationAlert,
+  calculateVaccinationStatus,
+  getUpcomingVaccinations,
+} from '@/utils/vaccinationStatus'
 
 interface Props {
   petId: number
@@ -16,7 +20,7 @@ interface Props {
 export function PetCardVaccinations({ petId, status, canExpand }: Props) {
   const { t } = useTranslation('pets')
   const [open, setOpen] = useState(false)
-  if (status !== 'due_soon' && status !== 'overdue') return null
+  if (!isVaccinationAlert(status)) return null
 
   const label = (
     <>
@@ -69,7 +73,7 @@ function VaccinationDates({ petId }: { petId: number }) {
   // An overdue dose and an upcoming one can both appear on the same card.
   const dates = getUpcomingVaccinations(items).flatMap((record) => {
     const status = calculateVaccinationStatus([record])
-    if (status !== 'overdue' && status !== 'due_soon') return []
+    if (!isVaccinationAlert(status)) return []
     const date = record.due_at?.slice(0, 10)
     const formatted = formatDate(date, i18n.language, 'short')
     return (

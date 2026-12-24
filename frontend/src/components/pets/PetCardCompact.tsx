@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatPetAge, petSupportsCapability } from '@/types/pet'
 import { useVaccinations } from '@/hooks/useVaccinations'
-import { calculateVaccinationStatus } from '@/utils/vaccinationStatus'
+import { isVaccinationAlert, calculateVaccinationStatus } from '@/utils/vaccinationStatus'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/i18n-toast'
 import { cn } from '@/lib/utils'
@@ -242,7 +242,7 @@ function CompactVaccinationAlert({ petId }: { petId: number }) {
   if (loading || error) return null
 
   const status = calculateVaccinationStatus(items)
-  if (status !== 'overdue' && status !== 'due_soon') return null
+  if (!isVaccinationAlert(status)) return null
 
   return (
     <span

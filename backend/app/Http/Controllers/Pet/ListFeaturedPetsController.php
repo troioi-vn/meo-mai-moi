@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Pet;
 
 use App\Enums\PetStatus;
+use App\Enums\PlacementRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Pet;
 use App\Traits\ApiResponseTrait;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use OpenApi\Attributes as OA;
 
@@ -29,12 +31,18 @@ class ListFeaturedPetsController extends Controller
 
     public function __invoke(): JsonResponse
     {
-        // For now, return a random selection of 3 pets as featured (excluding deceased and archived pets)
+        // Three random pets that guests may already open: lost, or listed for
+        // placement. Everything else is private to its owner.
         $featuredPets = Pet::whereNotIn('status', [PetStatus::DECEASED, PetStatus::ARCHIVED, PetStatus::DELETED])
+            ->where(fn (Builder $query) => $query
+                ->where('status', PetStatus::LOST)
+                ->orWhereHas('placementRequests', fn (Builder $requests) => $requests
+                    ->where('status', PlacementRequestStatus::OPEN)))
             ->with('petType')
             ->inRandomOrder()
             ->limit(3)
             ->get();
+        $featuredPets->each->makeHidden('address');
 
         return $this->sendSuccess($featuredPets);
     }

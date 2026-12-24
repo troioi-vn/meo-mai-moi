@@ -21,9 +21,13 @@ Use the private response's `viewer_permissions` for available actions. The serve
 
 A lost pet or a pet with an open listing may be viewed publicly. A pending recipient can still view the pet when the request leaves the public list. Neither path grants edit access. Keep group names and `access_sources` out of public responses. Check separate policies for private media.
 
+Only people who can edit the pet see its street address. Another person's account appears as an ID and name. A rescue also gets an applicant's contact details and message for its own listings. Load those relations as `user:id,name`, because the full `User` model serializes email, provider IDs and moderation notes. [UserDataExposureTest](../backend/tests/Feature/UserDataExposureTest.php) covers the affected responses.
+
 ## Resource invitations (pets)
 
 Share the `/invite/{token}` link privately. Preserve it across sign-in and verification. Preview distinguishes having some access from already holding the invited role. Pet links default to one hour, group and ledger links to seven days ([configuration](../backend/config/resource_invitations.php)). The service handles expiry when previewing and accepting. A person cannot accept their own link. Revoke outstanding invitations when the issuing owner loses ownership.
+
+Adding someone by ID without an invitation needs an earlier connection: they already have access to this pet, or share another pet, group or ledger with the owner. `SharingSuggestionService` decides this for every endpoint that takes user IDs.
 
 Accepting a pet invitation adds exactly the invited role and preserves other roles. Accepting the same role again must not duplicate it. By contrast, an owner changing someone else's sharing role replaces their owner/editor/viewer roles with the selected one. Removing sharing leaves separate care roles alone. Leaving ends the person's active direct relationships. Remove, change and leave must preserve at least one owner. Check for group access before promising that someone has lost all visibility.
 

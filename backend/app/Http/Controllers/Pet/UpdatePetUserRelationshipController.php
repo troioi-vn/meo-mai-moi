@@ -10,6 +10,7 @@ use App\Models\Pet;
 use App\Models\User;
 use App\Services\LastOwnerRemovalException;
 use App\Services\PetRelationshipService;
+use App\Services\SharingSuggestionService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesAuthentication;
 use App\Traits\HandlesOfflineVersionChecks;
@@ -57,8 +58,13 @@ class UpdatePetUserRelationshipController extends Controller
     use HandlesAuthentication;
     use HandlesOfflineVersionChecks;
 
-    public function __invoke(Request $request, Pet $pet, User $user, PetRelationshipService $service): JsonResponse
-    {
+    public function __invoke(
+        Request $request,
+        Pet $pet,
+        User $user,
+        PetRelationshipService $service,
+        SharingSuggestionService $suggestions,
+    ): JsonResponse {
         /** @var User $currentUser */
         $currentUser = $this->requireAuth($request);
 
@@ -78,6 +84,10 @@ class UpdatePetUserRelationshipController extends Controller
             'relationship_type' => ['required', Rule::in(['owner', 'editor', 'viewer'])],
         ]);
 
+        if (! $suggestions->canAssignPetRoles($currentUser, [$user->id], $pet)) {
+            return $this->sendError(__('messages.sharing.user_not_suggested'), 422);
+        }
+
         try {
             $relationship = $service->setUserSharingRole(
                 $pet,
@@ -94,7 +104,7 @@ class UpdatePetUserRelationshipController extends Controller
             ], 409);
         }
 
-        $relationship->load('user');
+        $relationship->load('user:id,name');
         $pet->touch();
 
         return $this->sendSuccessWithMeta($relationship, __('messages.pets.relationship_updated'), 200);

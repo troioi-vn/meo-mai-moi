@@ -48,10 +48,10 @@ class ShowHelperProfileController extends Controller
         if ($helperProfile->isVisibleToUser($user)) {
             $helperProfile->load([
                 'media',
-                'user',
+                'user:id,name,email',
                 'petTypes',
                 'cities',
-                'placementResponses' => function ($query) use ($helperProfile): void {
+                'placementResponses' => function ($query) use ($helperProfile, $user): void {
                     // Helpers can cancel and re-respond, which creates multiple rows for the same
                     // placement_request_id. For profile views, only show the latest response per request.
                     $query->whereIn('id', function ($subQuery) use ($helperProfile): void {
@@ -61,6 +61,12 @@ class ShowHelperProfileController extends Controller
                             ->where('helper_profile_id', $helperProfile->id)
                             ->groupBy('placement_request_id');
                     });
+                    // A rescue sees this helper's applications for its own pets. What the
+                    // helper wrote to other rescues is not theirs to read.
+                    if ($helperProfile->user_id !== $user->id) {
+                        $query->whereHas('placementRequest.pet.owners', fn ($owners) => $owners
+                            ->where('users.id', $user->id));
+                    }
                     $query->with([
                         'placementRequest.pet.petType',
                         'placementRequest.user:id,name',

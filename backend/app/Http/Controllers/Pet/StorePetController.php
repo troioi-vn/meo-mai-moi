@@ -10,6 +10,7 @@ use App\Exceptions\InvalidPetDataException;
 use App\Http\Controllers\Controller;
 use App\Services\Pet\BirthdayValidationService;
 use App\Services\Pet\PetCreationService;
+use App\Services\SharingSuggestionService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesValidation;
 use Illuminate\Http\JsonResponse;
@@ -45,8 +46,12 @@ class StorePetController extends Controller
 {
     use ApiResponseTrait, HandlesValidation;
 
-    public function __invoke(Request $request, PetCreationService $petCreationService, BirthdayValidationService $birthdayValidation): JsonResponse
-    {
+    public function __invoke(
+        Request $request,
+        PetCreationService $petCreationService,
+        BirthdayValidationService $birthdayValidation,
+        SharingSuggestionService $suggestions,
+    ): JsonResponse {
         if ($request->filled('birthday') && ! $request->filled('birthday_precision')) {
             $request->merge(['birthday_precision' => 'day']);
         }
@@ -79,8 +84,15 @@ class StorePetController extends Controller
         ];
 
         $validator = Validator::make($request->all(), $rules);
-        $validator->after(function ($v) use ($request, $latestBirthday, $birthdayValidation): void {
+        $validator->after(function ($v) use ($request, $latestBirthday, $birthdayValidation, $suggestions): void {
             $birthdayValidation->validatePrecision($request->all(), $latestBirthday, $v->errors());
+
+            foreach (['viewer_user_ids', 'editor_user_ids'] as $field) {
+                $userIds = $request->input($field);
+                if (is_array($userIds) && ! $suggestions->canAssignPetRoles($request->user(), $userIds)) {
+                    $v->errors()->add($field, __('messages.sharing.user_not_suggested'));
+                }
+            }
         });
 
         $validator->validate();
@@ -120,7 +132,7 @@ class StorePetController extends Controller
             return $this->sendError(__('groups.'.$code), $status);
         }
 
-        $pet->load(['petType', 'categories', 'viewers', 'editors', 'city']);
+        $pet->load(['petType', 'categories', 'viewers:id,name', 'editors:id,name', 'city']);
 
         return $this->sendSuccess($pet, 201);
     }

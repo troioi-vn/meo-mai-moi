@@ -47,10 +47,9 @@ class ShowPublicHelperProfileController extends Controller
             'petTypes',
             'cities',
         ]);
-        $helperProfile->makeHidden(['phone_number', 'contact_details']);
+        $helperProfile->makeHidden(HelperProfile::PRIVATE_CONTACT_FIELDS);
 
         $data = $helperProfile->toArray();
-        unset($data['phone_number'], $data['contact_details']);
         $data['experience_translation'] = $translationService->present(
             model: $helperProfile,
             field: 'experience',

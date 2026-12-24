@@ -26,10 +26,7 @@ class SharingSuggestionService
             ->push($actor->id)
             ->unique();
 
-        $candidateIds = $this->petCollaboratorIds($actor)
-            ->merge($this->groupCollaboratorIds($actor))
-            ->merge($this->ledgerCollaboratorIds($actor))
-            ->unique()
+        $candidateIds = $this->collaboratorIds($actor)
             ->diff($excludeIds)
             ->values();
 
@@ -52,6 +49,37 @@ class SharingSuggestionService
     ): bool {
         return $this->suggestionsFor($actor, $type, $target)
             ->contains(fn (User $user): bool => $user->id === $candidate->id);
+    }
+
+    /**
+     * Whether every listed user may hold a role on this pet without accepting
+     * an invitation: they already have access to it, or they already share
+     * something with the actor. Anyone else has to be invited, otherwise any
+     * account could attach itself to a stranger by id.
+     *
+     * @param  array<array-key, mixed>  $userIds
+     */
+    public function canAssignPetRoles(User $actor, array $userIds, ?Pet $pet = null): bool
+    {
+        $known = $this->collaboratorIds($actor);
+        if ($pet !== null) {
+            $known = $known->merge($this->activeUserIdsForTarget(ResourceInvitationType::PET, $pet));
+        }
+
+        return collect($userIds)
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->diff($known)
+            ->isEmpty();
+    }
+
+    /** @return SupportCollection<int, int> */
+    private function collaboratorIds(User $actor): SupportCollection
+    {
+        return $this->petCollaboratorIds($actor)
+            ->merge($this->groupCollaboratorIds($actor))
+            ->merge($this->ledgerCollaboratorIds($actor))
+            ->unique()
+            ->values();
     }
 
     /** @return SupportCollection<int, int> */

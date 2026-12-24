@@ -86,7 +86,7 @@ class ListPublicHelperProfilesController extends Controller
             })
             ->latest()
             ->get();
-        $helperProfiles->each->makeHidden(['phone_number', 'contact_details']);
+        $helperProfiles->each->makeHidden(HelperProfile::PRIVATE_CONTACT_FIELDS);
 
         return $this->sendSuccess($helperProfiles);
     }

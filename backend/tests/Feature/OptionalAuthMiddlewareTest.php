@@ -80,4 +80,22 @@ class OptionalAuthMiddlewareTest extends TestCase
         // Both requests should have the same authenticated user
         $this->assertAuthenticatedAs($user);
     }
+
+    #[Test]
+    public function an_expired_token_cannot_read_a_private_pet(): void
+    {
+        $owner = User::factory()->create();
+        $pet = $this->createPetWithOwner($owner);
+        $valid = $owner->createToken('Valid', ['pets:read', 'health:read'], now()->addHour())->plainTextToken;
+        $expired = $owner->createToken('Expired', ['pets:read', 'health:read'], now()->subMinute())->plainTextToken;
+
+        foreach (["/api/pets/{$pet->id}", "/api/pets/{$pet->id}/view", "/api/pets/{$pet->id}/weights"] as $url) {
+            $this->app['auth']->forgetGuards();
+            $this->withToken($valid)->getJson($url)->assertOk();
+
+            $this->app['auth']->forgetGuards();
+            $status = $this->withToken($expired)->getJson($url)->status();
+            $this->assertContains($status, [401, 403], "{$url} accepted an expired token");
+        }
+    }
 }

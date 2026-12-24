@@ -29,6 +29,13 @@ class HelperProfile extends Model implements HasMedia
     use InteractsWithMedia;
     use SoftDeletes;
 
+    /**
+     * Shared with a rescue once the helper applies, never with the public.
+     *
+     * @var list<string>
+     */
+    public const PRIVATE_CONTACT_FIELDS = ['phone_number', 'contact_details', 'address', 'zip_code'];
+
     protected $fillable = [
         'user_id',
         'country',

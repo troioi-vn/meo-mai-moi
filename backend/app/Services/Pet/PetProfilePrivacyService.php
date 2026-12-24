@@ -17,11 +17,12 @@ use App\Services\Placement\PlacementViewerRoleService;
  * (`optional.auth`), so the raw `User` / `HelperProfile` serialization
  * (which carries email, telegram identifiers, google_id, phone numbers,
  * contact details and addresses) must be shaped by viewer before it is
- * returned. Privileged viewers — the pet's owner/editor or the placement
- * request's creator — receive the payload exactly as serialized, so the
- * owner-facing data stays byte-identical. Everyone else sees at most
- * `{id, name}` for a nested user (with the responder name nulled unless
- * they created the request) and no contact fields on helper profiles.
+ * returned. Privileged viewers (the pet's owner/editor or the placement
+ * request's creator) receive applicants exactly as serialized. Everyone
+ * else sees at most `{id, name}` for a nested user (with the responder name
+ * nulled unless they created the request), no contact fields on helper
+ * profiles, and no message except their own. Pet members are `{id, name}`
+ * for every viewer, and the pet's street address is for its editors only.
  *
  * Lists are never filtered, only shaped, so relationship/response counts
  * and key shapes stay stable for clients.
@@ -56,24 +57,27 @@ class PetProfilePrivacyService
 
     /**
      * Redact a `$pet->toArray()` payload in full (relationships plus every
-     * placement request). Returns the input untouched for viewers who may
-     * see contact details, keeping the owner-facing payload byte-identical.
+     * placement request, and the address). Applicant details stay untouched
+     * for viewers who may see them.
      *
      * @param  array<string, mixed>  $petData
      * @return array<string, mixed>
      */
     public function redactPetArray(array $petData, ?User $viewer, Pet $pet): array
     {
+        if (array_key_exists('address', $petData)
+            && ! ($viewer instanceof User && $this->petAccess->canEdit($viewer, $pet))) {
+            $petData['address'] = null;
+        }
+
         if (isset($petData['relationships']) && is_array($petData['relationships'])) {
-            $canSeeMembers = $viewer instanceof User && $this->petAccess->canEdit($viewer, $pet);
             foreach ($petData['relationships'] as &$relationship) {
                 if (! is_array($relationship) || ! isset($relationship['user']) || ! is_array($relationship['user'])) {
                     continue;
                 }
-                if (! $canSeeMembers) {
-                    // Member names stay visible; every other user field is dropped.
-                    $relationship['user'] = $this->redactUser($relationship['user'], hideName: false);
-                }
+                // Member names stay visible; every other user field is dropped,
+                // for co-owners and editors too.
+                $relationship['user'] = $this->redactUser($relationship['user'], hideName: false);
             }
             unset($relationship);
         }
@@ -117,6 +121,12 @@ class PetProfilePrivacyService
         foreach ($responses as $response) {
             if (! is_array($response)) {
                 continue;
+            }
+            // The message is addressed to the rescue; applicants keep seeing their own.
+            $isOwnResponse = $viewer instanceof User
+                && (int) ($response['helper_profile']['user_id'] ?? 0) === (int) $viewer->id;
+            if (! $isOwnResponse && array_key_exists('message', $response)) {
+                $response['message'] = null;
             }
             if (isset($response['helper_profile']) && is_array($response['helper_profile'])) {
                 $response['helper_profile'] = $this->redactHelperProfile($response['helper_profile']);

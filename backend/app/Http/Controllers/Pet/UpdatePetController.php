@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Pet\BirthdayValidationService;
 use App\Services\PetAccessService;
 use App\Services\PetRelationshipService;
+use App\Services\SharingSuggestionService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesAuthentication;
 use App\Traits\HandlesOfflineVersionChecks;
@@ -88,8 +89,12 @@ class UpdatePetController extends Controller
         protected PetAccessService $petAccess,
     ) {}
 
-    public function __invoke(Request $request, Pet $pet, BirthdayValidationService $birthdayValidation): JsonResponse
-    {
+    public function __invoke(
+        Request $request,
+        Pet $pet,
+        BirthdayValidationService $birthdayValidation,
+        SharingSuggestionService $suggestions,
+    ): JsonResponse {
         /** @var User $user */
         $user = $this->requireAuth($request);
 
@@ -136,8 +141,15 @@ class UpdatePetController extends Controller
         ];
 
         $validator = Validator::make($request->all(), $rules);
-        $validator->after(function ($v) use ($request, $latestBirthday, $birthdayValidation): void {
+        $validator->after(function ($v) use ($request, $pet, $latestBirthday, $birthdayValidation, $suggestions): void {
             $birthdayValidation->validatePrecision($request->all(), $latestBirthday, $v->errors());
+
+            foreach (['viewer_user_ids', 'editor_user_ids'] as $field) {
+                $userIds = $request->input($field);
+                if (is_array($userIds) && ! $suggestions->canAssignPetRoles($request->user(), $userIds, $pet)) {
+                    $v->errors()->add($field, __('messages.sharing.user_not_suggested'));
+                }
+            }
         });
         $validator->validate();
         $data = $validator->validated();
@@ -227,7 +239,7 @@ class UpdatePetController extends Controller
             $this->relationshipService->syncRelationships($pet, $data['editor_user_ids'], PetRelationshipType::EDITOR, $request->user());
         }
 
-        $pet->load(['petType', 'categories', 'viewers', 'editors', 'city', 'relationships']);
+        $pet->load(['petType', 'categories', 'viewers:id,name', 'editors:id,name', 'city', 'relationships']);
 
         $pet->setAttribute('viewer_permissions', $this->petAccess->viewerPermissions($user, $pet));
 

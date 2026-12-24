@@ -232,66 +232,46 @@ describe('PetCardCompact', () => {
     expect(icon).toBeInTheDocument()
   })
 
-  it('renders vaccination status when supported', () => {
-    // Pet type with vaccinations capability
-    const typeWithVaccinations = {
-      ...mockPetType,
-      slug: 'cat', // Assuming cat supports it
-    }
-
-    const petWithVaccinations = {
-      ...mockPet,
-      pet_type: typeWithVaccinations,
-    }
-
+  it('abbreviates the age visually and keeps the full age for screen readers', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2028-12-01T12:00:00Z'))
-    ;(useVaccinations as any).mockReturnValue({
-      items: [
-        {
-          id: 1,
-          vaccine_name: 'Rabies',
-          administered_at: '2023-01-01',
-          due_at: '2029-01-01', // 31 days ahead, outside the 30-day window
-        },
-      ],
-      loading: false,
-    })
-
-    renderWithRouter(<PetCardCompact pet={petWithVaccinations} />)
-
-    // The VaccinationStatusBadge should render based on the mock items
-    // "No boosters due soon" is the translated text for status 'up_to_date'
-    expect(screen.getByText('No boosters due soon')).toBeInTheDocument()
+    vi.setSystemTime(new Date('2022-05-15T12:00:00Z'))
+    renderWithRouter(<PetCardCompact pet={mockPet} />)
+    expect(screen.getByText('2y 4m')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('button', { name: /2 years 4 months/ })).toBeInTheDocument()
   })
 
-  it('does not render vaccination status when not supported', () => {
-    const typeWithoutVaccinations = {
-      ...mockPetType,
-      slug: 'rabbit',
-    }
-
-    const petWithoutVaccinations = {
-      ...mockPet,
-      pet_type: typeWithoutVaccinations,
-    }
-
-    // Even if there are items, it shouldn't render if pet_type doesn't support it
-    ;(useVaccinations as any).mockReturnValue({
-      items: [
-        {
-          id: 1,
-          vaccine_name: 'Rabies',
-          administered_at: '2023-01-01',
-          due_at: '2029-01-01',
-        },
-      ],
+  it.each([
+    ['2028-11-30', 'Overdue'],
+    ['2028-12-31', 'Due soon'],
+    ['2029-01-01', null],
+    [undefined, null],
+  ])('only flags overdue and near dates on the photo (%s)', (due_at, label) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-12-01T12:00:00Z'))
+    vi.mocked(useVaccinations, { partial: true }).mockReturnValue({
+      items: [{ id: 1, vaccine_name: 'Rabies', due_at, is_overdue: label === 'Overdue' }],
       loading: false,
     })
+    renderWithRouter(<PetCardCompact pet={mockPet} />)
+    if (label) {
+      expect(screen.getByText(label)).toBeVisible()
+      expect(screen.getByRole('button', { name: /Vaccinations/ })).toBeInTheDocument()
+    } else {
+      expect(
+        screen.queryByText(/Overdue|Due soon|No boosters|No next date/i)
+      ).not.toBeInTheDocument()
+    }
+  })
 
-    renderWithRouter(<PetCardCompact pet={petWithoutVaccinations} />)
-
-    expect(screen.queryByText('No boosters due soon')).not.toBeInTheDocument()
+  it('skips vaccination queries for unsupported species, public cards and read-only viewers', () => {
+    renderWithRouter(
+      <>
+        <PetCardCompact pet={{ ...mockPet, pet_type: { slug: 'rabbit' } }} />
+        <PetCardCompact pet={mockPet} showPrivateHealthSummary={false} />
+        <PetCardCompact pet={{ ...mockPet, viewer_permissions: { can_edit: false } }} />
+      </>
+    )
+    expect(useVaccinations).not.toHaveBeenCalled()
   })
 
   it('shows medium photo with thumb preview when photos array is populated', () => {

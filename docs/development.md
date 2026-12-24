@@ -1,369 +1,86 @@
-# Development Guide
+# Development
 
-This guide covers local setup, testing, and coding standards.
+## Quick start
+
+On a new checkout, install Docker with Compose and run from the repository root:
+
+```bash
+./utils/deploy.sh --seed
+```
+
+Follow the environment prompts. Use PostgreSQL throughout. Leave `PHP_RUNTIME_IMAGE` unset locally so the script builds the runtime base without private registry access. See [deployment](deploy.md) for environment settings and data safety.
+
+| Local surface | Where to start |
+| --- | --- |
+| [App](http://localhost:8000) | Seeded user `user1@catarchy.space` with password `password` |
+| [Admin](http://localhost:8001) | Seeded admin `admin@catarchy.space` with password `password` |
+| [API reference](http://localhost:8000/api/documentation) | [Integration guide](api-integration.md) |
+| [MailHog](http://localhost:8025) | Local test inbox |
+
+The app image includes both PHP and the compiled frontend. For subsequent changes run `./utils/deploy.sh` to rebuild and migrate while keeping data. A host-side frontend build alone cannot change port 8000. To see which version is running, check `docker compose exec backend cat /var/www/config/version.php`.
 
 ## Contributing
 
-Contributions welcome — features, fixes, tests, and docs.
+Use PHP 8.5, Composer, Node, Bun and Vite+ for host checks. If `vp` is unavailable, use the corresponding `bun run` scripts. For an existing checkout with local environment files, `./utils/worktree.sh feat/pet-notes` creates a sibling worktree from `origin/dev`, links the local settings, installs dependencies and generates the client. Otherwise, after the initial deploy:
 
-1. **Setup**: Follow [Quick Start](#quick-start) below
-2. **Branch**: Create a feature branch from `dev`
-3. **Code**: Make small, focused commits
-4. **Test**: Run backend and frontend tests (see [Testing](#testing))
-5. **PR**: Open a pull request to `dev`
+```bash
+(cd backend && composer install)
+bun install
+(cd frontend && bun install --frozen-lockfile)
+vp run api:generate
+(cd frontend && vp dev)
+```
 
-For detailed git workflow, branching strategy, and conflict resolution, see [Git Workflow](./git-workflow.md).
+Worktrees share one Compose project. Coordinate deploys and E2E runs. Before removing a worktree, check container mount sources including the PostgreSQL init script, restore any mounts pointing into it from a retained checkout, and stop processes using the directory. Then use `./utils/worktree.sh --remove pet-notes` from the primary checkout. This also removes its test databases.
 
-## Fast Evaluator Path
-
-If you are opening this repo to assess it quickly rather than contribute to it, use this shorter path:
-
-1. **Run the seeded app**
-
-   ```bash
-   ./utils/deploy.sh --seed
-   ```
-
-2. **Open the main surfaces**
-   - **App**: http://localhost:8000
-   - **Admin**: http://localhost:8001
-   - **API Docs**: http://localhost:8000/api/documentation
-   - **Architecture**: [Architecture](./architecture.md)
-
-3. **Use the seeded accounts**
-   - **Admin**: `admin@catarchy.space / password`
-   - **User**: `user1@catarchy.space / password`
-
-4. **Run the quick review command**
-
-   ```bash
-   bun run review:quick
-   ```
+Open PRs against **dev** explicitly. GitHub defaults to **main**. Both branches deploy on push. Release changes go from dev to main through a separate PR. Keep operational hosts, ports and credentials outside this repository.
 
 ## Looking at the app
 
-Use `./utils/look.sh` to inspect pages with Playwright Chromium. It signs in as
-`demo@catarchy.org / password`, opens the requested path, and prints absolute
-PNG paths. Open those images when checking a UI change.
+Install Chromium once with `(cd frontend && bun x playwright install chromium)`. After deploying the current image, run:
 
 ```bash
-./utils/look.sh /finance
 ./utils/look.sh /finance "Add expense"
 LOOK_DEVICE="iPhone 15" ./utils/look.sh /
 LOOK_AUTH=guest ./utils/look.sh /login
 LOOK_WIDTH=1280 LOOK_HEIGHT=800 LOOK_FULL_PAGE=1 ./utils/look.sh /
 ```
 
-The first screenshot shows the page. Each following argument clicks a button by
-its exact accessible name and takes another screenshot. These are real clicks
-against the running app, so saving or deleting changes its data. Duplicate button
-names cause an error instead of choosing a match.
-
-Install dependencies with `cd frontend && bun install --frozen-lockfile`, then
-install the browser with `bun x playwright install chromium`. Start the local
-stack with `./utils/deploy.sh --seed` if it has not been set up. After UI changes,
-run `./utils/deploy.sh` before taking screenshots: port 8000 serves the frontend
-and PHP baked into the Docker image, not the working tree. Worktrees share this
-stack, so coordinate deployments.
-
-Each invocation starts a fresh browser session in English and creates a unique
-`meomaimoi-look-*` directory in the system temporary directory. `LOOK_OUT` chooses
-its parent directory. Previous screenshots are never deleted. The tool blocks
-service workers to avoid stale cached pages and runs independently of E2E setup;
-it does not seed, reset data, or start a server. Mobile devices use Chromium with
-the selected viewport, touch settings, and user agent, not native Safari.
-
-For another seeded account, set `LOOK_AUTH=user`, `LOOK_EMAIL`, and `LOOK_PASSWORD`
-in your environment. Use `PLAYWRIGHT_BASE_URL` to choose another running app
-origin. `LOOK_SETTLE_MS` adjusts the extra wait after network activity settles,
-with a default of 1000 milliseconds. `./utils/look.sh --help` lists all options.
-A failed login, navigation, or click exits nonzero; each saved image also prints
-the final page URL so redirects are visible.
-
-## Quick Start
-
-If your shell does not recognize `vp`, the repo is still usable with `bun run ...` from `frontend/` because those scripts already delegate into Vite+. You can either use that fallback or add your local Vite+ install directory to `PATH`.
-
-**New to the repo?** Follow these steps to get running:
-
-1.  **Run the app**
-
-    ```bash
-    ./utils/deploy.sh
-    ```
-
-    > **Note**: The backend automatically creates `.env` from `.env.example` when you run any `php artisan` command if it doesn't exist. You'll see a helpful message to run `php artisan key:generate`.
-
-    > **Tip**: Use `./utils/deploy.sh --skip-build` for faster deployments when you've already built the Docker images and just need to restart containers or run database migrations.
-
-2.  **Access the app**
-    - **Main App**: http://localhost:8000
-    - **Admin Panel**: http://localhost:8001 (admin@catarchy.space / password)
-    - **API Docs**: http://localhost:8000/api/documentation
-
-    Admin port settings (`ADMIN_HOST_BIND`, `ADMIN_HOST_PORT`, `VITE_ADMIN_URL`) belong in the repo-root `.env`. `ADMIN_URL` belongs in `backend/.env`.
-
-    If port 8001 still shows the main app after an upgrade, unregister the stale service worker for `localhost:8001` in browser DevTools → Application → Service Workers.
-
-3.  **Optional: Enable HTTPS for local dev (single compose)**
-
-    ```bash
-    # Set in backend/.env
-    APP_ENV=development
-    ENABLE_HTTPS=true
-
-    # Generate self-signed certificates (one-time setup)
-    # Note: script will NOT overwrite existing certs; use --force to regenerate
-    ./utils/generate-dev-certs.sh
-
-    # Deploy using the single entry point
-    ./utils/deploy.sh
-
-    # Access via HTTPS
-    # https://localhost (browser will show security warning - click "Advanced" → "Proceed")
-    # https://localhost:8001
-    ```
-
-    **Why HTTPS in dev?**
-    - Test features requiring secure context (Service Workers, Web Crypto API, etc.)
-    - Match production behavior more closely
-    - Test HTTPS-specific security headers
-
-    **Production note**: Production deployments use `docker-compose.yml` only (no dev override). HTTPS is handled by reverse proxy (nginx/caddy/traefik) with proper certificates.
-
-4.  **Generate API Client**
-
-    If you change the backend API (@OA annotations), you must regenerate the frontend types and hooks:
-
-    ```bash
-    # Run from root to sync both backend and frontend
-    vp run api:generate
-    ```
-
-    If `vp` is not available in your shell yet, use:
-
-    ```bash
-    bun run api:generate
-    ```
-
-    Alternatively, run separately:
-
-    ```bash
-    cd backend && php artisan l5-swagger:generate
-    cd ../frontend && vp run api:generate
-    ```
-
-    **CI/Commit Guardrail**
-    To ensure your generated code matches the current backend attributes, run:
-
-    ```bash
-    vp run api:check
-    ```
-
-    Shell fallback:
-
-    ```bash
-    bun run api:check
-    ```
-
-    It regenerates the spec and the client, then runs `vp check`, so it exits non-zero when a backend change breaks a frontend call site. The generated client is gitignored, so there is never a diff to commit.
-
-    **Deployment**: The `./utils/deploy.sh` script automatically regenerates both the OpenAPI spec and the frontend client during the pre-build stage to ensure the production image is always consistent.
-
-    **Usage**: Refer to `frontend/src/api/generated/` for the output. Prefer using the generated hooks (`useGetPetsId`, `usePostPets`, etc.) over manual Axios calls for full type safety.
-
-    See [API Conventions](./api-conventions.md) for more details on full-stack typesafety.
-
-**Test Users (Seeded Data)**
-
-- **Super Admin**: admin@catarchy.space / password
-- **Admin**: user1@catarchy.space / password
-- **Regular Users**: 3 users with factory-generated names/emails / password
-
-**Admin Features**
-
-- **User Impersonation**: Click 👤 icon in Users table to impersonate any user
-- **Stop Impersonating**: Use navbar indicator or admin panel to return
-- **User Ban/Unban**: Ban users to put them in read-only mode (view-only, no writes); unban to restore full access
-- **User Storage Visibility**: Open `http://localhost:8001/users/:id` to view storage used and storage limit for that user
-- **Storage Limits Config**: Open `http://localhost:8001/system-settings` to configure default vs premium storage ceilings
+Open the printed images. This uses a fresh English session with the demo account by default. Extra arguments click buttons by exact accessible name and save another screenshot. These are real actions against the running app. Use `LOOK_AUTH=user` with `LOOK_EMAIL` and `LOOK_PASSWORD` for another account. The tool blocks service workers. Test PWA behavior with [Playwright](e2e-ci.md).
 
 ## Testing
 
-### Backend (Pest/PHPUnit)
-
-Run backend tests **on the host**, from a checkout with `composer install` done. The app container is built with `composer install --no-dev`, so PHPUnit is not in it. The suite needs a Postgres on `127.0.0.1:5432`; the local stack's `db` service is one.
+Start with focused checks. From the repository root:
 
 ```bash
-# Run all tests in parallel against this checkout's own test database
+./utils/test-backend.sh --filter=WeightHistoryFeatureTest
+(cd frontend && vp test run src/pwa.test.ts)
+```
+
+Run backend tools on the host. The image excludes dev dependencies. Use `DB_HOST=127.0.0.1` for host Artisan commands that need the local database. The test wrapper sets this itself and allocates a database per checkout. An exported `DB_DATABASE` overrides that protection. Unset it before running locally. Seed pet types for pet tests. Freeze time or use relative dates for calendar assertions.
+
+The [CI gate](../.woodpecker/test.yml) includes these checks and the [browser smoke subset](e2e-ci.md#before-the-deploy):
+
+```bash
+(cd backend && ./vendor/bin/pint --test && composer phpstan && composer deptrac)
 ./utils/test-backend.sh
-
-# The same, spelled out. Fine in the primary checkout; in a worktree it shares
-# meo_mai_moi_testing with every other checkout, so use the wrapper there.
-cd backend && php artisan test --parallel --processes=4
-
-# Run tests without parallel execution
-cd backend && php artisan test --no-parallel
-
-# Run specific test suites
-cd backend && php artisan test --parallel --processes=4 --testsuite=Feature
-cd backend && php artisan test --parallel --processes=4 --testsuite=Unit
+vp run api:check
+(cd frontend && vp run i18n:ci && vp run icons:test && vp check && vp test run && vp build)
 ```
 
-**Running tests locally (outside Docker):**
+Scope formatting fixes to changed paths. After changing API schemas, regenerate before trusting TypeScript and check fixtures and offline projections. Only eligible frontend TypeScript PRs into dev can use affected Vitest tests. Naming pure tests `*.node.test.ts` avoids the DOM setup. Browser results after deployment are separate from PR checks.
 
-If you need to run tests on your local machine:
+## Internationalization
 
-```bash
-cd backend
+Ship keys in `en`, `es`, `ru`, `uk` and `vi` together under `frontend/src/i18n/locales` and `backend/lang`. Run `vp run i18n:check` in the frontend. Use camelCase segments except where keys mirror API enums. Keep placement types aligned with `placement.requestTypes` and `messages.enums.placement_request_type`. Preserve interpolation variables and check plurals in the target language.
 
-# First time only - .env will be auto-created from .env.example
-composer install
-php artisan key:generate
+Use sentence case, **Sign in**, **Sign out**, **Create account** and **Select** in English. Reserve “Sign up with” for provider registration. Call a ledger a finance space in the UI. For Spanish use neutral Latin American Spanish and *tú*. Use *hogar temporal*, *adopción*, *entrega* for handover and *devolución* for return. Avoid guessing an animal's sex. Translate pet as *mascota*, *питомец*, *тваринка* or *thú cưng* as appropriate.
 
-# Filament admin assets under public/{js,css,fonts}/filament are gitignored
-# and are published automatically by composer's post-autoload-dump hook.
+## Dependency upgrades
 
-# Configure your local database settings in .env, then run tests
-php artisan test --parallel --processes=4
-```
+Review `composer outdated --direct` in the backend and `vp outdated` in the frontend. Check upstream migration notes and peer constraints separately for majors. Package ranges hide some major upgrades. Keep majors on dedicated branches. Patch and minor updates also need full verification.
 
-### Frontend (Vitest)
-
-```bash
-cd frontend
-
-# Run all tests
-vp test
-
-# Run one test file
-vp test run src/pages/messages/MessagesPage.test.tsx
-
-# Coverage report
-vp run test:coverage
-```
-
-In Woodpecker, look for `Frontend CI metrics` in the frontend step log. The
-JSON line records the full or affected mode, elapsed time, and exit status of
-the test command. When Vitest reaches its reporting hook, the line also gives
-the number of files selected and summed environment and setup times. Use Woodpecker's
-workflow duration for the full check and add queue time to measure PR feedback.
-The queue time is for the pipeline as a whole and is reported only when
-Woodpecker supplies both timestamps. Environment and setup times are summed
-across workers, so they can exceed elapsed time.
-
-To profile the full suite locally with the CI worker limit and the same log
-summary, run `CI=true sh ../utils/ci-frontend-tests.sh` from `frontend/`.
-Pure tests named `*.node.test.ts` run without jsdom or the shared browser setup.
-
-### End-to-End (Playwright)
-
-Playwright E2E tests live under `frontend/e2e/`.
-
-For this project, the default E2E runner (`utils/e2e-run.sh --target=local`, behind `vp run e2e`) starts the Docker services (`db`, `backend`, `mailhog`, `https-proxy`) and reseeds the database before running Playwright. It does not rebuild the app image.
-
-Offline-mode E2E coverage lives in `frontend/e2e/offline-mode.spec.ts` (pet create/edit/delete, medical record create, and habit day check-in queue/replay). Integration coverage for the same journeys without a full browser is in `frontend/src/offline/offline-mode.integration.test.tsx`. See [Offline Mode](./offline-mode.md) for the feature matrix and test-layer guidance.
-
-The checked-in Playwright config now defaults to a single worker for stability with the seeded shared accounts. Override it with `PLAYWRIGHT_WORKERS` only when you intentionally want to trade some determinism for speed.
-
-Quick start:
-
-```bash
-# From frontend/
-cd frontend
-vp run e2e             # prepare Docker services/data, then run headless
-vp run e2e:direct      # run headless against an already prepared stack
-vp run e2e:ui          # interactive UI against an already prepared stack
-vp run e2e:report      # open the last HTML report
-```
-
-The setup-backed `e2e` command is the most complete run, but it reseeds by
-default, and reseeding runs `migrate:fresh` on your local dev database. Pass
-`--no-reseed` to keep your data. The first run needs certificates, an explicit
-reseed opt-in in `backend/.env`, and `--initialize`; see the
-[E2E testing guide](./e2e-testing-guide.md#quick-start). Both `e2e:direct` and
-`e2e:ui` use the running app as it is: a plain `playwright test` never starts
-containers or resets a database. Use them only after the Docker app stack and
-MailHog are ready. To wipe the database first, see
-[resetting without the runner](./e2e-testing-guide.md#plain-playwright-runs).
-
-Important when debugging against `http://localhost:8000`: Playwright is exercising the Docker-served app, not a live Vite dev server. The image bakes in both the compiled frontend and the PHP source, so after any code change, frontend or backend, redeploy before rerunning Playwright:
-
-```bash
-./utils/deploy.sh
-```
-
-A host-side `vp build` or a `docker compose restart backend` does not reach the running app. A bare `docker compose up -d --build` fails with `401 Unauthorized` without registry credentials, because only `./utils/deploy.sh` builds the PHP runtime base locally.
-
-If Playwright browsers are missing on your machine, install them once:
-
-```bash
-cd frontend
-vp exec playwright install chromium
-```
-
-## Static Analysis & Quality Gates
-
-### Code Quality (Formatting)
-
-Run Laravel Pint to automatically format code according to PSR-12 and Laravel conventions.
-
-```bash
-# From the backend directory
-cd backend
-./vendor/bin/pint
-```
-
-### PHPStan (Backend Type Analysis)
-
-PHPStan enforces type safety and catches bugs at write-time using static analysis. Currently configured at **Level 5**.
-
-**Run analysis:**
-
-```bash
-cd backend
-composer phpstan
-```
-
-### Deptrac (Architecture Layer Enforcement)
-
-Deptrac prevents architectural violations by enforcing allowed dependencies between layers.
-
-**Run analysis:**
-
-```bash
-cd backend
-composer deptrac
-```
-
-## Asset Management
-
-### PWA Assets
-
-PWA icons, screenshots, and manifests are maintained as explicit source assets in
-`frontend/public` and mirrored to `backend/public` when they need to be served
-from Laravel's public root. Do not regenerate the web manifests from an icon-only
-script: the manifests include install metadata such as `id`, screenshots,
-shortcuts, categories, theme colors, and the offline start URL.
-
-Every app entry point links the stable `/site.webmanifest` URL. Theme changes
-update page metadata without switching the manifest. The canonical manifest's
-colors are fixed, so the installed splash does not follow the user's theme.
-Keep the light, dark, and `/build/` manifest paths available for old installations.
-All manifest responses use `no-cache, must-revalidate`.
-
-`bun run manifest:version` stamps launcher and shortcut icon URLs with a SHA-256
-content hash of each PNG and mirrors all three manifests into `backend/public`.
-It runs during builds and `icons:generate`; app version bumps alone do not change
-icon URLs. Run it after replacing PNGs manually, then run `vp test` to check the
-stamps. Root icon files retain their one-day HTTP cache policy.
-
-See `docs/logo-update.md` for the SVG source family, icon generation commands,
-platform fallbacks, and visual verification checklist.
-
-The SPA shell always links `site.webmanifest`. It applies the initial resolved
-theme before hydration, and `frontend/src/components/shared/theme-provider.tsx`
-keeps `theme-color` and `color-scheme` in sync after that. The build still emits
-`site-light.webmanifest` and `site-dark.webmanifest` for installations made back
-when the app switched between them (see `docs/pwa.md`). The manifests intentionally do not
-lock `orientation`, so the installed PWA can rotate with the device.
+- Run `composer update` or `vp update` in the relevant directory. Review both manifests and lockfiles. Audit transitive changes with `composer audit` or `bun audit`. Check that the dependency you intended to update actually moved.
+- Keep root and frontend `vite-plus` pins together. Align the `vite` alias to the matching `@voidzero-dev/vite-plus-core` in both devDependencies and overrides in both manifests. Pin frontend Vitest to the version bundled with Vite+ and align coverage tooling. Refresh both Bun lockfiles. A frontend install cannot update the root lock.
+- Match the CI browser image to Playwright's resolved version. Test PDF tooling changes with the full placement poster spec. On Filament upgrades run `TranslatableListSearchTest` because the translation plugin calls internal search helpers and a compatible Composer resolution has previously broken translated searches.
+- Rebuild the generated API client after PHP or Orval upgrades and inspect schema changes. Exercise the affected real flows as well as the gate above.

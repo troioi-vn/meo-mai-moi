@@ -139,7 +139,7 @@ test.describe('deployment verification @deployment', () => {
     }
 
     // The manifests advertise ordinary launcher icons only, on purpose: see
-    // docs/pwa-icon-update-experiment.md. Adding a maskable entry back is a
+    // docs/android-twa.md#changing-artwork. Adding a maskable entry back is a
     // second maskability transition for every installed app, so it fails here.
     // frontend/scripts/icons/validate-icons.mjs enforces the same set at build.
     const icons = manifest.icons ?? []

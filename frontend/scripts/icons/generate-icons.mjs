@@ -18,7 +18,7 @@ for (const filename of requiredSources) {
 
 if (missing.length > 0) {
   console.error(`Missing branding sources in frontend/branding: ${missing.join(', ')}`)
-  console.error('Read docs/logo-update.md before adding the SVG artwork.')
+  console.error('Read docs/android-twa.md#changing-artwork before adding the SVG artwork.')
   process.exit(1)
 }
 

@@ -22,6 +22,7 @@ use App\Models\Notification;
 use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Services\EmailConfigurationService;
+use App\Services\Notifications\VaccinationReminderSummary;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -113,6 +114,21 @@ class SendNotificationEmail implements ShouldQueue
 
             if (! $notificationType) {
                 throw new \InvalidArgumentException("Invalid notification type: {$this->type}");
+            }
+
+            if ($notificationType === NotificationType::VACCINATION_REMINDER) {
+                // Jobs queued before the upgrade carried just one record.
+                $dates = $this->data['vaccination_dates'] ?? [];
+                if (isset($this->data['vaccination_record_id'], $this->data['due_at'])) {
+                    $dates[$this->data['vaccination_record_id']] = $this->data['due_at'];
+                }
+                $summary = app(VaccinationReminderSummary::class)->forDelivery($this->user, $dates);
+                if (! $summary || ! NotificationPreference::isEmailEnabled($this->user, $this->type)) {
+                    $notification->delete();
+
+                    return;
+                }
+                $this->data = $summary;
             }
 
             // Create the appropriate mail class
@@ -215,16 +231,9 @@ class SendNotificationEmail implements ShouldQueue
 
             // Attach correlation metadata for Mailgun webhooks
             try {
-                $emailLogId = $this->emailLog->id;
-                $notificationId = $this->notificationId;
-                $mail->withSymfonyMessage(function ($message) use ($emailLogId, $notificationId): void {
-                    $headers = $message->getHeaders();
-                    $variables = json_encode([
-                        'email_log_id' => $emailLogId,
-                        'notification_id' => $notificationId,
-                    ]);
-                    // Mailgun recognizes this header and echoes it back in webhooks
-                    $headers->addTextHeader('X-Mailgun-Variables', $variables);
+                $variables = $this->emailLog->mailgunVariables();
+                $mail->withSymfonyMessage(function ($message) use ($variables): void {
+                    $message->getHeaders()->addTextHeader('X-Mailgun-Variables', $variables);
                 });
             } catch (\Throwable $e) {
                 Log::warning('Failed to attach Mailgun variables to email', [
@@ -239,12 +248,14 @@ class SendNotificationEmail implements ShouldQueue
             // Mark email as accepted in log (Mailgun accepted for delivery)
             $this->emailLog->markAsAccepted('Email accepted by mail system');
 
-            // Update notification with delivery timestamp
-            $notification->update([
-                'delivered_at' => now(),
-                'failed_at' => null,
-                'failure_reason' => null,
-            ]);
+            // Record the delivery, unless a webhook has already reported the outcome
+            Notification::whereKey($notification->id)
+                ->whereNull('failed_at')
+                ->whereNull('delivered_at')
+                ->update([
+                    'delivered_at' => now(),
+                    'failure_reason' => null,
+                ]);
 
             Log::info('Email notification sent successfully', [
                 'notification_id' => $this->notificationId,

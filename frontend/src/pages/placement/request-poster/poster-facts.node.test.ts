@@ -16,38 +16,29 @@ describe('poster facts', () => {
     vi.setSystemTime(new Date(2026, 5, 15))
     for (const locale of ['en', 'ru', 'uk', 'vi']) {
       const t = i18n.getFixedT(locale)
-      const facts = posterFacts(
-        { ...pet, birthday_precision: 'year', birthday_year: 2023 },
-        null,
-        t
-      )
+      const facts = posterFacts({ ...pet, birthday_precision: 'year', birthday_year: 2023 }, t)
       expect(facts).toContain(t('pets:sexLabels.female'))
       expect(facts).toContain(
         t('pets:age.approxSymbol', { text: t('pets:age.year', { count: 3 }) })
       )
       const month = posterFacts(
         { ...pet, birthday_precision: 'month', birthday_year: 2026, birthday_month: 4 },
-        null,
         t
       )
       expect(month).toContain(t('pets:age.approx', { text: t('pets:age.month', { count: 2 }) }))
-      const day = posterFacts(
-        { ...pet, birthday_precision: 'day', birthday: '2026-06-10' },
-        null,
-        t
-      )
+      const day = posterFacts({ ...pet, birthday_precision: 'day', birthday: '2026-06-10' }, t)
       expect(day).toContain(t('pets:age.day', { count: 5 }))
     }
   })
-  it('omits absent facts and uses existing contextual vaccination wording verbatim', () => {
+  it('omits absent facts and vaccination claims even when a health summary is available', () => {
     const t = i18n.getFixedT('en')
-    expect(posterFacts({ id: 1, name: 'Minnie' } as Pet, null, t)).toBe('')
-    expect(
-      posterFacts({ ...pet, birthday_precision: 'unknown', sex: 'not_specified' }, undefined, t)
-    ).toBe('Cat')
+    expect(posterFacts({ id: 1, name: 'Minnie' } as Pet, t)).toBe('')
+    expect(posterFacts({ ...pet, birthday_precision: 'unknown', sex: 'not_specified' }, t)).toBe(
+      'Cat'
+    )
     for (const status of ['unknown', 'overdue', 'due_soon', 'up_to_date'] as const) {
-      expect(posterFacts(pet, { vaccination_status: status }, t)).toBe(
-        `Cat · ${t('pets:sexLabels.female')} · ${t(`pets:profile.status.${status}`)}`
+      expect(posterFacts({ ...pet, health_summary: { vaccination_status: status } }, t)).toBe(
+        `Cat · ${t('pets:sexLabels.female')}`
       )
     }
   })

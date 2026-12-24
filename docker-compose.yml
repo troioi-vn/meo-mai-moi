@@ -37,7 +37,6 @@ x-backend-common: &backend-common
     - uploads_data:/var/www/storage/app/public
     - private_uploads_data:/var/www/storage/app/private
     - logs_data:/var/www/storage/logs
-    - ./docs/.vitepress/dist:/var/www/public/docs:ro
     - ./backend/certs:/etc/nginx/certs:ro
     # Hashed frontend assets from earlier builds, so a client still running one
     # can load its route chunks after a deploy. See docker-entrypoint.sh.
@@ -90,7 +89,6 @@ services:
       - uploads_data:/var/www/storage/app/public
       - private_uploads_data:/var/www/storage/app/private
       - logs_data:/var/www/storage/logs
-      - ./docs/.vitepress/dist:/var/www/public/docs:ro
       - ./backend/certs:/etc/nginx/certs:ro
       - ./backend/nginx-admin-docker.conf:/etc/nginx/conf.d/default.conf:ro
     environment:
@@ -178,7 +176,6 @@ services:
       - e2e_uploads_data:/var/www/storage/app/public
       - e2e_private_uploads_data:/var/www/storage/app/private
       - e2e_logs_data:/var/www/storage/logs
-      - ./docs/.vitepress/dist:/var/www/public/docs:ro
       - ./backend/certs:/etc/nginx/certs:ro
     # `<<:` replaces this key rather than merging into it, so everything the
     # anchor sets has to be repeated here. Dropping one of the PUSHER_* lines

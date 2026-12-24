@@ -3,7 +3,10 @@ import { renderWithRouter, testQueryClient } from '@/testing'
 import i18n from '@/i18n'
 import { PetCard } from './PetCard'
 import type { Pet, PetType } from '@/types/pet'
-import { beforeEach, vi } from 'vite-plus/test'
+import { useVaccinations } from '@/hooks/useVaccinations'
+import { afterEach, beforeEach, vi } from 'vite-plus/test'
+
+vi.mock('@/hooks/useVaccinations', () => ({ useVaccinations: vi.fn() }))
 
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', async () => {
@@ -110,8 +113,13 @@ const mockUser = {
 
 describe('PetCard', () => {
   beforeEach(() => {
+    vi.mocked(useVaccinations).mockReset()
     mockNavigate.mockClear()
     testQueryClient.clear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('suppresses the browser context menu when long-press selection is available', () => {
@@ -303,7 +311,74 @@ describe('PetCard', () => {
     renderWithRouter(<PetCard pet={petWithHealthSummary} showPrivateHealthSummary />)
 
     expect(screen.getByText('4.8 kg')).toBeInTheDocument()
-    expect(screen.getByText('Due soon')).toBeInTheDocument()
+    expect(screen.getByText('Vaccinations due soon')).toBeInTheDocument()
+    expect(useVaccinations).not.toHaveBeenCalled()
+  })
+
+  it('opens only active, relevant dates in order on demand', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-12-01T12:00:00Z'))
+    vi.mocked(useVaccinations, { partial: true }).mockReturnValue({
+      items: [
+        { id: 1, vaccine_name: 'Rabies', due_at: '2028-12-31', is_overdue: false },
+        {
+          id: 2,
+          vaccine_name: 'Renewed',
+          due_at: '2028-11-27',
+          completed_at: '2028-11-28',
+          is_overdue: false,
+        },
+        { id: 3, vaccine_name: 'FVRCP', due_at: '2028-11-30', is_overdue: true },
+        { id: 4, vaccine_name: 'Later', due_at: '2029-01-01', is_overdue: false },
+      ],
+    })
+    const pet: Pet = {
+      ...mockCat,
+      viewer_permissions: { can_edit: true },
+      health_summary: { vaccination_status: 'overdue' },
+    }
+    renderWithRouter(<PetCard pet={pet} showPrivateHealthSummary />)
+    const button = screen.getByRole('button', { name: 'Vaccinations overdue' })
+    expect(useVaccinations).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(useVaccinations).toHaveBeenCalledWith(pet.id, 'active', { allPages: true })
+    expect(screen.getAllByRole('time').map((el) => el.getAttribute('datetime'))).toEqual([
+      '2028-11-30',
+      '2028-12-31',
+    ])
+    expect(screen.getAllByText(/Overdue since/)).toHaveLength(1)
+    expect(screen.queryByText(/Renewed|Later/)).not.toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    expect(screen.queryByText('FVRCP')).not.toBeInTheDocument()
+  })
+
+  it('keeps vaccination information off public and read-only cards and hides nonurgent statuses', () => {
+    const pet: Pet = {
+      ...mockCat,
+      viewer_permissions: { can_edit: true },
+      health_summary: { vaccination_status: 'overdue' },
+    }
+    renderWithRouter(
+      <>
+        <PetCard pet={pet} />
+        <PetCard
+          pet={{ ...pet, viewer_permissions: { can_edit: false } }}
+          showPrivateHealthSummary
+        />
+        <PetCard
+          pet={{ ...pet, health_summary: { vaccination_status: 'up_to_date' } }}
+          showPrivateHealthSummary
+        />
+        <PetCard
+          pet={{ ...pet, health_summary: { vaccination_status: 'unknown' } }}
+          showPrivateHealthSummary
+        />
+      </>
+    )
+    expect(screen.queryByText(/vaccination|booster/i)).not.toBeInTheDocument()
+    expect(useVaccinations).not.toHaveBeenCalled()
   })
 
   it('shows medium photo with thumb preview when photos array is populated', () => {

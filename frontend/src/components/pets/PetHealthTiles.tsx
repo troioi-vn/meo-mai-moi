@@ -144,7 +144,7 @@ function WeightTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boo
 function VaccinationTile({ petId, onSelect }: TileProps) {
   const { t, i18n } = useTranslation(['pets', 'common'])
   const navigate = useNavigate()
-  const { items, loading, error, getDueDateChangeStatus } = useVaccinations(petId, 'active', {
+  const { items, loading, error, getDueDateChangeStatus } = useVaccinations(petId, 'all', {
     allPages: true,
   })
   if (loading || error) return null

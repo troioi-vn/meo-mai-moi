@@ -763,7 +763,7 @@ Flags:
     --fresh          Drop and recreate database, re-run all migrations; also clears volumes/containers.
     --seed           Seed the database after running migrations (or migrate:fresh).
     --no-cache       Build Docker images without using cache.
-    --skip-build     Skip building Docker images/docs (uses existing local images).
+    --skip-build     Skip building Docker images (uses existing local images).
     --no-interactive Skip confirmation prompts (useful for automated scripts/CI).
     --quiet          Reduce console output; full logs go to .deploy.log.
     --allow-empty-db Allow deployment to proceed even if database appears empty (non-fresh).

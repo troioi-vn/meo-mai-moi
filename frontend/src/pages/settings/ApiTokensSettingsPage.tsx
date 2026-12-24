@@ -446,7 +446,7 @@ export default function ApiTokensSettingsPage() {
             <p>{t('developer.quickStart.description')}</p>
             <a
               className="block text-primary underline"
-              href="/docs/api-integration.html"
+              href="https://github.com/troioi-vn/meo-mai-moi/blob/main/docs/api-integration.md"
               target="_blank"
               rel="noreferrer"
             >

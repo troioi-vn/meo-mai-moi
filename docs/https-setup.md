@@ -22,7 +22,6 @@ ENABLE_HTTPS=true
 # 4. Access via HTTPS
 # https://localhost
 # https://localhost/admin
-# https://localhost/docs
 ```
 
 ### What Happens

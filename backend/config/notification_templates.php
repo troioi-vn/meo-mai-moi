@@ -93,9 +93,13 @@ return [
             'slug' => 'vaccination-reminder',
             'channels' => ['email', 'in_app'],
             'variables' => [
-                ['name' => 'pet_name', 'type' => 'string', 'required' => true],
-                ['name' => 'vaccination_name', 'type' => 'string', 'required' => true],
-                ['name' => 'due_date', 'type' => 'string', 'required' => true],
+                ['name' => 'pet', 'type' => 'App\\Models\\Pet', 'required' => true],
+                ['name' => 'pet_id', 'type' => 'integer', 'required' => true],
+                ['name' => 'vaccination_record_id', 'type' => 'integer', 'required' => true],
+                ['name' => 'vaccine_name', 'type' => 'string', 'required' => true],
+                ['name' => 'due_at', 'type' => 'string', 'required' => true],
+                ['name' => 'body', 'type' => 'string', 'required' => true],
+                ['name' => 'actionUrl', 'type' => 'string', 'required' => true],
             ],
         ],
 

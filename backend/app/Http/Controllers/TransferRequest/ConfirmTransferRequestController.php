@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\TransferRequest;
 
-use App\Enums\TransferRequestStatus;
+use App\Enums\TransferConfirmationResult;
 use App\Http\Controllers\Controller;
 use App\Models\TransferRequest;
 use App\Models\User;
@@ -33,6 +33,11 @@ use OpenApi\Attributes as OA;
         new OA\Response(
             response: 200,
             description: 'Transfer request confirmed successfully',
+            headers: [new OA\Header(
+                header: 'X-Adoption-Event',
+                description: 'Only on a new adoption action. Absent on replays.',
+                schema: new OA\Schema(type: 'string', enum: ['adoption_confirmed']),
+            )],
             content: new OA\JsonContent(
                 properties: [
                     new OA\Property(property: 'data', ref: '#/components/schemas/TransferRequest'),
@@ -61,21 +66,20 @@ class ConfirmTransferRequestController extends Controller
             return $conflict;
         }
 
-        // Idempotency: confirming an already-confirmed transfer is a no-op.
-        if ($transferRequest->status === TransferRequestStatus::CONFIRMED) {
-            return $this->sendSuccess($transferRequest->fresh(['placementRequest']));
-        }
-
-        // Ensure pending before proceeding
-        if ($transferRequest->status !== TransferRequestStatus::PENDING) {
-            return $this->sendError(__('messages.transfer.only_pending_confirm'), 409);
-        }
-
         $actor = $request->user();
-        if (! $actor instanceof User || ! $this->lifecycleService->confirm($transferRequest, $actor)) {
+        $result = $actor instanceof User
+            ? $this->lifecycleService->confirmWithResult($transferRequest, $actor)
+            : TransferConfirmationResult::FAILED;
+
+        if ($result === TransferConfirmationResult::FAILED) {
             return $this->sendError(__('messages.transfer.only_pending_confirm'), 409);
         }
 
-        return $this->sendSuccess($transferRequest->fresh(['placementRequest']));
+        $response = $this->sendSuccess($transferRequest->fresh(['placementRequest']));
+        if ($result === TransferConfirmationResult::ADOPTION_COMPLETED) {
+            $response->header('X-Adoption-Event', 'adoption_confirmed');
+        }
+
+        return $response;
     }
 }

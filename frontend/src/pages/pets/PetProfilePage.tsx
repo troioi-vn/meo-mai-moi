@@ -5,13 +5,14 @@ import { getGetPetsIdQueryKey } from '@/api/generated/pets/pets'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PetProfileSkeleton } from '@/components/pets/PetProfileSkeleton'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { PetInfoCard } from '@/components/pets/PetInfoCard'
 import { PetHealthTiles, type HealthSection } from '@/components/pets/PetHealthTiles'
 import { WeightHistoryCard } from '@/components/pet-health/weights/WeightHistoryCard'
+import { VaccinationGuide } from '@/components/pet-health/vaccinations/VaccinationGuide'
 import { UpcomingVaccinationsSection } from '@/components/pet-health/vaccinations/UpcomingVaccinationsSection'
 import { MedicalRecordsSection } from '@/components/pet-health/medical/MedicalRecordsSection'
 import { MicrochipsSection } from '@/components/pet-health/microchips/MicrochipsSection'
@@ -32,16 +33,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
-
-const getExactBirthday = (pet: Pick<Pet, 'birthday_year' | 'birthday_month' | 'birthday_day'>) => {
-  if (!pet.birthday_year || !pet.birthday_month || !pet.birthday_day) {
-    return null
-  }
-
-  const month = String(pet.birthday_month).padStart(2, '0')
-  const day = String(pet.birthday_day).padStart(2, '0')
-  return `${String(pet.birthday_year)}-${month}-${day}`
-}
 
 const getPetQueryErrorMessage = (queryError: unknown, t: (key: string) => string): string => {
   if (axios.isAxiosError(queryError) && queryError.response?.status === 404) {
@@ -258,15 +249,21 @@ const PetProfilePage: React.FC = () => {
     )
   }
 
-  // Check capabilities for this pet type
-  const supportsWeight = petSupportsCapability(pet.pet_type, 'weight')
-  const supportsVaccinations = petSupportsCapability(pet.pet_type, 'vaccinations')
-  const supportsMedical = petSupportsCapability(pet.pet_type, 'medical')
-  const supportsMicrochips = petSupportsCapability(pet.pet_type, 'microchips')
-  const supportsPlacement = petSupportsCapability(pet.pet_type, 'placement')
+  // A local pet can show the guide before it has a server ID for health records.
+  const recordType = pet.id > 0 ? pet.pet_type : undefined
+  const supportsWeight = petSupportsCapability(recordType, 'weight')
+  const supportsVaccinations = canEdit && petSupportsCapability(recordType, 'vaccinations')
+  const supportsMedical = petSupportsCapability(recordType, 'medical')
+  const supportsMicrochips = petSupportsCapability(recordType, 'microchips')
+  const supportsPlacement = petSupportsCapability(recordType, 'placement')
 
+  const guideOnly =
+    pet.id < 0 &&
+    canEdit &&
+    pet.status !== 'deceased' &&
+    petSupportsCapability(pet.pet_type, 'vaccinations')
   const supportsHealth =
-    supportsWeight || supportsVaccinations || supportsMedical || supportsMicrochips
+    guideOnly || supportsWeight || supportsVaccinations || supportsMedical || supportsMicrochips
   const showRelationships = Boolean(pet.relationships) && (canEdit || canManagePeople)
   const showPeople = showRelationships || groupAccessSources.length > 0
   const availableTabs = profileTabs.filter(
@@ -374,6 +371,18 @@ const PetProfilePage: React.FC = () => {
                     <WeightHistoryCard petId={pet.id} canEdit={canEdit} />
                   </div>
                 )}
+                {guideOnly && (
+                  <Card id="vaccinations">
+                    <CardHeader className="pb-0">
+                      <CardTitle className="text-lg font-semibold">
+                        {t('vaccinations.title')}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <VaccinationGuide pet={pet} />
+                    </CardContent>
+                  </Card>
+                )}
                 {supportsVaccinations && (
                   <div id="vaccinations" tabIndex={-1} className="scroll-mt-24">
                     <UpcomingVaccinationsSection
@@ -381,8 +390,10 @@ const PetProfilePage: React.FC = () => {
                       petName={pet.name}
                       canEdit={canEdit}
                       onVaccinationChange={handleVaccinationChange}
-                      petBirthday={getExactBirthday(pet)}
-                    />
+                      species={pet.pet_type?.slug.toLowerCase()}
+                    >
+                      <VaccinationGuide pet={pet} />
+                    </UpcomingVaccinationsSection>
                   </div>
                 )}
                 {supportsMedical && (

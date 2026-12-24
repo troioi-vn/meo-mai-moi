@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\PlacementQuestion;
 
+use App\Enums\PlacementRequestType;
 use App\Exceptions\PlacementQuestionException;
 use App\Http\Controllers\Concerns\MapsPlacementQuestionExceptions;
 use App\Http\Controllers\Controller;
@@ -45,6 +46,11 @@ use OpenApi\Attributes as OA;
         new OA\Response(
             response: 201,
             description: 'Question received and queued for review',
+            headers: [new OA\Header(
+                header: 'X-Adoption-Event',
+                description: 'Sent for every question created on an adoption listing. This endpoint does not deduplicate retries.',
+                schema: new OA\Schema(type: 'string', enum: ['adoption_question_sent']),
+            )],
             content: new OA\JsonContent(properties: [
                 new OA\Property(property: 'success', type: 'boolean', example: true),
                 new OA\Property(property: 'data', ref: '#/components/schemas/PlacementQuestion'),
@@ -81,6 +87,12 @@ class StorePlacementQuestionController extends Controller
             return $this->placementQuestionExceptionResponse($exception);
         }
 
-        return $this->sendSuccess(new PlacementQuestionResource($question), 201);
+        $result = $this->sendSuccess(new PlacementQuestionResource($question), 201);
+
+        if ($placementRequest->request_type === PlacementRequestType::PERMANENT) {
+            $result->header('X-Adoption-Event', 'adoption_question_sent');
+        }
+
+        return $result;
     }
 }

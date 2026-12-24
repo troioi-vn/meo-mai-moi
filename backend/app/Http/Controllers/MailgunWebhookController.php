@@ -6,12 +6,15 @@ namespace App\Http\Controllers;
 
 use App\Models\EmailLog;
 use App\Models\Notification;
+use App\Services\EmailLogCorrelationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class MailgunWebhookController extends Controller
 {
+    public function __construct(private readonly EmailLogCorrelationService $correlation) {}
+
     public function handle(Request $request): JsonResponse
     {
         $payload = $request->all();
@@ -38,17 +41,7 @@ class MailgunWebhookController extends Controller
             ?? data_get($payload, 'event-data.reason')
             ?? 'Unknown';
 
-        $emailLog = null;
-
-        if (isset($userVariables['email_log_id'])) {
-            $emailLog = EmailLog::find($userVariables['email_log_id']);
-        }
-
-        if (! $emailLog && $recipient) {
-            $emailLog = EmailLog::where('recipient_email', $recipient)
-                ->orderByDesc('created_at')
-                ->first();
-        }
+        $emailLog = $this->correlation->find(data_get($userVariables, 'email_log_id'), $messageId, $recipient);
 
         if (! $emailLog) {
             Log::warning('Mailgun webhook received but EmailLog not found', [
@@ -60,17 +53,8 @@ class MailgunWebhookController extends Controller
             return response()->json(['message' => 'EmailLog not found'], 202);
         }
 
-        // Persist message-id/header info on first touch for later correlation
-        $headers = $emailLog->headers ?? [];
-        if ($messageId && (! isset($headers['message-id']))) {
-            $headers['message-id'] = $messageId;
-        }
-        if (! empty($userVariables)) {
-            $headers['mailgun_user_variables'] = $userVariables;
-        }
-        if (! empty($headers)) {
-            $emailLog->update(['headers' => $headers]);
-        }
+        // Keep what later events need to find this log
+        $this->correlation->remember($emailLog, $messageId, is_array($userVariables) ? $userVariables : []);
 
         // Map Mailgun events to our statuses
         $eventNormalized = is_string($event) ? strtolower($event) : null;
@@ -94,6 +78,13 @@ class MailgunWebhookController extends Controller
         } elseif (in_array($eventNormalized, ['complained'])) {
             // Recipient marked as spam
             $emailLog->markAsComplained();
+        } elseif ($severity === 'temporary') {
+            // Mailgun reports temporary failures as event "failed" with severity "temporary",
+            // so this has to be checked before the permanent failures. Mailgun keeps retrying.
+            Log::info('Temporary email delivery failure, keeping pending for retry', [
+                'email_log_id' => $emailLog->id,
+                'reason' => $reason,
+            ]);
         } elseif (
             in_array($eventNormalized, ['failed', 'rejected', 'bounced']) ||
             ($eventNormalized === 'delivery-failure') ||
@@ -102,12 +93,6 @@ class MailgunWebhookController extends Controller
             // Permanent failure
             $emailLog->markAsPermanentFail($reason);
             $this->updateNotificationOnFailed($emailLog, $reason);
-        } elseif ($eventNormalized === 'temporary_fail' || $severity === 'temporary') {
-            // Temporary failure - keep as pending for retry
-            Log::info('Temporary email delivery failure, keeping pending for retry', [
-                'email_log_id' => $emailLog->id,
-                'reason' => $reason,
-            ]);
         } else {
             // Unknown event, just log it
             Log::info('Unknown Mailgun event received', [
@@ -155,31 +140,21 @@ class MailgunWebhookController extends Controller
 
     private function updateNotificationOnDelivered(EmailLog $emailLog): void
     {
-        if (! $emailLog->notification_id) {
-            return;
-        }
-        $notification = Notification::find($emailLog->notification_id);
-        if ($notification) {
-            $notification->update([
-                'delivered_at' => now(),
-                'failed_at' => null,
-                'failure_reason' => null,
-            ]);
-        }
+        Notification::whereKey($emailLog->notification_id)->update([
+            'delivered_at' => now(),
+            'failed_at' => null,
+            'failure_reason' => null,
+        ]);
     }
 
     private function updateNotificationOnFailed(EmailLog $emailLog, string $reason): void
     {
-        if (! $emailLog->notification_id) {
-            return;
-        }
-        $notification = Notification::find($emailLog->notification_id);
-        if ($notification) {
-            $notification->update([
-                'failed_at' => now(),
-                'failure_reason' => $reason,
-                'delivered_at' => null,
-            ]);
-        }
+        // Update by key, not through a loaded model: Eloquent would skip delivered_at when it
+        // was null at load time, and the sender may have set it since.
+        Notification::whereKey($emailLog->notification_id)->update([
+            'failed_at' => now(),
+            'failure_reason' => $reason,
+            'delivered_at' => null,
+        ]);
     }
 }

@@ -59,122 +59,6 @@ _deploy_docker_ensure_php_runtime_image() {
     note "✓ Local PHP runtime base image built"
 }
 
-_deploy_docker_docs_dist_dir() {
-    echo "$PROJECT_ROOT/docs/.vitepress/dist"
-}
-
-_deploy_docker_docs_strict_mode() {
-    local app_env="${APP_ENV_CURRENT:-development}"
-    local strict="${DOCS_STRICT_LINKS:-}"
-
-    if [ -z "$strict" ]; then
-        if [ "$app_env" = "development" ]; then
-            strict="false"
-        else
-            strict="true"
-        fi
-    fi
-
-    strict=$(printf '%s' "$strict" | tr '[:upper:]' '[:lower:]')
-    case "$strict" in
-        1|yes|on) strict="true" ;;
-        0|no|off) strict="false" ;;
-    esac
-
-    echo "$strict"
-}
-
-_deploy_docker_validate_docs_artifact() {
-    if [ ! -d "$PROJECT_ROOT/docs" ]; then
-        return 0
-    fi
-
-    local app_env="${APP_ENV_CURRENT:-development}"
-    local dist_dir
-    dist_dir="$(_deploy_docker_docs_dist_dir)"
-    local index_file="$dist_dir/index.html"
-
-    if [ ! -d "$dist_dir" ] || [ ! -f "$index_file" ]; then
-        if [ "$app_env" = "production" ] || [ "$app_env" = "staging" ]; then
-            note "✗ Missing docs artifact ($index_file). Aborting $app_env deployment."
-            return 1
-        fi
-        note "⚠️  Docs artifact missing ($index_file). Continuing in development."
-        return 0
-    fi
-
-    if [ "$app_env" = "production" ]; then
-        local file_count
-        file_count=$(find "$dist_dir" -type f 2>/dev/null | wc -l | tr -d '[:space:]')
-        if [ -z "$file_count" ] || [ "$file_count" -eq 0 ]; then
-            note "✗ Docs mount source is empty ($dist_dir). Aborting production deployment."
-            return 1
-        fi
-    fi
-
-    return 0
-}
-
-_deploy_docker_report_docs_artifact() {
-    if [ ! -d "$PROJECT_ROOT/docs" ]; then
-        return 0
-    fi
-
-    local dist_dir
-    dist_dir="$(_deploy_docker_docs_dist_dir)"
-
-    if [ ! -d "$dist_dir" ]; then
-        note "ℹ️  Docs artifact: $dist_dir (missing)"
-        return 0
-    fi
-
-    local file_count size_h
-    file_count=$(find "$dist_dir" -type f 2>/dev/null | wc -l | tr -d '[:space:]')
-    size_h=$(du -sh "$dist_dir" 2>/dev/null | awk '{print $1}')
-    note "ℹ️  Docs artifact: $dist_dir (${file_count:-0} files, ${size_h:-0B})"
-}
-
-_deploy_docker_build_docs() {
-    local app_env="${APP_ENV_CURRENT:-development}"
-    local strict_mode
-    strict_mode="$(_deploy_docker_docs_strict_mode)"
-
-    if [ ! -d "$PROJECT_ROOT/docs" ]; then
-        return 0
-    fi
-    if ! command -v docker >/dev/null 2>&1; then
-        note "✗ docker is required to build docs in a container."
-        return 1
-    fi
-
-    note "Building documentation (VitePress) in Bun container..."
-    (
-        cd "$PROJECT_ROOT" && \
-        # Builds before the switch to the caller ran as root. VitePress empties
-        # dist on every build, so hand any root-owned leftovers back first.
-        docker run --rm \
-            -v "$PROJECT_ROOT/docs:/docs" \
-            oven/bun:1 \
-            sh -c "for d in /docs/node_modules /docs/.vitepress/dist /docs/.vitepress/cache; do [ -e \"\$d\" ] && chown -R $(id -u):$(id -g) \"\$d\"; done; true" && \
-        # Run as the caller so docs/node_modules and dist are not left root-owned.
-        docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -v "$PROJECT_ROOT:/app" \
-            -w /app/docs \
-            oven/bun:1 \
-            sh -lc "bun install --frozen-lockfile && bun run docs:build"
-    ) || {
-        if [ "$strict_mode" = "true" ]; then
-            note "✗ Failed to build docs with strict links enabled (DOCS_STRICT_LINKS=true)."
-            return 1
-        fi
-        note "⚠️  Failed to build docs (DOCS_STRICT_LINKS=false). Continuing with existing docs artifact."
-        return 0
-    }
-    note "✓ Docs built successfully"
-}
-
 _deploy_docker_generate_api() {
 
     if ! command -v php >/dev/null 2>&1; then
@@ -236,9 +120,6 @@ deploy_docker_prepare() {
         note "ℹ️  Skipping on-host Docker image build; CI is expected to publish the image first"
     fi
 
-    _deploy_docker_build_docs
-    _deploy_docker_validate_docs_artifact
-    _deploy_docker_report_docs_artifact
     _deploy_docker_ensure_dev_certs
     _deploy_docker_export_admin_url_for_compose
 
@@ -390,8 +271,6 @@ deploy_docker_start() {
     note "Starting containers..."
     note "ℹ️  Using root .env for Docker Compose and backend/.env for Laravel runtime"
 
-    _deploy_docker_validate_docs_artifact
-    _deploy_docker_report_docs_artifact
     _deploy_docker_ensure_dev_certs
     _deploy_docker_export_admin_url_for_compose
 

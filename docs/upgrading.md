@@ -325,6 +325,18 @@ If the upgrade taught us project-specific lessons, add them to this document so 
 
 ## Version History
 
+### Laravel 13.49 and Vite+ 1.12 (December 2026)
+
+Vite+ 1.12.0 bundles core 8.4.5000 and Vitest 5.1.2. Keep jsdom pinned to 31.2.0 until Vitest can read blobs from newer jsdom versions. With 31.3.0, `URL.createObjectURL(file)` failed in 11 tests across six files. Start with `vp test run src/components/ui/ImageCropperDialog.test.tsx` from `frontend/` when revisiting the pin.
+
+Filament 5.12.7 requires OpenSpout 4.x. Its entire allowed range is covered by [the spreadsheet reader advisory](https://github.com/openspout/openspout/security/advisories/GHSA-84qc-g7hh-cwgg). The app uses the XLSX writer for placement exports. This refresh updated the other locked packages with a partial Composer update and left audit blocking enabled. Check whether Filament allows a fixed release before the next refresh or any spreadsheet import work.
+
+### Filament 5.12.7 with the translatable plugin (December 2026)
+
+Filament `5.12.5` -> `5.12.7` and `lara-zeus/spatie-translatable` `2.2.3` -> `2.2.4`, nothing else. Filament `5.12.6` changed the signature of an internal search helper that the plugin calls, so with plugin `2.2.3` every search in the Cities, Categories and Pet Types admin lists throws `ArgumentCountError`. Composer allows that pair, so `composer.json` now requires the plugin at `^2.2.4`.
+
+Local lesson: the plugin calls Filament helpers marked `@internal`, so any Filament patch can break it again. `TranslatableListSearchTest` searches all three lists in a non-English locale. Run it on every Filament bump.
+
 ### Vite+ 1.10, Laravel 13.46 and PHPUnit 13.5 (December 2026)
 
 In-range refresh on both sides (Laravel `13.46`, Filament `5.12.5`, Reverb `1.15`; Lucide `1.91`, TanStack Query `5.108.7`, React Hook Form `7.93`, Orval `8.53`, jsdom `31.2`, the Radix packages), plus Vite+ `1.9.0` -> `1.10.0` with its core `8.4.2000` (Vitest stays on `5.1.2`), and Playwright `1.66.0` with the `.woodpecker/test.yml` image tag. `unpdf` `3` is left for its own branch: its only caller is `e2e/placement-poster.spec.ts`, which is outside the `@smoke` run, so verify it with that spec. The refresh clears every `composer audit` advisory, including those against Laravel `<13.46` and `spomky-labs/pki-framework` `<1.6.4`. The generated OpenAPI spec is byte-identical.
@@ -446,14 +458,12 @@ Local lessons:
 The previous refresh left `bun audit` reporting 82 advisories in `frontend/`, 18 in `docs/` and 18 at the root. None reached the browser bundle: all were build and test tooling. The few that `bun why` traced to a production dependency were a Node-only axios adapter (`follow-redirects`), Tailwind's build chain (`source-map-js`) and a nested `zod` under an ESLint plugin.
 
 - Re-resolved the affected transitive packages within their parents' ranges, which cleared 71 frontend, 9 docs and 10 root advisories
-- `docs/package.json` now pins its `esbuild` override exactly to `0.27.2`
 - Removed the root `docs` npm dependency (`0.3.2-canary.0`, an unrelated third-party CLI). The January npm-to-bun migration added it by accident, and nothing used it
-- Left for dedicated work: Vite+ `1.x` (root and frontend, including the `@vitest/mocker` it pins), `glob` `14` and `minimatch` `11` (frontend), VitePress with `vite` `6` (docs), and `deepmerge`, which has no fixed release
+- Left for dedicated work: Vite+ `1.x` (root and frontend, including the `@vitest/mocker` it pins), `glob` `14` and `minimatch` `11` (frontend), and `deepmerge`, which has no fixed release
 
 Local lessons:
 
 - `vp update` and `bun update` move direct dependencies only, so a transitive advisory survives every routine refresh. To re-resolve one package within its parents' ranges, delete its entries from `bun.lock` and run `bun install`. Count with `bun audit --json`. The text report counts every dependency path, so it showed 141 advisories and 1 critical where the JSON had 82 and none.
-- `esbuild` `0.27.7` breaks the VitePress build under `vite` `5` with `Transforming destructuring to the configured target environment ... is not supported yet`. `0.27.2` works, which is why the docs override is exact now.
 - Transitive majors can slip into a routine Composer update. `zircote/swagger-php` went from `6.18` to `7.3` through L5-Swagger and changed how nullable `$ref`s are written in the spec. The generated client came out byte-identical, but compare the spec when the generator moves.
 
 ### Routine Composer and frontend refresh (November 2026)
@@ -578,15 +588,15 @@ Main breakage areas:
 
 ## Current Versions
 
-| Dependency                 | Version |
-| -------------------------- | ------- |
-| PHP                        | ^8.5    |
-| Laravel                    | ^13.0   |
-| Filament                   | ^5.2    |
-| PHPUnit                    | ^13.5   |
-| React                      | ^19.3   |
-| Vite+ (frontend toolchain) | 1.10.0  |
-| Vite+ (root helper pin)    | 1.10.0  |
-| TypeScript                 | ~7.0    |
-| dependency-cruiser         | ^18.0   |
-| @types/node                | ^26.1   |
+| Dependency                 | Version  |
+| -------------------------- | -------- |
+| PHP                        | ^8.5     |
+| Laravel                    | ^13      |
+| Filament                   | ^5.2     |
+| PHPUnit                    | ^13.5    |
+| React                      | ^19.3.1  |
+| Vite+ (frontend toolchain) | 1.12.0   |
+| Vite+ (root helper pin)    | 1.12.0   |
+| TypeScript                 | ~7.1.2   |
+| dependency-cruiser         | ^18.9.1  |
+| @types/node                | ^26.6.12 |

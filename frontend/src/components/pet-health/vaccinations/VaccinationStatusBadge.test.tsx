@@ -3,9 +3,9 @@ import { describe, it, expect } from 'vite-plus/test'
 import { VaccinationStatusBadge } from './VaccinationStatusBadge'
 
 describe('VaccinationStatusBadge', () => {
-  it('renders "Up to date" for up_to_date status', () => {
+  it('renders "No boosters due soon" for up_to_date status', () => {
     render(<VaccinationStatusBadge status="up_to_date" />)
-    expect(screen.getByText('Up to date')).toBeInTheDocument()
+    expect(screen.getByText('No boosters due soon')).toBeInTheDocument()
   })
 
   it('renders "Due soon" for due_soon status', () => {
@@ -18,20 +18,20 @@ describe('VaccinationStatusBadge', () => {
     expect(screen.getByText('Overdue')).toBeInTheDocument()
   })
 
-  it('renders "No records" for unknown status', () => {
+  it('renders "No next date" for unknown status', () => {
     render(<VaccinationStatusBadge status="unknown" />)
-    expect(screen.getByText('No records')).toBeInTheDocument()
+    expect(screen.getByText('No next date')).toBeInTheDocument()
   })
 
   it('applies custom className', () => {
     render(<VaccinationStatusBadge status="up_to_date" className="custom-class" />)
-    const badge = screen.getByText('Up to date')
+    const badge = screen.getByText('No boosters due soon')
     expect(badge).toHaveClass('custom-class')
   })
 
   it('applies correct styling for up_to_date status', () => {
     render(<VaccinationStatusBadge status="up_to_date" />)
-    const badge = screen.getByText('Up to date')
+    const badge = screen.getByText('No boosters due soon')
     expect(badge).toHaveClass('bg-green-100')
     expect(badge).toHaveClass('text-green-800')
   })

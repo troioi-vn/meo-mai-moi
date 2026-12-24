@@ -225,18 +225,13 @@
     "deleteSuccess": "Registro de vacuna eliminado",
     "deleteError": "No se pudo eliminar el registro de vacuna",
     "noUpcoming": "No hay próximas vacunas programadas.",
-    "noHistory": "No hay historial de vacunas.",
-    "showHistory": "Mostrar historial",
+    "noHistory": "No hay vacunas registradas aquí.",
     "form": {
       "vaccineLabel": "Vacuna",
       "vaccinePlaceholder": "Ej.: Rabia",
       "administeredOn": "Fecha de aplicación",
       "selectDate": "Selecciona una fecha",
-      "boosterInterval": "Intervalo del refuerzo",
-      "boosterIntervalUnit": "meses",
-      "scheduleEarly": "Programar con anticipación",
-      "scheduleEarlyUnit": "días",
-      "dueAt": "Próxima dosis (opcional)",
+      "dueAt": "¿Cuándo indicó el veterinario que volvieras?",
       "clearDueDate": "Quitar fecha",
       "notes": "Notas (opcional)",
       "photo": "Foto",
@@ -248,7 +243,15 @@
       "photoAlt": "Registro de vacuna",
       "selectedPhotoAlt": "Foto seleccionada",
       "viewPhotoTitle": "Foto de la vacuna",
-      "viewPhotoDescription": "Ver la foto de este registro de vacuna"
+      "viewPhotoDescription": "Ver la foto de este registro de vacuna",
+      "useInterval": "Usar un intervalo",
+      "interval": "Intervalo",
+      "unit": "Unidad",
+      "photoOffline": "Las fotos requieren conexión y un registro sincronizado.",
+      "photoReconnect": "Vuelve a conectarte o quita la foto para guardar.",
+      "photoFailed": "Vacunación guardada. No se pudo subir la foto.",
+      "reminder": "Los dueños y editores pueden recibir un recordatorio hasta 3 días antes.",
+      "past": "Esta fecha ya pasó. No se enviará ningún recordatorio."
     },
     "deletePhoto": {
       "title": "¿Eliminar foto?",
@@ -261,7 +264,8 @@
     "validation": {
       "vaccineNameRequired": "El nombre de la vacuna es obligatorio",
       "administeredDateRequired": "La fecha de aplicación es obligatoria",
-      "dueDateAfterAdministered": "La próxima dosis no puede ser anterior a la fecha de aplicación"
+      "dueDateAfterAdministered": "La próxima dosis no puede ser anterior a la fecha de aplicación",
+      "interval": "Introduce un número entero positivo que dé una fecha válida."
     },
     "calendarExport": {
       "action": "Agregar recordatorio al calendario",
@@ -269,6 +273,56 @@
       "missingDueDate": "Para agregar este recordatorio al calendario hace falta la fecha de la próxima dosis",
       "success": "Recordatorio de calendario listo",
       "error": "No se pudo generar el archivo del recordatorio"
+    },
+    "upcoming": "Próximas",
+    "recorded": "Registradas",
+    "showAll": "Ver todas ({{total}})",
+    "overdue": "Pendiente desde el {{date}}",
+    "incomplete": "No se pudieron cargar todas las vacunas.",
+    "names": {
+      "rabies": "Rabia",
+      "leptospirosis": "Leptospirosis",
+      "influenza": "Gripe canina",
+      "lyme": "Enfermedad de Lyme",
+      "felv": "FeLV (leucemia felina)"
+    },
+    "guide": {
+      "question": "¿Sobre qué vacunas preguntar?",
+      "age": "{{name}} tiene {{age}}.",
+      "rabies": "Rabia",
+      "rabiesAdvice": "La vacuna es esencial donde el virus circula de forma habitual. Las normas locales tienen prioridad. Pregunta a tu veterinario cuándo empezar y cuándo volver.",
+      "unknown": "¿No sabes qué vacunas ha recibido?",
+      "groupAdvice": "Los refugios necesitan un plan específico. Si en casa viven muchos animales, pregunta a tu veterinario qué conviene cambiar.",
+      "vet": "Sigue el plan de tu veterinario.",
+      "source": "Guías de vacunación de la WSAVA, 2024",
+      "sourceOffline": "Conéctate a internet para abrir la guía.",
+      "cat": {
+        "core": "Para todos los gatos",
+        "combination": "Triple felina (FVRCP)",
+        "protection": "Protege contra la panleucopenia, el herpesvirus y el calicivirus felinos.",
+        "young": "Los gatitos pueden empezar a las 6 semanas y recibir una dosis cada 3–4 semanas hasta cumplir al menos 16 semanas. Pregunta por otra dosis hacia los 6 meses.",
+        "adult": "Los gatos de bajo riesgo suelen recibir un refuerzo a los 3 años. Después deben pasar al menos 3 años entre refuerzos. Si el riesgo es mayor, pueden necesitar uno cada año.",
+        "risk": "Según dónde y cómo viva tu gato",
+        "initial": "Díselo a tu veterinario. Si tu gato tiene más de 16 semanas, pregunta si conviene empezar con dos dosis de la triple felina separadas por 2–4 semanas.",
+        "group": "¿Conviven muchos gatos?",
+        "felv": "Leucemia felina (FeLV)",
+        "felvAdvice": "Donde el FeLV es frecuente, se recomienda vacunar a los gatos menores de un año y a los adultos que salen al exterior o conviven con gatos que salen. Solo se vacuna si la prueba da negativo. Las dos primeras dosis se administran con 3–4 semanas de intervalo y el refuerzo, un año después de la segunda."
+      },
+      "dog": {
+        "core": "Para todos los perros",
+        "combination": "Vacuna combinada",
+        "protection": "Protege contra el moquillo, el adenovirus y el parvovirus caninos.",
+        "young": "Los cachorros pueden empezar a las 6 semanas y recibir una dosis cada 3–4 semanas hasta cumplir al menos 16 semanas. Pregunta por otra dosis hacia los 6 meses.",
+        "adult": "Los perros suelen recibir un refuerzo a los 3 años. Después deben pasar al menos 3 años entre refuerzos.",
+        "risk": "Según dónde y cómo viva tu perro",
+        "initial": "Díselo a tu veterinario. Si tu perro tiene más de 16 semanas, pregunta si conviene empezar con una o dos dosis de la vacuna combinada.",
+        "group": "¿Conviven muchos perros?",
+        "certificate": "La DA2PP también protege contra la parainfluenza. Pregunta si tu perro necesita esa protección adicional y con qué frecuencia.",
+        "lepto": "Leptospirosis",
+        "leptoAdvice": "Se recomienda para todos los perros donde la enfermedad es frecuente y hay una vacuna que cubre las cepas locales. Las dos primeras dosis se administran con 2–4 semanas de intervalo. Después, el refuerzo es anual.",
+        "other": "Bordetella y enfermedad de Lyme",
+        "otherAdvice": "Algunos perros necesitan estas vacunas. Consulta con tu veterinario qué riesgo corre el tuyo."
+      }
     }
   },
   "weight": {
@@ -466,6 +520,9 @@
     "deleted": "Eliminada"
   },
   "age": {
+    "shortYear": "{{count}} a",
+    "shortMonth": "{{count}} m",
+    "shortDay": "{{count}} d",
     "yearsMonths": "{{years}} y {{months}}",
     "unknown": "Edad desconocida",
     "year_one": "{{count}} año",
@@ -483,7 +540,11 @@
     "approx": "~{{text}}",
     "approxSymbol": "~{{text}}",
     "lessThanYearApprox": "~<1 año",
-    "born": "Nacimiento: {{date}}"
+    "born": "Nacimiento: {{date}}",
+    "week_one": "{{count}} semana",
+    "week_few": "{{count}} semanas",
+    "week_many": "{{count}} semanas",
+    "week_other": "{{count}} semanas"
   },
   "litter": {
     "addLitter": "Agregar una camada",
@@ -600,7 +661,6 @@
     "showChart": "Mostrar gráfico de peso",
     "editWeightEntry": "Editar registro de peso",
     "deleteWeightEntry": "Eliminar registro de peso",
-    "vaccinationSettings": "Opciones de visualización de vacunas",
     "editVaccination": "Editar vacuna: {{vaccine}}",
     "editMedical": "Editar registro médico",
     "viewAll": "Ver los {{count}} registros",
@@ -610,16 +670,16 @@
     "month": "Mes",
     "year": "Año",
     "status": {
-      "up_to_date": "Vacunas al día",
+      "up_to_date": "Sin refuerzos próximos",
       "due_soon": "Vacunas próximas",
       "overdue": "Vacunas atrasadas",
       "unknown": "Sin fechas de próximas vacunas"
     },
     "compactStatus": {
-      "up_to_date": "Al día",
+      "up_to_date": "Sin refuerzos próximos",
       "due_soon": "Próximas",
       "overdue": "Atrasadas",
-      "unknown": "Sin registros"
+      "unknown": "Sin próxima fecha"
     }
   }
 }

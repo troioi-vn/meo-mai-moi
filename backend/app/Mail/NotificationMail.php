@@ -119,7 +119,7 @@ abstract class NotificationMail extends Mailable
             }
 
             return new Content(
-                html: $rendered['html'] ?? ''
+                htmlString: $rendered['html'] ?? ''
             );
         }
 

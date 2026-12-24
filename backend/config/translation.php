@@ -26,7 +26,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'default_model' => 'openai/gpt-4o-mini',
+    'default_model' => 'tencent/hy4-flash',
 
     'default_source_language' => 'en',
 
@@ -40,6 +40,7 @@ return [
     */
 
     'models' => [
+        'tencent/hy4-flash' => 'Hy4 Flash',
         'openai/gpt-4o' => 'GPT-4o',
         'openai/gpt-4o-mini' => 'GPT-4o Mini',
         'anthropic/claude-3.5-sonnet' => 'Claude 3.5 Sonnet',

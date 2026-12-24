@@ -1,5 +1,6 @@
 import {
   Routes,
+  createRoutesFromChildren,
   Route,
   Navigate,
   useLocation,
@@ -151,9 +152,9 @@ function ResetRouteTitle() {
   return null
 }
 
-export function AppRoutes() {
+function routeElements() {
   return (
-    <Routes>
+    <>
       <Route path="/" element={<HomePage />} />
       <Route
         path="/requests"
@@ -381,8 +382,15 @@ export function AppRoutes() {
       />
 
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    </>
   )
+}
+
+const routes = routeElements()
+const analyticsRoutes = createRoutesFromChildren(routes)
+
+export function AppRoutes() {
+  return <Routes>{routes}</Routes>
 }
 
 function AppContent() {
@@ -483,7 +491,7 @@ function AppContent() {
 
   return (
     <div className="flex min-h-screen flex-col pb-(--app-bottom-nav-clearance)">
-      <UmamiAnalytics />
+      <UmamiAnalytics routes={analyticsRoutes} />
       {!hideChrome && <MainNav main={main} showAuthenticatedChrome={hasOfflinePetSession} />}
       {!hideChrome && <BannedReadOnlyBanner />}
       {!hideChrome && <InAppBrowserPrompt />}

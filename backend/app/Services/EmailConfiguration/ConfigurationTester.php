@@ -169,9 +169,11 @@ class ConfigurationTester
         ]);
 
         try {
-            Mail::raw($body, function (Message $message) use ($recipientEmail, $subject): void {
+            Mail::raw($body, function (Message $message) use ($recipientEmail, $subject, $emailLog): void {
                 $message->to($recipientEmail)
-                    ->subject($subject);
+                    ->subject($subject)
+                    ->getHeaders()
+                    ->addTextHeader('X-Mailgun-Variables', $emailLog->mailgunVariables());
             });
 
             // Update the log entry to mark as accepted

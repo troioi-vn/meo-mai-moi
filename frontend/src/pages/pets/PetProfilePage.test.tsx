@@ -186,6 +186,7 @@ describe('PetProfilePage redirect logic', () => {
       await screen.findByRole('heading', { name: 'Care Access Pet', level: 1 })
     ).toBeInTheDocument()
     expect(screen.queryByTestId('public-view')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('vaccinations-section')).not.toBeInTheDocument()
     expect(screen.queryByText('Access restricted')).not.toBeInTheDocument()
   })
 
@@ -309,6 +310,10 @@ describe('PetProfilePage section tabs', () => {
     renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
 
     const financesTab = await screen.findByRole('tab', { name: 'Finances' })
+    expect(screen.getByRole('tab', { name: 'Health' })).toHaveAttribute('data-state', 'active')
+    expect(screen.getByTestId('vaccinations-section')).toBeVisible()
+    expect(screen.queryByTestId('medical-records-section')).toBeNull()
+    await user.click(financesTab)
     expect(financesTab).toHaveAttribute('data-state', 'active')
 
     await user.click(screen.getByRole('tab', { name: 'Placement' }))
@@ -327,7 +332,8 @@ describe('PetProfilePage section tabs', () => {
     await waitFor(() => {
       expect(screen.getByTestId('weight-history-card').parentElement).toHaveFocus()
     })
-    expect(screen.queryByRole('button', { name: /next vaccination|last vet visit/i })).toBeNull()
+    expect(await screen.findByRole('button', { name: /next vaccination/i })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /last vet visit/i })).toBeNull()
   })
 
   it('hides private health tiles for a sitter who can view the pet', async () => {
@@ -341,29 +347,34 @@ describe('PetProfilePage section tabs', () => {
     ).toBeNull()
   })
 
+  it('withholds the vaccination card when the species ID has no matching cached type', async () => {
+    mockPetData.pet_type_id = 999
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
+    expect(await screen.findByRole('heading', { level: 1, name: mockPetData.name })).toBeVisible()
+    expect(screen.queryByTestId('vaccinations-section')).toBeNull()
+    expect(screen.queryByRole('button', { name: /next vaccination/i })).toBeNull()
+  })
+
   it('uses the server overdue flag for the vaccination tile', async () => {
     mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
     const dueDate = new Date()
     dueDate.setUTCDate(dueDate.getUTCDate() - 2)
-    testQueryClient.setQueryData(
-      getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
-      {
-        data: [
-          {
-            id: 1,
-            vaccine_name: 'Overdue booster',
-            due_at: dueDate.toISOString().slice(0, 10),
-            is_overdue: true,
-          },
-          {
-            id: 2,
-            vaccine_name: 'Rabies',
-            due_at: dueDate.toISOString().slice(0, 10),
-            is_overdue: false,
-          },
-        ],
-      }
-    )
+    testQueryClient.setQueryData(getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }), {
+      data: [
+        {
+          id: 1,
+          vaccine_name: 'Overdue booster',
+          due_at: dueDate.toISOString().slice(0, 10),
+          is_overdue: true,
+        },
+        {
+          id: 2,
+          vaccine_name: 'Rabies',
+          due_at: dueDate.toISOString().slice(0, 10),
+          is_overdue: false,
+        },
+      ],
+    })
     testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), { data: [] })
     renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
 
@@ -402,7 +413,7 @@ describe('PetProfilePage section tabs', () => {
       })
       try {
         testQueryClient.setQueryData(
-          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }),
           { data: [operation === 'create' ? saved : { ...saved, due_at: past, is_overdue: true }] }
         )
         testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
@@ -439,7 +450,7 @@ describe('PetProfilePage section tabs', () => {
       try {
         await updateOperation(operationId, { status })
         testQueryClient.setQueryData(
-          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }),
           { data: [] }
         )
         testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), {
@@ -500,10 +511,9 @@ describe('PetProfilePage section tabs', () => {
       getGetPetsPetMedicalRecordsQueryKey(1, { page: 1, record_type: 'vet_visit' }),
       { data: [] }
     )
-    testQueryClient.setQueryData(
-      getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
-      { data: [] }
-    )
+    testQueryClient.setQueryData(getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }), {
+      data: [],
+    })
 
     try {
       renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
@@ -554,7 +564,7 @@ describe('PetProfilePage section tabs', () => {
           links: { next: '?page=2' },
         })
         testQueryClient.setQueryData(
-          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
+          getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }),
           { data: [] }
         )
         renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
@@ -591,21 +601,18 @@ describe('PetProfilePage section tabs', () => {
         ? [{ id: 1, record_type: 'Vet Visit', vet_name: 'Dr. Linh', record_date: recordDate }]
         : [],
     })
-    testQueryClient.setQueryData(
-      getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'active' }),
-      {
-        data: hasHistory
-          ? [
-              {
-                id: 1,
-                vaccine_name: 'Rabies',
-                due_at: dueDate.toISOString().slice(0, 10),
-                is_overdue: false,
-              },
-            ]
-          : [],
-      }
-    )
+    testQueryClient.setQueryData(getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }), {
+      data: hasHistory
+        ? [
+            {
+              id: 1,
+              vaccine_name: 'Rabies',
+              due_at: dueDate.toISOString().slice(0, 10),
+              is_overdue: false,
+            },
+          ]
+        : [],
+    })
     renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
 
     expect(screen.getByRole('heading', { level: 1, name: mockPetData.name })).toBeVisible()

@@ -231,6 +231,42 @@ class TranslationServiceTest extends TestCase
         $this->assertSame('openai/gpt-4o-mini', $this->settingsService->getModel());
     }
 
+    public function test_requests_turn_reasoning_off_and_use_the_default_model(): void
+    {
+        Settings::query()->where('key', 'translation.model')->delete();
+        Cache::forget('settings.translation.model');
+
+        $client = Mockery::mock();
+        $client->shouldReceive('chatRequest')
+            ->twice()
+            ->withArgs(function ($chatData): bool {
+                $payload = $chatData->convertToArray();
+
+                return $payload['model'] === 'tencent/hy4-flash'
+                    && $payload['reasoning']['enabled'] === false
+                    && $payload['temperature'] === 0.3;
+            })
+            ->andReturn(new ResponseData(
+                id: 'gen-test',
+                model: 'tencent/hy4-flash',
+                object: 'chat.completion',
+                created: 1_700_000_000,
+                choices: [
+                    new NonStreamingChoiceData(
+                        message: new MessageData(content: '<vi>Xin chào</vi>', role: 'assistant'),
+                    ),
+                ],
+            ));
+
+        $this->app->instance('laravel-openrouter', $client);
+
+        $this->assertTrue($this->service->test('Hello')['success']);
+        $this->assertSame(
+            ['vi' => 'Xin chào'],
+            $this->service->translateToLocales('Hello', 'en', ['vi'])['translations']
+        );
+    }
+
     public function test_test_substitutes_source_language_in_prompt(): void
     {
         $sourceLanguageLabel = $this->settingsService->formatSourceLanguageLabel('uk');

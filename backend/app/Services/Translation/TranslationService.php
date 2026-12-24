@@ -11,6 +11,7 @@ use MoeMizrak\LaravelOpenrouter\DTO\ChoiceData;
 use MoeMizrak\LaravelOpenrouter\DTO\ErrorData;
 use MoeMizrak\LaravelOpenrouter\DTO\MessageData;
 use MoeMizrak\LaravelOpenrouter\DTO\NonStreamingChoiceData;
+use MoeMizrak\LaravelOpenrouter\DTO\ReasoningData;
 use MoeMizrak\LaravelOpenrouter\DTO\ResponseData;
 use MoeMizrak\LaravelOpenrouter\DTO\TextContentData;
 use MoeMizrak\LaravelOpenrouter\DTO\UsageData;
@@ -85,14 +86,7 @@ class TranslationService
 
             $prompt = $this->settingsService->buildPrompt($text, $templateToUse, $sourceLanguage);
 
-            $chatData = new ChatData(
-                messages: [
-                    new MessageData(content: $prompt, role: 'user'),
-                ],
-                model: $modelToUse,
-            );
-
-            $response = LaravelOpenRouter::chatRequest($chatData);
+            $response = LaravelOpenRouter::chatRequest($this->chatData($prompt, $modelToUse));
 
             if ($response instanceof ErrorData) {
                 return [
@@ -177,14 +171,7 @@ class TranslationService
 
             $prompt = $this->settingsService->buildPrompt($text, null, $sourceLocale, $targetLocales);
 
-            $chatData = new ChatData(
-                messages: [
-                    new MessageData(content: $prompt, role: 'user'),
-                ],
-                model: $this->settingsService->getModel(),
-            );
-
-            $response = LaravelOpenRouter::chatRequest($chatData);
+            $response = LaravelOpenRouter::chatRequest($this->chatData($prompt, $this->settingsService->getModel()));
 
             if ($response instanceof ErrorData) {
                 Log::debug('[Translation] OpenRouter error', [
@@ -249,6 +236,23 @@ class TranslationService
                 'meta' => null,
             ];
         }
+    }
+
+    /**
+     * Reasoning is off because models that support it use it by default. For Hy4 Flash that
+     * cost ten times more and ran past the request timeout. At the default temperature
+     * the model sometimes left out one of the language tags.
+     */
+    private function chatData(string $prompt, string $model): ChatData
+    {
+        return new ChatData(
+            messages: [
+                new MessageData(content: $prompt, role: 'user'),
+            ],
+            model: $model,
+            temperature: 0.3,
+            reasoning: new ReasoningData(enabled: false),
+        );
     }
 
     /**

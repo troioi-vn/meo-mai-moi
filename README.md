@@ -41,8 +41,8 @@ If you're reviewing this repo as a portfolio project, start here:
 - **App**: http://localhost:8000
 - **Admin**: http://localhost:8001
 - **Seeded accounts**: `admin@catarchy.space / password`, `user1@catarchy.space / password`
-- **Architecture overview**: `docs/architecture.md`
-- **Everything else**: [`docs/`](docs/index.md), around 40 documents covering auth, API conventions, offline mode, the rehoming state machine, deployment, and rate limiting
+- [Architecture overview](docs/architecture.md)
+- [Project documentation](docs/README.md) covers authentication, API integration, offline mode, rehoming and deployment.
 
 ## Features
 

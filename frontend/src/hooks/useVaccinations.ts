@@ -207,7 +207,7 @@ export const useVaccinations = (
     combine: (results) => ({
       items: results.flatMap((result) => result.data?.data ?? []),
       pending: results.some((result) => result.isPending && !result.isPaused),
-      unavailable: results.some((result) => !result.data && !result.isFetching),
+      unavailable: results.some((result) => result.isError || !Array.isArray(result.data?.data)),
     }),
   })
 
@@ -272,7 +272,9 @@ export const useVaccinations = (
   }
 
   const loading = isLoading || remaining.pending
-  const error = isError || remaining.unavailable ? 'Failed to load vaccinations' : null
+  const incomplete =
+    allPages && !loading && (!Array.isArray(queryData?.data) || remaining.unavailable)
+  const error = isError || incomplete ? 'Failed to load vaccinations' : null
 
   const invalidate = useCallback(() => {
     return invalidatePetVaccinations(queryClient, petId)

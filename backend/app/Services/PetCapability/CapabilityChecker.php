@@ -11,7 +11,7 @@ class CapabilityChecker
     private const STATIC_CAPABILITIES = [
         'fostering' => ['cat'],
         'medical' => ['cat'],
-        'vaccinations' => ['cat'],
+        'vaccinations' => ['cat', 'dog'],
         'ownership' => ['cat'],
         'comments' => ['cat'],
         'status_update' => ['cat'],

@@ -225,18 +225,13 @@
     "deleteSuccess": "Vaccination record deleted",
     "deleteError": "Failed to delete vaccination record",
     "noUpcoming": "No upcoming vaccinations scheduled.",
-    "noHistory": "No vaccination history.",
-    "showHistory": "Show history",
+    "noHistory": "No vaccinations recorded here.",
     "form": {
       "vaccineLabel": "Vaccine",
       "vaccinePlaceholder": "e.g. Rabies",
       "administeredOn": "Administered on",
       "selectDate": "Select date",
-      "boosterInterval": "Booster interval",
-      "boosterIntervalUnit": "months",
-      "scheduleEarly": "Schedule early",
-      "scheduleEarlyUnit": "days",
-      "dueAt": "Due at (optional)",
+      "dueAt": "When did the vet say to come back?",
       "clearDueDate": "Clear due date",
       "notes": "Notes (optional)",
       "photo": "Photo",
@@ -248,7 +243,15 @@
       "photoAlt": "Vaccination record",
       "selectedPhotoAlt": "Selected photo",
       "viewPhotoTitle": "Vaccination photo",
-      "viewPhotoDescription": "View photo for this vaccination record"
+      "viewPhotoDescription": "View photo for this vaccination record",
+      "useInterval": "Use an interval",
+      "interval": "Interval",
+      "unit": "Unit",
+      "photoOffline": "Photos need a connection and a synced record.",
+      "photoReconnect": "Reconnect or remove the photo to save.",
+      "photoFailed": "Vaccination saved. The photo didn’t upload.",
+      "reminder": "Owners and editors can get one reminder up to 3 days before the date.",
+      "past": "This date has passed. No reminder will be sent."
     },
     "deletePhoto": {
       "title": "Delete photo?",
@@ -261,7 +264,8 @@
     "validation": {
       "vaccineNameRequired": "Vaccine name is required",
       "administeredDateRequired": "Administered date is required",
-      "dueDateAfterAdministered": "Due date must be on or after the administered date"
+      "dueDateAfterAdministered": "Due date must be on or after the administered date",
+      "interval": "Enter a positive whole number that gives a valid date."
     },
     "calendarExport": {
       "action": "Add reminder to calendar",
@@ -269,6 +273,56 @@
       "missingDueDate": "Due date is required to add this reminder to calendar",
       "success": "Calendar reminder prepared",
       "error": "Failed to generate calendar reminder file"
+    },
+    "upcoming": "Upcoming",
+    "recorded": "Recorded",
+    "showAll": "Show all ({{total}})",
+    "overdue": "Overdue since {{date}}",
+    "incomplete": "Some vaccination records could not be loaded.",
+    "names": {
+      "rabies": "Rabies",
+      "leptospirosis": "Leptospirosis",
+      "influenza": "Canine influenza",
+      "lyme": "Lyme disease",
+      "felv": "FeLV (feline leukemia)"
+    },
+    "guide": {
+      "question": "Which vaccines should I ask about?",
+      "age": "{{name}} is {{age}} old.",
+      "rabies": "Rabies",
+      "rabiesAdvice": "Vaccination is essential where rabies circulates regularly. Local rules come first. Ask your vet when to start and when to come back.",
+      "unknown": "Unsure about past doses?",
+      "groupAdvice": "Shelters need their own plan. Ask your vet if your pets need one too.",
+      "vet": "Follow your vet’s plan.",
+      "source": "WSAVA vaccination guidelines, 2024",
+      "sourceOffline": "Connect to open the guidelines.",
+      "cat": {
+        "core": "For every cat",
+        "combination": "Combination vaccine (FVRCP)",
+        "protection": "Protects against panleukopenia, herpesvirus and calicivirus.",
+        "young": "Kittens can start at 6 weeks and get a dose every 3–4 weeks until at least 16 weeks old. Ask about another dose around 6 months.",
+        "adult": "Low-risk cats usually get a booster at age 3, then no more often than every 3 years. Higher-risk cats may need one every year.",
+        "risk": "Where and how your cat lives",
+        "initial": "Tell your vet. For cats over 16 weeks, ask whether to start with two doses of the combination vaccine 2–4 weeks apart.",
+        "group": "Many cats together?",
+        "felv": "Feline leukemia (FeLV)",
+        "felvAdvice": "Where FeLV is common, vaccination is recommended for cats under a year old and adults who go outside or live with cats who do. Only cats who test negative should get it. The first two doses are 3–4 weeks apart, with a booster a year after the second."
+      },
+      "dog": {
+        "core": "For every dog",
+        "combination": "Combination vaccine",
+        "protection": "Protects against distemper, adenovirus and parvovirus.",
+        "young": "Puppies can start at 6 weeks and get a dose every 3–4 weeks until at least 16 weeks old. Ask about another dose around 6 months.",
+        "adult": "Dogs usually get a booster at age 3, then no more often than every 3 years.",
+        "risk": "Where and how your dog lives",
+        "initial": "Tell your vet. For dogs over 16 weeks, ask whether to start with one or two doses of the combination vaccine.",
+        "group": "Many dogs together?",
+        "certificate": "DA2PP also covers parainfluenza. Ask your vet whether your dog needs that extra protection and how often.",
+        "lepto": "Leptospirosis",
+        "leptoAdvice": "Recommended for all dogs where the disease is common and a vaccine covering local strains is available. The first two doses are 2–4 weeks apart, then boosters are yearly.",
+        "other": "Bordetella and Lyme disease",
+        "otherAdvice": "Some dogs need these vaccines. Ask your vet about your dog’s risk."
+      }
     }
   },
   "weight": {
@@ -466,6 +520,9 @@
     "deleted": "Deleted"
   },
   "age": {
+    "shortYear": "{{count}}y",
+    "shortMonth": "{{count}}m",
+    "shortDay": "{{count}}d",
     "yearsMonths": "{{years}} {{months}}",
     "unknown": "Age unknown",
     "year_one": "{{count}} year",
@@ -483,7 +540,11 @@
     "approx": "~{{text}}",
     "approxSymbol": "~{{text}}",
     "lessThanYearApprox": "~<1 year",
-    "born": "Born: {{date}}"
+    "born": "Born: {{date}}",
+    "week_one": "{{count}} week",
+    "week_few": "{{count}} weeks",
+    "week_many": "{{count}} weeks",
+    "week_other": "{{count}} weeks"
   },
   "litter": {
     "addLitter": "Add a litter",
@@ -600,7 +661,6 @@
     "showChart": "Show weight chart",
     "editWeightEntry": "Edit weight entry",
     "deleteWeightEntry": "Delete weight entry",
-    "vaccinationSettings": "Vaccination display options",
     "editVaccination": "Edit {{vaccine}} vaccination",
     "editMedical": "Edit medical record",
     "viewAll": "View all {{count}} records",
@@ -610,16 +670,16 @@
     "month": "Month",
     "year": "Year",
     "status": {
-      "up_to_date": "Vaccinations up to date",
+      "up_to_date": "No boosters due soon",
       "due_soon": "Vaccinations due soon",
       "overdue": "Vaccinations overdue",
       "unknown": "No vaccination due dates"
     },
     "compactStatus": {
-      "up_to_date": "Up to date",
+      "up_to_date": "No boosters due soon",
       "due_soon": "Due soon",
       "overdue": "Overdue",
-      "unknown": "No records"
+      "unknown": "No next date"
     }
   }
 }

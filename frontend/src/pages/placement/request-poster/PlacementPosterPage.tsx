@@ -7,7 +7,6 @@ import { Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PageLoadingSpinner } from '@/components/ui/page-loading-spinner'
 import { api } from '@/api/axios'
-import { useGetMyPetsSections } from '@/api/generated/pets/pets'
 import { useAuth } from '@/hooks/use-auth'
 import { authIsSettled } from '@/contexts/auth-context'
 import { printPoster, type PosterPrintState } from './print-poster'
@@ -27,7 +26,7 @@ import './poster.css'
 
 export function PlacementPosterPage() {
   const { t, i18n } = useTranslation(['common', 'placement', 'pets'])
-  const { isAuthenticated, status: authStatus } = useAuth()
+  const { status: authStatus } = useAuth()
   const authReady = authIsSettled(authStatus)
   const { id } = useParams<{ id: string }>()
   const numericId = positiveId(id)
@@ -83,20 +82,6 @@ export function PlacementPosterPage() {
     enabled: authReady && request?.status === 'open',
     placeholderData: (previous) => (previous?.id === request?.pet.id ? previous : undefined),
   })
-  // Only the vaccination status code is read here, and its wording comes from
-  // posterT, so this stays on the generated client in the UI locale.
-  const { data: sections, isFetching: healthFetching } = useGetMyPetsSections(undefined, {
-    query: { enabled: isAuthenticated && request?.available_actions.can_print_poster === true },
-  })
-  const healthPet =
-    sections &&
-    [
-      ...(sections.owned ?? []),
-      ...(sections.shared ?? []),
-      ...(sections.fostering_active ?? []),
-      ...(sections.fostering_past ?? []),
-      ...(sections.group_past ?? []),
-    ].find((item) => item.id === request?.pet.id)
   const photos = pet?.photos ?? []
   const selected =
     settings.photo === null
@@ -168,7 +153,6 @@ export function PlacementPosterPage() {
     !request ||
     requestFetching ||
     petFetching ||
-    healthFetching ||
     stalePhoto ||
     petPending ||
     (petError && !pet) ||
@@ -186,7 +170,6 @@ export function PlacementPosterPage() {
     request?.notes,
     request?.notes_translation,
     pet,
-    healthPet,
   ])
   useLayoutEffect(() => {
     printState.current = {
@@ -219,7 +202,7 @@ export function PlacementPosterPage() {
     (request.notes_translation?.original_locale ?? request.notes_locale) !== language
   const location = petLocation(request.pet)
   const compactUrl = url.replace(/^https?:\/\//, '')
-  const facts = pet ? posterFacts(pet, healthPet?.health_summary, posterT) : ''
+  const facts = pet ? posterFacts(pet, posterT) : ''
 
   return (
     <div className="poster-workspace">

@@ -1,7 +1,8 @@
-import { CalendarPlus, Pencil, RefreshCw, Undo2 } from 'lucide-react'
+import { CalendarPlus, Pencil, RefreshCw } from 'lucide-react'
 import { formatDate } from '@/lib/format-date'
 import { useTranslation } from 'react-i18next'
-import { parseISO } from 'date-fns'
+import { useNetworkStatus } from '@/hooks/use-network-status'
+import { calculateVaccinationStatus } from '@/utils/vaccinationStatus'
 import { Button } from '@/components/ui/button'
 import { MediaImage } from '@/components/ui/MediaImage'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
@@ -17,7 +18,7 @@ function VaccinationRecordMarker({ petId, recordId }: { petId: number; recordId:
 interface VaccinationRecordItemProps {
   record: VaccinationRecordWithId
   petId: number
-  petBirthday?: string | null
+  species?: string
   canEdit: boolean
   isEditing: boolean
   submitting: boolean
@@ -29,15 +30,13 @@ interface VaccinationRecordItemProps {
   onDelete: () => Promise<void>
   onDeletePhoto: () => Promise<void>
   onReactivate: () => void
-  onRenew: () => void
-  onExportCalendar: () => void
   onOpenPhoto: () => void
 }
 
 export function VaccinationRecordItem({
   record,
   petId,
-  petBirthday,
+  species,
   canEdit,
   isEditing,
   submitting,
@@ -48,26 +47,21 @@ export function VaccinationRecordItem({
   onUpdate,
   onDelete,
   onDeletePhoto,
-  onRenew,
   onReactivate,
-  onExportCalendar,
   onOpenPhoto,
 }: VaccinationRecordItemProps) {
   const { t, i18n } = useTranslation(['pets', 'common'])
-  const dueDate = record.due_at ? parseISO(record.due_at) : null
-  // Reads the clock on purpose: a re-render after the due time (say, a refetch) flips the badge.
-  // oxlint-disable-next-line react/purity
-  const isPast = Boolean(dueDate && dueDate < new Date())
   const isCompleted = record.completed_at !== null && record.completed_at !== undefined
   const photo = getVaccinationRecordPhoto(record)
   const vaccineLabel = record.vaccine_name ?? t('common:status.unknown')
 
   return (
-    <li
-      className={`rounded-lg border p-3 ${isCompleted ? 'bg-muted/30 opacity-75' : 'bg-muted/50'}`}
-    >
+    <li className="py-2">
       {isEditing ? (
         <VaccinationForm
+          completed={isCompleted}
+          onReactivate={canEdit ? onReactivate : undefined}
+          pendingCreate={record.id < 0}
           initial={{
             vaccine_name: record.vaccine_name ?? '',
             administered_at: record.administered_at ?? '',
@@ -80,15 +74,15 @@ export function VaccinationRecordItem({
           deleting={deleting}
           submitting={submitting}
           serverError={serverError}
-          petBirthday={petBirthday}
+          species={species}
           existingPhotoUrl={record.photo_url}
           onDeleteExistingPhoto={onDeletePhoto}
         />
       ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-medium">{vaccineLabel}</span>
+              <span className="font-medium [overflow-wrap:anywhere]">{vaccineLabel}</span>
               <VaccinationRecordMarker petId={petId} recordId={record.id} />
               {isCompleted && (
                 <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">
@@ -96,17 +90,12 @@ export function VaccinationRecordItem({
                 </span>
               )}
             </div>
-            {dueDate && (
-              <p
-                className={`text-sm mt-0.5 ${
-                  isCompleted
-                    ? 'text-muted-foreground line-through'
-                    : isPast
-                      ? 'text-destructive'
-                      : 'text-muted-foreground'
-                }`}
-              >
-                {t('profile.due', { date: formatDate(dueDate, i18n.language) })}
+            <p className="text-sm text-muted-foreground">
+              {formatDate(record.administered_at?.slice(0, 10), i18n.language)}
+            </p>
+            {record.notes && (
+              <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                {record.notes}
               </p>
             )}
             {photo && (
@@ -127,62 +116,70 @@ export function VaccinationRecordItem({
               </button>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
-            {canEdit && isCompleted && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1"
-                onClick={onReactivate}
-                disabled={submitting}
-              >
-                <Undo2 className="h-3 w-3" />
-                {t('vaccinations.reactivate')}
-              </Button>
-            )}
-            {canEdit && !isCompleted && dueDate && (
-              <Button
-                variant={isPast ? 'default' : 'outline'}
-                size="sm"
-                className="h-8 gap-1"
-                onClick={onRenew}
-              >
-                <RefreshCw className="h-3 w-3" />
-                {t('vaccinations.renew')}
-              </Button>
-            )}
+          {canEdit && (
             <Button
-              type="button"
               variant="ghost"
               size="icon"
               className="h-11 w-11 text-muted-foreground hover:text-foreground"
-              onClick={onExportCalendar}
-              disabled={!record.due_at}
-              aria-label={t('vaccinations.calendarExport.actionFor', {
-                vaccine: vaccineLabel,
-              })}
-              title={
-                record.due_at
-                  ? t('vaccinations.calendarExport.action')
-                  : t('vaccinations.calendarExport.missingDueDate')
-              }
+              aria-label={t('profile.editVaccination', { vaccine: vaccineLabel })}
+              onClick={onEdit}
             >
-              <CalendarPlus className="h-4 w-4" />
+              <Pencil className="h-4 w-4" />
             </Button>
-            {canEdit && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                aria-label={t('profile.editVaccination', { vaccine: vaccineLabel })}
-                onClick={onEdit}
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       )}
+    </li>
+  )
+}
+
+export function UpcomingVaccination({
+  record,
+  petId,
+  canEdit,
+  onRenew,
+  onExportCalendar,
+}: Pick<VaccinationRecordItemProps, 'record' | 'petId' | 'canEdit'> & {
+  onRenew: () => void
+  onExportCalendar: () => void
+}) {
+  const { t, i18n } = useTranslation('pets')
+  const online = useNetworkStatus()
+  const overdue = calculateVaccinationStatus([record]) === 'overdue'
+  const date = formatDate(record.due_at?.slice(0, 10), i18n.language)
+  const vaccine = record.vaccine_name ?? ''
+  return (
+    <li className="flex items-center gap-1 py-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium [overflow-wrap:anywhere]">{vaccine}</span>
+          <VaccinationRecordMarker petId={petId} recordId={record.id} />
+        </div>
+        <p
+          className={
+            overdue ? 'text-sm font-medium text-destructive' : 'text-sm text-muted-foreground'
+          }
+        >
+          {overdue ? t('vaccinations.overdue', { date }) : t('profile.due', { date })}
+        </p>
+      </div>
+      {canEdit && record.id > 0 && (
+        <Button variant="outline" size="sm" onClick={onRenew} disabled={!online}>
+          <RefreshCw className="h-3 w-3" />
+          {t('vaccinations.renew')}
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-11 w-11 text-muted-foreground"
+        onClick={onExportCalendar}
+        aria-label={t('vaccinations.calendarExport.actionFor', { vaccine })}
+        title={t('vaccinations.calendarExport.action')}
+      >
+        <CalendarPlus className="h-4 w-4" />
+      </Button>
     </li>
   )
 }

@@ -59,7 +59,6 @@ chmod -R 775 /var/www/storage/app/public
 echo "[Step 3.1] Ensuring permissions for public directory (for storage:link)..."
 mkdir -p /var/www/public
 # Only ensure the top-level public directory is writable for creating symlinks
-# Avoid recursively chmod'ing mounted subpaths like /var/www/public/docs which may be read-only
 chmod 777 /var/www/public || true
 
 echo "[Step 3.2] Archiving this build's assets for clients still on an older build..."

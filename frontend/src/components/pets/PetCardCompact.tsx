@@ -1,13 +1,12 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock, Mars, Venus } from 'lucide-react'
+import { Clock, Mars, Syringe, Venus } from 'lucide-react'
 import type { Pet, PetType } from '@/types/pet'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatPetAge, petSupportsCapability } from '@/types/pet'
 import { useVaccinations } from '@/hooks/useVaccinations'
-import { calculateVaccinationStatus } from '@/utils/vaccinationStatus'
-import { VaccinationStatusBadge } from '@/components/pet-health/vaccinations/VaccinationStatusBadge'
+import { isVaccinationAlert, calculateVaccinationStatus } from '@/utils/vaccinationStatus'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/lib/i18n-toast'
 import { cn } from '@/lib/utils'
@@ -69,7 +68,9 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
   const petRoute = `/pets/${String(pet.id)}`
   const isDeceased = pet.status === 'deceased'
   const supportsVaccinations =
-    showPrivateHealthSummary && petSupportsCapability(pet.pet_type, 'vaccinations')
+    showPrivateHealthSummary &&
+    pet.viewer_permissions?.can_edit !== false &&
+    petSupportsCapability(pet.pet_type, 'vaccinations')
 
   const hasAnyPlacementRequests = (pet.placement_requests?.length ?? 0) > 0
   const isStatusOpen = (status?: string) => {
@@ -125,23 +126,23 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!selectionMode || (event.key !== 'Enter' && event.key !== ' ')) return
+    if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
-    handleSelectionActivate()
+    handleClick()
   }
 
   return (
     <div
       className={cn(
-        'group cursor-pointer overflow-hidden rounded-lg border bg-card shadow-sm transition-shadow hover:shadow-md',
+        'group min-w-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-ring',
         selectionMode && selected && 'ring-2 ring-primary',
         selectionMode && !selectable && 'opacity-60'
       )}
       data-testid={`pet-card-compact-${String(pet.id)}`}
       data-selected={selected ? 'true' : 'false'}
       data-selectable={selectable ? 'true' : 'false'}
-      role={selectionMode ? 'button' : undefined}
-      tabIndex={selectionMode ? 0 : undefined}
+      role="button"
+      tabIndex={0}
       aria-pressed={selectionMode ? selected : undefined}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
@@ -153,7 +154,7 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
         if (selectable && onLongPressEnterSelection) event.preventDefault()
       }}
     >
-      <div className="relative aspect-square overflow-hidden">
+      <div className="@container relative aspect-square overflow-hidden rounded-xl">
         <MediaImage
           src={imageUrl}
           thumbSrc={thumbUrl}
@@ -198,19 +199,25 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
             </Badge>
           </div>
         )}
+        {supportsVaccinations && <CompactVaccinationAlert petId={pet.id} />}
       </div>
-      <div className="px-1.5 pt-1 pb-1.5">
-        <div className="flex items-center gap-0.5 min-w-0">
-          {pet.sex && pet.sex !== 'not_specified' && (
-            <>
-              {pet.sex === 'male' ? (
-                <Mars className="h-2.5 w-2.5 shrink-0 text-blue-500" />
-              ) : (
-                <Venus className="h-2.5 w-2.5 shrink-0 text-pink-500" />
-              )}
-            </>
+      <div className="px-0.5 pt-1.5">
+        <div className="flex items-center gap-1">
+          <p className="truncate text-sm font-semibold leading-snug" title={pet.name}>
+            {pet.name}
+          </p>
+          {pet.sex === 'male' && (
+            <Mars className="size-3.5 shrink-0 text-blue-500 dark:text-blue-300" />
           )}
-          <p className="truncate text-xs font-semibold text-foreground leading-tight">{pet.name}</p>
+          {pet.sex === 'female' && (
+            <Venus className="size-3.5 shrink-0 text-pink-500 dark:text-pink-300" />
+          )}
+        </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          <span aria-hidden="true">{formatPetAge(pet, t, true)}</span>
+          <span className="sr-only">{formatPetAge(pet, t)}</span>
+        </p>
+        <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
           {offlineOperationStatus && (
             <Badge variant="secondary" className="rounded-full px-1 py-0 text-[9px] leading-3">
               {t(`common:status.operation.${offlineOperationStatus}`, {
@@ -218,35 +225,37 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
               })}
             </Badge>
           )}
+          {hasFulfilledPlacement && (
+            <Badge variant="success" className="rounded-full px-1.5 py-0 text-[10px] leading-4">
+              {t('pets:status.fulfilled')}
+            </Badge>
+          )}
         </div>
-        <p className="text-[10px] text-muted-foreground leading-tight truncate">
-          {formatPetAge(pet, t)}
-        </p>
-        {(supportsVaccinations || hasFulfilledPlacement) && (
-          <div className="mt-0.5 flex flex-wrap gap-0.5">
-            {supportsVaccinations && <PetVaccinationStatusBadgeCompact petId={pet.id} />}
-            {hasFulfilledPlacement && (
-              <Badge variant="success" className="rounded-full px-1.5 py-0 text-[10px] leading-4">
-                {t('pets:status.fulfilled')}
-              </Badge>
-            )}
-          </div>
-        )}
       </div>
     </div>
   )
 }
 
-function PetVaccinationStatusBadgeCompact({ petId }: { petId: number }) {
-  const { items, loading } = useVaccinations(petId)
-
-  if (loading) return null
+function CompactVaccinationAlert({ petId }: { petId: number }) {
+  const { t } = useTranslation('pets')
+  const { items, loading, error } = useVaccinations(petId, 'active', { allPages: true })
+  if (loading || error) return null
 
   const status = calculateVaccinationStatus(items)
+  if (!isVaccinationAlert(status)) return null
+
   return (
-    <VaccinationStatusBadge
-      status={status}
-      className="rounded-full px-1.5 py-0 text-[10px] leading-4"
-    />
+    <span
+      className={cn(
+        'absolute bottom-1 left-1 flex max-w-[calc(100%-0.5rem)] items-center gap-0.5 rounded-lg bg-neutral-950/90 px-1 py-1 text-[10px] font-semibold leading-tight tracking-tight @min-[7rem]:bottom-1.5 @min-[7rem]:left-1.5 @min-[7rem]:gap-1 @min-[7rem]:px-1.5 @min-[7rem]:text-[11px]',
+        status === 'overdue' ? 'text-red-300' : 'text-amber-300'
+      )}
+    >
+      <Syringe aria-hidden="true" className="size-3 shrink-0" />
+      <span aria-hidden="true" className="wrap-anywhere">
+        {t(`profile.compactStatus.${status}`)}
+      </span>
+      <span className="sr-only">{t(`profile.status.${status}`)}</span>
+    </span>
   )
 }

@@ -58,6 +58,7 @@ export function pendingPetToPet(pending: ProjectedPetCreate): Pet {
     id: petId,
     name: data.name ?? '',
     sex: data.sex ?? 'not_specified',
+    birthday: data.birthday ?? null,
     birthday_year: data.birthday_year ?? null,
     birthday_month: data.birthday_month ?? null,
     birthday_day: data.birthday_day ?? null,
@@ -232,9 +233,9 @@ export function projectPetDetail(
     return undefined
   }
 
-  const pendingUpdate = pendingUpdates.find((update) => update.petId === petId)
-  if (pendingUpdate) {
-    pet = mergePet(pet, pendingUpdate.data, pendingUpdate.status)
+  // The queue is chronological. A second offline edit can change the species again.
+  for (const update of pendingUpdates) {
+    if (update.petId === petId) pet = mergePet(pet, update.data, update.status)
   }
 
   const pendingStatus = pendingStatusUpdates.find((update) => update.petId === petId)

@@ -37,7 +37,7 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => ['X-App-Version'],
+    'exposed_headers' => ['X-App-Version', 'X-Adoption-Event'],
 
     'max_age' => 0,
 

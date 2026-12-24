@@ -4,6 +4,12 @@ export type VaccinationStatusType = 'up_to_date' | 'overdue' | 'due_soon' | 'unk
 // Type alias for compatibility with VaccinationStatusBadge component
 export type VaccinationStatus = VaccinationStatusType
 
+export function isVaccinationAlert(
+  status: VaccinationStatusType | null | undefined
+): status is 'overdue' | 'due_soon' {
+  return status === 'overdue' || status === 'due_soon'
+}
+
 /**
  * Check if a vaccination record is active (not completed).
  */
@@ -55,29 +61,11 @@ export function hasUpcomingVaccinationDate(
   return Boolean(record.due_at) && record.is_overdue === false
 }
 
-/**
- * Get upcoming vaccinations (those with a due_at date in the future or recently overdue)
- * sorted by due date ascending. Only includes active (non-completed) records.
- */
+// Keep all open dates visible, including those long overdue.
 export function getUpcomingVaccinations<T extends VaccinationRecord>(vaccinations: T[]): T[] {
-  const now = new Date()
-  // Keep recent overdue vaccinations visible alongside the upcoming ones.
-  const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
-
   return vaccinations
-    .filter((v) => {
-      // Only include active (non-completed) records
-      if (!isActiveVaccination(v)) return false
-      if (hasUpcomingVaccinationDate(v)) return true
-      if (!v.due_at) return false
-      const dueDate = new Date(v.due_at)
-      return dueDate >= ninetyDaysAgo
-    })
-    .sort((a, b) => {
-      const dateA = new Date(a.due_at ?? 0).getTime()
-      const dateB = new Date(b.due_at ?? 0).getTime()
-      return dateA - dateB
-    })
+    .filter((v) => isActiveVaccination(v) && v.due_at)
+    .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
 }
 
 /**

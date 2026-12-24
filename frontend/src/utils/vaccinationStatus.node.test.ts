@@ -133,14 +133,13 @@ describe('vaccinationStatus', () => {
       expect(result).toHaveLength(2)
     })
 
-    it('includes recently overdue vaccinations (within 90 days)', () => {
+    it('includes overdue vaccinations even beyond 90 days', () => {
       const vaccinations = [
         createVaccination({ due_at: '2024-04-01', is_overdue: true }), // ~75 days ago, should be included
-        createVaccination({ id: 2, due_at: '2024-01-01', is_overdue: true }), // ~165 days ago, excluded
+        createVaccination({ id: 2, due_at: '2024-01-01', is_overdue: true }),
       ]
       const result = getUpcomingVaccinations(vaccinations)
-      expect(result).toHaveLength(1)
-      expect(result[0]?.due_at).toBe('2024-04-01')
+      expect(result.map((record) => record.due_at)).toEqual(['2024-01-01', '2024-04-01'])
     })
 
     it('keeps a scheduled vaccination when the server and browser clocks disagree', () => {

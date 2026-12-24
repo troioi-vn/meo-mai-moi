@@ -34,6 +34,15 @@ test.describe('Navigation & Routing', () => {
     await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?(\?.*)?$/, { timeout: 10000 })
   })
 
+  test('links API token users directly to the integration guide', async ({ page }) => {
+    await login(page, TEST_USER.email, TEST_USER.password)
+    await gotoApp(page, '/developer')
+    await expect(page.getByRole('link', { name: 'Open API integration docs' })).toHaveAttribute(
+      'href',
+      'https://github.com/troioi-vn/meo-mai-moi/blob/main/docs/api-integration.md'
+    )
+  })
+
   test('sign-in failure shows an error message', { tag: '@smoke' }, async ({ page }) => {
     await gotoApp(page, '/login')
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()

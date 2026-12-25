@@ -30,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -686,5 +687,32 @@ class UserDataExposureTest extends TestCase
         $this->getJson('/api/helper-profiles')->assertOk()->assertJsonPath('data.0.user', $identity);
         $this->getJson('/api/helpers')->assertOk()->assertJsonPath('data.0.user', $identity);
         $this->getJson("/api/helpers/{$profile->id}")->assertOk()->assertJsonPath('data.user', $identity);
+    }
+
+    #[Test]
+    public function an_admin_role_does_not_open_a_responder_profile_in_the_main_app(): void
+    {
+        $owner = User::factory()->create();
+        ['request' => $request, 'applicant' => $applicant, 'response' => $response] = $this->application($owner);
+        $transfer = TransferRequest::factory()->create([
+            'placement_request_id' => $request->id,
+            'placement_request_response_id' => $response->id,
+            'from_user_id' => $owner->id,
+            'to_user_id' => $applicant->id,
+        ]);
+        $url = "/api/transfer-requests/{$transfer->id}/responder-profile";
+
+        foreach (['admin', 'super_admin'] as $role) {
+            Role::findOrCreate($role);
+            $staff = User::factory()->create();
+            $staff->assignRole($role);
+            Sanctum::actingAs($staff);
+            $this->getJson($url)->assertForbidden();
+        }
+
+        // The role takes nothing away from someone who handles the listing.
+        $owner->assignRole('super_admin');
+        Sanctum::actingAs($owner);
+        $this->getJson($url)->assertOk();
     }
 }

@@ -75,10 +75,7 @@ class TransferRequestPolicy
 
     public function viewResponderProfile(User $user, TransferRequest $transferRequest): bool
     {
-        if ($this->isAdmin($user)) {
-            return true;
-        }
-
+        // No admin shortcut: staff look up helpers in the admin panel.
         // Managing the pet is not enough: an adopter manages it too, and may only
         // see their own profile here, not those of the rescue's other applicants.
         return $this->isOwnerSide($user, $transferRequest)

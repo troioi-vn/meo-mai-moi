@@ -18,7 +18,6 @@ use App\Models\TransferRequest;
 use App\Models\User;
 use App\Services\Groups\GroupPetService;
 use App\Services\Placement\PlacementRequestCancellationService;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -48,6 +47,7 @@ class TransferRequestLifecycleService
 
         $declined = collect();
         $result = DB::transaction(function () use ($transferRequest, $actor, &$declined): TransferConfirmationResult {
+            $this->lockPet($transferRequest);
             $locked = TransferRequest::query()
                 ->whereKey($transferRequest->id)
                 ->lockForUpdate()
@@ -88,8 +88,6 @@ class TransferRequestLifecycleService
             $result = TransferConfirmationResult::CONFIRMED;
             if ($pet && $owner && $helper) {
                 if ($placement->request_type === PlacementRequestType::PERMANENT) {
-                    // Creating and reopening a listing take the same lock.
-                    Pet::query()->whereKey($pet->id)->lockForUpdate()->first();
                     $this->completePermanentHandover($pet, $owner, $helper, $actor);
                     // The previous owner's other listings no longer have anyone behind them.
                     $declined = $this->cancellation->cancelOpenForPet($pet);
@@ -108,7 +106,8 @@ class TransferRequestLifecycleService
 
         if ($result === TransferConfirmationResult::CONFIRMED || $result === TransferConfirmationResult::ADOPTION_COMPLETED) {
             $this->notifyConfirmed($transferRequest->fresh());
-            $this->notifyDeclined($declined, $transferRequest);
+            // The adopter may have offered to foster the same pet first.
+            $this->cancellation->notifyAllDeclined($declined, $transferRequest->placementRequest?->pet, $transferRequest->to_user_id);
         }
 
         return $result;
@@ -120,7 +119,9 @@ class TransferRequestLifecycleService
             return false;
         }
 
-        $transitioned = DB::transaction(function () use ($transferRequest): bool {
+        $declined = collect();
+        $transitioned = DB::transaction(function () use ($transferRequest, &$declined): bool {
+            $this->lockPet($transferRequest);
             $locked = TransferRequest::query()
                 ->whereKey($transferRequest->id)
                 ->lockForUpdate()
@@ -135,16 +136,31 @@ class TransferRequestLifecycleService
                 'rejected_at' => now(),
             ]);
 
-            $locked->placementRequestResponse?->reject();
+            $response = $locked->placementRequestResponse;
+            if ($response) {
+                $declined = $this->cancellation->settleResponse(
+                    $response,
+                    fn (PlacementRequestResponse $current): bool => $current->reject(),
+                ) ?? collect();
+            }
 
             return true;
         });
 
         if ($transitioned) {
             $this->notifyRejected($transferRequest->fresh());
+            $this->cancellation->notifyAllDeclined($declined, $transferRequest->placementRequest?->pet);
         }
 
         return $transitioned;
+    }
+
+    private function lockPet(TransferRequest $transferRequest): void
+    {
+        $petId = $transferRequest->placementRequest?->pet_id;
+        if ($petId !== null) {
+            Pet::lockForListingChange($petId);
+        }
     }
 
     private function completePermanentHandover(
@@ -175,31 +191,6 @@ class TransferRequestLifecycleService
 
         if (! $this->petRelationshipService->hasActiveRelationship($owner, $pet, PetRelationshipType::OWNER)) {
             $this->petRelationshipService->addViewer($pet, $owner, $actor);
-        }
-    }
-
-    /** @param Collection<int, PlacementRequestResponse> $declined */
-    private function notifyDeclined(Collection $declined, TransferRequest $transferRequest): void
-    {
-        $pet = $transferRequest->placementRequest?->pet;
-        if (! $pet) {
-            return;
-        }
-
-        foreach ($declined as $response) {
-            // The adopter may have offered to foster the same pet first.
-            if ($response->helperProfile?->user_id === $transferRequest->to_user_id) {
-                continue;
-            }
-
-            try {
-                $this->cancellation->notifyDeclined($response, $pet);
-            } catch (\Throwable $exception) {
-                Log::debug('Failed to notify applicant of a listing closed by adoption', [
-                    'placement_response_id' => $response->id,
-                    'error' => $exception->getMessage(),
-                ]);
-            }
         }
     }
 

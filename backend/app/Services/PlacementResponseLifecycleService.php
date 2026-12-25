@@ -8,12 +8,14 @@ use App\Enums\NotificationType;
 use App\Models\PlacementRequestResponse;
 use App\Models\User;
 use App\Services\Placement\PlacementNotifier;
+use App\Services\Placement\PlacementRequestCancellationService;
 
 class PlacementResponseLifecycleService
 {
     public function __construct(
         private readonly NotificationService $notificationService,
         private readonly PlacementNotifier $placementNotifier,
+        private readonly PlacementRequestCancellationService $cancellation,
     ) {}
 
     public function accept(PlacementRequestResponse $response, ?User $actor = null): bool
@@ -50,12 +52,17 @@ class PlacementResponseLifecycleService
 
     public function reject(PlacementRequestResponse $response): bool
     {
-        if (! $response->reject()) {
+        $declined = $this->cancellation->settleResponse(
+            $response,
+            fn (PlacementRequestResponse $current): bool => $current->reject(),
+        );
+        if ($declined === null) {
             return false;
         }
 
         $placementRequest = $response->placementRequest;
         $pet = $placementRequest->pet;
+        $this->cancellation->notifyAllDeclined($declined, $pet);
 
         $this->notificationService->send(
             $response->helperProfile->user,
@@ -75,12 +82,17 @@ class PlacementResponseLifecycleService
 
     public function cancel(PlacementRequestResponse $response): bool
     {
-        if (! $response->cancel()) {
+        $declined = $this->cancellation->settleResponse(
+            $response,
+            fn (PlacementRequestResponse $current): bool => $current->cancel(),
+        );
+        if ($declined === null) {
             return false;
         }
 
         $placementRequest = $response->placementRequest;
         $pet = $placementRequest->pet;
+        $this->cancellation->notifyAllDeclined($declined, $pet);
         $helperName = $response->helperProfile->user->name;
 
         // Owner-side event: every volunteer who could have acted on this response

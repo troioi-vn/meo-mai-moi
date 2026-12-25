@@ -65,6 +65,16 @@ class Pet extends Model implements HasMedia
     protected $appends = ['photo_url', 'photos', 'user_id'];
 
     /**
+     * Serializes changes to a pet's listings with its adoption. Take it first in
+     * the transaction, before locking a listing or a transfer. The weaker lock
+     * mode lets other rows that merely reference the pet be written meanwhile.
+     */
+    public static function lockForListingChange(int $petId): void
+    {
+        self::withTrashed()->whereKey($petId)->lock('for no key update')->first();
+    }
+
+    /**
      * Override delete to implement status-based soft delete for business logic.
      * This maintains the DELETED status while also supporting Laravel's soft deletes.
      */

@@ -21,7 +21,9 @@ use Database\Seeders\PetTypeSeeder;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -183,5 +185,81 @@ class AdoptionClosesOpenListingsTest extends TestCase
 
         $this->assertSame(0, $listing->responses()->count());
         $this->assertSame(0, $applicant->helperProfiles()->count());
+    }
+
+    /** @return array{PlacementRequest, PlacementRequestResponse, TransferRequest, User} */
+    private function pendingFoster(): array
+    {
+        $fosterer = User::factory()->create();
+        $listing = $this->listing(PlacementRequestType::FOSTER_FREE, PlacementRequestStatus::PENDING_TRANSFER);
+        $accepted = $this->offer($listing, $fosterer, PlacementResponseStatus::ACCEPTED);
+        $transfer = TransferRequest::factory()->create([
+            'placement_request_id' => $listing->id,
+            'placement_request_response_id' => $accepted->id,
+            'from_user_id' => $this->rescue->id,
+            'to_user_id' => $fosterer->id,
+        ]);
+
+        return [$listing, $accepted, $transfer, $fosterer];
+    }
+
+    private function fallThrough(string $path, PlacementRequestResponse $accepted, TransferRequest $transfer, User $fosterer, User $owner): TestResponse
+    {
+        Sanctum::actingAs($path === 'helper withdraws' || $path === 'helper cancels transfer' ? $fosterer : $owner);
+
+        return match ($path) {
+            'helper withdraws' => $this->postJson("/api/placement-responses/{$accepted->id}/cancel"),
+            'owner rejects' => $this->postJson("/api/placement-responses/{$accepted->id}/reject"),
+            'helper cancels transfer' => $this->deleteJson("/api/transfer-requests/{$transfer->id}"),
+            'owner rejects transfer' => $this->postJson("/api/transfer-requests/{$transfer->id}/reject"),
+        };
+    }
+
+    /** @return list<array{string}> */
+    public static function fallThroughPaths(): array
+    {
+        return [['helper withdraws'], ['owner rejects'], ['helper cancels transfer'], ['owner rejects transfer']];
+    }
+
+    #[Test]
+    #[DataProvider('fallThroughPaths')]
+    public function a_foster_that_falls_through_after_the_adoption_does_not_reopen_its_listing(string $path): void
+    {
+        [$listing, $accepted, $transfer, $fosterer] = $this->pendingFoster();
+        $waiting = User::factory()->create();
+        $offer = $this->offer($listing, $waiting);
+        $this->confirmHandover(PlacementRequestType::PERMANENT);
+
+        $this->fallThrough($path, $accepted, $transfer, $fosterer, $this->adopter)->assertOk();
+
+        $this->assertSame(PlacementRequestStatus::CANCELLED, $listing->refresh()->status);
+        $this->assertSame(PlacementResponseStatus::REJECTED, $offer->refresh()->status);
+        $this->assertSame(1, $this->declineNoticesFor($waiting));
+    }
+
+    #[Test]
+    #[DataProvider('fallThroughPaths')]
+    public function a_foster_that_falls_through_without_an_adoption_reopens_its_listing(string $path): void
+    {
+        [$listing, $accepted, $transfer, $fosterer] = $this->pendingFoster();
+        $offer = $this->offer($listing, User::factory()->create());
+
+        $this->fallThrough($path, $accepted, $transfer, $fosterer, $this->rescue)->assertOk();
+
+        $this->assertSame(PlacementRequestStatus::OPEN, $listing->refresh()->status);
+        $this->assertSame(PlacementResponseStatus::RESPONDED, $offer->refresh()->status);
+    }
+
+    #[Test]
+    public function a_late_reopen_cannot_overwrite_a_placement_under_way(): void
+    {
+        $listing = $this->listing(PlacementRequestType::FOSTER_FREE, PlacementRequestStatus::CANCELLED);
+        Sanctum::actingAs($this->rescue);
+
+        $this->betweenCheckAndWrite(fn () => PlacementRequest::query()->whereKey($listing->id)
+            ->update(['status' => PlacementRequestStatus::PENDING_TRANSFER]));
+        $this->postJson("/api/placement-requests/{$listing->id}/confirm")->assertStatus(409);
+
+        $this->assertSame(PlacementRequestStatus::PENDING_TRANSFER, $listing->refresh()->status);
     }
 }

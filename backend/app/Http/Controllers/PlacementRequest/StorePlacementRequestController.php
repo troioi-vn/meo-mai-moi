@@ -125,7 +125,7 @@ class StorePlacementRequestController extends Controller
         try {
             $placementRequest = DB::transaction(function () use ($pet, $user, $validatedData): ?PlacementRequest {
                 // An adoption holds this lock while it closes the pet's listings.
-                Pet::query()->whereKey($pet->id)->lockForUpdate()->firstOrFail();
+                Pet::lockForListingChange($pet->id);
                 if (! $this->petAccess->canManagePlacements($user, $pet)) {
                     return null;
                 }

@@ -58,31 +58,38 @@ class ConfirmPlacementRequestController extends Controller
     public function __invoke(Request $request, PlacementRequest $placementRequest): JsonResponse
     {
         $this->authorize('confirm', $placementRequest);
-        if ($conflict = $this->rejectUnlessBaseVersionMatches($request, $placementRequest)) {
-            return $conflict;
-        }
 
-        if (! in_array($placementRequest->status, [
-            PlacementRequestStatus::CANCELLED,
-            PlacementRequestStatus::EXPIRED,
-        ], true)) {
-            return $this->sendError(__('messages.placement.only_closed_can_reopen'), 409);
-        }
+        $refusal = DB::transaction(function () use ($request, $placementRequest): ?JsonResponse {
+            // The listing may have been reopened and accepted, or the pet adopted,
+            // while this request waited. Decide everything on the locked row.
+            Pet::lockForListingChange($placementRequest->pet_id);
+            $current = PlacementRequest::query()->lockForUpdate()->findOrFail($placementRequest->id);
 
-        DB::transaction(function () use ($placementRequest): void {
-            // An adoption holds this lock while it closes the pet's listings, so
-            // the caller may have stopped managing the pet while waiting for it.
-            Pet::query()->whereKey($placementRequest->pet_id)->lockForUpdate()->first();
-            $this->authorize('confirm', PlacementRequest::query()->findOrFail($placementRequest->id));
+            $this->authorize('confirm', $current);
+            if ($conflict = $this->rejectUnlessBaseVersionMatches($request, $current)) {
+                return $conflict;
+            }
+
+            if (! in_array($current->status, [
+                PlacementRequestStatus::CANCELLED,
+                PlacementRequestStatus::EXPIRED,
+            ], true)) {
+                return $this->sendError(__('messages.placement.only_closed_can_reopen'), 409);
+            }
 
             $attributes = ['status' => PlacementRequestStatus::OPEN];
 
-            if ($placementRequest->expires_at?->isPast()) {
+            if ($current->expires_at?->isPast()) {
                 $attributes['expires_at'] = null;
             }
 
-            $placementRequest->update($attributes);
+            $current->update($attributes);
+
+            return null;
         });
+        if ($refusal !== null) {
+            return $refusal;
+        }
 
         return $this->sendSuccess($placementRequest->fresh());
     }

@@ -13,6 +13,8 @@ use App\Models\PlacementRequestResponse;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Closes open listings and declines the offers still waiting on them. Closing
@@ -73,6 +75,56 @@ class PlacementRequestCancellationService
             ->get()
             ->flatMap(fn (PlacementRequest $listing): Collection => $this->cancel($listing) ?? collect())
             ->toBase();
+    }
+
+    /**
+     * Reject or withdraw a response. That puts a listing with an accepted offer
+     * back to open, which must not happen once the pet has been adopted.
+     *
+     * @param  callable(PlacementRequestResponse): bool  $change
+     * @return Collection<int, PlacementRequestResponse>|null other offers declined with the listing, or null when nothing changed
+     */
+    public function settleResponse(PlacementRequestResponse $response, callable $change): ?Collection
+    {
+        return DB::transaction(function () use ($response, $change): ?Collection {
+            $listing = PlacementRequest::withTrashed()->findOrFail($response->placement_request_id);
+            Pet::lockForListingChange($listing->pet_id);
+            PlacementRequest::withTrashed()->whereKey($listing->id)->lockForUpdate()->first();
+            $response->refresh();
+
+            if (! $change($response)) {
+                return null;
+            }
+
+            $listing->refresh();
+
+            return $listing->isActive() && $listing->predatesAdoption()
+                ? $this->cancel($listing) ?? collect()
+                : collect();
+        });
+    }
+
+    /** @param Collection<int, PlacementRequestResponse> $declined */
+    public function notifyAllDeclined(Collection $declined, ?Pet $pet, ?int $exceptUserId = null): void
+    {
+        if ($pet === null) {
+            return;
+        }
+
+        foreach ($declined as $response) {
+            if ($exceptUserId !== null && $response->helperProfile?->user_id === $exceptUserId) {
+                continue;
+            }
+
+            try {
+                $this->notifyDeclined($response, $pet);
+            } catch (\Throwable $exception) {
+                Log::debug('Failed to notify applicant of a closed listing', [
+                    'placement_response_id' => $response->id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
     }
 
     public function notifyDeclined(PlacementRequestResponse $response, Pet $pet): void

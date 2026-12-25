@@ -25,10 +25,21 @@ class PlacementRequestCancellationService
     ) {}
 
     /**
-     * @return Collection<int, PlacementRequestResponse> the offers that were declined
+     * Call inside a transaction: the lock keeps new offers out until it commits.
+     *
+     * @return Collection<int, PlacementRequestResponse>|null the offers that were declined, or null when the listing is no longer open
      */
-    public function cancel(PlacementRequest $placementRequest): Collection
+    public function cancel(PlacementRequest $placementRequest): ?Collection
     {
+        $isOpen = PlacementRequest::query()
+            ->whereKey($placementRequest->id)
+            ->lockForUpdate()
+            ->first()
+            ?->isActive();
+        if ($isOpen !== true) {
+            return null;
+        }
+
         $outstanding = $placementRequest->responses()
             ->where('status', PlacementResponseStatus::RESPONDED)
             ->with('helperProfile.user')
@@ -47,7 +58,8 @@ class PlacementRequestCancellationService
     }
 
     /**
-     * Close every open listing for a pet. Placements already under way are left
+     * Close every open listing for a pet. Lock the pet first, so nobody can publish
+     * or reopen a listing behind this. Placements already under way are left
      * alone: a foster or sitter still has to hand the animal back.
      *
      * @return Collection<int, PlacementRequestResponse> the offers that were declined
@@ -58,9 +70,8 @@ class PlacementRequestCancellationService
             ->where('pet_id', $pet->id)
             ->where('status', PlacementRequestStatus::OPEN)
             ->orderBy('id')
-            ->lockForUpdate()
             ->get()
-            ->flatMap(fn (PlacementRequest $listing): Collection => $this->cancel($listing))
+            ->flatMap(fn (PlacementRequest $listing): Collection => $this->cancel($listing) ?? collect())
             ->toBase();
     }
 

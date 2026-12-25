@@ -17,6 +17,7 @@ use App\Traits\ApiResponseTrait;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Enum;
 use OpenApi\Attributes as OA;
 
@@ -122,16 +123,24 @@ class StorePlacementRequestController extends Controller
         // foster care - so decide the product rule before adding a guard here.
 
         try {
-            $placementRequest = PlacementRequest::create([
-                'pet_id' => $pet->id,
-                'user_id' => $user->id,
-                'request_type' => $validatedData['request_type'],
-                'notes' => $validatedData['notes'] ?? null,
-                'expires_at' => $validatedData['expires_at'] ?? null,
-                'start_date' => $validatedData['start_date'] ?? null,
-                'end_date' => $validatedData['end_date'] ?? null,
-                'status' => PlacementRequestStatus::OPEN,
-            ]);
+            $placementRequest = DB::transaction(function () use ($pet, $user, $validatedData): ?PlacementRequest {
+                // An adoption holds this lock while it closes the pet's listings.
+                Pet::query()->whereKey($pet->id)->lockForUpdate()->firstOrFail();
+                if (! $this->petAccess->canManagePlacements($user, $pet)) {
+                    return null;
+                }
+
+                return PlacementRequest::create([
+                    'pet_id' => $pet->id,
+                    'user_id' => $user->id,
+                    'request_type' => $validatedData['request_type'],
+                    'notes' => $validatedData['notes'] ?? null,
+                    'expires_at' => $validatedData['expires_at'] ?? null,
+                    'start_date' => $validatedData['start_date'] ?? null,
+                    'end_date' => $validatedData['end_date'] ?? null,
+                    'status' => PlacementRequestStatus::OPEN,
+                ]);
+            });
         } catch (UniqueConstraintViolationException) {
             // The check above is an optimisation for the common case. On a shared
             // Group listing two volunteers can pass it in the same instant, so the
@@ -141,6 +150,10 @@ class StorePlacementRequestController extends Controller
                 409,
                 ['code' => 'active_placement_conflict']
             );
+        }
+
+        if ($placementRequest === null) {
+            return $this->sendError(__('messages.placement.unauthorized_create'), 403);
         }
 
         $placementRequest->refresh();

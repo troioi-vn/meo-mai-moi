@@ -73,11 +73,17 @@ class RejectPlacementRequestController extends Controller
             return $this->sendError(__('messages.placement.only_open_can_cancel'), 409);
         }
 
-        DB::transaction(function () use ($placementRequest, $pet): void {
-            foreach ($this->cancellation->cancel($placementRequest) as $response) {
+        $cancelled = DB::transaction(function () use ($placementRequest, $pet): bool {
+            $declined = $this->cancellation->cancel($placementRequest);
+            foreach ($declined ?? [] as $response) {
                 $this->cancellation->notifyDeclined($response, $pet);
             }
+
+            return $declined !== null;
         });
+        if (! $cancelled) {
+            return $this->sendError(__('messages.placement.only_open_can_cancel'), 409);
+        }
 
         return $this->sendSuccess($placementRequest->fresh());
     }

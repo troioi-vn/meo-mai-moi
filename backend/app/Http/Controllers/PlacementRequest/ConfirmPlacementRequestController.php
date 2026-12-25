@@ -6,6 +6,7 @@ namespace App\Http\Controllers\PlacementRequest;
 
 use App\Enums\PlacementRequestStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Pet;
 use App\Models\PlacementRequest;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesOfflineVersionChecks;
@@ -69,6 +70,11 @@ class ConfirmPlacementRequestController extends Controller
         }
 
         DB::transaction(function () use ($placementRequest): void {
+            // An adoption holds this lock while it closes the pet's listings, so
+            // the caller may have stopped managing the pet while waiting for it.
+            Pet::query()->whereKey($placementRequest->pet_id)->lockForUpdate()->first();
+            $this->authorize('confirm', PlacementRequest::query()->findOrFail($placementRequest->id));
+
             $attributes = ['status' => PlacementRequestStatus::OPEN];
 
             if ($placementRequest->expires_at?->isPast()) {

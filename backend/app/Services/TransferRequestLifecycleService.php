@@ -88,6 +88,8 @@ class TransferRequestLifecycleService
             $result = TransferConfirmationResult::CONFIRMED;
             if ($pet && $owner && $helper) {
                 if ($placement->request_type === PlacementRequestType::PERMANENT) {
+                    // Creating and reopening a listing take the same lock.
+                    Pet::query()->whereKey($pet->id)->lockForUpdate()->first();
                     $this->completePermanentHandover($pet, $owner, $helper, $actor);
                     // The previous owner's other listings no longer have anyone behind them.
                     $declined = $this->cancellation->cancelOpenForPet($pet);

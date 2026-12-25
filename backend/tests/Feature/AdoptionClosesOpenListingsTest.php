@@ -11,11 +11,16 @@ use App\Enums\PlacementResponseStatus;
 use App\Models\HelperProfile;
 use App\Models\Notification;
 use App\Models\Pet;
+use App\Models\PetType;
 use App\Models\PlacementRequest;
 use App\Models\PlacementRequestResponse;
 use App\Models\TransferRequest;
 use App\Models\User;
+use App\Services\PetRelationshipService;
+use Database\Seeders\PetTypeSeeder;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -33,10 +38,13 @@ class AdoptionClosesOpenListingsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(PetTypeSeeder::class);
 
         $this->rescue = User::factory()->create();
         $this->adopter = User::factory()->create();
-        $this->pet = $this->createPetWithOwner($this->rescue);
+        $this->pet = $this->createPetWithOwner($this->rescue, [
+            'pet_type_id' => PetType::query()->where('slug', 'cat')->value('id'),
+        ]);
     }
 
     private function listing(PlacementRequestType $type, PlacementRequestStatus $status, ?Pet $pet = null): PlacementRequest
@@ -127,5 +135,53 @@ class AdoptionClosesOpenListingsTest extends TestCase
 
         $this->assertSame(PlacementRequestStatus::OPEN, $adoption->refresh()->status);
         $this->assertSame(PlacementResponseStatus::RESPONDED, $offer->refresh()->status);
+    }
+
+    /** Runs after the request's first checks, as a competing request would. */
+    private function betweenCheckAndWrite(callable $change): void
+    {
+        $done = false;
+        Event::listen(TransactionBeginning::class, function () use (&$done, $change): void {
+            if (! $done) {
+                $done = true;
+                $change();
+            }
+        });
+    }
+
+    #[Test]
+    public function a_former_rescue_cannot_publish_or_reopen_a_listing_behind_an_adoption(): void
+    {
+        $closed = $this->listing(PlacementRequestType::PET_SITTING, PlacementRequestStatus::CANCELLED);
+        $handOver = fn () => app(PetRelationshipService::class)->transferAllOwnership($this->pet, $this->adopter, $this->adopter);
+        $takeBack = fn () => app(PetRelationshipService::class)->transferAllOwnership($this->pet, $this->rescue, $this->rescue);
+        Sanctum::actingAs($this->rescue);
+
+        $this->betweenCheckAndWrite($handOver);
+        $this->postJson('/api/placement-requests', [
+            'pet_id' => $this->pet->id,
+            'request_type' => PlacementRequestType::FOSTER_FREE->value,
+            'start_date' => now()->addDay()->toDateString(),
+        ])->assertForbidden();
+
+        $takeBack();
+        $this->betweenCheckAndWrite($handOver);
+        $this->postJson("/api/placement-requests/{$closed->id}/confirm")->assertForbidden();
+
+        $this->assertSame(0, PlacementRequest::query()->where('status', PlacementRequestStatus::OPEN)->count());
+    }
+
+    #[Test]
+    public function an_offer_cannot_land_on_a_listing_that_just_closed(): void
+    {
+        $listing = $this->listing(PlacementRequestType::FOSTER_FREE, PlacementRequestStatus::OPEN);
+        $applicant = User::factory()->create();
+        Sanctum::actingAs($applicant);
+
+        $this->betweenCheckAndWrite(fn () => $listing->markAsCancelled());
+        $this->postJson("/api/placement-requests/{$listing->id}/responses", ['message' => 'Me please'])->assertForbidden();
+
+        $this->assertSame(0, $listing->responses()->count());
+        $this->assertSame(0, $applicant->helperProfiles()->count());
     }
 }

@@ -106,21 +106,21 @@ class TransferRequestLifecycleService
 
         if ($result === TransferConfirmationResult::CONFIRMED || $result === TransferConfirmationResult::ADOPTION_COMPLETED) {
             $this->notifyConfirmed($transferRequest->fresh());
-            // The adopter may have offered to foster the same pet first.
-            $this->cancellation->notifyAllDeclined($declined, $transferRequest->placementRequest?->pet, $transferRequest->to_user_id);
+            $this->cancellation->notifyAllDeclined($declined, $transferRequest->placementRequest?->pet);
         }
 
         return $result;
     }
 
-    public function reject(TransferRequest $transferRequest): bool
+    /** @param (callable(TransferRequest): mixed)|null $authorize throws when the caller lost access while waiting for the lock */
+    public function reject(TransferRequest $transferRequest, ?callable $authorize = null): bool
     {
         if ($transferRequest->status !== TransferRequestStatus::PENDING) {
             return false;
         }
 
         $declined = collect();
-        $transitioned = DB::transaction(function () use ($transferRequest, &$declined): bool {
+        $transitioned = DB::transaction(function () use ($transferRequest, $authorize, &$declined): bool {
             $this->lockPet($transferRequest);
             $locked = TransferRequest::query()
                 ->whereKey($transferRequest->id)
@@ -129,6 +129,9 @@ class TransferRequestLifecycleService
 
             if ($locked->status !== TransferRequestStatus::PENDING) {
                 return false;
+            }
+            if ($authorize !== null) {
+                $authorize($locked);
             }
 
             $locked->update([

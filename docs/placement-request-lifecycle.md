@@ -37,7 +37,7 @@ The legacy action names on the **placement** can be misleading. `POST /api/place
 
 PostgreSQL's partial unique index `placement_requests_active_type_unique` permits only one live request per pet and type across `open`, `pending_transfer` and `active` rows that have not been soft deleted. An application precheck alone cannot enforce this under concurrent writes.
 
-An adoption locks the pet row before it closes the pet's listings. Creating or reopening a listing, and rejecting or withdrawing a response, take the same lock first. The first two check access again, so a former rescue can't publish behind the handover. When a pending arrangement falls through after the adoption, its listing closes instead of reopening. Submitting an offer locks the listing and checks that it is still open.
+An adoption locks the pet row before it closes the pet's listings. Creating or reopening a listing, and rejecting or withdrawing a response, take the same lock first. Each checks access again after taking it, so a former rescue can't act behind the handover. Once foster care is active, its accepted response can't be rejected or withdrawn, because only a return ends the caregiver's access. When a pending arrangement falls through after the adoption, its listing closes instead of reopening. Submitting an offer locks the listing and checks that it is still open.
 
 Two volunteers can accept different responses simultaneously. Lock the request first and the response second, then recheck the transition in the transaction. A race lost after the preliminary check returns 409. An already invalid transition can return 403. Reload before deciding what to do next.
 

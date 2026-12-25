@@ -84,6 +84,7 @@ class CancelTransferRequestController extends Controller
             if ($current?->status !== TransferRequestStatus::PENDING) {
                 return null;
             }
+            $this->authorize('cancel', $current);
 
             $transferRequest->status = TransferRequestStatus::CANCELED;
             $transferRequest->save();

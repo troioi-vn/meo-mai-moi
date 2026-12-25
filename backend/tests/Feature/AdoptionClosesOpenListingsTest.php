@@ -8,6 +8,7 @@ use App\Enums\NotificationType;
 use App\Enums\PlacementRequestStatus;
 use App\Enums\PlacementRequestType;
 use App\Enums\PlacementResponseStatus;
+use App\Enums\TransferRequestStatus;
 use App\Models\HelperProfile;
 use App\Models\Notification;
 use App\Models\Pet;
@@ -228,6 +229,7 @@ class AdoptionClosesOpenListingsTest extends TestCase
         [$listing, $accepted, $transfer, $fosterer] = $this->pendingFoster();
         $waiting = User::factory()->create();
         $offer = $this->offer($listing, $waiting);
+        $this->offer($listing, $this->adopter);
         $this->confirmHandover(PlacementRequestType::PERMANENT);
 
         $this->fallThrough($path, $accepted, $transfer, $fosterer, $this->adopter)->assertOk();
@@ -235,6 +237,7 @@ class AdoptionClosesOpenListingsTest extends TestCase
         $this->assertSame(PlacementRequestStatus::CANCELLED, $listing->refresh()->status);
         $this->assertSame(PlacementResponseStatus::REJECTED, $offer->refresh()->status);
         $this->assertSame(1, $this->declineNoticesFor($waiting));
+        $this->assertSame(0, $this->declineNoticesFor($this->adopter));
     }
 
     #[Test]
@@ -261,5 +264,62 @@ class AdoptionClosesOpenListingsTest extends TestCase
         $this->postJson("/api/placement-requests/{$listing->id}/confirm")->assertStatus(409);
 
         $this->assertSame(PlacementRequestStatus::PENDING_TRANSFER, $listing->refresh()->status);
+    }
+
+    #[Test]
+    #[DataProvider('ownerPaths')]
+    public function a_former_rescue_cannot_end_a_pending_foster_behind_an_adoption(string $path): void
+    {
+        [$listing, $accepted, $transfer, $fosterer] = $this->pendingFoster();
+        $this->betweenCheckAndWrite(fn () => app(PetRelationshipService::class)
+            ->transferAllOwnership($this->pet, $this->adopter, $this->adopter));
+
+        $this->fallThrough($path, $accepted, $transfer, $fosterer, $this->rescue)->assertForbidden();
+
+        $this->assertSame(PlacementRequestStatus::PENDING_TRANSFER, $listing->refresh()->status);
+        $this->assertSame(TransferRequestStatus::PENDING, $transfer->refresh()->status);
+    }
+
+    /** @return list<array{string}> */
+    public static function ownerPaths(): array
+    {
+        return [['owner rejects'], ['owner rejects transfer']];
+    }
+
+    #[Test]
+    #[DataProvider('responsePaths')]
+    public function foster_care_under_way_ends_only_with_a_return(string $path): void
+    {
+        [$listing, $accepted, $transfer, $fosterer] = $this->pendingFoster();
+        Sanctum::actingAs($fosterer);
+        $this->postJson("/api/transfer-requests/{$transfer->id}/confirm")->assertOk();
+
+        $this->fallThrough($path, $accepted, $transfer, $fosterer, $this->rescue)->assertForbidden();
+
+        $this->assertSame(PlacementRequestStatus::ACTIVE, $listing->refresh()->status);
+        $this->assertSame(PlacementResponseStatus::ACCEPTED, $accepted->refresh()->status);
+    }
+
+    /** @return list<array{string}> */
+    public static function responsePaths(): array
+    {
+        return [['helper withdraws'], ['owner rejects']];
+    }
+
+    #[Test]
+    public function one_withdrawal_does_not_close_a_listing_left_open_by_an_earlier_adoption(): void
+    {
+        $listing = $this->listing(PlacementRequestType::FOSTER_FREE, PlacementRequestStatus::OPEN);
+        $this->confirmHandover(PlacementRequestType::PERMANENT);
+        $listing->refresh()->update(['status' => PlacementRequestStatus::OPEN]);
+        $leaving = User::factory()->create();
+        $offer = $this->offer($listing, $leaving);
+        $other = $this->offer($listing, User::factory()->create());
+
+        Sanctum::actingAs($leaving);
+        $this->postJson("/api/placement-responses/{$offer->id}/cancel")->assertOk();
+
+        $this->assertSame(PlacementRequestStatus::OPEN, $listing->refresh()->status);
+        $this->assertSame(PlacementResponseStatus::RESPONDED, $other->refresh()->status);
     }
 }

@@ -50,11 +50,13 @@ class PlacementResponseLifecycleService
         return true;
     }
 
-    public function reject(PlacementRequestResponse $response): bool
+    /** @param (callable(PlacementRequestResponse): mixed)|null $authorize throws when the caller lost access while waiting for the lock */
+    public function reject(PlacementRequestResponse $response, ?callable $authorize = null): bool
     {
         $declined = $this->cancellation->settleResponse(
             $response,
             fn (PlacementRequestResponse $current): bool => $current->reject(),
+            $authorize,
         );
         if ($declined === null) {
             return false;
@@ -80,11 +82,13 @@ class PlacementResponseLifecycleService
         return true;
     }
 
-    public function cancel(PlacementRequestResponse $response): bool
+    /** @param (callable(PlacementRequestResponse): mixed)|null $authorize throws when the caller lost access while waiting for the lock */
+    public function cancel(PlacementRequestResponse $response, ?callable $authorize = null): bool
     {
         $declined = $this->cancellation->settleResponse(
             $response,
             fn (PlacementRequestResponse $current): bool => $current->cancel(),
+            $authorize,
         );
         if ($declined === null) {
             return false;

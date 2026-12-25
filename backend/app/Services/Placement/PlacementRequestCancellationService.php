@@ -6,6 +6,7 @@ namespace App\Services\Placement;
 
 use App\Enums\NotificationType;
 use App\Enums\PlacementRequestStatus;
+use App\Enums\PlacementRequestType;
 use App\Enums\PlacementResponseStatus;
 use App\Models\Pet;
 use App\Models\PlacementRequest;
@@ -82,15 +83,28 @@ class PlacementRequestCancellationService
      * back to open, which must not happen once the pet has been adopted.
      *
      * @param  callable(PlacementRequestResponse): bool  $change
+     * @param  (callable(PlacementRequestResponse): mixed)|null  $authorize  throws when the caller lost access while waiting for the lock
      * @return Collection<int, PlacementRequestResponse>|null other offers declined with the listing, or null when nothing changed
      */
-    public function settleResponse(PlacementRequestResponse $response, callable $change): ?Collection
+    public function settleResponse(PlacementRequestResponse $response, callable $change, ?callable $authorize = null): ?Collection
     {
-        return DB::transaction(function () use ($response, $change): ?Collection {
+        return DB::transaction(function () use ($response, $change, $authorize): ?Collection {
             $listing = PlacementRequest::withTrashed()->findOrFail($response->placement_request_id);
             Pet::lockForListingChange($listing->pet_id);
-            PlacementRequest::withTrashed()->whereKey($listing->id)->lockForUpdate()->first();
+            $listing = PlacementRequest::withTrashed()->lockForUpdate()->findOrFail($listing->id);
             $response->refresh();
+            if ($authorize !== null) {
+                $authorize(PlacementRequestResponse::query()->findOrFail($response->id));
+            }
+
+            // The animal is already in foster care. That ends with a return, which
+            // also ends the caregiver's access.
+            if ($listing->status === PlacementRequestStatus::ACTIVE
+                && $listing->request_type !== PlacementRequestType::PET_SITTING
+                && $response->status === PlacementResponseStatus::ACCEPTED) {
+                return null;
+            }
+            $wasOpen = $listing->isActive();
 
             if (! $change($response)) {
                 return null;
@@ -98,21 +112,26 @@ class PlacementRequestCancellationService
 
             $listing->refresh();
 
-            return $listing->isActive() && $listing->predatesAdoption()
+            return ! $wasOpen && $listing->isActive() && $listing->predatesAdoption()
                 ? $this->cancel($listing) ?? collect()
                 : collect();
         });
     }
 
-    /** @param Collection<int, PlacementRequestResponse> $declined */
-    public function notifyAllDeclined(Collection $declined, ?Pet $pet, ?int $exceptUserId = null): void
+    /**
+     * Someone who has since adopted the pet needs no word about their own offer.
+     *
+     * @param  Collection<int, PlacementRequestResponse>  $declined
+     */
+    public function notifyAllDeclined(Collection $declined, ?Pet $pet): void
     {
-        if ($pet === null) {
+        if ($pet === null || $declined->isEmpty()) {
             return;
         }
+        $ownerIds = $pet->owners()->pluck('users.id');
 
         foreach ($declined as $response) {
-            if ($exceptUserId !== null && $response->helperProfile?->user_id === $exceptUserId) {
+            if ($ownerIds->contains($response->helperProfile?->user_id)) {
                 continue;
             }
 

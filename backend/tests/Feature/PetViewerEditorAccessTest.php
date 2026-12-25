@@ -18,6 +18,21 @@ class PetViewerEditorAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Direct sharing needs an earlier connection; a pet already shared with them is one. */
+    private function makeCollaborators(User $owner, User ...$others): void
+    {
+        $shared = $this->createPetWithOwner($owner);
+        foreach ($others as $other) {
+            PetRelationship::create([
+                'pet_id' => $shared->id,
+                'user_id' => $other->id,
+                'relationship_type' => PetRelationshipType::VIEWER,
+                'start_at' => now(),
+                'created_by' => $owner->id,
+            ]);
+        }
+    }
+
     #[Test]
     public function can_set_viewers_and_editors_on_create(): void
     {
@@ -30,6 +45,7 @@ class PetViewerEditorAccessTest extends TestCase
             'is_system' => true,
         ]);
         $city = City::factory()->create(['country' => 'VN']);
+        $this->makeCollaborators($owner, $viewer, $editor);
 
         Sanctum::actingAs($owner);
 
@@ -60,6 +76,7 @@ class PetViewerEditorAccessTest extends TestCase
         $owner = User::factory()->create();
         $viewer = User::factory()->create();
         $editor = User::factory()->create();
+        $this->makeCollaborators($owner, $viewer, $editor);
         $pet = $this->createPetWithOwner($owner);
 
         Sanctum::actingAs($owner);

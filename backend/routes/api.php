@@ -407,8 +407,8 @@ Route::middleware(['auth:sanctum', 'verified', 'not.banned', 'throttle:authentic
     Route::post('/telegram/test-notification', SendTestTelegramNotificationController::class)
         ->middleware(['reject.pat', 'admin']);
 
-    // Admin moderation endpoints (Filament is primary admin UI; these endpoints support programmatic admin tools)
-    Route::middleware('admin')->prefix('admin')->group(function (): void {
+    // Admin moderation endpoints (Filament is primary admin UI). Session only: no token ability covers moderation.
+    Route::middleware(['reject.pat', 'admin'])->prefix('admin')->group(function (): void {
         Route::post('/users/{user}/ban', BanUserController::class);
         Route::post('/users/{user}/unban', UnbanUserController::class);
     });

@@ -39,6 +39,21 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
     use TwoFactorAuthenticatable;
 
     /**
+     * All that other people see of an account. Use with `setVisible()`: selecting
+     * columns alone still serializes the appended avatar and `has_password`.
+     *
+     * @var list<string>
+     */
+    public const IDENTITY_FIELDS = ['id', 'name'];
+
+    /**
+     * What a rescue sees of an applicant's account.
+     *
+     * @var list<string>
+     */
+    public const APPLICANT_FIELDS = ['id', 'name', 'email'];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>

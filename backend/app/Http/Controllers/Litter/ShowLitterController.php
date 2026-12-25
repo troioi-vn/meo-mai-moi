@@ -45,7 +45,7 @@ class ShowLitterController extends Controller
 
     public function __invoke(Request $request, Litter $litter, PetAccessService $petAccess): JsonResponse
     {
-        $litter->load(['pets', 'petType', 'creator']);
+        $litter->load(['pets', 'petType', 'creator:id,name']);
 
         /** @var User $user */
         $user = $request->user();

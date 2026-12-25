@@ -19,9 +19,17 @@ trait FiltersViewableLitterMembers
 {
     protected function filterViewableMembers(Litter $litter, User $user, PetAccessService $petAccess): void
     {
+        $litter->creator?->setVisible(User::IDENTITY_FIELDS);
+
         $viewable = $litter->pets
             ->filter(fn (Pet $pet): bool => $petAccess->canView($user, $pet))
             ->values();
+
+        // A member can be viewable only because it is lost or listed. Its street
+        // address stays with the people who can edit it.
+        $viewable
+            ->reject(fn (Pet $pet): bool => $petAccess->canEdit($user, $pet))
+            ->each(fn (Pet $pet): Pet => $pet->makeHidden('address'));
 
         $litter->setRelation('pets', $viewable);
     }

@@ -8,8 +8,8 @@ use App\Models\Pet;
 use App\Models\User;
 use App\Services\PetAccessService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Laravel\Sanctum\PersonalAccessToken;
 
 trait HandlesAuthentication
 {
@@ -23,9 +23,10 @@ trait HandlesAuthentication
 
         // If no user and bearer token exists, try to resolve from token
         if (! $user && $request->bearerToken()) {
-            $token = PersonalAccessToken::findToken($request->bearerToken());
-            if ($token && $token->tokenable instanceof User) {
-                $user = $token->tokenable;
+            // Through the guard, because findToken() alone accepts expired tokens.
+            $tokenUser = Auth::guard('sanctum')->user();
+            if ($tokenUser instanceof User) {
+                $user = $tokenUser;
                 $request->setUserResolver(fn () => $user);
             }
         }

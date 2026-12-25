@@ -25,6 +25,7 @@ use App\Models\PlacementRequest;
 use App\Models\PlacementRequestResponse;
 use App\Models\TransferRequest;
 use App\Models\User;
+use App\Services\TransferRequestLifecycleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -548,5 +549,142 @@ class UserDataExposureTest extends TestCase
             $this->getJson("/api/placement-requests/{$request->id}/responses")->assertForbidden();
             $this->getJson("/api/helper-profiles/{$profile->id}")->assertForbidden();
         }
+    }
+
+    /** Adopts the pet through its own permanent listing, using the real handover. */
+    private function adopt(Pet $pet, User $rescue, ?PlacementRequest $listing = null): User
+    {
+        $adopter = User::factory()->create();
+        $listing ??= PlacementRequest::factory()->create([
+            'pet_id' => $pet->id,
+            'user_id' => $rescue->id,
+            'request_type' => PlacementRequestType::PERMANENT,
+        ]);
+        $listing->update(['status' => PlacementRequestStatus::PENDING_TRANSFER]);
+        $accepted = PlacementRequestResponse::factory()->create([
+            'placement_request_id' => $listing->id,
+            'helper_profile_id' => HelperProfile::factory()->create(['user_id' => $adopter->id])->id,
+            'status' => PlacementResponseStatus::ACCEPTED,
+        ]);
+        $transfer = TransferRequest::factory()->create([
+            'placement_request_id' => $listing->id,
+            'placement_request_response_id' => $accepted->id,
+            'from_user_id' => $rescue->id,
+            'to_user_id' => $adopter->id,
+        ]);
+        $this->assertTrue(app(TransferRequestLifecycleService::class)->confirm($transfer, $adopter));
+
+        return $adopter;
+    }
+
+    #[Test]
+    public function new_owners_do_not_inherit_applications_from_the_rescues_earlier_listings(): void
+    {
+        $rescue = User::factory()->create();
+        ['pet' => $pet, 'request' => $earlier, 'profile' => $profile, 'response' => $response] = $this->application($rescue);
+        $earlier->update(['request_type' => PlacementRequestType::FOSTER_FREE, 'status' => PlacementRequestStatus::CANCELLED]);
+        $earlier->forceFill(['created_at' => now()->subMonth()])->save();
+        $response->update(['status' => PlacementResponseStatus::REJECTED]);
+
+        Sanctum::actingAs($rescue);
+        $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk();
+
+        $adopter = $this->adopt($pet, $rescue);
+
+        Sanctum::actingAs($adopter);
+        foreach (["/api/pets/{$pet->id}", "/api/pets/{$pet->id}/view", '/api/helper-profiles'] as $url) {
+            $this->assertNoApplicationData($this->getJson($url)->assertOk());
+        }
+        $this->getJson("/api/placement-requests/{$earlier->id}/responses")->assertForbidden();
+        $this->getJson("/api/helper-profiles/{$profile->id}")->assertForbidden();
+
+        // Applications the new owner receives are theirs to read, also once closed.
+        $later = PlacementRequest::factory()->create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'request_type' => PlacementRequestType::PET_SITTING,
+            'status' => PlacementRequestStatus::FINALIZED,
+        ]);
+        $later->forceFill(['created_at' => now()->addDay()])->save();
+        PlacementRequestResponse::factory()->create([
+            'placement_request_id' => $later->id,
+            'helper_profile_id' => $profile->id,
+            'message' => 'Written to the new owner',
+        ]);
+        $this->getJson("/api/placement-requests/{$later->id}/responses")->assertOk()
+            ->assertJsonPath('data.0.message', 'Written to the new owner');
+        $this->assertSame(
+            [$later->id],
+            $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk()->json('data.placement_responses.*.placement_request_id'),
+        );
+    }
+
+    #[Test]
+    public function a_new_owner_can_close_a_listing_the_rescue_left_open(): void
+    {
+        $rescue = User::factory()->create();
+        ['pet' => $pet, 'request' => $open] = $this->application($rescue);
+        $open->update(['request_type' => PlacementRequestType::FOSTER_FREE]);
+        $open->forceFill(['created_at' => now()->subMonth()])->save();
+
+        Sanctum::actingAs($this->adopt($pet, $rescue));
+        $this->postJson("/api/placement-requests/{$open->id}/reject")->assertOk();
+
+        $this->assertNoApplicationData($this->getJson("/api/pets/{$pet->id}")->assertOk());
+    }
+
+    #[Test]
+    public function an_adopter_cannot_open_an_earlier_applicants_responder_profile(): void
+    {
+        $rescue = User::factory()->create();
+        ['pet' => $pet, 'request' => $request, 'applicant' => $applicant, 'response' => $response] = $this->application($rescue);
+        $response->update(['status' => PlacementResponseStatus::REJECTED]);
+        $earlier = TransferRequest::factory()->create([
+            'placement_request_id' => $request->id,
+            'placement_request_response_id' => $response->id,
+            'from_user_id' => $rescue->id,
+            'to_user_id' => $applicant->id,
+            'status' => TransferRequestStatus::REJECTED,
+        ]);
+
+        Sanctum::actingAs($rescue);
+        $this->getJson("/api/transfer-requests/{$earlier->id}/responder-profile")->assertOk()
+            ->assertJsonPath('data.phone_number', self::PHONE);
+
+        $adopter = $this->adopt($pet, $rescue, $request);
+        $ownProfile = $adopter->helperProfiles()->sole();
+
+        Sanctum::actingAs($adopter);
+        $this->getJson("/api/transfer-requests/{$earlier->id}/responder-profile")->assertForbidden();
+        $this->assertNotContains(
+            $earlier->id,
+            $this->getJson("/api/helper-profiles/{$ownProfile->id}")->assertOk()
+                ->json('data.placement_responses.*.placement_request.transfer_requests.*.id'),
+        );
+    }
+
+    #[Test]
+    public function helper_profiles_return_only_the_promised_account_fields(): void
+    {
+        $owner = User::factory()->create();
+        ['request' => $request, 'applicant' => $applicant, 'profile' => $profile, 'response' => $response] = $this->application($owner);
+        $transfer = TransferRequest::factory()->create([
+            'placement_request_id' => $request->id,
+            'placement_request_response_id' => $response->id,
+            'from_user_id' => $owner->id,
+            'to_user_id' => $applicant->id,
+        ]);
+        $profile->update(['status' => HelperProfileStatus::PUBLIC, 'approval_status' => HelperProfileApprovalStatus::APPROVED]);
+        $identity = ['id' => $applicant->id, 'name' => 'Private Person'];
+        $withEmail = [...$identity, 'email' => self::EMAIL];
+
+        Sanctum::actingAs($owner);
+        $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk()
+            ->assertJsonPath('data.user', $withEmail)
+            ->assertJsonPath('data.placement_responses.0.placement_request.user', ['id' => $owner->id, 'name' => $owner->name]);
+        $this->getJson("/api/transfer-requests/{$transfer->id}/responder-profile")->assertOk()->assertJsonPath('data.user', $withEmail);
+        $this->getJson('/api/helper-profiles')->assertOk()->assertJsonPath('data.0.user', $identity);
+        $this->getJson('/api/helpers')->assertOk()->assertJsonPath('data.0.user', $identity);
+        $this->getJson("/api/helpers/{$profile->id}")->assertOk()->assertJsonPath('data.user', $identity);
     }
 }

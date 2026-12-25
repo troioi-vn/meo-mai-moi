@@ -81,13 +81,17 @@ class ShowHelperProfileController extends Controller
                 $query->with([
                     'placementRequest.pet.petType',
                     'placementRequest.user:id,name',
-                    'placementRequest.transferRequests',
+                    'placementRequest.transferRequests' => fn ($transfers) => $transfers
+                        ->where('to_user_id', $helperProfile->user_id),
                 ]);
             },
         ]);
 
-        // Applying to a listing does not reveal where the pet lives.
+        $helperProfile->user?->setVisible(User::APPLICANT_FIELDS);
         foreach ($helperProfile->placementResponses as $response) {
+            $response->placementRequest?->user?->setVisible(User::IDENTITY_FIELDS);
+
+            // Applying to a listing does not reveal where the pet lives.
             $pet = $response->placementRequest?->pet;
             if ($pet !== null && ! $petAccess->canEdit($user, $pet)) {
                 $pet->makeHidden('address');

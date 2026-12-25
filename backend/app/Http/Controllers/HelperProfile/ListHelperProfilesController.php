@@ -7,6 +7,7 @@ namespace App\Http\Controllers\HelperProfile;
 use App\Enums\HelperProfileStatus;
 use App\Http\Controllers\Controller;
 use App\Models\HelperProfile;
+use App\Models\User;
 use App\Services\Placement\ApplicantAccessService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -50,6 +51,7 @@ class ListHelperProfilesController extends Controller
         $helperProfiles = HelperProfile::with('media', 'user:id,name', 'petTypes', 'cities')
             ->whereIn('id', $visibleProfileIds)
             ->get();
+        $helperProfiles->each(fn (HelperProfile $profile) => $profile->user?->setVisible(User::IDENTITY_FIELDS));
 
         return $this->sendSuccess($helperProfiles);
     }

@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Placement;
+
+use App\Enums\NotificationType;
+use App\Enums\PlacementRequestStatus;
+use App\Enums\PlacementResponseStatus;
+use App\Models\Pet;
+use App\Models\PlacementRequest;
+use App\Models\PlacementRequestResponse;
+use App\Models\User;
+use App\Services\NotificationService;
+use Illuminate\Support\Collection;
+
+/**
+ * Closes open listings and declines the offers still waiting on them. Closing
+ * and notifying are separate so a caller can notify after its transaction.
+ */
+class PlacementRequestCancellationService
+{
+    public function __construct(
+        private readonly NotificationService $notificationService,
+    ) {}
+
+    /**
+     * @return Collection<int, PlacementRequestResponse> the offers that were declined
+     */
+    public function cancel(PlacementRequest $placementRequest): Collection
+    {
+        $outstanding = $placementRequest->responses()
+            ->where('status', PlacementResponseStatus::RESPONDED)
+            ->with('helperProfile.user')
+            ->get();
+
+        $placementRequest->markAsCancelled();
+
+        foreach ($outstanding as $response) {
+            $response->update([
+                'status' => PlacementResponseStatus::REJECTED,
+                'rejected_at' => now(),
+            ]);
+        }
+
+        return $outstanding->toBase();
+    }
+
+    /**
+     * Close every open listing for a pet. Placements already under way are left
+     * alone: a foster or sitter still has to hand the animal back.
+     *
+     * @return Collection<int, PlacementRequestResponse> the offers that were declined
+     */
+    public function cancelOpenForPet(Pet $pet): Collection
+    {
+        return PlacementRequest::query()
+            ->where('pet_id', $pet->id)
+            ->where('status', PlacementRequestStatus::OPEN)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->flatMap(fn (PlacementRequest $listing): Collection => $this->cancel($listing))
+            ->toBase();
+    }
+
+    public function notifyDeclined(PlacementRequestResponse $response, Pet $pet): void
+    {
+        $helper = $response->helperProfile?->user;
+        if (! $helper instanceof User) {
+            return;
+        }
+
+        $this->notificationService->send(
+            $helper,
+            NotificationType::HELPER_RESPONSE_REJECTED->value,
+            [
+                'message' => 'The placement request for '.$pet->name.' was cancelled, so your offer is no longer pending. Thank you for reaching out!',
+                'link' => '/requests/'.$response->placement_request_id,
+                'pet_name' => $pet->name,
+                'pet_id' => $pet->id,
+                'placement_request_id' => $response->placement_request_id,
+                'placement_response_id' => $response->id,
+            ],
+        );
+    }
+}

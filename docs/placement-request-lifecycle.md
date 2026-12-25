@@ -31,6 +31,7 @@ The legacy action names on the **placement** can be misleading. `POST /api/place
 - For a group pet, end all active group assignments and run the ledger detach hook. The group retains a historical entry. The sender receives no new viewer grant.
 - For a personal pet, the former sending owner receives viewer access.
 - Foster and sitting placements leave ownership and group assignments intact.
+- A permanent handover also cancels the pet's other open listings and declines the offers waiting on them. Pending transfers and active placements continue, because an animal in someone's care still has to be handed back.
 
 ## Concurrency
 

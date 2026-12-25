@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\PlacementRequest;
 
-use App\Enums\NotificationType;
 use App\Enums\PlacementRequestStatus;
-use App\Enums\PlacementResponseStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Pet;
 use App\Models\PlacementRequest;
-use App\Models\User;
-use App\Services\NotificationService;
+use App\Services\Placement\PlacementRequestCancellationService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesOfflineVersionChecks;
 use Illuminate\Http\JsonResponse;
@@ -60,7 +57,7 @@ class RejectPlacementRequestController extends Controller
     use HandlesOfflineVersionChecks;
 
     public function __construct(
-        protected NotificationService $notificationService
+        private readonly PlacementRequestCancellationService $cancellation,
     ) {}
 
     public function __invoke(Request $request, PlacementRequest $placementRequest): JsonResponse
@@ -77,36 +74,8 @@ class RejectPlacementRequestController extends Controller
         }
 
         DB::transaction(function () use ($placementRequest, $pet): void {
-            $outstandingResponses = $placementRequest->responses()
-                ->where('status', PlacementResponseStatus::RESPONDED)
-                ->with('helperProfile.user')
-                ->get();
-
-            $placementRequest->markAsCancelled();
-
-            foreach ($outstandingResponses as $response) {
-                $response->update([
-                    'status' => PlacementResponseStatus::REJECTED,
-                    'rejected_at' => now(),
-                ]);
-
-                $helper = $response->helperProfile->user;
-                if (! $helper instanceof User) {
-                    continue;
-                }
-
-                $this->notificationService->send(
-                    $helper,
-                    NotificationType::HELPER_RESPONSE_REJECTED->value,
-                    [
-                        'message' => 'The placement request for '.$pet->name.' was cancelled, so your offer is no longer pending. Thank you for reaching out!',
-                        'link' => '/requests/'.$placementRequest->id,
-                        'pet_name' => $pet->name,
-                        'pet_id' => $pet->id,
-                        'placement_request_id' => $placementRequest->id,
-                        'placement_response_id' => $response->id,
-                    ],
-                );
+            foreach ($this->cancellation->cancel($placementRequest) as $response) {
+                $this->cancellation->notifyDeclined($response, $pet);
             }
         });
 

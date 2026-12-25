@@ -8,6 +8,8 @@ use App\Enums\PlacementRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Pet;
 use App\Traits\ApiResponseTrait;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
@@ -30,11 +32,12 @@ class ListPetsWithPlacementRequestsController extends Controller
 
     public function __invoke(Request $request): JsonResponse
     {
-        $pets = Pet::whereHas('placementRequests', function ($query): void {
-            $query->where('status', PlacementRequestStatus::OPEN);
-        })
-            ->with(['placementRequests', 'petType', 'city', 'media'])
+        $open = static fn (Builder|Relation $query) => $query->where('status', PlacementRequestStatus::OPEN);
+
+        $pets = Pet::whereHas('placementRequests', $open)
+            ->with(['placementRequests' => $open, 'petType', 'city', 'media'])
             ->get();
+        $pets->each->makeHidden('address');
 
         return $this->sendSuccess($pets);
     }

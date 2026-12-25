@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Clock, Mars, Syringe, Venus } from 'lucide-react'
 import type { Pet, PetType } from '@/types/pet'
 import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatPetAge, petSupportsCapability } from '@/types/pet'
 import { useVaccinations } from '@/hooks/useVaccinations'
@@ -132,9 +133,9 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
   }
 
   return (
-    <div
+    <Card
       className={cn(
-        'group min-w-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-ring',
+        'group min-w-0 cursor-pointer gap-0 py-0 shadow-none focus-visible:ring-2 focus-visible:ring-ring',
         selectionMode && selected && 'ring-2 ring-primary',
         selectionMode && !selectable && 'opacity-60'
       )}
@@ -154,7 +155,7 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
         if (selectable && onLongPressEnterSelection) event.preventDefault()
       }}
     >
-      <div className="@container relative aspect-square overflow-hidden rounded-xl">
+      <div className="@container relative aspect-square overflow-hidden">
         <MediaImage
           src={imageUrl}
           thumbSrc={thumbUrl}
@@ -201,7 +202,7 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
         )}
         {supportsVaccinations && <CompactVaccinationAlert petId={pet.id} />}
       </div>
-      <div className="px-0.5 pt-1.5">
+      <div className="px-2 pt-1.5 pb-2">
         <div className="flex items-center gap-1">
           <p className="truncate text-sm font-semibold leading-snug" title={pet.name}>
             {pet.name}
@@ -232,7 +233,7 @@ export const PetCardCompact: React.FC<PetCardCompactProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Card>
   )
 }
 

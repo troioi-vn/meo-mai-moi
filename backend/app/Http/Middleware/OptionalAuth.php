@@ -8,7 +8,6 @@ use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
 class OptionalAuth
@@ -25,16 +24,10 @@ class OptionalAuth
         try {
             $user = null;
             if ($request->bearerToken()) {
-                // For personal access tokens, auth:sanctum middleware isn't applied on optional routes,
-                // so resolve the token manually and set the authenticated user.
+                // auth:sanctum isn't applied on optional routes, so ask the guard directly.
+                // It checks expiry; PersonalAccessToken::findToken() alone does not.
                 try {
-                    $token = PersonalAccessToken::findToken($request->bearerToken());
-                    if ($token) {
-                        $user = $token->tokenable;
-                    } else {
-                        // Fallback attempt: if Sanctum already authenticated via middleware, use the guard
-                        $user = Auth::guard('sanctum')->user();
-                    }
+                    $user = Auth::guard('sanctum')->user();
                 } catch (\Throwable $e) {
                     // Ignore and continue to session-based auth fallback; log at debug level
                     \Log::debug('OptionalAuth Sanctum token parsing failed', [

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\HelperProfile;
 use App\Enums\PlacementRequestType;
 use App\Http\Controllers\Controller;
 use App\Models\HelperProfile;
+use App\Models\User;
 use App\Support\TranslatableSql;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -86,7 +87,8 @@ class ListPublicHelperProfilesController extends Controller
             })
             ->latest()
             ->get();
-        $helperProfiles->each->makeHidden(['phone_number', 'contact_details']);
+        $helperProfiles->each->makeHidden(HelperProfile::PRIVATE_CONTACT_FIELDS);
+        $helperProfiles->each(fn (HelperProfile $profile) => $profile->user?->setVisible(User::IDENTITY_FIELDS));
 
         return $this->sendSuccess($helperProfiles);
     }

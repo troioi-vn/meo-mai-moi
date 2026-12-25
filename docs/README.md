@@ -1,59 +1,24 @@
-# Meo Mai Moi documentation
+# Meo Mai Moi guides
 
-**Mèo** means cat. **Mãi** suggests forever, again and again. **Mới** means new, renewed.
+Meo Mai Moi grew out of caring for nine rescued cats in Vietnam. Start with [the project](../README.md) or [the principles behind it](philosophy.md).
 
-_Cats, always renewed._
+## Care and rehoming
 
-Meo Mai Moi is a pet care platform with health tracking, vaccination reminders, weight monitoring, and rehoming features. It grew out of a real rescue life in Vietnam: nine former street cats, too many moving parts to remember safely, and the familiar developer spell, "I'll build a small app for myself."
+- [Sharing a pet](pet-relationship-system.md) explains who can edit records, what happens when someone leaves a group and why finances have separate access rules.
+- The [handover guide](placement-request-lifecycle.md) covers acceptance, physical handover, returns and ownership changes.
+- The [public Q&A guide](placement-qa.md) explains moderation, translation and how to remove an asker's details.
+- [Vaccination guide evidence](vaccination-guide.md) maps the in-app wording to the source tables and their limits.
 
-The result is a Laravel 13 + React 19 monorepo with PostgreSQL, Filament admin, OpenAPI-generated frontend types, and a philosophy that stays stubbornly focused on animals and the people who care for them.
+## Build and integrate
 
-## Start Here
+- [Run the app and contribute](development.md) or [review the architecture](architecture.md).
+- [Connect a client](api-integration.md) and try logging a weight. Browse the [generated API reference](https://meo-mai-moi.com/api/documentation) for endpoints.
+- Learn how to [sign in, recover access and link accounts](authentication.md) with email, Google or Telegram.
+- See how [offline care and sync](offline-mode.md) handle queued changes, conflicts and app updates.
 
-- Project overview and values: [README](../README.md), [Philosophy](./philosophy.md)
-- Local setup, testing, and workflow: [Development Guide](./development.md)
-- Technical structure and standards: [Architecture](./architecture.md)
-- Product capabilities: [Features](./features.md)
-- [Email configuration](./email_configuration.md)
-- Deployment and operations: [Admin Operations](./admin.md), [Deploy](./deploy.md), [Troubleshooting](./troubleshooting.md)
+## Operate and release
 
-## Product Areas
-
-- [Pet profiles](./pet-profiles.md) and [vaccination guide sources](./vaccination-guide.md)
-- Sharing, ownership, and foster flows: [Pet Relationship System](./pet-relationship-system.md)
-- Collaborative pet contexts: [Groups](./groups.md)
-- Private income and expense tracking: [Finances](./finance.md)
-- Rehoming workflow: [Placement Request Lifecycle](./placement-request-lifecycle.md)
-- [Placement posters](./placement-posters.md): photo selection, shareable settings, languages and printing.
-- Rescue teams rehoming together: [Group Placement](./group-placement.md)
-- Public questions on a listing: [Public Q&A on Placement Requests](./placement-qa.md)
-- Community helpers: [Helper Profiles](./helper-profiles.md)
-- What crawlers and link previews see: [Discoverability](./discoverability.md)
-- Taxonomy and classifications: [Categories](./categories.md)
-- Notifications and delivery channels: [Notifications](./notifications.md), [Push Notifications](./push-notifications.md)
-- Invitations and collaboration: [Pet Relationship System](./pet-relationship-system.md), [Groups](./groups.md), [Finance](./finance.md)
-
-## Platform Reference
-
-- Auth and session model: [Authentication](./authentication.md)
-- PWA launch, installation, and icon updates: [PWA](./pwa.md)
-- Offline behavior and sync boundaries: [Offline Mode](./offline-mode.md)
-- API envelope and conventions: [API Conventions](./api-conventions.md)
-- [API integration](./api-integration.md) and [generated API reference](https://meo-mai-moi.com/api/documentation)
-- Localization strategy: [i18n](./i18n.md)
-- Test coverage map for main user journeys: [E2E Coverage Map](./e2e-coverage.md)
-- Rate limits: [Rate Limiting](./rate-limiting.md)
-- DIY hardware integration: [IoT Integration — Smart Scale](./iot-integration.md)
-- Roles and permissions: [Roles](./roles.md)
-- [Dependency upgrades](./upgrading.md)
-- Android wrapper: [Trusted Web Activity](./android-twa.md)
-
-## Running It
-
-```bash
-git clone https://github.com/troioi-vn/meo-mai-moi.git
-cd meo-mai-moi
-./utils/deploy.sh --seed
-```
-
-Then open [localhost:8000](http://localhost:8000) for the app, [localhost:8001](http://localhost:8001) for admin, and [localhost:8000/api/documentation](http://localhost:8000/api/documentation) for the API docs.
+- The [operations guide](deploy.md) covers deployment slots, database and media safety, support and releases.
+- [Browser testing](e2e-ci.md) explains local runs, data resets and post-deploy verification.
+- [Notification delivery](notifications.md) covers templates, mail configuration, push and Telegram.
+- [Android wrapper](android-twa.md) covers signing, builds, app links and installed artwork.

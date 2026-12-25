@@ -1,168 +1,20 @@
-# Authentication (Fortify + Jetstream)
+# Authentication and account recovery
 
-This document describes how authentication works after migrating from the custom system to Laravel Fortify and Jetstream, and how it integrates with the React SPA via Sanctum.
+## Browser session
 
-## Overview
+[AuthProvider](../frontend/src/contexts/AuthContext.tsx) uses Fortify and stateful Sanctum cookies. Start with `GET /sanctum/csrf-cookie`, send credentials and the XSRF header to `POST /login` or `POST /register`, and refresh CSRF after login rotates the session. [Bootstrap](../frontend/src/hooks/use-auth-bootstrap.ts) reads `GET /api/users/me`. Use `POST /logout` to end the session. Explicit logout also suppresses immediate Telegram auto-login. See [offline identity and cleanup](offline-mode.md) and [external tokens](api-integration.md).
 
-- Identity provider: Laravel Fortify (backed by Jetstream config)
-- Session auth: Sanctum stateful cookies for SPA flows
-- Token auth: Sanctum Personal Access Tokens for programmatic access
-- Email verification: Required by default, standard Fortify flow plus an API verification route for SPA usage
+For a separate frontend, set `FRONTEND_URL` to its origin and include its host and port without a scheme in `SANCTUM_STATEFUL_DOMAINS`. Check credentialed CORS and cookie scope when debugging 401 or 419 responses. Prefer host-only cookies unless subdomains must share a session.
 
-## Core Endpoints
+## Email verification and password reset
 
-All Fortify routes are registered under the web middleware group. Your React SPA communicates via Sanctum with stateful cookies.
+Registration starts a session before verification. Most pet and care routes require a verified email. Profile access, password changes and account deletion have separate checks so a person can still manage an unverified account. The SPA resends via `POST /api/email/verification-notification` and checks `GET /api/email/verification-status`.
 
-- POST /login — Fortify login
-- POST /logout — Fortify logout
-- POST /register — Fortify registration
-- POST /forgot-password — Fortify request reset link
-- POST /reset-password — Fortify perform reset
-- GET /email/verify — Verification notice page (HTML)
-- POST /email/verification-notification — Resend verification (throttled)
+The [notification](../backend/app/Notifications/VerifyEmail.php) signs the **web** route `/email/verify/{id}/{hash}`. The [web controller](../backend/app/Http/Controllers/EmailVerification/VerifyEmailWebController.php) checks the current address and signature. In a signed-out browser or the same account it signs in the owner and marks the sanitized local destination with `verified=1` before the fragment. If another account is open, it verifies the address but keeps that session and shows a neutral return message. Never navigate the other account to the original destination.
 
-Additional endpoints added for SPA support:
+The [API verification route](../backend/app/Http/Controllers/EmailVerification/VerifyEmailController.php) under `/api/email/verify/…` returns JSON for JSON clients and redirects HTML requests with verification status. Its response does not establish the browser sign-in above.
 
-- GET /api/email/verify/{id}/{hash} — Signed link; redirects browsers to the SPA and returns the JSON envelope to JSON clients.
-  - Name: api.verification.verify
-  - Middleware: signed, throttle:6,1
-- GET /api/email/verification-status — envelope data: { verified: boolean, email: string }
-- POST /api/demo/login-token — Issues a short-lived, single-use token for the configured demo user.
-- GET /demo/login?token=... — Consumes the token, logs the demo user into the web session, regenerates the session, and redirects to `/`.
-
-Notes:
-
-- Standard Fortify verify endpoint (/email/verify/{id}/{hash}) returns HTML and performs redirects. The API variant exists to simplify SPA and tests.
-
-## Sanctum Flows (React SPA)
-
-1. CSRF bootstrap
-
-- GET /sanctum/csrf-cookie (withCredentials: true)
-
-2. Login
-
-- POST /login (withCredentials: true)
-- Sanctum issues an XSRF-TOKEN + laravel_session cookie for the SPA's origin
-- After a successful login, the frontend immediately requests `GET /sanctum/csrf-cookie` again.
-  This re-primes the browser with the fresh XSRF cookie that belongs to the
-  regenerated authenticated session, so any write request fired right after
-  login does not accidentally use a stale pre-login token.
-  If that second CSRF refresh fails, the SPA keeps the login successful and
-  only logs a warning, because the authentication itself already succeeded.
-
-3. Authenticated requests
-
-- Include credentials (withCredentials) and XSRF header automatically via axios (if configured)
-
-4. Logout
-
-- POST /logout (withCredentials: true)
-
-5. Email verification
-
-- After registration or login of an unverified user, the SPA should show a verification prompt
-- Use GET /api/email/verification-status to poll or reflect verification
-- When clicking the verification link (from email), the route can be:
-  - Web: /email/verify/{id}/{hash} → redirects/HTML
-  - API: /api/email/verify/{id}/{hash} (recommended for SPA) → an HTML request redirects to `<frontend>/email/verify?status=success` (or `already_verified`); a JSON request gets 200 `{ success: true, data: { message, verified: true } }`
-
-6. Frontend Auth Bootstrap and Recovery
-
-The React SPA treats authentication as an explicit state machine, not as
-`user === null` versus `user !== null`.
-
-Frontend auth state lives in `frontend/src/contexts/auth-context.ts`:
-
-- `unknown` — startup session check has not resolved yet.
-- `recovering` — the browser has a remembered authenticated identity and the
-  app is retrying after a transient bootstrap failure.
-- `authenticated` — the current user is known, either from `GET /users/me` or
-  from a still-valid cached user while the server is unreachable.
-- `anonymous` — the app has confirmed there is no authenticated session.
-
-Important behavior:
-
-- Login, register, private routes, and the home route must check `isLoading`
-  before showing anonymous UI. `isLoading` is true for both `unknown` and
-  `recovering`.
-- During application initialization, transient bootstrap failures are handled
-  without immediately showing anonymous UI. If a cached user is available, the
-  app hydrates `authenticated` from that cache and revalidates silently in the
-  background. If only older recovery hints exist, the app uses the 15-second
-  `recovering` window to avoid a login/register flash while the browser session
-  is restored.
-- Recovery only starts if the browser has a remembered authenticated user
-  identity, cached user, or persisted authenticated query cache hint. Real
-  guests should settle to `anonymous` without an artificial delay.
-- During the recovery window, `pageshow`, `visibilitychange`, `focus`, `online`,
-  and a short timer trigger silent retries of `GET /users/me`.
-- Transport/session error classification lives in
-  `frontend/src/api/auth-errors.ts`. Auth bootstrap treats Axios no-response
-  errors, `408`, `419`, `425`, `429`, and `5xx` responses as transient. A
-  confirmed `401` has separate handling: the app re-primes CSRF once and retries
-  before clearing auth state. Cached auth is never used to mask a confirmed
-  expired server session.
-- That clear runs only when the browser may hold a user's data: a session this
-  run, a cached identity or user, or a persisted authenticated query cache. A
-  real guest's `401` only settles the status to `anonymous`. Wiping the query
-  client there would also drop the public queries the page is fetching.
-  Explicit logout and account deletion always clear.
-- Bootstrap and global 401 recovery logic live in
-  `frontend/src/hooks/use-auth-bootstrap.ts`; recovery-window helpers live in
-  `frontend/src/lib/auth-recovery.ts`.
-- The frontend stores the last known user in localStorage under
-  `meo-cached-auth-user` as `{ v, user, cachedAt }`. Version `1` records expire
-  after 24 hours, matching the persisted React Query cache policy. The older
-  `meo-active-auth-user-id` key is still written as an identity boundary and as
-  a legacy fallback.
-- A cache-derived session is exposed through `useAuth().isSessionFromCache`.
-  It behaves like an authenticated session for offline routing, but reconnect,
-  focus, pageshow, and auth-refresh events still owe a server revalidation. A
-  successful `/users/me` response promotes the session back to server-confirmed;
-  a confirmed `401` clears the cached user, identity key, and offline query
-  cache.
-- Legacy installs may have only `meo-active-auth-user-id`, not a full cached
-  user. In that case the frontend can build a minimal `{ id, name: '', email: ''
-}` user so pet routes remain reachable offline. That fallback cannot know
-  ban or email-verification state, so those gates are only exact offline after a
-  full cached user has been written by a newer build.
-- `AuthProvider` is the current-user source of truth. UI such as
-  `AdminPanelLink` reads admin access from `useAuth().user` instead of issuing
-  its own `/users/me` request.
-- The SPA treats a changed authenticated user ID as an identity boundary. If
-  `GET /users/me` resolves to a different user than the last persisted session,
-  it clears offline React Query data before rendering user-scoped screens.
-- This matters for impersonation: persisted offline caches such as `my-pets`
-  must never survive a switch from the admin identity to the impersonated user.
-- The backend Sanctum session integrity middleware also treats impersonation as
-  an explicit identity switch. If the session still contains the impersonator's
-  `password_hash_web` marker, the middleware clears that stale value and
-  refreshes it for the impersonated user instead of forcing a logout.
-
-## Middleware
-
-- EnsureEmailIsVerified (API):
-  - For API routes that require verified users, this middleware checks the bearer token or sanctum session user and returns 403 JSON if unverified.
-
-// ForceWebGuard previously ensured the web guard on web routes; with SPA-only UI and Fortify, it is not required for core flows.
-
-## Email Verification Behavior
-
-- Fortify starts a session on registration. Until verification, a user with a password can change it and delete their account from Settings → Account. The app uses the profile’s `has_password` flag and waits for verification before fetching or managing provider connections.
-- SPA gets a clean JSON response with messaging and can show a "Verify your email" prompt
-- Registration and resend include the local destination in the signed email link. In a signed-out browser or the same account, the verification route signs in the email owner and adds `verified=1` before any fragment. If another account is already signed in, verification confirms the address and leaves that session alone. A standalone message asks the person to refresh the original tab or Mini App. It shows no account details and never opens the destination in the other session.
-- Resend endpoint is throttled and follows Fortify defaults
-
-## Password Reset & Change
-
-- Fortify's forgot-password and reset-password endpoints are used
-- CustomPasswordReset mailable integrates with EmailConfiguration/EmailLog
-- Tests avoid logging to EmailLog when no active configuration is present
-- Logged-in users change their password from the React SPA via the **Settings → Account** tab
-  - Choose **Ways to sign in → Email and password → Manage → Change password**
-  - The modal uses the same backend `changePassword` flow as the legacy account page
-  - On success, the user is logged out and redirected to `/login` for security
+The SPA posts to `/api/password/email`. The email's `/reset-password/{token}` route forwards the token and email to the frontend `/password/reset/{token}` form. The form validates with `GET /api/password/reset/{token}` and submits to `POST /api/password/reset`. Leave signed email and provider callback routes outside the service worker navigation fallback.
 
 ## Ways to sign in
 
@@ -180,76 +32,17 @@ Both the Fortify profile form and `PUT /api/users/me` allow corrections to an un
 
 Google sign-in uses the provider ID. Google and contact addresses may differ. Older connections show **Connected** until the next verified Google sign-in supplies the address. To resolve a conflict, sign in to the other account separately, add a backup there and disconnect the provider there first.
 
-Removing a method requires a fresh password or fresh provider proof from a different usable method. Deletion accepts a connected provider with a separate deletion confirmation, or the existing password flow. Provider proofs cannot be reused for another action. These management endpoints reject personal access tokens.
+Removing a method requires a fresh password or fresh provider proof from a different usable method. Deletion with a connected provider requires a separate deletion confirmation. Provider proofs cannot be reused for another action. The `/api/sign-in/*` routes reject personal access tokens. The separate `DELETE /api/users/me` route requires the [current password](../backend/app/Http/Requests/DeleteAccountRequest.php) even when a bearer token has the required `delete` ability.
 
-## Tokens (Programmatic Access)
+## Public demo login
 
-- Use Sanctum Personal Access Tokens when the client can't use cookies (CLI/mobile)
-- API routes protected by auth:sanctum will accept either a session-authenticated user or a bearer token from a PersonalAccessToken
-
-## Public Demo Login
-
-The app supports a promo-site-to-demo iframe login flow without exposing reusable credentials in frontend code.
-
-- `POST /api/demo/login-token` returns `{ token, login_url, expires_at }` in the standard API envelope.
-- Tokens are opaque, cache-backed, single-use, and expire after `DEMO_LOGIN_TOKEN_TTL_SECONDS` (default: 120 seconds).
-- `GET /api/demo/login?token=...` consumes the token, authenticates the configured demo user with the normal `web` guard, regenerates the session, and redirects to `DEMO_LOGIN_REDIRECT_PATH` (default: `/`). The callback deliberately stays under `/api` so historical service workers do not rewrite it to the SPA fallback; `/demo/login` remains as a compatibility alias.
-- The demo user is resolved by `DEMO_USER_EMAIL`, not by a hard-coded database ID.
-- If the demo user is missing, token issuance returns `503 Demo is currently unavailable.`
-- Production throttles for the live demo are intentionally higher than standard auth flows: `POST /api/demo/login-token` is `50/min`, `GET /api/demo/login` is `100/min`, the shared authenticated demo session bucket is `300/min`, and public listing endpoints such as `GET /pets/placement-requests` use the `public-api` limiter at `150/min`.
-- Route-specific write throttles use named limiters keyed by both the route URI and
-  authenticated actor. Minute-write limits and message
-  limits therefore cannot share counters or extend one another's reset windows.
-  Development minute-write limits are relaxed for smoke testing; production limits
-  remain endpoint-specific.
-
-Operational notes:
-
-- This flow is designed for same-parent-domain deployments such as `project.meo-mai-moi.com` embedding `dev.meo-mai-moi.com`.
-- Start with host-only session cookies for the demo app. Only broaden `SESSION_DOMAIN` if you confirm you truly need cross-subdomain cookie sharing.
-- If your iframe context needs it in real browsers, set `SESSION_SAME_SITE=none` and `SESSION_SECURE_COOKIE=true`.
-- The token is still a bearer capability while it exists, so keep TTL short and avoid logging full URLs in observability tooling when possible.
-
-## Testing Notes
-
-- Tests run against PostgreSQL; SQLite is not supported
-- Email verification tests use the API verify route (api.verification.verify) for stable JSON responses
-- For SPA-style tests, ensure sanctum/csrf-cookie is requested prior to login to establish CSRF state
-
-## Environment and SPA routing
-
-- `FRONTEND_URL` must point to your SPA origin (e.g., `https://app.example.com` or `http://localhost:5173`).
-- `SANCTUM_STATEFUL_DOMAINS` must include the SPA host (no scheme, include port for non-443), e.g., `localhost:5173,localhost` or `app.example.com,app.example.com:443`.
-- `SESSION_DOMAIN` should be the parent domain (e.g., `.example.com`) when sharing cookies across subdomains; set `SESSION_SECURE_COOKIE=true` in HTTPS environments.
-- Demo login variables:
-  - `DEMO_USER_EMAIL`
-  - `DEMO_USER_NAME`
-  - `DEMO_USER_PASSWORD`
-  - `DEMO_LOGIN_TOKEN_TTL_SECONDS`
-  - `DEMO_LOGIN_REDIRECT_PATH`
-- Google OAuth variables:
-  - `GOOGLE_CLIENT_ID`
-  - `GOOGLE_CLIENT_SECRET`
-  - `GOOGLE_REDIRECT_URI` — e.g. `https://dev.meo-mai-moi.com/auth/google/callback`
-- SPA entry routes:
-  - When `FRONTEND_URL` is same-origin as the backend, GET `/login` and `/register` serve the SPA index so the React router renders those pages.
-  - When `FRONTEND_URL` is different-origin, those paths 302 redirect to the SPA.
-- Password reset web route (`/reset-password/{token}?email=...`) always redirects to `${FRONTEND_URL}/password/reset/...` with a robust fallback to `env('FRONTEND_URL')` (or `http://localhost:5173` in dev).
-- Email pre-check endpoint: `POST /api/check-email` returns `{ exists: boolean }` and is throttled and audit-logged.
+The promo site requests `POST /api/demo/login-token` and opens the returned `login_url`. The opaque, single-use cache entry expires after `DEMO_LOGIN_TOKEN_TTL_SECONDS` (default 120). `GET /api/demo/login` consumes it, signs in the configured `DEMO_USER_EMAIL`, regenerates the session and redirects to `DEMO_LOGIN_REDIRECT_PATH`. The API path bypasses older service workers. `/demo/login` is the legacy alias. Keep complete sign-in URLs out of logs.
 
 ## Google OAuth login
 
-- Backend
-  - Routes: `GET /auth/google/redirect` (stores optional `redirect` param for SPA-safe relative redirects) and `GET /auth/google/callback`.
-  - Returning users sign in by Google ID. A verified Google address can confirm the same address on that account. A different contact address stays unverified. New users need a verified Google address and start without a password.
-  - Avatar handling: Google avatar URLs are validated (HTTPS, Google-hosted domains only), downloaded with a 5MB size limit, and stored via Spatie MediaLibrary. Only known image types (PNG, GIF, WebP, JPEG) are accepted; unknown types are rejected.
-  - When the Google ID is new but the verified Google address already exists (ignoring case), the callback returns to `/login?error=email_exists` with the original destination. The form asks the person to use their existing sign-in method. Neither the Google ID nor the tokens on the existing account change.
-  - Missing and unverified addresses produce `missing_email` and `email_not_verified` and other OAuth errors produce `oauth_failed`. The retry retains the original local destination.
-- Frontend
-  - Login and registration both offer **Continue with Google** and **Continue with Telegram**. Switching forms keeps the destination, including query parameters and fragments. The client and server reject external URLs, backslashes, control characters, traversal and encoded variants. Provider callbacks and API routes cannot be destinations.
-  - On return, `LoginPage` surfaces query errors (`email_exists`, `oauth_failed`, `missing_email`) in the form error banner.
-- Environment
-  - Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` in both `.env` and `.env.docker.example` (redirect URL must match the Google console configuration).
+Configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and the exact `GOOGLE_REDIRECT_URI` ending in `/auth/google/callback`. Start at `/auth/google/redirect`. The app carries a local destination through the round trip. Keep external URLs, API routes and callbacks out of return paths.
+
+[GoogleAuthController](../backend/app/Http/Controllers/GoogleAuthController.php) identifies returning users by provider ID. A verified Google address can verify a matching contact address. A new Google ID needs a verified address. If the address already belongs to another account, even with different capitalization, sign in to that account and connect Google explicitly. Matching email alone cannot link accounts. A new Google account starts without a password.
 
 ## Telegram authentication
 

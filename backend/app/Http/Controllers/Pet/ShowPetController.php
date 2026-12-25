@@ -69,9 +69,7 @@ class ShowPetController extends Controller
             $pet->setAttribute('viewer_permissions', $this->petAccess->viewerPermissions($user, $pet));
         }
 
-        // Shape applicant/member PII by viewer. Privileged viewers (pet
-        // owner/editor or placement-request creator) get the payload exactly
-        // as serialized; everyone else gets redacted nested user/profile data.
+        // Members, applicants and the address are shaped by who is asking.
         $data = $this->privacy->redactPetArray($pet->toArray(), $user, $pet);
 
         return $this->sendSuccess($data);

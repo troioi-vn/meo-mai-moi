@@ -50,7 +50,7 @@ export function PlacementPosterPage() {
   // The request and the pet are fetched in the poster's language, not the UI's
   // (translated notes, localized species name). Generated functions take no
   // per-call headers, so these two are a documented manual exception
-  // (docs/api-conventions.md).
+  // (docs/api-integration.md#api-conventions).
   const {
     data: request,
     isFetching: requestFetching,

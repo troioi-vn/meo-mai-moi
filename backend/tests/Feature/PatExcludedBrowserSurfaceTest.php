@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Notification;
 use App\Models\User;
 use PHPUnit\Framework\Attributes\Test;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PatExcludedBrowserSurfaceTest extends TestCase
@@ -73,5 +74,21 @@ class PatExcludedBrowserSurfaceTest extends TestCase
 
         $this->assertNull($user->fresh()->telegram_chat_id);
         $this->assertNull($user->fresh()->telegram_user_id);
+    }
+
+    #[Test]
+    public function an_admins_bearer_token_cannot_moderate_users(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+        $target = User::factory()->create();
+        $banned = User::factory()->create(['is_banned' => true]);
+        $token = $admin->createToken('Read only', ['pets:read'])->plainTextToken;
+
+        $this->withToken($token)->postJson("/api/admin/users/{$target->id}/ban")->assertForbidden();
+        $this->withToken($token)->postJson("/api/admin/users/{$banned->id}/unban")->assertForbidden();
+
+        $this->assertFalse((bool) $target->fresh()->is_banned);
+        $this->assertTrue((bool) $banned->fresh()->is_banned);
     }
 }

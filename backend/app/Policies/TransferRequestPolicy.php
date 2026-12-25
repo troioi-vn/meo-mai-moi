@@ -8,6 +8,7 @@ use App\Models\TransferRequest;
 use App\Models\User;
 use App\Policies\Concerns\ChecksAdminRole;
 use App\Services\PetAccessService;
+use App\Services\Placement\PlacementViewerRoleService;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class TransferRequestPolicy
@@ -17,6 +18,7 @@ class TransferRequestPolicy
 
     public function __construct(
         private readonly PetAccessService $petAccess,
+        private readonly PlacementViewerRoleService $viewerRole,
     ) {}
 
     public function viewAny(User $user): bool
@@ -73,8 +75,12 @@ class TransferRequestPolicy
 
     public function viewResponderProfile(User $user, TransferRequest $transferRequest): bool
     {
-        // Owner side and admin can view responder profile
-        return $this->isAdmin($user) || $this->isOwnerSide($user, $transferRequest);
+        // No admin shortcut: staff look up helpers in the admin panel.
+        // Managing the pet is not enough: an adopter manages it too, and may only
+        // see their own profile here, not those of the rescue's other applicants.
+        return $this->isOwnerSide($user, $transferRequest)
+            && ($transferRequest->to_user_id === $user->id
+                || $this->viewerRole->determine($user, $transferRequest->placementRequest) === 'owner');
     }
 
     /**

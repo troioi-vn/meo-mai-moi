@@ -1,265 +1,58 @@
-# Placement Request Lifecycle
+# Placement request lifecycle
 
-This document describes the end-to-end lifecycle of a placement request: creation, helper responses, (optional) physical handover via TransferRequest, and (for temporary fostering) return/finalization.
+## Lifecycle summary
 
-Terminology:
+1. A direct owner or active member of a group holding the pet opens a request. Helpers respond. The rescue can review applications and talk with each helper before choosing one.
+2. The rescue accepts one response. For adoption or fostering, arrange the physical handover first. The selected helper confirms **only after receiving the animal**. Accepting an application alone gives the helper neither ownership nor a foster relationship.
+3. For temporary care, the owner side selects **Pet is Returned** once the pet is back. Finalization ends the associated foster or sitter relationship, notifies the helper and preserves the history. Other [access grants](pet-relationship-system.md) remain independent.
 
-- **Owner side**: whoever may act on the request for the pet. That is the pet's direct owner, or any
-  active member of a Group holding the pet. Resolved by `PetAccessService::canManagePlacements()`;
-  see [Group Placement](./group-placement.md). This document says "owner side" where the actor need
-  not be the owner personally, and "the pet's owner" where it specifically must be.
-- **Helper**: the user who responds to the placement request and may receive the pet.
+| Request | On acceptance | On recipient confirmation | On return |
+| --- | --- | --- | --- |
+| Permanent adoption | `pending_transfer` | Transfer ownership and mark `finalized` | No return step |
+| Free or paid foster | `pending_transfer` | Start `foster` now and mark `active` | End foster care and mark `finalized` |
+| Pet sitting | Start `sitter` and mark `active` | No transfer to confirm | End sitting and mark `finalized` |
 
-`placement_requests.user_id` records who created the request and is **not** used for authorization.
+During a pending transfer, other applicants stay in `responded`. Confirming rejects the remaining responses. Sitting rejects them immediately at acceptance. Replaying a confirmed transfer must never create another relationship. Only an active temporary placement can be finalized as a return.
 
-Core models:
+The legacy action names on the **placement** can be misleading. `POST /api/placement-requests/{id}/reject` cancels an open listing, rejects outstanding offers and notifies those helpers. Its `/confirm` counterpart reopens a cancelled or expired listing and clears a past expiry. Rejected offers stay rejected. Only confirmation on the **transfer** records a handover.
 
-- **PlacementRequest**: the owner's request and overall state.
-- **PlacementRequestResponse**: a helper's response to a placement request.
-- **TransferRequest**: the physical handover confirmation object (created only for types that require handover).
-- **PetRelationship**: the source of truth for ownership/foster access over time.
+## Group placement
 
-## Status + Type Overview
+`placement_requests.user_id` records the creator. The authority comes from `PetAccessService::canManagePlacements()`. A direct editor alone cannot place the animal. Group volunteers can place it without owning it. They cannot apply to their own group's listing.
 
-Placement request statuses (as used by the current API flow):
+[PlacementViewerRoleService](../backend/app/Services/Placement/PlacementViewerRoleService.php) checks direct ownership first, with one exception. After an adoption, nobody is on the owner side of the pet's earlier finished listings, so the adopter and later owners cannot read applications sent to the rescue. A listing still open or active at the handover follows the pet, because the new owner must be able to close it. For other users, a live response or transfer participation on this request takes precedence over group management. A responder joining the group cannot accept their own application. A response on another listing is irrelevant. Sitting is a corner case because acceptance leaves neither a pending response nor a transfer. A sitter who later joins the group can consequently appear on the owner side for finalization.
 
-- `open`: visible to helpers.
-- `pending_transfer`: owner accepted a response and the flow is waiting for physical handover confirmation.
-- `active`: temporary placement is currently in effect (foster\_\* and pet_sitting).
-- `finalized`: permanent placement completed, or temporary fostering ended.
+## Ownership on handover
 
-Notes:
+[Acceptance](../backend/app/Models/PlacementRequestResponse.php) selects the current direct owner with the earliest start, breaking ties by user ID, as `from_user_id`. The listing creator may be a volunteer. Only the designated recipient can confirm the transfer.
 
-- `fulfilled` exists as an enum value but is not used by the current API flow.
-- `pet_sitting` is intentionally a special case: acceptance moves the request to `active` immediately and **does not** create a TransferRequest.
+[Permanent handover](../backend/app/Services/TransferRequestLifecycleService.php) checks group attachment before changing ownership. Create the adopter's owner relationship first so there is always an owner, then end **every** other owner relationship. Ending only the sender's would leave co-owners in control of an adopted pet.
 
-Placement request types:
+- For a group pet, end all active group assignments and run the ledger detach hook. The group retains a historical entry. The sender receives no new viewer grant.
+- For a personal pet, the former sending owner receives viewer access.
+- Foster and sitting placements leave ownership and group assignments intact.
 
-- `permanent`
-- `foster_free`
-- `foster_paid`
-- `pet_sitting`
+## Concurrency
 
-## Lifecycle Summary
+PostgreSQL's partial unique index `placement_requests_active_type_unique` permits only one live request per pet and type across `open`, `pending_transfer` and `active` rows that have not been soft deleted. An application precheck alone cannot enforce this under concurrent writes.
 
-1. Owner creates a placement request (`open`).
-2. Helpers respond (`responded`).
-3. Owner accepts one response:
-   - `pet_sitting` → request becomes `active` immediately; other responses auto-rejected; no TransferRequest.
-   - `permanent` / `foster_*` → request becomes `pending_transfer`; a TransferRequest is created (`pending`).
-4. Helper confirms physical handover (TransferRequest confirm):
-   - `permanent` → ownership transfers via PetRelationship; request becomes `finalized`.
-   - `foster_*` → foster relationship begins at confirm-time; request becomes `active`.
-   - other pending responses auto-rejected.
-5. Owner finalizes temporary placement ("Pet is Returned"):
-   - `foster_*` or `pet_sitting`: ends `foster` or `sitter` relationship; request becomes `finalized`.
+Two volunteers can accept different responses simultaneously. Lock the request first and the response second, then recheck the transition in the transaction. A race lost after the preliminary check returns 409. An already invalid transition can return 403. Reload before deciding what to do next.
 
-## 1) Create a Placement Request (Owner)
+## Chat and notifications
 
-- Endpoint: POST `/api/placement-requests`
-- Authorization: owner side (`canManagePlacements`) — the pet's direct owner or an active member of
-  a Group holding the pet. An `editor` relationship is not enough.
+For a group placement each responder has a private group conversation. Show the group name, reader count and actual senders so applicants know who can see their home details. [Membership changes](../backend/app/Services/Placement/GroupPlacementChatService.php) must update chat access too. Joining opens threads on open requests. Leaving sets `left_at` across historical threads, including adopted pets. Rejoining reactivates the existing participant row. Retain the history for remaining participants. Personal placements use direct chats.
 
-Request fields include:
+[PlacementNotifier](../backend/app/Services/Placement/PlacementNotifier.php) deduplicates the audience. Owners and active volunteers can receive bell alerts. For a shared pet the creator and group admins get the broader delivery channels, subject to their preferences. See [public questions](placement-qa.md) for moderation and batched email.
 
-- `pet_id`
-- `request_type` (`permanent`, `foster_free`, `foster_paid`, `pet_sitting`)
-- `notes`?
-- `expires_at`?
-- `start_date` (required)
-- `end_date`? (nullable)
+## Placement posters
 
-## 2) Respond to a Placement Request (Helper)
+Poster access on open requests checks placement management separately from response handling. The editor link carries photo ID, focal point, language, paper and tear-off settings. It uses live pet data. Review it again before printing, especially if the photo changed. Notes fall back to the original language. Preview and print must use the same crop. A missing conversion can fall back to the original upload, which may include location metadata.
 
-Helpers create PlacementRequestResponses (status starts as `responded`).
-
-## 3) Accept a Helper Response (Owner)
-
-- Endpoint: POST `/api/placement-responses/{placementResponse}/accept`
-- Authorization: owner side. A user who holds a live response or is party to a transfer on *this*
-  request is treated as a helper for it and cannot accept, which stops a volunteer accepting their
-  own application after joining the Group.
-- Concurrency: the transition is remade inside a transaction under `lockForUpdate()`. A caller that
-  loses the race gets `409` (`response_race_lost`), distinct from the `403` for an invalid
-  transition. Two volunteers can no longer both accept.
-
-Effects:
-
-- Marks the PlacementRequestResponse as `accepted` (and sets `accepted_at`).
-
-### `request_type = pet_sitting`
-
-- Sets PlacementRequest status to `active` immediately.
-- Creates/ensures an active `sitter` relationship for the helper.
-- Auto-rejects all other `responded` responses.
-- No TransferRequest is created.
-
-### `request_type ∈ {permanent, foster_free, foster_paid}`
-
-- Creates a TransferRequest with:
-  - `from_user_id` = the pet's **current direct owner** (active `owner` relationship, earliest
-    `start_at`, tie-broken by lowest `user_id`) — never the request's creator, who on a Group pet
-    may own nothing
-  - `to_user_id` = helper
-  - `status` = `pending`
-- Sets PlacementRequest status to `pending_transfer`.
-- Other responses remain `responded` until physical handover is confirmed (they will be auto-rejected at confirm-time).
-
-Related endpoints:
-
-- Reject a response (owner): POST `/api/placement-responses/{placementResponse}/reject`
-- Cancel a response (helper): POST `/api/placement-responses/{placementResponse}/cancel`
-
-## 4) Confirm Physical Handover (Helper)
-
-Action: helper confirms they physically received the pet.
-
-- Endpoint: POST `/api/transfer-requests/{transferRequest}/confirm`
-- Authorization: only the TransferRequest `to_user` (recipient) can confirm.
-- Idempotency: confirming an already confirmed transfer is a no-op and must not create duplicate relationships.
-
-Effects:
-
-- Marks TransferRequest `status = confirmed` and sets `confirmed_at`.
-- Auto-rejects all other `responded` responses for the same placement request.
-
-### Relationship effects by type
-
-For `permanent`:
-
-- Creates/ensures an active `owner` relationship for the helper **first**, so the pet is never
-  ownerless mid-transaction.
-- Ends **every** other active `owner` relationship (`transferAllOwnership`), not just the one named
-  on the transfer. A co-owned rescue pet must not leave a volunteer holding ownership of an adopted
-  cat.
-- If the pet was held by a Group: detaches it from every Group (`GroupPet.end_at`, firing the ledger
-  detach hook) and grants the former owner **no** `viewer` relationship. The Group keeps the record
-  in its `group_past` section instead of standing access to someone else's pet.
-- If the pet was in no Group: creates/ensures an active `viewer` relationship for the former owner,
-  keeping read-only access as before.
-- Sets PlacementRequest status to `finalized`.
-
-For `foster_free` / `foster_paid`:
-
-- Creates/ensures an active `foster` relationship for the helper with `start_at = now()`.
-- Pet ownership remains with the original owner.
-- Sets PlacementRequest status to `active`.
-
-For `pet_sitting` (happens at acceptance time):
-
-- Creates/ensures an active `sitter` relationship for the helper.
-- Sets PlacementRequest status to `active`.
-
-TransferRequest related endpoints:
-
-- Reject transfer (owner / `from_user`): POST `/api/transfer-requests/{transferRequest}/reject`
-- Cancel transfer (either party): DELETE `/api/transfer-requests/{transferRequest}`
-- Responder profile: GET `/api/transfer-requests/{transferRequest}/responder-profile`
-
-## 5) Finalize Temporary Placement (Owner)
-
-Action: owner clicks "Pet is Returned" when fostering or sitting ends.
-
-- Endpoint: POST `/api/placement-requests/{placementRequest}/finalize`
-- Requirements:
-  - PlacementRequest status must be `active`
-  - PlacementRequest type must be `foster_free`, `foster_paid`, or `pet_sitting`
-  - Owner side (`canManagePlacements`) can call this endpoint
-
-Effects:
-
-- Sets PlacementRequest status to `finalized`.
-- Ends the active `foster` or `sitter` relationship for the helper associated with this placement.
-- Notifies the helper that the placement has ended.
-
-## Permissions
-
-"Owner side" below means `canManagePlacements` — the pet's direct owner, or an active member of a
-Group holding the pet. See [Group Placement](./group-placement.md).
-
-- Create placement request: owner side
-- Accept/Reject placement response: owner side
-- Cancel placement response: helper (response author)
-- Confirm transfer (physical handover): helper (TransferRequest `to_user`)
-- Reject transfer: owner (TransferRequest `from_user`)
-- Cancel transfer: either party
-- Finalize placement (Pet is Returned): owner side (only for `active` fostering)
-- Detach a pet from a Group: refused while the pet has an `open` or `pending_transfer` request
-
-Boundary note:
-
-- Main-app placement actions (accept/reject/finalize/delete/list all responses) are scoped to the
-  owner side, which includes Group members but never a lone `editor` or `viewer`.
-- Admin users should use admin surfaces for moderation (`/admin` or explicit `/api/admin/*` endpoints).
-
-## Data Model Notes
-
-- **PlacementRequest**: status ∈ {`open`, `fulfilled`, `pending_transfer`, `active`, `finalized`, `expired`, `cancelled`}
-  - a partial unique index enforces one live request per `(pet_id, request_type)`, where live means
-    `open`, `pending_transfer` or `active` and not soft-deleted
-- **PlacementRequestResponse**: status ∈ {`responded`, `accepted`, `rejected`, `cancelled`}
-- **TransferRequest**: status ∈ {`pending`, `confirmed`, `rejected`, `expired`, `canceled`}
-- **PetRelationship**: relationship_type ∈ {`owner`, `foster`, `sitter`, `editor`, `viewer`}; uses `start_at` / `end_at`.
-
-## Client UX (Frontend) – Current
-
-Helper view (public pet profile):
-
-- After an owner accepts a response that requires a handover (`permanent`, `foster_*`), the helper sees a "Confirm" action while the placement request is `pending_transfer` and they have the pending TransferRequest.
-
-Owner view (pet profile page):
-
-- For `active` temporary fostering, owner sees "Pet is Returned" to finalize.
-
-## Planned: Foster Return Handover Procedure
-
-The current implementation uses the simpler "Pet is Returned" flow (finalization endpoint) instead of a full return-handover lifecycle.
-
-The following is planned (not currently implemented):
-
-- Initiate return (fosterer): create a return handover (scheduled_at/location).
-- Owner confirms return conditions.
-- Either party completes return and ends foster relationship.
-
-## Note on PlacementRequest confirm/reject endpoints
-
-These owner-only endpoints provide a non-destructive close/re-open pair while retaining their
-existing route names for client compatibility:
-
-- POST `/api/placement-requests/{placementRequest}/reject` cancels an `open` request without
-  accepting a helper. The request moves to `cancelled`, and every response still in `responded`
-  moves to `rejected`; each affected helper is notified. Requests in `pending_transfer`, `active`,
-  or any other state must use their dedicated lifecycle action instead.
-- POST `/api/placement-requests/{placementRequest}/confirm` re-opens a `cancelled` or `expired`
-  request by moving it to `open`. A past expiry is cleared so the request is active again, while a
-  future expiry is preserved. Previously rejected responses remain rejected; re-opening invites
-  new responses rather than undoing earlier decisions.
-
-Both actions support idempotency keys and optimistic concurrency through `base_version`. Invalid
-state transitions return `409 Conflict` without changing the request.
+Wait for fonts and images, then check the connected sheet again before printing. Verify a single A4 or Letter sheet and physically scan both the main QR and any tear-offs. They point to the public listing. The automated PDF check cannot verify a physical scan.
 
 ## Reading adoption outcomes in Umami
 
-In the app's Umami property, select complete weeks after rollout. In **Events**, compare these
-counts for permanent adoption listings. Only the last event means a successful placement.
-
-| Event | What happened |
-| --- | --- |
-| `adoption_listing_view` | An open listing loaded for a public viewer, including a signed-in visitor without an existing role on the request. |
-| `adoption_contact_intent` | The visitor tapped the quick adoption action or submitted the profile form. A guest may still need to sign in. |
-| `adoption_response_sent` | The server created a new adoption response, including one resumed after sign-in. |
-| `adoption_question_sent` | The server received a public question for moderation. This is a separate contact path. |
-| `adoption_confirmed` | A permanent handover transferred ownership and finalized the request. Acceptance alone, foster placements, returns and repeat confirmations do not count. |
-
-Build a funnel from listing view to response sent to confirmed. To investigate sign-in friction,
-insert contact intent before response sent. Review questions separately because the same person can
-ask a question and apply. Opening a chat does not prove that a message was sent.
-
-For Google traffic, segment visits by the external search referrer (exclude `accounts.google.com`)
-and entry page. Listing entries use `/requests/:id`, city entries use `/requests/in/:country/:city`,
-and localized routes keep their prefix, for example `/vi/requests/:id`. Compare the funnel with
-total confirmations over a longer window. Handover may happen in another visit or on a different
-device. The sequence cannot prove that a particular search click led to a particular adoption.
+Compare complete weeks for permanent adoptions. A listing view, contact intent, response and confirmed handover are distinct events. A guest tapping the adoption action may still need to sign in. Count public questions separately because an asker can also apply. Only a completed permanent transfer counts as a confirmed adoption.
 
 Views and intent count once per listing per tab session, with in-memory deduplication when storage
 is blocked. Only the tab keeps the listing key. The API signals new writes through the

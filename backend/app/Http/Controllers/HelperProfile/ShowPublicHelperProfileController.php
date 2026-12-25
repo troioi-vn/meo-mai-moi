@@ -6,6 +6,7 @@ namespace App\Http\Controllers\HelperProfile;
 
 use App\Http\Controllers\Controller;
 use App\Models\HelperProfile;
+use App\Models\User;
 use App\Services\Translation\ContentTranslationService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -47,10 +48,10 @@ class ShowPublicHelperProfileController extends Controller
             'petTypes',
             'cities',
         ]);
-        $helperProfile->makeHidden(['phone_number', 'contact_details']);
+        $helperProfile->makeHidden(HelperProfile::PRIVATE_CONTACT_FIELDS);
+        $helperProfile->user?->setVisible(User::IDENTITY_FIELDS);
 
         $data = $helperProfile->toArray();
-        unset($data['phone_number'], $data['contact_details']);
         $data['experience_translation'] = $translationService->present(
             model: $helperProfile,
             field: 'experience',

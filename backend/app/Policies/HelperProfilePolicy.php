@@ -7,12 +7,17 @@ namespace App\Policies;
 use App\Models\HelperProfile;
 use App\Models\User;
 use App\Policies\Concerns\ChecksAdminRole;
+use App\Services\Placement\ApplicantAccessService;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class HelperProfilePolicy
 {
     use ChecksAdminRole;
     use HandlesAuthorization;
+
+    public function __construct(
+        private readonly ApplicantAccessService $applicants,
+    ) {}
 
     public function viewAny(User $user): bool
     {
@@ -25,8 +30,7 @@ class HelperProfilePolicy
             return true;
         }
 
-        // Use the model's visibility logic
-        return $helperProfile->isVisibleToUser($user);
+        return $this->applicants->canViewProfile($user, $helperProfile);
     }
 
     public function create(User $user): bool

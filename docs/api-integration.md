@@ -1,326 +1,56 @@
-# API Integration
+# API integration
 
-This page documents the current external API contract and operational behavior for programmatic clients.
-
-## Contract Scope
-
-Current canonical pet-management contract:
-
-- `GET /api/my-pets`
-- `GET /api/my-pets/sections`
-- `POST /api/pets`
-- `GET /api/pets/{pet}`
-- `PUT /api/pets/{pet}`
-- `PUT /api/pets/{pet}/status`
-- `DELETE /api/pets/{pet}`
-- `POST /api/pets/{pet}/weights`
-- `PUT /api/pets/{pet}/weights/{weight}`
-- `DELETE /api/pets/{pet}/weights/{weight}`
-- `POST /api/pets/{pet}/medical-records`
-- `PUT /api/pets/{pet}/medical-records/{record}`
-- `DELETE /api/pets/{pet}/medical-records/{record}`
-- `POST /api/pets/{pet}/vaccinations`
-- `PUT /api/pets/{pet}/vaccinations/{record}`
-- `POST /api/pets/{pet}/vaccinations/{record}/renew`
-- `DELETE /api/pets/{pet}/vaccinations/{record}`
-- `POST /api/pets/{pet}/microchips`
-- `PUT /api/pets/{pet}/microchips/{microchip}`
-- `DELETE /api/pets/{pet}/microchips/{microchip}`
-- `GET|POST /api/habits`
-- `GET|PUT|DELETE /api/habits/{habit}`
-- `GET /api/habits/{habit}/heatmap`
-- `GET|PUT /api/habits/{habit}/entries/{date}`
-- `POST /api/habits/{habit}/archive`
-- `POST /api/habits/{habit}/restore`
-- `POST /api/pets/{pet}/photos`
-- `POST /api/pets/{pet}/photos/{photo}/set-primary`
-- `DELETE /api/pets/{pet}/photos/{photo}`
-
-Notes:
-
-- The platform currently treats `/api/*` as the active v1 contract.
-- `PATCH /api/pets/{pet}` is not part of the external contract.
-- Success responses follow the standard envelope: `{ success, data, message? }`.
-- Error responses follow: `{ success: false, data: null, message, error, errors? }` (field `errors` appears for validation failures).
-- `POST /api/pets` requires `country` (ISO 3166-1 alpha-2, e.g. `VN`).
-- `GET /api/my-pets` and `GET /api/my-pets/sections` include a compact `health_summary` on each pet for list views. This summary currently exposes latest and previous weight values plus aggregate vaccination status so clients can render pet cards without per-pet follow-up requests.
+Use the [interactive reference](https://meo-mai-moi.com/api/documentation) for request bodies and responses. Your own deployment serves the same UI at `/api/documentation` and the generated OpenAPI JSON at `/api/docs`. Check [the routes](../backend/routes/api.php) for the exact token abilities, throttles and replay support on your version.
 
 ## Authentication
 
-Primary external auth is Sanctum personal access tokens (Bearer token).
+Sign in to **Developer** at `/developer`. Create one personal access token per integration, select only the required abilities and save the token before closing the dialog. The default is `read`. Revoke a lost token and create a replacement. Only a browser session can manage tokens. For the React app use [cookie authentication](authentication.md).
 
-Token permissions currently available:
+Send `Authorization: Bearer …` and `Accept: application/json` over HTTPS. Keep credentials out of URLs and logs. The route accepts any one of the abilities in `require.pat.ability`. The user still needs permission on the specific resource. For example, a pet write grant alone cannot log a weight. Reading pet profiles uses `pets:read` (plural), writing uses `pet:write` (singular).
 
-- `pet:read`
-- `pets:read` (MCP pet-profile grants)
-- `pet:write`
-- `health:read`
-- `health:write`
-- `habits:read`
-- `habits:write`
-- `microchips:read`
-- `microchips:write`
-- `sharing:read`
-- `sharing:write`
-- `placement:read`
-- `placement:write`
-- `helpers:read`
-- `helpers:write`
-- `messages:read`
-- `messages:write`
-- `groups:read`
-- `groups:write`
-- `finance:read`
-- `finance:write`
-- `notifications:read`
-- `notifications:write`
-- `profile:read`
-- `profile:write`
-- `create`
-- `read`
-- `update`
-- `delete`
+## Log a weight
 
-New manually created tokens default to `read` only. Existing user-created PATs
-retain the generic abilities. MCP exchange tokens instead receive only the
-independently consented domain abilities: `pets:read`, `health:read`,
-`pet:write` (from MCP scope `pets:write`), `health:write`, `habits:read`,
-`habits:write`, `microchips:read`, `microchips:write`, `sharing:read`,
-`sharing:write`, `placement:read`, `placement:write`, `helpers:read`,
-`helpers:write`, `messages:read`, `messages:write`, `groups:read`,
-`groups:write`, `finance:read`, `finance:write`, `notifications:read`,
-`notifications:write`, `profile:read`, and/or `profile:write`.
+Use a verified account with edit access to a pet that supports weights. Select `health:write` for the token. The older broad `create` ability also passes the route gate. Set `BASE_URL` to the app origin, `PET_ID` to the number in the pet URL and `TOKEN` to the saved token. This writes a real record. Use a test pet and a date without a measurement.
 
-### Token Management (SPA)
+```bash
+day=$(date +%F)
+key=$(uuidgen)
+curl --fail-with-body --show-error --silent \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $key" \
+  --data "{\"weight_kg\":4.2,\"record_date\":\"$day\"}" \
+  "$BASE_URL/api/pets/$PET_ID/weights"
+```
 
-Developer UI route:
+A successful create returns 201 with the record in `data`. Send nonnegative kilograms and validate the date locally as a real calendar day in `YYYY-MM-DD` format. Only one measurement per pet per day is allowed.
 
-- `/developer`
+On 422, inspect the top-level `errors` object. `errors.weight_kg` flags the weight. Both invalid and occupied dates produce `errors.record_date` without a separate reason code. Never discard a measurement based on that field alone.
 
-JSON endpoints used by the SPA:
+After a timeout, [retry with the original key](#retrying-writes). If the outcome remains uncertain, use a token with `health:read` or `read` for `GET /api/pets/{pet}/weights?page=1`. Check `data.data` for the measurement date and weight, following `data.links.next` as needed. With only `health:write` or no clear match, keep the measurement for review.
 
-- `GET /api/user/api-tokens`
-- `POST /api/user/api-tokens`
-- `PUT /api/user/api-tokens/{tokenId}`
-- `DELETE /api/user/api-tokens/{tokenId}`
+For a scale, calibrate the load cell and HX711 amplifier against a known mass. Have the ESP32 wait for a stable reading, subtract the platform weight and store the net value, measurement date and key together before sending. Keep the original date across midnight retries. Omit `tare_weight_kg` for equipment. That field can also write the signed-in person's own weight history. Use a client that verifies the server certificate.
 
-Security behavior:
+## Retrying writes
 
-- Token management is intentionally session-only. Personal access tokens cannot list, create, update, or revoke other tokens, even if they have broad abilities.
-- Plaintext token is returned only once on creation.
-- Plaintext token is never retrievable later.
-- In the `/developer` UI, newly created tokens are shown in a dedicated confirmation dialog with copy/download actions until the user confirms they saved the token.
+- On routes with `idempotent`, generate one `Idempotency-Key` per intended operation. After a timeout or 425, back off and resend the same request with the same key. The server caches successful results for [24 hours by default](../backend/config/offline.php). A replay can return the original result even if the resource later changed. After cache loss or expiry the same key can start a new write. An altered payload or different target with that key can return 409 with `data.code = idempotency_conflict`.
+- For versioned edits, send the original `updated_at` as `base_version`. On a stale version, reload and reconcile before submitting a new operation. A missing or blank version skips the [shared comparison](offline-mode.md#writes-and-sync), but endpoint validation can still reject it. For example, [deleting a weight](../backend/app/Http/Controllers/WeightHistory/DeleteWeightController.php) with a `health:write` token requires `base_version`, `expected_weight_kg` and `expected_record_date`.
+- Inspect the conflict before retrying. A scoped create may report matching pet, group or ledger IDs. Use `allow_duplicate: true` only after confirming a distinct resource. An active placement conflict has its own code. A different key cannot resolve it.
+- On 429 honor `Retry-After`. The shared authenticated and public limits coexist with route-specific write limits. Development limits can be more permissive.
 
-Other browser identity and device plumbing is also session-only. Bearer personal
-access tokens cannot use email-verification management, connector-consent
-confirmation, impersonation, the legacy browser-user projection, push-device
-subscriptions, generic notification actions, or Telegram status/link/disconnect
-routes. These operations depend on a browser session, a device credential, or a
-separate identity proof and are not MCP abilities. Normal SPA cookie flows are
-unchanged.
+## Agent integrations
 
-### Ability enforcement for PAT clients
+The [MCP connection guide](https://github.com/troioi-vn/meo-mcp/blob/main/docs/clients.md) covers client setup. Connector consent grants domain abilities independently. [McpConnectorService](../backend/app/Services/McpConnectorService.php) maps the external scope `pets:write` to `pet:write`. Keep the consent decision in the signed-in browser.
 
-The currently enforced programmatic contract is:
+For MCP invitation preview and acceptance, use the resource-specific routes and pass the invitation token in the JSON body. This keeps the secret out of request paths and binds the action to the right resource type. Read the invitation version for consumption, the group or ledger version for membership edits and the pet sharing version for sharing edits. Listing messages leaves read receipts unchanged. A client must issue the explicit read action.
 
-- `read` for `GET /api/users/me`
-- `read` or `pets:read` for `GET /api/my-pets`
-- `read` or `pets:read` for `GET /api/my-pets/sections`
-- `read` or `pets:read` for `GET /api/pets/{pet}`
-- `read` or `health:read` for weight, medical-record, and vaccination `GET` routes
-- `create` or `pet:write` for `POST /api/pets`
-- `update` or `pet:write` for `PUT /api/pets/{pet}`
-- `update` for `PUT /api/pets/{pet}/status`
-- `delete` for `DELETE /api/pets/{pet}`
-- `create` or `health:write` for `POST /api/pets/{pet}/weights`
-- `update` or `health:write` for `PUT /api/pets/{pet}/weights/{weight}`
-- `delete` for `DELETE /api/pets/{pet}/weights/{weight}`
-- `create` or `health:write` for `POST /api/pets/{pet}/medical-records`
-- `update` or `health:write` for `PUT /api/pets/{pet}/medical-records/{record}`
-- `delete` for `DELETE /api/pets/{pet}/medical-records/{record}`
-- `create` or `health:write` for `POST /api/pets/{pet}/vaccinations`
-- `update` or `health:write` for `PUT /api/pets/{pet}/vaccinations/{record}`
-- `create` for `POST /api/pets/{pet}/vaccinations/{record}/renew`
-- `delete` for `DELETE /api/pets/{pet}/vaccinations/{record}`
-- `read` or `habits:read` for habit `GET` routes
-- `create` or `habits:write` for `POST /api/habits`
-- `update` or `habits:write` for habit update, day-entry, archive, and restore routes
-- `delete` or `habits:write` for `DELETE /api/habits/{habit}`
-- `update` or `pet:write` for pet-photo upload and primary-photo routes
-- `delete` or `pet:write` for pet-photo deletion
-- `read` or `microchips:read` for microchip `GET` routes
-- `create` or `microchips:write` for `POST /api/pets/{pet}/microchips`
-- `update` or `microchips:write` for `PUT /api/pets/{pet}/microchips/{microchip}`
-- `delete` or `microchips:write` for `DELETE /api/pets/{pet}/microchips/{microchip}`
-- `read` or `sharing:read` for the narrowed pet-sharing, collaborator-suggestion,
-  pending-invitation, and MCP body-token invitation-preview routes
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `sharing:write` for pet collaborator, invitation, and leave mutations
-- `read` or `placement:read` for open-placement, request detail/context, and
-  owner response-list reads
-- `read` or `helpers:read` for public/visible helper profiles plus country/city
-  option reads
-- `read` or `messages:read` for chat, message, and unread-count reads
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `placement:write` for placement request, response, transfer, and finalization
-  mutations; the legacy placement `confirm`/`reject` no-op routes are excluded
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `helpers:write` for own helper-profile, lifecycle, and photo mutations
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `messages:write` for placement-context direct chats, messages, explicit read
-  receipts, own-message deletion, and leaving a chat
-- `read` or `groups:read` for group list/detail, member, pet, suggestion, and
-  pending-invitation reads
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `groups:write` for group lifecycle, membership, assigned-pet, and invitation
-  mutations
-- `read` or `finance:read` for currency, ledger, member, pet, configuration,
-  dashboard, transaction, receipt, suggestion, pending-invitation, and MCP
-  body-token ledger-invitation preview reads
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `finance:write` for ledger lifecycle, membership, pet assignment, group-link,
-  account/category configuration, transaction, receipt, and ledger-invitation
-  mutations
-- `read` or `notifications:read` for notification inbox/unread summaries and
-  delivery-preference reads
-- `update` or `notifications:write` for explicit notification read receipts and
-  delivery-preference updates
-- `read` or `profile:read` for the self-profile and owner-weight history reads
-- `create`, `update`, or `delete` (according to the legacy route) or
-  `profile:write` for display-name/avatar and own weight-history mutations
+## API conventions
 
-Message listing is side-effect free. Clients use the explicit chat-read route
-when they intend to update read receipts. Message list/create responses expose
-`updated_at` for optimistic-concurrency deletion, and the chat-read response
-returns the exact `chat_id` and `last_read_at` receipt for post-write
-verification.
+The usual wire format is `{ success, data, message }`. A 204 has no body. Paginated data can itself contain `data`, `links` and `meta`. The app's Axios interceptor unwraps the outer envelope once. Match the wire shape in mocks. Preserve status codes and machine-readable error fields instead of parsing localized messages.
 
-Multipart helper-profile updates include `uploaded_photo_ids` when photos were
-created. The field is stable under `Idempotency-Key` replay so clients can
-verify the exact uploaded media instead of guessing from collection order.
+Send `Accept-Language` for localized strings. Include the locale in query keys when a view can choose its own language, as placement posters do. The [poster editor](../frontend/src/pages/placement/request-poster/PlacementPosterPage.tsx) reads the request and pet manually because the generated functions cannot set a per-call language header.
 
-HTTP `409` responses expose stable `data.code` values where MCP must distinguish
-replay-key reuse (`idempotency_conflict`) from an existing active placement of
-the same type (`active_placement_conflict`).
+Media URLs can refer to conversions. Use the supplied dimensions and responsive candidates when available, tolerate pending conversions and choose `sizes` in the layout.
 
-MCP pet, group, and ledger invitation preview/accept/decline uses dedicated
-type-specific `/api/mcp/*-invitations/*` routes and carries the 64-character
-bearer token in the JSON body. This keeps it out of gateway, proxy, and API
-request paths and prevents accepting a different resource type through a
-generic endpoint. Browser invitation pages retain the public
-`/api/resource-invitations/{token}` contract.
-
-Session-authenticated browser requests are not constrained by PAT abilities.
-
-For tokens with `groups:write`, `POST /api/groups` serializes creates per user
-and rejects an equal normalized name among the caller's visible groups with
-HTTP `409` and stable `data.existing_group_ids`. Send `allow_duplicate: true`
-only for a deliberately distinct group. Idempotency replay resolves before the
-duplicate guard, so retrying the original request returns its original group.
-
-For tokens with `finance:write`, `POST /api/ledgers` serializes creates per user
-and rejects an equal normalized title among the caller's visible ledgers with
-HTTP `409` and stable `data.existing_ledger_ids`. Send `allow_duplicate: true`
-only for a deliberately distinct ledger. Idempotency replay resolves before the
-duplicate guard. Ledger, account, category, transaction, membership, pet,
-group-link, and invitation mutations accept `base_version` from the documented
-target read when the target already exists; a stale version returns HTTP `409`
-without applying the update. Membership, pet, invitation, configuration, and
-transaction mutations advance the ledger version where needed for concurrency.
-
-For tokens with the Phase 4B3 write abilities, notification writes are
-idempotent and can compare the previewed unread count or current delivery
-booleans before mutation. Profile writes accept `base_version` for display-name,
-avatar, and owner-weight targets; the stable owner-weight detail route supports
-read-before-write and verification. A distinct idempotency key for an existing
-owner-weight date returns `duplicate_candidate`. These abilities do not cover password
-change, account deletion, or notification action execution.
-
-For tokens with `pet:write`, `POST /api/pets` serializes creates per user and
-rejects an exact case-insensitive name/pet-type duplicate with HTTP `409` and
-stable `data.existing_pet_ids`. Send `allow_duplicate: true` only for a
-deliberately distinct animal. An `Idempotency-Key` replay is resolved before
-the duplicate guard, so retrying the original request returns its original
-success. Pet, health, habit, photo, microchip, sharing, placement, helper,
-messaging, group, finance, profile, and invitation mutations accept `base_version` from the documented target read when
-the target already exists; a stale version returns HTTP `409` without applying
-the update. All MCP-exposed creates, updates, lifecycle
-changes, uploads, and deletes use `Idempotency-Key`. Multipart fingerprints use
-form fields plus file content hashes rather than transport boundaries, so an
-exact photo retry is replayable. Sharing changes also touch the pet's sharing
-version; invitation consume/revoke actions use the invitation version. The
-dedicated `GET /api/pets/{pet}/sharing` response excludes email addresses,
-history, and creator identifiers. Group membership and assigned-pet mutations
-advance the group version, while group invitation consumption uses the
-invitation version. Ledger membership, pet, invitation, configuration, and
-transaction mutations advance the ledger version similarly.
-
-Phase 4A treats the documented notification, group, finance, self-profile,
-and owner-weight reads as stable programmatic
-contracts. Phase 4B1 additionally makes the documented group and group-
-invitation mutations stable. Phase 4B2 makes the documented finance/ledger and
-ledger-invitation mutations stable. Other Phase 4 mutations remain outside MCP
-until their separate write-safety reviews.
-
-Pet health reads remain available to unauthenticated callers where the pet's
-visibility permits it. An authenticated PAT caller must present `read` or the
-MCP-specific domain read ability:
-
-- `GET /api/pets/{pet}/weights`
-- `GET /api/pets/{pet}/weights/{weight}`
-- `GET /api/pets/{pet}/medical-records`
-- `GET /api/pets/{pet}/medical-records/{record}`
-- `GET /api/pets/{pet}/vaccinations`
-- `GET /api/pets/{pet}/vaccinations/{record}`
-- `GET /api/pets/{pet}/microchips` and
-  `GET /api/pets/{pet}/microchips/{microchip}` with `microchips:read`
-
-Vaccination list accepts optional `status=active|overdue|completed|all`
-(default `active`). `overdue` returns incomplete renewals whose `due_at`
-calendar date is strictly earlier than today in the application timezone; it
-is a subset of `active`. Every vaccination payload includes authoritative
-boolean `is_overdue` — do not recompute overdue from local clocks or prose.
-
-## Rate Limits
-
-Requests are throttled per minute, with no daily cap:
-
-- Authenticated API group: `throttle:authenticated` (300/min per user)
-- Public listing endpoints: `throttle:public-api` (150/min per IP; 300/min when `APP_ENV` is `local`, `testing` or `e2e`)
-- Some write endpoints have tighter limits of their own, and opening placement enquiries also has an hourly one; see [Rate Limiting](./rate-limiting.md)
-
-Throttled requests get a `429`.
-
-## API Request Logging
-
-API requests are persisted to `api_request_logs` for monitoring and support triage.
-
-Logged fields include:
-
-- Timestamp
-- Method/path/route pattern
-- Status code
-- Auth mode (`pat`, `session`, `none`)
-- User id (nullable)
-
-Retention:
-
-- Default: 30 days (configurable)
-- Pruning command: `php artisan api-logs:prune`
-- Scheduled daily via `routes/console.php`
-
-## Configuration
-
-Config defaults:
-
-- `backend/config/api.php`
-
-Runtime-configurable settings (via system settings UI):
-
-- `api_request_logs_retention_days`
-
-## Related Docs
-
-- [API Conventions](./api-conventions.md)
-- [Rate Limiting](./rate-limiting.md)
-- [Architecture](./architecture.md)
+For backend changes use [ApiResponseTrait](../backend/app/Traits/ApiResponseTrait.php) and update the controller's OpenAPI attributes. From the repository root run `vp run api:check` to regenerate and typecheck the client. Orval output is ignored and rebuilt in Docker. Keep the [mutator](../frontend/src/api/orval-mutator.ts) aligned with the interceptor.

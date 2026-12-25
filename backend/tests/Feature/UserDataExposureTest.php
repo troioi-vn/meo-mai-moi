@@ -9,7 +9,13 @@ use App\Enums\HelperProfileStatus;
 use App\Enums\PetRelationshipType;
 use App\Enums\PetStatus;
 use App\Enums\PlacementRequestStatus;
+use App\Enums\PlacementRequestType;
+use App\Enums\PlacementResponseStatus;
+use App\Enums\TransferRequestStatus;
 use App\Models\City;
+use App\Models\Group;
+use App\Models\GroupMembership;
+use App\Models\GroupPet;
 use App\Models\HelperProfile;
 use App\Models\Litter;
 use App\Models\Pet;
@@ -36,6 +42,10 @@ class UserDataExposureTest extends TestCase
     private const EMAIL = 'private.person@example.com';
 
     private const STREET = '42 Hidden Lane';
+
+    private const PHONE = '+84-900-555-0100';
+
+    private const MESSAGE = 'I live by the lake, call me after six';
 
     private function personWithPrivateAccountData(): User
     {
@@ -153,6 +163,7 @@ class UserDataExposureTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.editors.0.id', $viewer->id)
             ->assertJsonPath('data.editors.0.name', 'Private Person')
+            ->assertJsonMissingPath('data.editors.0.has_password')
             ->assertJsonCount(0, 'data.viewers');
         $this->assertNoAccountData($response);
     }
@@ -171,11 +182,11 @@ class UserDataExposureTest extends TestCase
             'user_id' => $collaborator->id,
             'relationship_type' => 'viewer',
         ]);
-        $added->assertCreated()->assertJsonPath('data.user.name', 'Private Person');
+        $added->assertCreated()->assertJsonPath('data.user', ['id' => $collaborator->id, 'name' => 'Private Person']);
         $this->assertNoAccountData($added);
 
         $changed = $this->putJson("/api/pets/{$second->id}/users/{$collaborator->id}", ['relationship_type' => 'editor']);
-        $changed->assertOk()->assertJsonPath('data.user.name', 'Private Person');
+        $changed->assertOk()->assertJsonPath('data.user', ['id' => $collaborator->id, 'name' => 'Private Person']);
         $this->assertNoAccountData($changed);
 
         $shown = $this->getJson("/api/pets/{$second->id}");
@@ -197,7 +208,8 @@ class UserDataExposureTest extends TestCase
 
         Sanctum::actingAs(User::factory()->create());
         $response = $this->getJson("/api/litters/{$litter->id}");
-        $response->assertOk()->assertJsonCount(1, 'data.pets')->assertJsonPath('data.creator.name', 'Private Person');
+        $response->assertOk()->assertJsonCount(1, 'data.pets')
+            ->assertJsonPath('data.creator', ['id' => $creator->id, 'name' => 'Private Person']);
         $this->assertNoAccountData($response);
         $this->assertStringNotContainsString(self::STREET, (string) $response->getContent());
 
@@ -345,5 +357,196 @@ class UserDataExposureTest extends TestCase
             [$ownResponse->id, $otherResponse->id],
             $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk()->json('data.placement_responses.*.id'),
         );
+    }
+
+    /**
+     * An open request with one application, whose applicant has private account
+     * data, contact details and a message.
+     *
+     * @return array{pet: Pet, request: PlacementRequest, applicant: User, profile: HelperProfile, response: PlacementRequestResponse}
+     */
+    private function application(User $owner, ?User $creator = null): array
+    {
+        $pet = $this->createPetWithOwner($owner, ['address' => self::STREET]);
+        $request = PlacementRequest::factory()->create([
+            'pet_id' => $pet->id,
+            'user_id' => ($creator ?? $owner)->id,
+            'request_type' => PlacementRequestType::PERMANENT,
+            'status' => PlacementRequestStatus::OPEN,
+        ]);
+        $applicant = $this->personWithPrivateAccountData();
+        $profile = HelperProfile::factory()->create(['user_id' => $applicant->id, 'phone_number' => self::PHONE]);
+        $response = PlacementRequestResponse::factory()->create([
+            'placement_request_id' => $request->id,
+            'helper_profile_id' => $profile->id,
+            'status' => PlacementResponseStatus::RESPONDED,
+            'message' => self::MESSAGE,
+        ]);
+
+        return compact('pet', 'request', 'applicant', 'profile', 'response');
+    }
+
+    private function volunteer(Pet $pet, bool $active = true): User
+    {
+        $volunteer = User::factory()->create();
+        $group = Group::factory()->create();
+        GroupPet::factory()->active()->create(['group_id' => $group->id, 'pet_id' => $pet->id]);
+        if ($active) {
+            GroupMembership::factory()->member()->active()->create(['group_id' => $group->id, 'user_id' => $volunteer->id]);
+        }
+
+        return $volunteer;
+    }
+
+    private function assertNoApplicationData(TestResponse $response): void
+    {
+        $this->assertNoAccountData($response);
+        $body = (string) $response->getContent();
+        $this->assertStringNotContainsString(self::PHONE, $body);
+        $this->assertStringNotContainsString(self::MESSAGE, $body);
+    }
+
+    #[Test]
+    public function a_rescue_gets_an_applicants_contacts_without_their_account_record(): void
+    {
+        $owner = User::factory()->create();
+        ['pet' => $pet, 'request' => $request] = $this->application($owner);
+        Sanctum::actingAs($owner);
+
+        foreach (["/api/pets/{$pet->id}", "/api/pets/{$pet->id}/view"] as $url) {
+            $shown = $this->getJson($url)->assertOk();
+            $helper = $shown->json('data.placement_requests.0.responses.0.helper_profile');
+            $this->assertSame(['id', 'name', 'email'], array_keys($helper['user']));
+            $this->assertSame(self::PHONE, $helper['phone_number']);
+            $this->assertNoAccountData($shown, allowed: [self::EMAIL]);
+        }
+
+        $listed = $this->getJson("/api/placement-requests/{$request->id}/responses")->assertOk();
+        $this->assertSame(['id', 'name', 'email'], array_keys($listed->json('data.0.helper_profile.user')));
+        $this->assertSame(self::MESSAGE, $listed->json('data.0.message'));
+        $this->assertNoAccountData($listed, allowed: [self::EMAIL]);
+    }
+
+    #[Test]
+    public function applying_does_not_reveal_the_pets_address(): void
+    {
+        $owner = User::factory()->create();
+        ['applicant' => $applicant, 'profile' => $profile, 'pet' => $pet] = $this->application($owner);
+
+        Sanctum::actingAs($applicant);
+        $own = $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk();
+        $this->assertSame($pet->id, $own->json('data.placement_responses.0.placement_request.pet.id'));
+        $this->assertStringNotContainsString(self::STREET, (string) $own->getContent());
+
+        Sanctum::actingAs($owner);
+        $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk()
+            ->assertJsonPath('data.placement_responses.0.placement_request.pet.address', self::STREET);
+    }
+
+    #[Test]
+    public function another_applicant_sees_the_accepted_response_without_its_message(): void
+    {
+        ['request' => $request, 'response' => $accepted, 'applicant' => $applicant] = $this->application(User::factory()->create());
+        $accepted->update(['status' => PlacementResponseStatus::ACCEPTED]);
+        $rival = User::factory()->create();
+        $ownResponse = PlacementRequestResponse::factory()->create([
+            'placement_request_id' => $request->id,
+            'helper_profile_id' => HelperProfile::factory()->create(['user_id' => $rival->id])->id,
+            'message' => 'My own words',
+        ]);
+
+        Sanctum::actingAs($rival);
+        $shown = $this->getJson("/api/placement-requests/{$request->id}")->assertOk();
+        $responses = collect($shown->json('data.responses'))->keyBy('id');
+        $this->assertSame('accepted', $responses[$accepted->id]['status']);
+        $this->assertNull($responses[$accepted->id]['message']);
+        $this->assertSame('My own words', $responses[$ownResponse->id]['message']);
+
+        Sanctum::actingAs($applicant);
+        $this->getJson("/api/placement-requests/{$request->id}")->assertOk()
+            ->assertJsonPath('data.responses.0.message', self::MESSAGE);
+    }
+
+    #[Test]
+    public function editors_and_former_volunteers_cannot_read_applications(): void
+    {
+        $formerVolunteer = User::factory()->create();
+        ['pet' => $pet, 'profile' => $profile] = $this->application(User::factory()->create(), creator: $formerVolunteer);
+        $group = Group::factory()->create();
+        GroupPet::factory()->active()->create(['group_id' => $group->id, 'pet_id' => $pet->id]);
+        $membership = GroupMembership::factory()->member()->active()->create([
+            'group_id' => $group->id,
+            'user_id' => $formerVolunteer->id,
+        ]);
+        $editor = User::factory()->create();
+        $this->share($pet, $editor, PetRelationshipType::EDITOR);
+
+        Sanctum::actingAs($formerVolunteer);
+        $this->getJson("/api/pets/{$pet->id}")->assertOk()
+            ->assertJsonPath('data.placement_requests.0.responses.0.message', self::MESSAGE);
+        $this->assertSame([$profile->id], $this->getJson('/api/helper-profiles')->assertOk()->json('data.*.id'));
+
+        $membership->delete();
+
+        foreach ([$formerVolunteer, $editor] as $viewer) {
+            Sanctum::actingAs($viewer);
+            foreach (["/api/pets/{$pet->id}", "/api/pets/{$pet->id}/view", '/api/helper-profiles'] as $url) {
+                $this->assertNoApplicationData($this->getJson($url)->assertOk());
+            }
+            $this->getJson("/api/helper-profiles/{$profile->id}")->assertForbidden();
+        }
+    }
+
+    #[Test]
+    public function a_group_volunteer_sees_applications_for_the_groups_pets_only(): void
+    {
+        ['pet' => $pet, 'profile' => $profile, 'response' => $response] = $this->application(User::factory()->create());
+        PlacementRequestResponse::factory()->create([
+            'placement_request_id' => PlacementRequest::factory()->create()->id,
+            'helper_profile_id' => $profile->id,
+            'message' => 'Private words for another rescue',
+        ]);
+
+        Sanctum::actingAs($this->volunteer($pet));
+        $shown = $this->getJson("/api/helper-profiles/{$profile->id}")->assertOk();
+        $this->assertSame([$response->id], $shown->json('data.placement_responses.*.id'));
+        $this->assertSame([$profile->id], $this->getJson('/api/helper-profiles')->assertOk()->json('data.*.id'));
+
+        Sanctum::actingAs($this->volunteer($pet, active: false));
+        $this->getJson("/api/helper-profiles/{$profile->id}")->assertForbidden();
+    }
+
+    #[Test]
+    public function new_owners_do_not_inherit_applications_to_the_rescue(): void
+    {
+        $rescue = User::factory()->create();
+        ['pet' => $pet, 'request' => $request, 'profile' => $profile] = $this->application($rescue);
+        $adopter = User::factory()->create();
+        $accepted = PlacementRequestResponse::factory()->create([
+            'placement_request_id' => $request->id,
+            'helper_profile_id' => HelperProfile::factory()->create(['user_id' => $adopter->id])->id,
+            'status' => PlacementResponseStatus::ACCEPTED,
+        ]);
+        TransferRequest::factory()->create([
+            'placement_request_id' => $request->id,
+            'placement_request_response_id' => $accepted->id,
+            'from_user_id' => $rescue->id,
+            'to_user_id' => $adopter->id,
+            'status' => TransferRequestStatus::CONFIRMED,
+        ]);
+        $request->update(['status' => PlacementRequestStatus::FINALIZED]);
+        PetRelationship::query()->where('pet_id', $pet->id)->update(['end_at' => now()]);
+        $this->share($pet, $adopter, PetRelationshipType::OWNER);
+        $laterCoOwner = User::factory()->create();
+        $this->share($pet, $laterCoOwner, PetRelationshipType::OWNER);
+
+        foreach ([$adopter, $laterCoOwner] as $newOwner) {
+            Sanctum::actingAs($newOwner);
+            foreach (["/api/pets/{$pet->id}", "/api/pets/{$pet->id}/view", "/api/placement-requests/{$request->id}", '/api/helper-profiles'] as $url) {
+                $this->assertNoApplicationData($this->getJson($url)->assertOk());
+            }
+            $this->getJson("/api/placement-requests/{$request->id}/responses")->assertForbidden();
+            $this->getJson("/api/helper-profiles/{$profile->id}")->assertForbidden();
+        }
     }
 }

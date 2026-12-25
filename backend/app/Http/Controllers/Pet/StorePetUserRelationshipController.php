@@ -93,6 +93,7 @@ class StorePetUserRelationshipController extends Controller
 
         $relationship = $service->assignRelationshipWithUpgrade($targetUser, $pet, $type, $user);
         $relationship->load('user:id,name');
+        $relationship->user?->setVisible(User::IDENTITY_FIELDS);
         $pet->touch();
 
         return $this->sendSuccessWithMeta($relationship, __('messages.pets.relationship_added'), 201);

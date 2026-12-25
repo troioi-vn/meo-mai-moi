@@ -7,6 +7,7 @@ namespace App\Http\Controllers\HelperProfile;
 use App\Enums\HelperProfileStatus;
 use App\Http\Controllers\Controller;
 use App\Models\HelperProfile;
+use App\Services\Placement\ApplicantAccessService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class ListHelperProfilesController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, ApplicantAccessService $applicants): JsonResponse
     {
         $user = $request->user();
 
@@ -37,14 +38,10 @@ class ListHelperProfilesController extends Controller
             ->where('status', '!=', HelperProfileStatus::DELETED)
             ->pluck('id');
 
-        // Get helper profiles that responded to user's placement requests (excluding deleted)
+        // Helpers who applied to a listing this user handles (excluding deleted)
         $respondedProfileIds = HelperProfile::query()
             ->where('status', '!=', HelperProfileStatus::DELETED)
-            ->whereHas('placementResponses', function ($query) use ($user): void {
-                $query->whereHas('placementRequest', function ($prQuery) use ($user): void {
-                    $prQuery->where('user_id', $user->id);
-                });
-            })
+            ->whereIn('id', $applicants->applicantProfileIds($user))
             ->pluck('id');
 
         // Merge and get unique IDs

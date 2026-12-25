@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -47,7 +48,7 @@ class HelperProfileResource extends JsonResource
             'archived_at' => $this->archived_at,
             'restored_at' => $this->restored_at,
             'deleted_at' => $this->deleted_at,
-            'user' => new UserResource($this->whenLoaded('user')),
+            'user' => $this->whenLoaded('user', fn () => $this->user?->only(User::APPLICANT_FIELDS)),
         ];
     }
 }

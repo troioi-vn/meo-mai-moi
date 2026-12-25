@@ -240,6 +240,8 @@ class UpdatePetController extends Controller
         }
 
         $pet->load(['petType', 'categories', 'viewers:id,name', 'editors:id,name', 'city', 'relationships']);
+        $pet->viewers->each->setVisible(User::IDENTITY_FIELDS);
+        $pet->editors->each->setVisible(User::IDENTITY_FIELDS);
 
         $pet->setAttribute('viewer_permissions', $this->petAccess->viewerPermissions($user, $pet));
 

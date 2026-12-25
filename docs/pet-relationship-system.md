@@ -21,7 +21,7 @@ Use the private response's `viewer_permissions` for available actions. The serve
 
 A lost pet or a pet with an open listing may be viewed publicly. A pending recipient can still view the pet when the request leaves the public list. Neither path grants edit access. Keep group names and `access_sources` out of public responses. Check separate policies for private media.
 
-Only people who can edit the pet see its street address. Another person's account appears as an ID and name. A rescue also gets an applicant's contact details and message for its own listings. Load those relations as `user:id,name`, because the full `User` model serializes email, provider IDs and moderation notes. [UserDataExposureTest](../backend/tests/Feature/UserDataExposureTest.php) covers the affected responses.
+Only people who can edit the pet see its street address. Another person's account appears as an ID and name. Whoever handles a listing also gets each applicant's email, contact details and message. Editors do not, and access ends when a volunteer leaves the group or the pet is adopted. The full `User` model serializes email, provider IDs and moderation notes, and selecting columns still adds the avatar and `has_password`, so call `setVisible(User::IDENTITY_FIELDS)`. [UserDataExposureTest](../backend/tests/Feature/UserDataExposureTest.php) covers the affected responses.
 
 ## Resource invitations (pets)
 

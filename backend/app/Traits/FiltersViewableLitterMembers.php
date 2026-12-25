@@ -19,6 +19,8 @@ trait FiltersViewableLitterMembers
 {
     protected function filterViewableMembers(Litter $litter, User $user, PetAccessService $petAccess): void
     {
+        $litter->creator?->setVisible(User::IDENTITY_FIELDS);
+
         $viewable = $litter->pets
             ->filter(fn (Pet $pet): bool => $petAccess->canView($user, $pet))
             ->values();

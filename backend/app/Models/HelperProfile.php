@@ -179,33 +179,6 @@ class HelperProfile extends Model implements HasMedia
         })->toArray();
     }
 
-    /**
-     * Check if a user can view this helper profile.
-     *
-     * A user can view a helper profile if:
-     * - They are the owner of the helper profile
-     * - They own a pet that has a PlacementRequest with a response from this helper profile
-     */
-    public function isVisibleToUser(?User $user): bool
-    {
-        if (! $user) {
-            return false;
-        }
-
-        // Owner can always view
-        if ($this->user_id === $user->id) {
-            return true;
-        }
-
-        // Check if user has a pet with a PlacementRequest that has a response from this helper profile
-        return PlacementRequestResponse::query()
-            ->where('helper_profile_id', $this->id)
-            ->whereHas('placementRequest.pet.owners', function ($query) use ($user): void {
-                $query->where('users.id', $user->id);
-            })
-            ->exists();
-    }
-
     public function isPubliclyVisible(): bool
     {
         return $this->status === HelperProfileStatus::PUBLIC

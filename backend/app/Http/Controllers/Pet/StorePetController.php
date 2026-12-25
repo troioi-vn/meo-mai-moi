@@ -8,6 +8,7 @@ use App\Exceptions\DuplicatePetException;
 use App\Exceptions\GroupException;
 use App\Exceptions\InvalidPetDataException;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\Pet\BirthdayValidationService;
 use App\Services\Pet\PetCreationService;
 use App\Services\SharingSuggestionService;
@@ -133,6 +134,8 @@ class StorePetController extends Controller
         }
 
         $pet->load(['petType', 'categories', 'viewers:id,name', 'editors:id,name', 'city']);
+        $pet->viewers->each->setVisible(User::IDENTITY_FIELDS);
+        $pet->editors->each->setVisible(User::IDENTITY_FIELDS);
 
         return $this->sendSuccess($pet, 201);
     }

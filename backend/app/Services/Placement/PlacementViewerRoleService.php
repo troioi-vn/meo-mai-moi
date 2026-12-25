@@ -5,14 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Placement;
 
 use App\Enums\PlacementRequestStatus;
-use App\Enums\PlacementRequestType;
 use App\Enums\PlacementResponseStatus;
-use App\Enums\TransferRequestStatus;
 use App\Models\PlacementRequest;
-use App\Models\TransferRequest;
 use App\Models\User;
 use App\Services\PetAccessService;
-use Illuminate\Database\Eloquent\Builder;
 
 class PlacementViewerRoleService
 {
@@ -74,18 +70,6 @@ class PlacementViewerRoleService
             return false;
         }
 
-        // Deleting the adoption listing must not reopen access to the others.
-        $adoptions = PlacementRequest::withTrashed()
-            ->where('pet_id', $placementRequest->pet_id)
-            ->where('request_type', PlacementRequestType::PERMANENT)
-            ->select('id');
-
-        return TransferRequest::query()
-            ->where('status', TransferRequestStatus::CONFIRMED)
-            ->whereIn('placement_request_id', $adoptions)
-            ->where(fn (Builder $query) => $query
-                ->where('placement_request_id', $placementRequest->id)
-                ->orWhere('confirmed_at', '>=', $placementRequest->created_at))
-            ->exists();
+        return $placementRequest->predatesAdoption();
     }
 }

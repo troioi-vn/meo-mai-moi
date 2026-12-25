@@ -67,7 +67,7 @@ class CancelPlacementRequestResponseController extends Controller
             return $conflict;
         }
 
-        if ($this->lifecycleService->cancel($response)) {
+        if ($this->lifecycleService->cancel($response, fn (PlacementRequestResponse $current) => $this->authorize('cancel', $current))) {
             return $this->sendSuccess(
                 new PlacementRequestResponseResource($response)
             );

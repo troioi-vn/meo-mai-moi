@@ -65,7 +65,7 @@ class RejectTransferRequestController extends Controller
             return $this->sendError(__('messages.transfer.only_pending_reject'), 409);
         }
 
-        if (! $this->lifecycleService->reject($transferRequest)) {
+        if (! $this->lifecycleService->reject($transferRequest, fn (TransferRequest $current) => $this->authorize('reject', $current))) {
             return $this->sendError(__('messages.transfer.only_pending_reject'), 409);
         }
 

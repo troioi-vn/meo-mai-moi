@@ -6,6 +6,7 @@ namespace App\Http\Controllers\TransferRequest;
 
 use App\Http\Controllers\Controller;
 use App\Models\TransferRequest;
+use App\Models\User;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,13 +50,14 @@ class GetResponderProfileController extends Controller
         $this->authorize('viewResponderProfile', $transferRequest);
 
         // Load via the new response relation
-        $transferRequest->load('placementRequestResponse.helperProfile.media', 'placementRequestResponse.helperProfile.user');
+        $transferRequest->load('placementRequestResponse.helperProfile.media', 'placementRequestResponse.helperProfile.user:id,name,email');
 
         $profile = $transferRequest->helperProfile;
 
         if (! $profile) {
             return $this->sendError(__('messages.helper.not_found'), 404);
         }
+        $profile->user?->setVisible(User::APPLICANT_FIELDS);
 
         return $this->sendSuccess($profile);
     }

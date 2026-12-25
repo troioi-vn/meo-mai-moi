@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\PlacementRequestStatus;
 use App\Enums\PlacementResponseStatus;
+use App\Models\Group;
+use App\Models\GroupMembership;
+use App\Models\GroupPet;
 use App\Models\HelperProfile;
 use App\Models\Pet;
 use App\Models\PlacementRequest;
@@ -214,9 +217,8 @@ class PetProfilePrivacyTest extends TestCase
             // Responder identity is fully visible to the owner.
             $this->assertSame('Applicant Alice', $helperProfile['user']['name']);
             $this->assertSame('alice.applicant@example.com', $helperProfile['user']['email']);
-            $this->assertSame('alice_applicant', $helperProfile['user']['telegram_username']);
-            $this->assertSame('987654321', $helperProfile['user']['telegram_chat_id']);
-            $this->assertSame('google-alice-123', $helperProfile['user']['google_id']);
+            // Provider IDs are account data. Applicants share a handle through contact_details.
+            $this->assertSame(['id', 'name', 'email'], array_keys($helperProfile['user']));
         }
     }
 
@@ -226,8 +228,11 @@ class PetProfilePrivacyTest extends TestCase
         $owner = User::factory()->create();
         $pet = $this->createPetWithOwner($owner);
 
-        // A group-style split: the request creator is not the pet owner.
+        // A group-style split: the request creator is a volunteer, not the pet owner.
         $creator = User::factory()->create();
+        $group = Group::factory()->create();
+        GroupPet::factory()->active()->create(['group_id' => $group->id, 'pet_id' => $pet->id]);
+        GroupMembership::factory()->member()->active()->create(['group_id' => $group->id, 'user_id' => $creator->id]);
         $request = PlacementRequest::factory()->create([
             'pet_id' => $pet->id,
             'user_id' => $creator->id,

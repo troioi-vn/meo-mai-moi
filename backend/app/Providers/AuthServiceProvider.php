@@ -78,6 +78,11 @@ class AuthServiceProvider extends ServiceProvider
                 return null;
             }
 
+            // An applicant's contact details go to whoever handles the listing.
+            if ($ability === 'viewResponderProfile') {
+                return null;
+            }
+
             return $user->hasRole('super_admin') ? true : null;
         });
     }

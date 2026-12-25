@@ -117,7 +117,7 @@ class ShowPublicPetController extends Controller
         // Add relations
         $publicData['pet_type'] = $pet->petType;
         $publicData['categories'] = $pet->categories;
-        $publicData['placement_requests'] = $pet->placementRequests->map(function ($placementRequest) use ($user, $pet, $translationService): array {
+        $publicData['placement_requests'] = $pet->placementRequests->map(function ($placementRequest) use ($user, $translationService): array {
             $placementRequest->setAttribute('notes_translation', $translationService->present(
                 model: $placementRequest,
                 field: 'notes',
@@ -128,11 +128,9 @@ class ShowPublicPetController extends Controller
 
             $requestData = $placementRequest->toArray();
 
-            // Privacy guard: applicant/member PII is visible only to the pet's
-            // owner/editor or this request's creator. Responder names stay
-            // visible to the creator; every other viewer gets redacted nested
-            // user/profile data with the list and key shapes unchanged.
-            $requestData = $this->privacy->redactPlacementRequestArray($requestData, $placementRequest, $user, $pet);
+            // Applicant details are only for whoever handles this request for
+            // the rescue. Everyone else gets the same list with them removed.
+            $requestData = $this->privacy->redactPlacementRequestArray($requestData, $placementRequest, $user);
 
             return $requestData;
         })->values()->all();

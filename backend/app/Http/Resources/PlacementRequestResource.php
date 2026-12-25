@@ -21,7 +21,8 @@ class PlacementRequestResource extends JsonResource
      *
      * Role-based shaping:
      * - Owner: see all responses with helper profiles
-     * - Helper: see only their own response and the accepted response (if any)
+     * - Helper: see only their own response and the accepted response (if any),
+     *   without the message when someone else wrote it
      * - Anonymous: see response count only, no individual responses
      *
      * @return array<string, mixed>
@@ -173,7 +174,14 @@ class PlacementRequestResource extends JsonResource
                 return false;
             });
 
-            return $visibleResponses->map(fn ($response) => $this->formatResponse($response))->values()->all();
+            return $visibleResponses->map(function ($response) use ($user): array {
+                $data = $this->formatResponse($response);
+                if ($response->helperProfile?->user_id !== $user->id) {
+                    $data['message'] = null;
+                }
+
+                return $data;
+            })->values()->all();
         }
 
         return [];

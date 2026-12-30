@@ -67,7 +67,7 @@ class RejectPlacementRequestResponseController extends Controller
             return $conflict;
         }
 
-        if ($this->lifecycleService->reject($response)) {
+        if ($this->lifecycleService->reject($response, fn (PlacementRequestResponse $current) => $this->authorize('reject', $current))) {
             return $this->sendSuccess(
                 new PlacementRequestResponseResource($response)
             );

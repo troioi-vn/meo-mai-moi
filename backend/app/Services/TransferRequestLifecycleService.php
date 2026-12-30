@@ -13,9 +13,11 @@ use App\Enums\TransferRequestStatus;
 use App\Models\GroupPet;
 use App\Models\Pet;
 use App\Models\PlacementRequest;
+use App\Models\PlacementRequestResponse;
 use App\Models\TransferRequest;
 use App\Models\User;
 use App\Services\Groups\GroupPetService;
+use App\Services\Placement\PlacementRequestCancellationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -25,6 +27,7 @@ class TransferRequestLifecycleService
         private readonly NotificationService $notificationService,
         private readonly PetRelationshipService $petRelationshipService,
         private readonly GroupPetService $groupPetService,
+        private readonly PlacementRequestCancellationService $cancellation,
     ) {}
 
     public function confirm(TransferRequest $transferRequest, User $actor): bool
@@ -42,7 +45,9 @@ class TransferRequestLifecycleService
             return TransferConfirmationResult::FAILED;
         }
 
-        $result = DB::transaction(function () use ($transferRequest, $actor): TransferConfirmationResult {
+        $declined = collect();
+        $result = DB::transaction(function () use ($transferRequest, $actor, &$declined): TransferConfirmationResult {
+            $this->lockPet($transferRequest);
             $locked = TransferRequest::query()
                 ->whereKey($transferRequest->id)
                 ->lockForUpdate()
@@ -84,6 +89,8 @@ class TransferRequestLifecycleService
             if ($pet && $owner && $helper) {
                 if ($placement->request_type === PlacementRequestType::PERMANENT) {
                     $this->completePermanentHandover($pet, $owner, $helper, $actor);
+                    // The previous owner's other listings no longer have anyone behind them.
+                    $declined = $this->cancellation->cancelOpenForPet($pet);
                     $result = TransferConfirmationResult::ADOPTION_COMPLETED;
                 } elseif (in_array($placement->request_type, [PlacementRequestType::FOSTER_PAID, PlacementRequestType::FOSTER_FREE], true)) {
                     $this->petRelationshipService->addFoster($pet, $helper, $actor, now());
@@ -99,18 +106,22 @@ class TransferRequestLifecycleService
 
         if ($result === TransferConfirmationResult::CONFIRMED || $result === TransferConfirmationResult::ADOPTION_COMPLETED) {
             $this->notifyConfirmed($transferRequest->fresh());
+            $this->cancellation->notifyAllDeclined($declined, $transferRequest->placementRequest?->pet);
         }
 
         return $result;
     }
 
-    public function reject(TransferRequest $transferRequest): bool
+    /** @param (callable(TransferRequest): mixed)|null $authorize throws when the caller lost access while waiting for the lock */
+    public function reject(TransferRequest $transferRequest, ?callable $authorize = null): bool
     {
         if ($transferRequest->status !== TransferRequestStatus::PENDING) {
             return false;
         }
 
-        $transitioned = DB::transaction(function () use ($transferRequest): bool {
+        $declined = collect();
+        $transitioned = DB::transaction(function () use ($transferRequest, $authorize, &$declined): bool {
+            $this->lockPet($transferRequest);
             $locked = TransferRequest::query()
                 ->whereKey($transferRequest->id)
                 ->lockForUpdate()
@@ -119,22 +130,40 @@ class TransferRequestLifecycleService
             if ($locked->status !== TransferRequestStatus::PENDING) {
                 return false;
             }
+            if ($authorize !== null) {
+                $authorize($locked);
+            }
 
             $locked->update([
                 'status' => TransferRequestStatus::REJECTED,
                 'rejected_at' => now(),
             ]);
 
-            $locked->placementRequestResponse?->reject();
+            $response = $locked->placementRequestResponse;
+            if ($response) {
+                $declined = $this->cancellation->settleResponse(
+                    $response,
+                    fn (PlacementRequestResponse $current): bool => $current->reject(),
+                ) ?? collect();
+            }
 
             return true;
         });
 
         if ($transitioned) {
             $this->notifyRejected($transferRequest->fresh());
+            $this->cancellation->notifyAllDeclined($declined, $transferRequest->placementRequest?->pet);
         }
 
         return $transitioned;
+    }
+
+    private function lockPet(TransferRequest $transferRequest): void
+    {
+        $petId = $transferRequest->placementRequest?->pet_id;
+        if ($petId !== null) {
+            Pet::lockForListingChange($petId);
+        }
     }
 
     private function completePermanentHandover(

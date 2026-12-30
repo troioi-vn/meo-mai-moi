@@ -87,10 +87,7 @@ class UploadAvatarController extends Controller
             'avatar' => 'required|image|mimes:jpeg,png,jpg,gif|max:'.self::MAX_AVATAR_FILE_SIZE_KB,
         ]);
 
-        // Clear existing avatar
-        $user->clearMediaCollection('avatar');
-
-        // Add new avatar to MediaLibrary
+        // The collection keeps one file: the old avatar goes once the new one is stored.
         $user->addMediaFromRequest('avatar')
             ->toMediaCollection('avatar');
 

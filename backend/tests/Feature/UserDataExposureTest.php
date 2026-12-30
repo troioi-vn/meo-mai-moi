@@ -621,7 +621,7 @@ class UserDataExposureTest extends TestCase
     }
 
     #[Test]
-    public function a_new_owner_can_close_a_listing_the_rescue_left_open(): void
+    public function an_open_listing_closes_with_the_adoption_and_keeps_its_applications_private(): void
     {
         $rescue = User::factory()->create();
         ['pet' => $pet, 'request' => $open] = $this->application($rescue);
@@ -629,6 +629,11 @@ class UserDataExposureTest extends TestCase
         $open->forceFill(['created_at' => now()->subMonth()])->save();
 
         Sanctum::actingAs($this->adopt($pet, $rescue));
+        $this->assertSame(PlacementRequestStatus::CANCELLED, $open->refresh()->status);
+        $this->assertNoApplicationData($this->getJson("/api/pets/{$pet->id}")->assertOk());
+
+        // Adoptions from before listings closed automatically left some open.
+        $open->update(['status' => PlacementRequestStatus::OPEN]);
         $this->postJson("/api/placement-requests/{$open->id}/reject")->assertOk();
 
         $this->assertNoApplicationData($this->getJson("/api/pets/{$pet->id}")->assertOk());

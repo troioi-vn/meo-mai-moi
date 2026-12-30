@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\PlacementRequestStatus;
 use App\Enums\PlacementRequestType;
 use App\Enums\PlacementResponseStatus;
+use App\Enums\TransferRequestStatus;
 use Database\Factories\PlacementRequestFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -234,6 +235,27 @@ class PlacementRequest extends Model
     public function isActive(): bool
     {
         return $this->status === PlacementRequestStatus::OPEN;
+    }
+
+    /**
+     * Whether the pet was adopted through this listing or after it was created,
+     * so the people behind the listing no longer own the pet.
+     */
+    public function predatesAdoption(): bool
+    {
+        // Deleting the adoption listing must not reopen access to the others.
+        $adoptions = self::withTrashed()
+            ->where('pet_id', $this->pet_id)
+            ->where('request_type', PlacementRequestType::PERMANENT)
+            ->select('id');
+
+        return TransferRequest::query()
+            ->where('status', TransferRequestStatus::CONFIRMED)
+            ->whereIn('placement_request_id', $adoptions)
+            ->where(fn (Builder $query) => $query
+                ->where('placement_request_id', $this->id)
+                ->orWhere('confirmed_at', '>=', $this->created_at))
+            ->exists();
     }
 
     /**

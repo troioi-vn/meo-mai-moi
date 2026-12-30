@@ -20,7 +20,7 @@ The legacy action names on the **placement** can be misleading. `POST /api/place
 
 `placement_requests.user_id` records the creator. The authority comes from `PetAccessService::canManagePlacements()`. A direct editor alone cannot place the animal. Group volunteers can place it without owning it. They cannot apply to their own group's listing.
 
-[PlacementViewerRoleService](../backend/app/Services/Placement/PlacementViewerRoleService.php) checks direct ownership first, with one exception. After an adoption, nobody is on the owner side of the pet's earlier finished listings, so the adopter and later owners cannot read applications sent to the rescue. A listing still open or active at the handover follows the pet, because the new owner must be able to close it. For other users, a live response or transfer participation on this request takes precedence over group management. A responder joining the group cannot accept their own application. A response on another listing is irrelevant. Sitting is a corner case because acceptance leaves neither a pending response nor a transfer. A sitter who later joins the group can consequently appear on the owner side for finalization.
+[PlacementViewerRoleService](../backend/app/Services/Placement/PlacementViewerRoleService.php) checks direct ownership first, with one exception. After an adoption, nobody is on the owner side of the pet's earlier finished listings, so the adopter and later owners cannot read applications sent to the rescue. A placement still under way at the handover follows the pet, because the new owner must be able to end it. For other users, a live response or transfer participation on this request takes precedence over group management. A responder joining the group cannot accept their own application. A response on another listing is irrelevant. Sitting is a corner case because acceptance leaves neither a pending response nor a transfer. A sitter who later joins the group can consequently appear on the owner side for finalization.
 
 ## Ownership on handover
 
@@ -31,10 +31,13 @@ The legacy action names on the **placement** can be misleading. `POST /api/place
 - For a group pet, end all active group assignments and run the ledger detach hook. The group retains a historical entry. The sender receives no new viewer grant.
 - For a personal pet, the former sending owner receives viewer access.
 - Foster and sitting placements leave ownership and group assignments intact.
+- A permanent handover also cancels the pet's other open listings and declines the offers waiting on them. Pending transfers and active placements continue, because an animal in someone's care still has to be handed back.
 
 ## Concurrency
 
 PostgreSQL's partial unique index `placement_requests_active_type_unique` permits only one live request per pet and type across `open`, `pending_transfer` and `active` rows that have not been soft deleted. An application precheck alone cannot enforce this under concurrent writes.
+
+An adoption locks the pet row before it closes the pet's listings. Creating or reopening a listing, and rejecting or withdrawing a response, take the same lock first. Each checks access again after taking it, so a former rescue can't act behind the handover. Once foster care is active, its accepted response can't be rejected or withdrawn, because only a return ends the caregiver's access. When a pending arrangement falls through after the adoption, its listing closes instead of reopening. Submitting an offer locks the listing and checks that it is still open.
 
 Two volunteers can accept different responses simultaneously. Lock the request first and the response second, then recheck the transition in the transaction. A race lost after the preliminary check returns 409. An already invalid transition can return 403. Reload before deciding what to do next.
 

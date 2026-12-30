@@ -169,7 +169,14 @@ class StorePlacementRequestResponseController extends Controller
             $placementRequest,
             $helperProfile,
             $validatedData
-        ): PlacementRequestResponse {
+        ): ?PlacementRequestResponse {
+            // The listing may have closed since the check above. Look again under
+            // a lock, before a quick response creates a profile for nothing.
+            $current = PlacementRequest::query()->whereKey($placementRequest->id)->lockForUpdate()->first();
+            if (! $current?->isActive()) {
+                return null;
+            }
+
             $profile = $helperProfile ?? $this->quickHelperProfileService->resolveForRequest(
                 $user,
                 $placementRequest,
@@ -187,6 +194,10 @@ class StorePlacementRequestResponseController extends Controller
                 'responded_at' => now(),
             ]);
         });
+
+        if ($response === null) {
+            return $this->sendError(__('messages.placement.not_active'), 403);
+        }
 
         // Notify everyone who can act on this request: for a Group pet that is
         // every volunteer, not just whoever happened to create the listing.

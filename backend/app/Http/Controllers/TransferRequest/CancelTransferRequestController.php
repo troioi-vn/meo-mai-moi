@@ -7,14 +7,18 @@ namespace App\Http\Controllers\TransferRequest;
 use App\Enums\NotificationType;
 use App\Enums\TransferRequestStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Pet;
 use App\Models\PlacementRequestResponse;
 use App\Models\TransferRequest;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\Placement\PlacementRequestCancellationService;
 use App\Traits\ApiResponseTrait;
 use App\Traits\HandlesOfflineVersionChecks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use OpenApi\Attributes as OA;
 
@@ -55,7 +59,8 @@ class CancelTransferRequestController extends Controller
     use HandlesOfflineVersionChecks;
 
     public function __construct(
-        protected NotificationService $notificationService
+        protected NotificationService $notificationService,
+        private readonly PlacementRequestCancellationService $cancellation,
     ) {}
 
     public function __invoke(Request $request, TransferRequest $transferRequest): JsonResponse
@@ -70,15 +75,32 @@ class CancelTransferRequestController extends Controller
             return $this->sendError(__('messages.transfer.only_pending_cancel'), 409);
         }
 
-        $transferRequest->status = TransferRequestStatus::CANCELED;
-        $transferRequest->save();
+        $declined = DB::transaction(function () use ($transferRequest): ?Collection {
+            $petId = $transferRequest->placementRequest?->pet_id;
+            if ($petId !== null) {
+                Pet::lockForListingChange($petId);
+            }
+            $current = TransferRequest::query()->whereKey($transferRequest->id)->lockForUpdate()->first();
+            if ($current?->status !== TransferRequestStatus::PENDING) {
+                return null;
+            }
+            $this->authorize('cancel', $current);
 
-        // Cancel the associated response (which handles placement request reset and relationship cleanup)
-        /** @var PlacementRequestResponse|null $response */
-        $response = $transferRequest->placementRequestResponse;
-        if ($response) {
-            $response->cancel();
+            $transferRequest->status = TransferRequestStatus::CANCELED;
+            $transferRequest->save();
+
+            // Cancel the associated response (which handles placement request reset and relationship cleanup)
+            /** @var PlacementRequestResponse|null $response */
+            $response = $transferRequest->placementRequestResponse;
+
+            return $response
+                ? $this->cancellation->settleResponse($response, fn (PlacementRequestResponse $current): bool => $current->cancel()) ?? collect()
+                : collect();
+        });
+        if ($declined === null) {
+            return $this->sendError(__('messages.transfer.only_pending_cancel'), 409);
         }
+        $this->cancellation->notifyAllDeclined($declined, $transferRequest->pet);
 
         // Notify owner (from_user) that the helper canceled their response
         try {
@@ -93,11 +115,13 @@ class CancelTransferRequestController extends Controller
                     $placementRequestId = ($transferRequest->placementRequest ? $transferRequest->placementRequest->id : null)
                         ?? $transferRequest->placementRequestResponse?->placement_request_id;
 
+                    $isOpenAgain = (bool) $transferRequest->placementRequest?->fresh()?->isActive();
+
                     $this->notificationService->send(
                         $owner,
                         NotificationType::HELPER_RESPONSE_CANCELED->value,
                         [
-                            'message' => $helperName.' cancelled the pending transfer for '.$pet->name.'. The placement request is open again.',
+                            'message' => $helperName.' cancelled the pending transfer for '.$pet->name.'.'.($isOpenAgain ? ' The placement request is open again.' : ''),
                             'link' => $placementRequestId ? '/requests/'.$placementRequestId : '/pets/'.$pet->id,
                             'helper_name' => $helperName,
                             'pet_name' => $pet->name,

@@ -8,12 +8,14 @@ use App\Enums\NotificationType;
 use App\Models\PlacementRequestResponse;
 use App\Models\User;
 use App\Services\Placement\PlacementNotifier;
+use App\Services\Placement\PlacementRequestCancellationService;
 
 class PlacementResponseLifecycleService
 {
     public function __construct(
         private readonly NotificationService $notificationService,
         private readonly PlacementNotifier $placementNotifier,
+        private readonly PlacementRequestCancellationService $cancellation,
     ) {}
 
     public function accept(PlacementRequestResponse $response, ?User $actor = null): bool
@@ -48,14 +50,21 @@ class PlacementResponseLifecycleService
         return true;
     }
 
-    public function reject(PlacementRequestResponse $response): bool
+    /** @param (callable(PlacementRequestResponse): mixed)|null $authorize throws when the caller lost access while waiting for the lock */
+    public function reject(PlacementRequestResponse $response, ?callable $authorize = null): bool
     {
-        if (! $response->reject()) {
+        $declined = $this->cancellation->settleResponse(
+            $response,
+            fn (PlacementRequestResponse $current): bool => $current->reject(),
+            $authorize,
+        );
+        if ($declined === null) {
             return false;
         }
 
         $placementRequest = $response->placementRequest;
         $pet = $placementRequest->pet;
+        $this->cancellation->notifyAllDeclined($declined, $pet);
 
         $this->notificationService->send(
             $response->helperProfile->user,
@@ -73,14 +82,21 @@ class PlacementResponseLifecycleService
         return true;
     }
 
-    public function cancel(PlacementRequestResponse $response): bool
+    /** @param (callable(PlacementRequestResponse): mixed)|null $authorize throws when the caller lost access while waiting for the lock */
+    public function cancel(PlacementRequestResponse $response, ?callable $authorize = null): bool
     {
-        if (! $response->cancel()) {
+        $declined = $this->cancellation->settleResponse(
+            $response,
+            fn (PlacementRequestResponse $current): bool => $current->cancel(),
+            $authorize,
+        );
+        if ($declined === null) {
             return false;
         }
 
         $placementRequest = $response->placementRequest;
         $pet = $placementRequest->pet;
+        $this->cancellation->notifyAllDeclined($declined, $pet);
         $helperName = $response->helperProfile->user->name;
 
         // Owner-side event: every volunteer who could have acted on this response

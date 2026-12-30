@@ -185,9 +185,6 @@ class ViewUser extends ViewRecord
                 ->action(function (array $data) {
                     $user = $this->record;
 
-                    // Clear existing avatar
-                    $user->clearMediaCollection('avatar');
-
                     // Handle the uploaded file - Filament stores it in storage/app/public
                     $uploadedFile = $data['avatar'];
                     if ($uploadedFile) {

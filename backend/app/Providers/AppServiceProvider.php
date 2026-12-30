@@ -26,6 +26,7 @@ use App\Services\ResourceInvitations\LedgerResourceInvitationHandler;
 use App\Services\ResourceInvitations\PetResourceInvitationHandler;
 use App\Services\ResourceInvitations\ResourceInvitationHandlerRegistry;
 use App\Services\Translation\TranslationSettingsService;
+use App\Support\Media\MetadataStrippingFileAdder;
 use App\Support\Media\UuidPathGenerator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ use Laravel\Fortify\Contracts\PasswordResetResponse;
 use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
+use Spatie\MediaLibrary\MediaCollections\FileAdder;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class AppServiceProvider extends ServiceProvider
@@ -55,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(EmailConfigurationService::class);
         $this->app->singleton(TranslationSettingsService::class);
         $this->app->singleton(WebPushDispatcher::class);
+
+        // Every media library upload resolves this class.
+        $this->app->bind(FileAdder::class, MetadataStrippingFileAdder::class);
 
         $this->app->singleton(GroupLedgerSynchronization::class, LedgerGroupSynchronization::class);
 

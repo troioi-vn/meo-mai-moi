@@ -240,7 +240,8 @@ test('another email waits for sign-out and keeps verification open for a retry',
     },
     { times: 1 }
   )
-  const change = page.getByRole('button', { name: 'Use another email' })
+  // The closing dialog has a button with the same name until its animation ends.
+  const change = page.getByRole('main').getByRole('button', { name: 'Use another email' })
   const confirm = async () => {
     await change.click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Use another email' }).click()

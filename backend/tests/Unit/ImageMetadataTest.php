@@ -102,6 +102,41 @@ class ImageMetadataTest extends TestCase
         }
     }
 
+    public function test_a_jfif_thumbnail_and_a_comment_posing_as_gds_are_dropped(): void
+    {
+        $gd = imagecreatetruecolor(40, 30);
+        ob_start();
+        imagejpeg($gd);
+        $jpeg = (string) ob_get_clean();
+        $this->assertSame("\xFF\xE0\0\x10JFIF", substr($jpeg, 2, 8));
+
+        $header = substr($jpeg, 6, 12);
+        $thumbnail = str_repeat('RGB', 4);
+        $comment = 'CREATOR: gd-jpeg v1.0 at GPSLatitude 1.5';
+        $dirty = "\xFF\xD8\xFF\xE0".pack('n', 16 + strlen($thumbnail)).$header."\x02\x02".$thumbnail
+            ."\xFF\xFE".pack('n', 2 + strlen($comment)).$comment.substr($jpeg, 20);
+
+        $this->assertSame($jpeg, (new ImageMetadata($dirty))->stripped);
+    }
+
+    public function test_odd_but_viewable_phone_files_are_accepted(): void
+    {
+        $jpeg = self::fixture('located.jpg');
+        $insert = static fn (string $bytes): string => substr($jpeg, 0, 2).$bytes.substr($jpeg, 2);
+        $files = [
+            'motion photo: a video after the picture' => $jpeg."\0\0\0\x18ftypmp42 GPSLatitude",
+            'ultra HDR: a gain map after the picture' => $insert("\xFF\xE2\0\x0AMPF\0MM\0*").$jpeg,
+            'padding between segments' => $insert("\xFF\xFF"),
+            'unreadable EXIF' => $insert("\xFF\xE1\0\x10Exif\0\0II*\0\xFF\xFF\xFF\x7F"),
+        ];
+
+        foreach ($files as $name => $bytes) {
+            $stripped = (new ImageMetadata($bytes))->stripped;
+            $this->assertSame(self::pixels($jpeg), self::pixels($stripped), $name);
+            $this->assertStringNotContainsString('GPS', $stripped, $name);
+        }
+    }
+
     public function test_a_file_without_a_picture_is_refused(): void
     {
         $this->expectException(RuntimeException::class);

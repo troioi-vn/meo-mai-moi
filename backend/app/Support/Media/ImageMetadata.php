@@ -32,6 +32,8 @@ final class ImageMetadata
 
     private const WEBP_KEEP = ['VP8X', 'VP8 ', 'VP8L', 'ALPH', 'ANIM', 'ANMF', 'ICCP'];
 
+    private const GD_COMMENT = '/\ACREATOR: gd-jpeg v[\d.]+ \(using IJG JPEG v\d+\), (default quality|quality = \d+)\n\z/';
+
     private const TAG_ORIENTATION = 0x0112;
 
     private const TAG_GPS = 0x8825;
@@ -115,7 +117,8 @@ final class ImageMetadata
             $inScan = $inScan || $marker === 0xDA;
 
             if ($marker === 0xE0 && str_starts_with($payload, "JFIF\0")) {
-                $jfif = $jfif ?: $segment;
+                // Version, units and density only: the rest is a thumbnail.
+                $jfif = $jfif ?: "\xFF\xE0\0\x10".substr(str_pad($payload, 12, "\0"), 0, 12)."\0\0";
             } elseif ($this->keepsJpegSegment($marker, $payload)) {
                 $body .= $segment;
             } else {
@@ -137,7 +140,7 @@ final class ImageMetadata
             // Says how CMYK and RGB data is encoded; without it colours invert.
             $marker === 0xEE => str_starts_with($payload, 'Adobe'),
             // GD's own signature, on every conversion we generate.
-            $marker === 0xFE => str_starts_with($payload, 'CREATOR: gd-jpeg'),
+            $marker === 0xFE => preg_match(self::GD_COMMENT, $payload) === 1,
             default => $marker < 0xE0 || $marker > 0xEF,
         };
     }

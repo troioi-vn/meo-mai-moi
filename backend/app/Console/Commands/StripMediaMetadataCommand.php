@@ -22,13 +22,15 @@ use Throwable;
  *
  * It walks the files on the media disks, not the rows, so conversions, chat
  * images and files no row points at are covered too. A file is replaced only
- * after the stripped version decodes to the same pixels, and in one step: a
+ * after the stripped version decodes to the same pixels (of an animation, its
+ * first frame), and in one step: a
  * rename on a local disk, a single PUT on S3. An interrupted run therefore
  * leaves every file either old or done, and a re-run skips what is done.
  */
 class StripMediaMetadataCommand extends Command
 {
-    private const TEMPORARY_SUFFIX = '.strip-metadata';
+    /** On local disks, next to the media so that a rename stays on one filesystem. */
+    private const TEMPORARY_DIRECTORY = '.strip-metadata';
 
     /** Decoding needs about 4 bytes a pixel, so this stays under the memory limit set below. */
     private const MAX_PIXELS = 100_000_000;
@@ -48,7 +50,13 @@ class StripMediaMetadataCommand extends Command
         foreach ($this->disks() as $diskName) {
             $counts = ['images' => 0, 'dirty' => 0, 'location' => 0, 'stripped' => 0, 'gone' => 0, 'failed' => 0, 'other' => 0];
 
-            foreach (Storage::disk($diskName)->allFiles() as $path) {
+            $disk = Storage::disk($diskName);
+            if (! $dryRun && $this->isLocal($disk)) {
+                // Left by a run that was killed between writing and renaming.
+                $disk->deleteDirectory(self::TEMPORARY_DIRECTORY);
+            }
+
+            foreach ($disk->allFiles() as $path) {
                 try {
                     $this->process($diskName, $path, $originals["{$diskName}:{$path}"] ?? null, $dryRun, $counts);
                 } catch (Throwable $exception) {
@@ -76,13 +84,6 @@ class StripMediaMetadataCommand extends Command
     private function process(string $diskName, string $path, ?int $mediaId, bool $dryRun, array &$counts): void
     {
         $disk = Storage::disk($diskName);
-        if (str_ends_with($path, self::TEMPORARY_SUFFIX)) {
-            // Left by a run that was killed between writing and renaming.
-            $dryRun || $disk->delete($path);
-
-            return;
-        }
-
         $bytes = $this->readImage($disk, $path);
         if ($bytes === null) {
             $counts['other']++;
@@ -107,7 +108,10 @@ class StripMediaMetadataCommand extends Command
             $counts[$written ? 'stripped' : 'gone']++;
         } elseif ($mediaId !== null) {
             // An earlier run may have stopped between the file and its row.
-            $this->recordSize($mediaId, strlen($bytes));
+            $media = Media::query()->find($mediaId);
+            if ($media !== null && $media->size !== strlen($bytes)) {
+                $this->updateRow($media, strlen($bytes));
+            }
         }
     }
 
@@ -134,7 +138,8 @@ class StripMediaMetadataCommand extends Command
     private function replace(string $diskName, string $path, string $bytes, ?int $mediaId): bool
     {
         return DB::transaction(function () use ($diskName, $path, $bytes, $mediaId): bool {
-            if ($mediaId !== null && Media::query()->whereKey($mediaId)->lockForUpdate()->doesntExist()) {
+            $media = $mediaId === null ? null : Media::query()->lockForUpdate()->find($mediaId);
+            if ($mediaId !== null && $media === null) {
                 return false;
             }
             if (! Storage::disk($diskName)->exists($path)) {
@@ -142,8 +147,8 @@ class StripMediaMetadataCommand extends Command
             }
 
             $this->write(Storage::disk($diskName), $path, $bytes);
-            if ($mediaId !== null) {
-                $this->recordSize($mediaId, strlen($bytes));
+            if ($media !== null) {
+                $this->updateRow($media, strlen($bytes));
             }
 
             return true;
@@ -152,7 +157,7 @@ class StripMediaMetadataCommand extends Command
 
     private function write(FilesystemAdapter $disk, string $path, string $bytes): void
     {
-        if (! $disk->getAdapter() instanceof LocalFilesystemAdapter) {
+        if (! $this->isLocal($disk)) {
             $options = ['ContentType' => $disk->mimeType($path), ...config('media-library.remote.extra_headers', [])];
             if (! $disk->put($path, $bytes, $options)) {
                 throw new RuntimeException('could not be written');
@@ -161,29 +166,30 @@ class StripMediaMetadataCommand extends Command
             return;
         }
 
-        $temporary = $path.self::TEMPORARY_SUFFIX;
+        $temporary = self::TEMPORARY_DIRECTORY.'/'.sha1($path);
         try {
             if (! $disk->put($temporary, $bytes) || $disk->size($temporary) !== strlen($bytes) || ! $disk->move($temporary, $path)) {
                 throw new RuntimeException('could not be written');
             }
-        } catch (Throwable $exception) {
-            $disk->delete($temporary);
-
-            throw $exception;
+        } finally {
+            $disk->deleteDirectory(self::TEMPORARY_DIRECTORY);
         }
     }
 
-    /**
-     * Saving the row also moves updated_at, which versions public URLs (?v=),
-     * so browsers stop using the copy they cached.
-     */
-    private function recordSize(int $mediaId, int $size): void
+    private function isLocal(FilesystemAdapter $disk): bool
     {
-        $media = Media::query()->find($mediaId);
-        if ($media !== null && $media->size !== $size) {
-            $media->size = $size;
-            $media->saveQuietly();
-        }
+        return $disk->getAdapter() instanceof LocalFilesystemAdapter;
+    }
+
+    /**
+     * updated_at versions public URLs (?v=), so moving it, even when the size
+     * stays the same, makes browsers stop using the copy they cached.
+     */
+    private function updateRow(Media $media, int $size): void
+    {
+        $media->size = $size;
+        $media->setUpdatedAt(now());
+        $media->saveQuietly();
     }
 
     private function assertSamePicture(string $before, string $after): void

@@ -8,6 +8,7 @@ use App\Enums\ChatUserRole;
 use App\Filament\Resources\PetResource\Pages\ViewPet;
 use App\Models\Chat;
 use App\Models\ChatMessage;
+use App\Models\HelperProfile;
 use App\Models\Pet;
 use App\Models\PetType;
 use App\Models\User;
@@ -131,11 +132,36 @@ class StripMediaMetadataTest extends TestCase
 
     public function test_a_broken_image_is_refused_and_leaves_nothing_behind(): void
     {
-        $broken = UploadedFile::fake()->createWithContent('cat.jpg', "\xFF\xD8\xFF\xE1\x00\x10Exif\0\0 broken");
-
-        $this->postJson("/api/pets/{$this->pet->id}/photos", ['photo' => $broken])->assertUnprocessable();
+        $this->postJson("/api/pets/{$this->pet->id}/photos", ['photo' => $this->brokenUpload()])->assertUnprocessable();
         $this->assertDatabaseCount('media', 0);
         $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_refused_avatar_keeps_the_old_one(): void
+    {
+        $this->post('/api/users/me/avatar', ['avatar' => $this->upload('located.png')])->assertSuccessful();
+        $before = $this->user->fresh()->getFirstMedia('avatar');
+
+        $this->postJson('/api/users/me/avatar', ['avatar' => $this->brokenUpload()])->assertUnprocessable();
+        $this->assertSame($before->id, $this->user->fresh()->getMedia('avatar')->sole()->id);
+        Storage::disk('public')->assertExists($before->getPathRelativeToRoot());
+
+        $this->post('/api/users/me/avatar', ['avatar' => $this->upload('located.gif')])->assertSuccessful();
+        $this->assertNotSame($before->id, $this->user->fresh()->getMedia('avatar')->sole()->id);
+        Storage::disk('public')->assertMissing($before->getPathRelativeToRoot());
+    }
+
+    public function test_a_helper_profile_with_a_broken_photo_changes_nothing(): void
+    {
+        $profile = HelperProfile::factory()->create(['user_id' => $this->user->id, 'experience' => 'Before']);
+
+        $this->postJson("/api/helper-profiles/{$profile->id}", [
+            'experience' => 'After',
+            'photos' => [$this->upload('located.jpg'), $this->brokenUpload()],
+        ])->assertUnprocessable()->assertJsonValidationErrorFor('photos.1');
+
+        $this->assertSame('Before', $profile->fresh()->experience);
+        $this->assertDatabaseCount('media', 0);
     }
 
     public function test_the_command_strips_stored_images_once(): void
@@ -169,13 +195,37 @@ class StripMediaMetadataTest extends TestCase
         $photo = $this->storedBeforeStripping($this->pet, 'photos', 'located.jpg');
         $path = $photo->getPathRelativeToRoot();
         // Killed after the file was replaced but before the row, and while writing another.
+        // A file someone happened to name like ours is not ours.
         Storage::disk('public')->put($path, (new ImageMetadata($this->bytes('located.jpg')))->stripped);
-        Storage::disk('public')->put("{$path}.strip-metadata", 'half a fi');
+        Storage::disk('public')->put('.strip-metadata/'.sha1('other'), 'half a fi');
+        Storage::disk('public')->put('receipt.strip-metadata', '%PDF');
 
         $this->artisan('media:strip-metadata')->assertSuccessful();
 
         $this->assertStoredClean($photo->fresh());
-        $this->assertSame([$path], Storage::disk('public')->allFiles());
+        $this->assertEqualsCanonicalizing([$path, 'receipt.strip-metadata'], Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_rewrite_that_keeps_the_size_still_changes_the_url_once(): void
+    {
+        // A little-endian orientation tag becomes our big-endian one, byte for byte as long.
+        $clean = (new ImageMetadata($this->bytes('located.jpg')))->stripped;
+        $dirty = preg_replace('/MM\0\*.{22}/s', "II*\0".pack('VvvvVvvV', 8, 1, 0x0112, 3, 1, 6, 0, 0), $clean, 1);
+        $photo = $this->storedBeforeStripping($this->pet, 'photos', 'located.jpg');
+        Storage::disk('public')->put($photo->getPathRelativeToRoot(), $dirty);
+        $photo->size = strlen($dirty);
+        $photo->saveQuietly();
+        $this->assertSame(strlen($clean), strlen($dirty));
+        $this->assertNotSame($clean, $dirty);
+
+        $this->travel(1)->minutes();
+        $this->artisan('media:strip-metadata')->assertSuccessful();
+        $url = $photo->fresh()->getUrl();
+        $this->assertNotSame($photo->getUrl(), $url);
+
+        $this->travel(1)->minutes();
+        $this->artisan('media:strip-metadata')->assertSuccessful();
+        $this->assertSame($url, $photo->fresh()->getUrl());
     }
 
     public function test_the_command_leaves_a_photo_it_cannot_verify_and_goes_on(): void
@@ -193,6 +243,11 @@ class StripMediaMetadataTest extends TestCase
     private function upload(string $name): UploadedFile
     {
         return UploadedFile::fake()->createWithContent($name, $this->bytes($name));
+    }
+
+    private function brokenUpload(): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('cat.jpg', "\xFF\xD8\xFF\xE1\x00\x10Exif\0\0 broken");
     }
 
     private function bytes(string $name): string

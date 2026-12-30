@@ -14,6 +14,7 @@ use App\Models\HelperProfile;
 use App\Models\User;
 use App\Services\HelperProfileAdminNotificationService;
 use App\Support\HelperContactDetails;
+use App\Support\Media\ReadableImage;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,7 +68,7 @@ class StoreHelperProfileController extends Controller
             'request_types.*' => [Rule::enum(PlacementRequestType::class)],
             'status' => ['sometimes', Rule::in(HelperProfileStatus::activeValues())],
             'photos' => 'sometimes|array|max:5',
-            'photos.*' => 'image|mimes:jpeg,png,jpg,gif|max:10240',
+            'photos.*' => ['image', 'mimes:jpeg,png,jpg,gif', 'max:10240', new ReadableImage],
             'pet_type_ids' => 'sometimes|array',
             'pet_type_ids.*' => 'exists:pet_types,id',
         ]);

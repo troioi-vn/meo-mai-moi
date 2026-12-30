@@ -340,10 +340,15 @@ export async function createRequestViaDialog(
   const pickupDate = new Date()
   pickupDate.setDate(pickupDate.getDate() + (options.pickupInDays ?? 7))
   await dialog.getByLabel('Pick-up date', { exact: true }).click()
-  await page
-    .locator('[data-slot="calendar"]')
-    .locator(`[data-day="${pickupDate.toLocaleDateString('en-US')}"]`)
-    .click()
+  const calendar = page.locator('[data-slot="calendar"]')
+  const pickupDay = calendar.locator(`[data-day="${pickupDate.toLocaleDateString('en-US')}"]`)
+  await expect(calendar).toBeVisible()
+  // The grid ends with the week of the month's last day, so late in a month
+  // the date may only be on the next page.
+  if (!(await pickupDay.isVisible())) {
+    await calendar.getByRole('button', { name: 'Go to the Next Month' }).click()
+  }
+  await pickupDay.click()
 
   const publicProfileConsent = dialog.getByLabel(
     "I understand the pet's profile will become publicly visible."

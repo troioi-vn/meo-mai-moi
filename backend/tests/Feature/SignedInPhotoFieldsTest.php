@@ -25,7 +25,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Signed-in responses carry display photos only, and an applicant's photos go
+ * Signed-in responses carry display photos only, and an applicant's profile goes
  * to the people who handle the listing and to the applicant.
  */
 class SignedInPhotoFieldsTest extends TestCase
@@ -71,8 +71,8 @@ class SignedInPhotoFieldsTest extends TestCase
             'user_id' => $this->owner->id,
             'status' => PlacementRequestStatus::OPEN,
         ]);
-        $this->applicant = $this->applicantWithPhoto('applicant.jpg', PlacementResponseStatus::RESPONDED);
-        $this->accepted = $this->applicantWithPhoto('accepted.jpg', PlacementResponseStatus::ACCEPTED);
+        $this->applicant = $this->applicantNamed('applicant', PlacementResponseStatus::RESPONDED);
+        $this->accepted = $this->applicantNamed('accepted', PlacementResponseStatus::ACCEPTED);
     }
 
     public function test_pet_and_helper_reads_have_no_raw_media(): void
@@ -122,14 +122,15 @@ class SignedInPhotoFieldsTest extends TestCase
         $this->assertDisplayPhotosOnly($this->postJson("{$url}/restore"), 'data.photos');
     }
 
-    public function test_only_the_rescue_and_the_applicant_get_an_applicants_photos(): void
+    public function test_only_the_rescue_and_the_applicant_get_an_applicants_profile(): void
     {
         $viewers = [
             'signed out' => [null, []],
             'unrelated user' => [User::factory()->create(), []],
-            'applicant' => [$this->applicant->user, ['applicant.jpg']],
-            'listing owner' => [$this->owner, ['applicant.jpg', 'accepted.jpg']],
-            'group volunteer' => [$this->volunteer, ['applicant.jpg', 'accepted.jpg']],
+            'applicant' => [$this->applicant->user, ['applicant']],
+            'accepted applicant' => [$this->accepted->user, ['accepted']],
+            'listing owner' => [$this->owner, ['applicant', 'accepted']],
+            'group volunteer' => [$this->volunteer, ['applicant', 'accepted']],
         ];
 
         foreach ($viewers as $name => [$viewer, $expected]) {
@@ -143,18 +144,42 @@ class SignedInPhotoFieldsTest extends TestCase
                 "/api/pets/{$this->pet->id}/view",
                 "/api/placement-requests/{$this->listing->id}",
             ] as $url) {
-                $content = $this->getJson($url)->assertOk()->content();
-                foreach (['applicant.jpg', 'accepted.jpg'] as $photo) {
-                    $this->assertSame(in_array($photo, $expected, true), str_contains($content, $photo), "{$name}: {$photo} in {$url}");
+                $response = $this->getJson($url)->assertOk();
+                $content = $response->content();
+                $isPetUrl = str_starts_with($url, '/api/pets/');
+                foreach (['applicant', 'accepted'] as $who) {
+                    $sees = in_array($who, $expected, true);
+                    // Photo, city and state come from both endpoints, the rest from the pet's.
+                    foreach (["{$who}.jpg", "City of {$who}", "State of {$who}", ...($isPetUrl ? ["Experience of {$who}", "Offer of {$who}"] : [])] as $text) {
+                        $this->assertSame($sees, str_contains($content, $text), "{$name}: {$text} in {$url}");
+                    }
+                    if (! $sees) {
+                        $this->assertStringNotContainsString("Name of {$who}", $content, "{$name}: {$url}");
+                    }
+                }
+
+                // Everyone who gets the accepted response can still tell that the place is taken, and by whom.
+                $responses = collect($response->json($isPetUrl ? 'data.placement_requests.0.responses' : 'data.responses'));
+                if ($isPetUrl || $expected !== []) {
+                    $taken = $responses->firstWhere('status', 'accepted');
+                    $this->assertSame($this->accepted->id, $taken['helper_profile']['id'], "{$name}: {$url}");
+                    $this->assertSame($this->accepted->user_id, $taken['helper_profile']['user']['id'], "{$name}: {$url}");
                 }
             }
         }
     }
 
-    private function applicantWithPhoto(string $photo, PlacementResponseStatus $status): HelperProfile
+    private function applicantNamed(string $who, PlacementResponseStatus $status): HelperProfile
     {
-        $profile = HelperProfile::factory()->create(['status' => HelperProfileStatus::PRIVATE]);
-        $profile->addMedia(UploadedFile::fake()->image($photo))->toMediaCollection('photos');
+        $profile = HelperProfile::factory()->create([
+            'user_id' => User::factory()->create(['name' => "Name of {$who}"])->id,
+            'status' => HelperProfileStatus::PRIVATE,
+            'city' => "City of {$who}",
+            'state' => "State of {$who}",
+            'experience' => "Experience of {$who}",
+            'offer' => "Offer of {$who}",
+        ]);
+        $profile->addMedia(UploadedFile::fake()->image("{$who}.jpg"))->toMediaCollection('photos');
         PlacementRequestResponse::factory()->create([
             'placement_request_id' => $this->listing->id,
             'helper_profile_id' => $profile->id,

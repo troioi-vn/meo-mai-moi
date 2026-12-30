@@ -21,9 +21,9 @@ use App\Services\Placement\PlacementViewerRoleService;
  * returned. Whoever handles the request for the rescue gets each applicant's
  * contact fields and message, with the account cut to `{id, name, email}`.
  * Everyone else, including editors and a creator who has left the group,
- * sees the applicant's user ID, no contact fields, and no message or
- * photos except their own. Pet members are `{id, name}` for every viewer,
- * and the pet's street address is for its editors only.
+ * sees the status and IDs only, plus their own message and profile without
+ * the contact fields. Pet members are `{id, name}` for every viewer, and the
+ * pet's street address is for its editors only.
  *
  * Lists are never filtered, only shaped, so relationship/response counts
  * and key shapes stay stable for clients.
@@ -118,10 +118,9 @@ class PetProfilePrivacyService
                 $response['message'] = null;
             }
             if (isset($response['helper_profile']) && is_array($response['helper_profile'])) {
-                $response['helper_profile'] = $this->redactHelperProfile($response['helper_profile']);
-                if (! $isOwnResponse) {
-                    $response['helper_profile']['photos'] = [];
-                }
+                $response['helper_profile'] = $isOwnResponse
+                    ? $this->redactHelperProfile($response['helper_profile'])
+                    : $this->redactOtherApplicant($response['helper_profile']);
             }
             $redacted[] = $response;
         }
@@ -148,6 +147,26 @@ class PetProfilePrivacyService
         }
 
         return $profile;
+    }
+
+    /**
+     * Keeps the IDs clients compare. Every other field stays as a null key, so
+     * a column added later is hidden too.
+     *
+     * @param  array<string, mixed>  $profile
+     * @return array<string, mixed>
+     */
+    private function redactOtherApplicant(array $profile): array
+    {
+        $redacted = array_fill_keys(array_keys($profile), null);
+        $redacted['id'] = $profile['id'] ?? null;
+        $redacted['user_id'] = $profile['user_id'] ?? null;
+        $redacted['photos'] = [];
+        if (isset($profile['user']) && is_array($profile['user'])) {
+            $redacted['user'] = $this->redactUser($profile['user'], hideName: true);
+        }
+
+        return $redacted;
     }
 
     /**

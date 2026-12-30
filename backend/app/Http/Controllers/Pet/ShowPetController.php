@@ -69,6 +69,9 @@ class ShowPetController extends Controller
             $pet->setAttribute('viewer_permissions', $this->petAccess->viewerPermissions($user, $pet));
         }
 
+        // `photos` is the public shape; reading it loads the raw `media` rows.
+        $pet->makeHidden('media');
+
         // Members, applicants and the address are shaped by who is asking.
         $data = $this->privacy->redactPetArray($pet->toArray(), $user, $pet);
 

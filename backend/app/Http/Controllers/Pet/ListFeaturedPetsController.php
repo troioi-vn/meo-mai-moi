@@ -42,7 +42,8 @@ class ListFeaturedPetsController extends Controller
             ->inRandomOrder()
             ->limit(3)
             ->get();
-        $featuredPets->each->makeHidden('address');
+        // `photos` is the public shape; reading it loads the raw `media` rows.
+        $featuredPets->each->makeHidden(['address', 'media']);
 
         return $this->sendSuccess($featuredPets);
     }

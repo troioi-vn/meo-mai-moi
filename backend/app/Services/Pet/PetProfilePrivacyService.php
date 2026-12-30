@@ -139,6 +139,9 @@ class PetProfilePrivacyService
             }
         }
 
+        // `photos` is the public shape; reading it loads the raw `media` rows.
+        unset($profile['media']);
+
         if (isset($profile['user']) && is_array($profile['user'])) {
             // Keep shape stable for clients while redacting personally identifiable data.
             $profile['user'] = $this->redactUser($profile['user'], hideName: true);

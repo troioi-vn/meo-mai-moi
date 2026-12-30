@@ -22,7 +22,7 @@ class PlacementRequestResource extends JsonResource
      * Role-based shaping:
      * - Owner: see all responses with helper profiles
      * - Helper: see only their own response and the accepted response (if any),
-     *   without the message when someone else wrote it
+     *   without the message and photos when it is someone else's
      * - Anonymous: see response count only, no individual responses
      *
      * @return array<string, mixed>
@@ -178,6 +178,9 @@ class PlacementRequestResource extends JsonResource
                 $data = $this->formatResponse($response);
                 if ($response->helperProfile?->user_id !== $user->id) {
                     $data['message'] = null;
+                    if (isset($data['helper_profile'])) {
+                        $data['helper_profile']['photos'] = [];
+                    }
                 }
 
                 return $data;

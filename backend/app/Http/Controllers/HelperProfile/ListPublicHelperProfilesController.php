@@ -87,7 +87,7 @@ class ListPublicHelperProfilesController extends Controller
             })
             ->latest()
             ->get();
-        $helperProfiles->each->makeHidden([...HelperProfile::PRIVATE_CONTACT_FIELDS, 'media']);
+        $helperProfiles->each->makeHidden(HelperProfile::PRIVATE_CONTACT_FIELDS);
         $helperProfiles->each(fn (HelperProfile $profile) => $profile->user?->setVisible(User::IDENTITY_FIELDS));
 
         return $this->sendSuccess($helperProfiles);

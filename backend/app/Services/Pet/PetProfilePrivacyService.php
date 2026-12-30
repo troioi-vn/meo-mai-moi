@@ -21,9 +21,9 @@ use App\Services\Placement\PlacementViewerRoleService;
  * returned. Whoever handles the request for the rescue gets each applicant's
  * contact fields and message, with the account cut to `{id, name, email}`.
  * Everyone else, including editors and a creator who has left the group,
- * sees the applicant's user ID, no contact fields, and no message except
- * their own. Pet members are `{id, name}` for every viewer, and the pet's
- * street address is for its editors only.
+ * sees the applicant's user ID, no contact fields, and no message or
+ * photos except their own. Pet members are `{id, name}` for every viewer,
+ * and the pet's street address is for its editors only.
  *
  * Lists are never filtered, only shaped, so relationship/response counts
  * and key shapes stay stable for clients.
@@ -119,6 +119,9 @@ class PetProfilePrivacyService
             }
             if (isset($response['helper_profile']) && is_array($response['helper_profile'])) {
                 $response['helper_profile'] = $this->redactHelperProfile($response['helper_profile']);
+                if (! $isOwnResponse) {
+                    $response['helper_profile']['photos'] = [];
+                }
             }
             $redacted[] = $response;
         }
@@ -138,9 +141,6 @@ class PetProfilePrivacyService
                 $profile[$key] = null;
             }
         }
-
-        // `photos` is the public shape; reading it loads the raw `media` rows.
-        unset($profile['media']);
 
         if (isset($profile['user']) && is_array($profile['user'])) {
             // Keep shape stable for clients while redacting personally identifiable data.

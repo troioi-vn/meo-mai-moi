@@ -48,7 +48,7 @@ class ShowPublicHelperProfileController extends Controller
             'petTypes',
             'cities',
         ]);
-        $helperProfile->makeHidden([...HelperProfile::PRIVATE_CONTACT_FIELDS, 'media']);
+        $helperProfile->makeHidden(HelperProfile::PRIVATE_CONTACT_FIELDS);
         $helperProfile->user?->setVisible(User::IDENTITY_FIELDS);
 
         $data = $helperProfile->toArray();

@@ -60,6 +60,12 @@ The API issues short-lived signed links for medical, vaccination and deleted pet
 
 For legacy storage, disable web fallback first. In the active image inspect `media:make-private`, `chat-images:make-private` and `media:move-to-uuid-paths` with `--dry-run` before any writes. Finish privacy moves successfully before changing paths or an interrupted public copy can be missed. Verify old public URLs return 404, including through the external media host. Older images that understand only numeric paths or public chat URLs cannot serve the migrated data. Plan to roll forward.
 
+## Image metadata
+
+Uploaded JPEG, PNG, GIF and WebP files are stored without EXIF, XMP, IPTC, comments or data appended after the image. The picture is not re-encoded; orientation and colour profile stay. `App\Support\Media\MetadataStrippingFileAdder` does this for every media library upload, and chat images are redrawn as new JPEGs. Receipt PDFs are stored as sent. The optimizers in `config/media-library.php` run on conversions only and are not installed in the runtime image, so do not count on their `--strip-all`.
+
+`media:strip-metadata` does the same to files already on the `public` and `private` disks, including files no media row points at. Back up both buckets or volumes to private storage, run it with `--dry-run`, then for real, then with `--dry-run` again: "With metadata" should be 0. It replaces a file only after checking that the picture is unchanged (for an animation, its first frame), and it can be interrupted and re-run. A file it cannot parse or decode, such as an animated WebP, is listed, left as it was and counted under "Failed"; the run goes on and exits with an error. Look at those by hand. On local disks run it as `www-data`, or the rewritten files end up owned by root. Public URLs of changed originals get a new `?v=`; browsers may keep the copy at the old URL for up to 30 days. The backup still has the metadata, so delete it once the result is verified.
+
 ## Media storage on S3
 
 Uploads live on two Laravel disks: `public` (pet, helper and avatar photos)

@@ -177,7 +177,6 @@ class MyPetsSectionsService
                         $typesByPet[$petId] ?? [],
                         $groupSourcesByPet[$petId] ?? [],
                     ));
-                $pet->makeHidden('media');
                 $pet->append('health_summary');
                 $sections[$section]->push($pet);
             }

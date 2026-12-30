@@ -98,6 +98,8 @@ class User extends Authenticatable implements FilamentUser, HasMedia, MustVerify
      * @var list<string>
      */
     protected $hidden = [
+        // Raw library rows, loaded by the avatar fields.
+        'media',
         'password',
         'remember_token',
         'telegram_link_token_issued_at_ms',

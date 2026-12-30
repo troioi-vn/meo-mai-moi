@@ -74,6 +74,14 @@ class HelperProfile extends Model implements HasMedia
     protected $appends = ['photos'];
 
     /**
+     * Reading `photos` loads the raw media library rows.
+     * Clients get the display fields only.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['media'];
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo

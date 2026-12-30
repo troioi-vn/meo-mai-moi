@@ -37,8 +37,7 @@ class ListPetsWithPlacementRequestsController extends Controller
         $pets = Pet::whereHas('placementRequests', $open)
             ->with(['placementRequests' => $open, 'petType', 'city', 'media'])
             ->get();
-        // `photos` is the public shape; reading it loads the raw `media` rows.
-        $pets->each->makeHidden(['address', 'media']);
+        $pets->each->makeHidden('address');
 
         return $this->sendSuccess($pets);
     }

@@ -117,7 +117,9 @@ describe('NotificationPreferences', () => {
 
     renderWithRouter(<NotificationPreferences />)
 
-    expect(await screen.findByText('Failed to save preferences')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Could not load your notification settings.')
+    ).toBeInTheDocument()
     expect(screen.queryByText(rawMessage)).not.toBeInTheDocument()
   })
 

@@ -41,7 +41,7 @@ export function useNotificationPreferences() {
       setState((prev) => ({
         ...prev,
         loading: false,
-        error: userErrorMessage(error, t('notifications.error')),
+        error: userErrorMessage(error, t('notifications.loadError')),
       }))
     }
   }, [t])

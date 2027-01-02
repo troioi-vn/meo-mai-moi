@@ -146,7 +146,7 @@
     "tw-animate-css": "^1.5.0",
     "typescript": "~7.1.2",
     "typescript-eslint": "^8.79.0",
-    "unpdf": "2.2.3",
+    "unpdf": "3.1.1",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plugin-pwa": "^2.0.0",
     "vite-plus": "1.12.0",

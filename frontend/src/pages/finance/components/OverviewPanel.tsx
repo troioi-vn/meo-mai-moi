@@ -37,8 +37,7 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
             <div className={financeSummaryLayout.net}>
               <dt className="text-sm text-muted-foreground">{t('summary.netThisMonth')}</dt>
               <dd className="text-xl/6 font-semibold wrap-anywhere min-[360px]:text-2xl/8">
-                {/* A word joiner keeps the minus sign on the same line as the amount. */}
-                {money(data.current_month.net_activity).replace(/^-/, '−\u2060')}
+                {money(data.current_month.net_activity)}
               </dd>
             </div>
             {monthlyTotals.map(([label, value]) => (

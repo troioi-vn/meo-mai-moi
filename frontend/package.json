@@ -46,7 +46,7 @@
     "@base-ui/react": "^1.10.0",
     "@danielgtmn/umami-react": "^1.3.1",
     "@fontsource-variable/inter": "^6.0.3",
-    "@fontsource-variable/raleway": "^5.3.1",
+    "@fontsource-variable/raleway": "^6.0.2",
     "@hookform/resolvers": "^7.1.2",
     "@radix-ui/react-alert-dialog": "^1.2.8",
     "@radix-ui/react-avatar": "^1.3.7",

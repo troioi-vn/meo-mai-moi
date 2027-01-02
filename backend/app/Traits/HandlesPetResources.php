@@ -63,6 +63,29 @@ trait HandlesPetResources
     }
 
     /**
+     * Validate read access to a pet's health records. Wider than
+     * validatePetResource(): foster carers may read what they may not change.
+     */
+    protected function validatePetHealthRead(
+        Request $request,
+        Pet $pet,
+        string $capability,
+        ?Model $resource = null,
+    ): void {
+        $user = $this->requireAuth($request);
+
+        if (! $user->can('viewHealth', $pet)) {
+            abort(403, 'Forbidden.');
+        }
+
+        $this->ensurePetCapability($pet, $capability);
+
+        if ($resource) {
+            $this->ensureResourceBelongsToPet($resource, $pet);
+        }
+    }
+
+    /**
      * Create paginated response with consistent format.
      *
      * @param  LengthAwarePaginator<int, mixed>  $items

@@ -55,7 +55,7 @@ class ListMedicalRecordsController extends Controller
 
     public function __invoke(Request $request, Pet $pet): JsonResponse
     {
-        $this->validatePetResource($request, $pet, 'medical');
+        $this->validatePetHealthRead($request, $pet, 'medical');
 
         $query = $pet->medicalRecords();
 

@@ -23,6 +23,7 @@ import { useWeightHistoryRange, type WeightHistoryRange } from '@/hooks/useWeigh
 import { RangeToggle } from '@/components/ui/filter-controls'
 import { formatWeight } from '@/lib/format-weight'
 import { WeightForm } from './WeightForm'
+import { HealthLoadError } from '../HealthLoadError'
 import { toast } from '@/lib/i18n-toast'
 import { Pencil, Trash2, ChartLine, Plus } from 'lucide-react'
 import { parseISO, subMonths, subYears } from 'date-fns'
@@ -44,7 +45,7 @@ interface WeightHistoryCardProps {
 
 export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
   const { t, i18n } = useTranslation(['pets', 'common'])
-  const { items, loading, create, update, remove } = useWeights(petId)
+  const { items, loading, error, refresh, create, update, remove } = useWeights(petId)
   const { range, setRange } = useWeightHistoryRange()
   const [isEditing, setIsEditing] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -194,8 +195,10 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
         </div>
       </CardHeader>
       <CardContent>
+        {error && <HealthLoadError onRetry={refresh} />}
+
         {/* Chart mode */}
-        {!isEditing && (
+        {!isEditing && (!error || typedItems.length > 0) && (
           <>
             <div className="mb-4">
               <RangeToggle
@@ -317,7 +320,7 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
         )}
 
         {/* Edit mode: empty state */}
-        {isEditing && typedItems.length === 0 && (
+        {isEditing && !error && typedItems.length === 0 && (
           <p className="text-sm text-muted-foreground py-2">{t('weight.noHistory')}</p>
         )}
 

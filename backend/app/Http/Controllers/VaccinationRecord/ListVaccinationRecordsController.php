@@ -61,7 +61,7 @@ class ListVaccinationRecordsController extends Controller
     public function __invoke(Request $request, Pet $pet): JsonResponse
     {
         $this->authorizeUser($request, 'view', $pet);
-        $this->validatePetResource($request, $pet, 'vaccinations', allowAdmin: true);
+        $this->validatePetHealthRead($request, $pet, 'vaccinations');
 
         $validated = $this->validateWithErrorHandling($request, [
             'status' => ['sometimes', 'string', Rule::in(['active', 'overdue', 'completed', 'all'])],

@@ -4,18 +4,19 @@
 
 When a helper agrees to foster, the rescue accepts the response first. The helper confirms **after receiving the animal**. Confirmation starts a foster relationship. The original owners keep ownership and the group keeps the pet. Once the pet comes back, the owner side marks it returned to end that placement. Sitting starts at acceptance instead. See the [handover steps](placement-request-lifecycle.md#lifecycle-summary).
 
-A foster or sitter can view the pet. To let a caregiver edit health records, grant editor access separately. Review that grant on return because ending the placement only ends the associated care relationship.
+A foster or sitter can view the pet. An active foster can also read its weights, vaccinations, medical records and microchips, because whoever houses the animal needs them. Sitters and viewers can't. To let a caregiver edit health records, grant editor access separately. Review that grant on return because ending the placement only ends the associated care relationship.
 
 ## Access control
 
 [PetAccessService](../backend/app/Services/PetAccessService.php) combines all active sources. A person can be an owner, editor, viewer, foster or sitter, with several relationships at once. A direct relationship records its start and remains active while `end_at` is null. End it to preserve history. Never infer authority from who created the pet or from an admin role in the main app.
 
-| Access source | View | Edit | Manage placements | Manage people, transfer or delete |
-| --- | --- | --- | --- | --- |
-| Direct owner, including co-owner | Yes | Yes | Yes | Yes |
-| Direct editor | Yes | Yes | No | No |
-| Viewer, foster or sitter alone | Yes | No | No | No |
-| Active member or admin of a group holding the pet | Yes | Yes | Yes | No |
+| Access source | View | Read health records | Edit | Manage placements | Manage people, transfer or delete |
+| --- | --- | --- | --- | --- | --- |
+| Direct owner, including co-owner | Yes | Yes | Yes | Yes | Yes |
+| Direct editor | Yes | Yes | Yes | No | No |
+| Foster alone | Yes | Yes | No | No | No |
+| Viewer or sitter alone | Yes | No | No | No | No |
+| Active member or admin of a group holding the pet | Yes | Yes | Yes | Yes | No |
 
 Use the private response's `viewer_permissions` for available actions. The server rechecks permissions, resource ownership and species capabilities. [Request-specific roles](placement-request-lifecycle.md#group-placement) can further restrict placement actions.
 

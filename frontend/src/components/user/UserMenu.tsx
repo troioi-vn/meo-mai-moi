@@ -1,5 +1,6 @@
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -16,7 +17,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Switch } from '@/components/ui/switch'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
@@ -152,16 +152,20 @@ export function UserMenu() {
             <DropdownMenuSeparator />
           </>
         )}
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <Switch
-            checked={resolvedTheme === 'dark'}
-            onCheckedChange={(checked) => {
-              setTheme(checked ? 'dark' : 'light')
-            }}
-            aria-label="Toggle dark mode"
-          />
-          <Moon className="h-4 w-4" />
-        </div>
+        <DropdownMenuCheckboxItem
+          className="cursor-pointer"
+          checked={resolvedTheme === 'dark'}
+          onCheckedChange={(checked) => {
+            setTheme(checked ? 'dark' : 'light')
+          }}
+          // Stay open, so people can see the theme and switch back.
+          onSelect={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <Moon />
+          {t('nav.darkTheme')}
+        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {

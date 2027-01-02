@@ -224,7 +224,7 @@ describe('UserMenu', () => {
 
     await user.click(avatar)
 
-    const themeSwitch = screen.getByRole('switch')
+    const themeSwitch = screen.getByRole('menuitemcheckbox', { name: 'Dark theme' })
     expect(themeSwitch).toBeInTheDocument()
     expect(themeSwitch).toHaveAttribute('data-state', 'checked')
 
@@ -318,6 +318,22 @@ describe('UserMenu', () => {
     expect(screen.getByRole('button', { name: 'Account menu' })).toHaveFocus()
     await user.keyboard('{Enter}')
 
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  it('switches the theme from the keyboard and stays open', async () => {
+    const user = userEvent.setup()
+    renderWithRouter(<UserMenu />)
+
+    await user.tab()
+    await user.keyboard('{Enter}')
+    const theme = screen.getByRole('menuitemcheckbox', { name: 'Dark theme' })
+    // End moves to "Log out", and the theme is the item above it.
+    await user.keyboard('{End}{ArrowUp}')
+    expect(theme).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(mockSetTheme).toHaveBeenCalledWith('dark')
     expect(screen.getByRole('menu')).toBeInTheDocument()
   })
 

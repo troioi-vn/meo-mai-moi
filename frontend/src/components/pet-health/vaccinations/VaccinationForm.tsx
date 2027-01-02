@@ -503,7 +503,7 @@ export const VaccinationForm: React.FC<{
       {/* Full-size photo viewer */}
       {existingPhotoUrl && (
         <Dialog open={viewingPhoto} onOpenChange={setViewingPhoto}>
-          <DialogContent className="max-w-3xl p-0 overflow-hidden bg-black border-none">
+          <DialogContent className="max-w-3xl p-0 overflow-x-hidden bg-black border-none">
             <DialogHeader className="sr-only">
               <DialogTitle>{t('vaccinations.form.viewPhotoTitle')}</DialogTitle>
               <DialogDescription>{t('vaccinations.form.viewPhotoDescription')}</DialogDescription>

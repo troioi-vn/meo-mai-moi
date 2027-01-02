@@ -35,7 +35,8 @@
     "requests": "Заявки",
     "helpers": "Помощники",
     "finances": "Финансы",
-    "accountMenu": "Меню аккаунта"
+    "accountMenu": "Меню аккаунта",
+    "darkTheme": "Тёмная тема"
   },
   "actions": {
     "cancel": "Отмена",

@@ -106,6 +106,7 @@ export default function LitterDetailPage() {
     return (
       <ErrorState
         error={t('pets:litter.detail.notFound')}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -121,6 +122,7 @@ export default function LitterDetailPage() {
     return (
       <ErrorState
         error={getLitterErrorMessage(error, t)}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -132,6 +134,7 @@ export default function LitterDetailPage() {
     return (
       <ErrorState
         error={t('pets:litter.detail.notFound')}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}

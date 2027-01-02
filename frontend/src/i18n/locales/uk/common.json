@@ -35,7 +35,8 @@
     "requests": "Запити",
     "helpers": "Помічники",
     "finances": "Фінанси",
-    "accountMenu": "Меню акаунта"
+    "accountMenu": "Меню акаунта",
+    "darkTheme": "Темна тема"
   },
   "actions": {
     "cancel": "Скасувати",

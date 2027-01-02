@@ -201,6 +201,7 @@ const PetProfilePage: React.FC = () => {
     return (
       <ErrorState
         error={error}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -212,6 +213,7 @@ const PetProfilePage: React.FC = () => {
     return (
       <ErrorState
         error={t('pets:messages.notFound')}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}

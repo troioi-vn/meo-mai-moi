@@ -35,7 +35,8 @@
     "requests": "Requests",
     "helpers": "Helpers",
     "finances": "Finances",
-    "accountMenu": "Account menu"
+    "accountMenu": "Account menu",
+    "darkTheme": "Dark theme"
   },
   "actions": {
     "cancel": "Cancel",

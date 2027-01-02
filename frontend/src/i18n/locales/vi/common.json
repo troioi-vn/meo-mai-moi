@@ -35,7 +35,8 @@
     "requests": "Yêu cầu",
     "helpers": "Người hỗ trợ",
     "finances": "Tài chính",
-    "accountMenu": "Menu tài khoản"
+    "accountMenu": "Menu tài khoản",
+    "darkTheme": "Giao diện tối"
   },
   "actions": {
     "cancel": "Hủy",

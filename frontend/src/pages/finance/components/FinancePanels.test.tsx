@@ -13,6 +13,7 @@ import {
 } from '../finance-test-fixtures'
 import { AccountsPanel } from './AccountsPanel'
 import { CategoriesPanel } from './CategoriesPanel'
+import { OverviewPanel } from './OverviewPanel'
 import { TransactionDialog, TransactionsPanel } from './TransactionsPanel'
 import { PetFinanceSection } from '@/components/finance/PetFinanceSection'
 import FinancePage from '../FinancePage'
@@ -512,5 +513,53 @@ describe('CategoriesPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText('Food')).toBeInTheDocument()
     expect(submitted).toEqual({ name: 'Food', applies_to: 'expense' })
+  })
+})
+
+describe('Figures', () => {
+  it('shows the pet’s share of a transaction split between pets', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/ledgers', () =>
+        HttpResponse.json({ data: [financeLedger] })
+      ),
+      http.get('http://localhost:3000/api/pets/41/finance-transactions', () =>
+        HttpResponse.json({
+          data: transactionPage([
+            { ...veterinaryTransaction, amount_minor: 780_000, pet_share_minor: 260_000 },
+          ]),
+        })
+      )
+    )
+
+    renderWithRouter(<PetFinanceSection petId={41} />)
+
+    expect(await screen.findByText('₫260,000')).toBeInTheDocument()
+    expect(screen.getByText('Share of ₫780,000')).toBeInTheDocument()
+  })
+
+  it('says which period each overview figure covers', async () => {
+    server.use(
+      http.get(`${api}/dashboard`, () =>
+        HttpResponse.json({
+          data: {
+            current_month: { income: 0, expense: 0, net_activity: 0 },
+            previous_month: { income: 0, expense: 350_000 },
+            accounts: [cashAccount],
+            recent_transactions: [veterinaryTransaction],
+            spending_by_category: [],
+            spending_by_pet: [],
+            income_by_category: [],
+            monthly_trend: [{ month: '2026-07', income: 0, expense: 350_000 }],
+          },
+        })
+      )
+    )
+
+    renderWithRouter(<OverviewPanel ledger={financeLedger} />)
+
+    expect(await screen.findAllByText('Nothing recorded this month.')).toHaveLength(3)
+    expect(screen.queryByText('No transactions yet.')).not.toBeInTheDocument()
+    expect(screen.getByText('All time')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: 'Jul 2026 ₫0 ₫350,000' })).toBeInTheDocument()
   })
 })

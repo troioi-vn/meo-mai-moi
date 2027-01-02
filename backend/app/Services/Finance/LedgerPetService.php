@@ -9,6 +9,8 @@ use App\Exceptions\FinanceException;
 use App\Models\Group;
 use App\Models\Ledger;
 use App\Models\LedgerPetAssignment;
+use App\Models\LedgerTransaction;
+use App\Models\LedgerTransactionPet;
 use App\Models\Pet;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -58,6 +60,25 @@ class LedgerPetService
             ])
             ->values()
             ->all();
+    }
+
+    /** One pet's part of a transaction, split by the same rule as allocatedTransactions(). */
+    public function shareMinor(LedgerTransaction $transaction, Pet $pet): int
+    {
+        $order = static fn (LedgerTransactionPet $link): array => [
+            $link->pet_id_snapshot ?? $link->pet_id ?? PHP_INT_MAX,
+            $link->pet_name_snapshot,
+        ];
+        $links = $transaction->petLinks
+            ->sort(static fn (LedgerTransactionPet $a, LedgerTransactionPet $b): int => $order($a) <=> $order($b))
+            ->values();
+        $position = $links->search(static fn (LedgerTransactionPet $link): bool => $link->pet_id === $pet->id);
+        if ($position === false) {
+            return 0;
+        }
+
+        return intdiv($transaction->amount_minor, $links->count())
+            + ($position < $transaction->amount_minor % $links->count() ? 1 : 0);
     }
 
     private function allocatedTransactions(Ledger $ledger, ?CarbonImmutable $month = null): Builder

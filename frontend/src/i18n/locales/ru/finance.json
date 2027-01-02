@@ -30,7 +30,11 @@
     "previousMonth": "Предыдущий месяц",
     "incomeShort": "Доход",
     "expenseShort": "Расходы",
-    "byAccount": "Операции по счетам"
+    "byAccount": "Операции по счетам",
+    "netThisMonth": "Разница доходов и расходов за месяц",
+    "thisMonth": "В этом месяце",
+    "allTime": "За всё время",
+    "nothingThisMonth": "В этом месяце записей нет."
   },
   "transactions": {
     "add": "Добавить операцию",
@@ -135,7 +139,8 @@
   },
   "petProfile": {
     "title": "Финансы",
-    "addExpense": "Добавить расход"
+    "addExpense": "Добавить расход",
+    "shareOf": "Доля от {{amount}}"
   },
   "errors": {
     "save": "Не удалось сохранить. Проверьте данные и повторите попытку.",

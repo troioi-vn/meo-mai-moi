@@ -1,6 +1,7 @@
+import { parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { useDashboard, type Ledger } from '@/api/finance'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRegion } from '@/components/ui/skeleton-layout'
 import { cn } from '@/lib/utils'
 import { FinanceOverviewSkeleton } from './FinanceLoading'
@@ -25,6 +26,7 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
     ['income', data.current_month.income],
     ['expense', data.current_month.expense],
   ] as const
+  const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: 'short', year: 'numeric' })
   const money = (value: number) => formatLedgerMoney(value, ledger, i18n.language)
 
   return (
@@ -33,9 +35,10 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
         <CardContent className={financeSummaryLayout.content}>
           <dl className={financeSummaryLayout.totals}>
             <div className={financeSummaryLayout.net}>
-              <dt className="text-sm text-muted-foreground">{t('summary.netActivity')}</dt>
+              <dt className="text-sm text-muted-foreground">{t('summary.netThisMonth')}</dt>
               <dd className="text-xl/6 font-semibold wrap-anywhere min-[360px]:text-2xl/8">
-                {money(data.current_month.net_activity)}
+                {/* A word joiner keeps the minus sign on the same line as the amount. */}
+                {money(data.current_month.net_activity).replace(/^-/, '−\u2060')}
               </dd>
             </div>
             {monthlyTotals.map(([label, value]) => (
@@ -93,21 +96,39 @@ export function OverviewPanel({ ledger }: { ledger: Ledger }) {
           <CardHeader>
             <CardTitle>{t('summary.sixMonthTrend')}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {data.monthly_trend.map((row) => (
-              <div key={row.month} className="flex justify-between gap-3 text-sm">
-                <span>{row.month}</span>
-                <span className="text-emerald-700">
-                  +{formatLedgerMoney(row.income, ledger, i18n.language)}
-                </span>
-                <span>−{formatLedgerMoney(row.expense, ledger, i18n.language)}</span>
-              </div>
-            ))}
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr>
+                  <td />
+                  <th scope="col" className="pl-3 text-right font-normal">
+                    {t('summary.incomeShort')}
+                  </th>
+                  <th scope="col" className="pl-3 text-right font-normal">
+                    {t('summary.expenseShort')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {data.monthly_trend.map((row) => (
+                  <tr key={row.month}>
+                    <th scope="row" className="pt-2 text-left font-normal">
+                      {monthFormat.format(parseISO(row.month))}
+                    </th>
+                    <td className="pt-2 pl-3 text-right text-emerald-700 dark:text-emerald-400">
+                      {money(row.income)}
+                    </td>
+                    <td className="pt-2 pl-3 text-right">{money(row.expense)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle>{t('summary.byAccount')}</CardTitle>
+            <CardDescription>{t('summary.allTime')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             {data.accounts.map((account) => (
@@ -144,6 +165,7 @@ function BreakdownCard({
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
+        <CardDescription>{t('summary.thisMonth')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {rows.length ? (
@@ -154,7 +176,7 @@ function BreakdownCard({
             </div>
           ))
         ) : (
-          <p className="text-sm text-muted-foreground">{t('transactions.empty')}</p>
+          <p className="text-sm text-muted-foreground">{t('summary.nothingThisMonth')}</p>
         )}
       </CardContent>
     </Card>

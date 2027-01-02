@@ -97,6 +97,8 @@ export interface LedgerTransaction {
   pets: { id: number | null; name: string; name_snapshot: string }[]
   created_by: { id: number; name: string }
   has_receipt: boolean
+  /** Only in a pet's own list, and missing from lists cached by older versions. */
+  pet_share_minor?: number
 }
 export interface TransactionPage {
   items: LedgerTransaction[]

@@ -140,7 +140,7 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
   currentUserId,
   onClick,
 }) => {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const otherParticipant = chat.participants?.find((p) => p.id !== currentUserId)
   const displayName = otherParticipant?.name ?? t('messaging.unknownUser')
   const avatarUrl = otherParticipant?.avatar_url ?? undefined
@@ -173,7 +173,7 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
             <ItemTitle className={cn(hasUnread && 'font-semibold')}>{displayName}</ItemTitle>
             {lastMessage && (
               <span className="text-xs text-muted-foreground shrink-0">
-                {formatRelativeTime(lastMessage.created_at ?? '')}
+                {formatRelativeTime(lastMessage.created_at ?? '', i18n.language)}
               </span>
             )}
           </ItemHeader>

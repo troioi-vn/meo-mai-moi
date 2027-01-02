@@ -362,7 +362,7 @@ export function TransactionRows({
               {formatLedgerMoney(item.amount_minor, ledger, i18n.language)}
             </p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 justify-self-end">
             {item.has_receipt && (
               <Button asChild size="icon-sm" variant="ghost">
                 <a
@@ -387,7 +387,7 @@ export function TransactionRows({
             )}
           </div>
           <div className="col-span-2 col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:col-span-1">
-            <span>{item.occurred_on}</span>
+            <span>{formatDate(item.occurred_on, i18n.language, 'short')}</span>
             <span aria-hidden="true">·</span>
             <span>{item.account_name}</span>
             {item.category_name && (

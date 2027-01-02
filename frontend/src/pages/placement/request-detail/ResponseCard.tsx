@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 import { CheckCircle2, ChevronRight, Loader2, MessageCircle, User, X } from 'lucide-react'
 import type { PlacementRequestResponse } from '@/types/placement'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ export function ResponseCard({
   actionLoading,
   creatingChat,
 }: ResponseCardProps) {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const helperName = response.helper_profile?.user?.name ?? t('requestDetail.unknownHelper')
   const helperUserId = response.helper_profile?.user?.id
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -55,7 +56,7 @@ export function ResponseCard({
           </div>
         </div>
         <span className="text-xs text-muted-foreground">
-          {new Date(response.responded_at).toLocaleDateString()}
+          {formatDate(response.responded_at, i18n.language, 'short')}
         </span>
       </div>
 

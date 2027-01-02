@@ -21,6 +21,7 @@ import { TranslatedTextBlock } from '@/components/translation/TranslatedTextBloc
 import { useCreateChat } from '@/hooks/useMessaging'
 import type { PlacementRequestResponse, TransferRequest, PlacementRequest } from '@/types/placement'
 import { Trans, useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 
 type PublicPet = PublicPetResponse
 import {
@@ -68,7 +69,7 @@ const getStatusBadgeVariant = (
 }
 
 export const PublicPlacementRequestSection: React.FC<Props> = ({ pet, onRefresh }) => {
-  const { t } = useTranslation(['placement', 'common', 'pets'])
+  const { t, i18n } = useTranslation(['placement', 'common', 'pets'])
   const { user } = useAuth()
   const navigate = useNavigate()
   const { create: createChat, creating: creatingChat } = useCreateChat()
@@ -225,7 +226,7 @@ export const PublicPlacementRequestSection: React.FC<Props> = ({ pet, onRefresh 
                   <Clock className="h-4 w-4" />
                   <span>
                     {t('placement:status.expires', {
-                      date: new Date(request.expires_at).toLocaleDateString(),
+                      date: formatDate(request.expires_at, i18n.language, 'short'),
                     })}
                   </span>
                 </div>

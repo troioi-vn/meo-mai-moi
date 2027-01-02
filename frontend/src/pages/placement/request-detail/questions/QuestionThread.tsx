@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TranslatedTextBlock } from '@/components/translation/TranslatedTextBlock'
@@ -26,7 +27,7 @@ export function QuestionThread({
   onTranslate,
   onTranslationPending,
 }: QuestionThreadProps) {
-  const { t } = useTranslation('placement')
+  const { t, i18n } = useTranslation('placement')
 
   const needsOnDemandTranslation =
     question.status === 'published' && question.translation_within_budget === false
@@ -36,7 +37,7 @@ export function QuestionThread({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{question.asker_name}</span>
         <span className="text-xs text-muted-foreground">
-          {new Date(question.created_at).toLocaleDateString()}
+          {formatDate(question.created_at, i18n.language, 'short')}
         </span>
 
         {question.status !== 'published' && (

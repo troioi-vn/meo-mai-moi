@@ -5,12 +5,13 @@ import { Badge } from '@/components/ui/badge'
 import { type PlacementResponseStatus } from '@/types/placement'
 import type { HelperProfile } from '@/types/helper-profile'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 
 const formatLabel = (value: string, fallback = 'Unknown') =>
   value ? value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : fallback
 
 export function HelperProfilePlacementRequestsCard({ profile }: { profile: HelperProfile }) {
-  const { t } = useTranslation(['placement', 'common'])
+  const { t, i18n } = useTranslation(['placement', 'common'])
   const placementResponses = profile.placement_responses ?? []
 
   const placementRequests = placementResponses
@@ -125,7 +126,7 @@ export function HelperProfilePlacementRequestsCard({ profile }: { profile: Helpe
                       {t('placement:labels.responded')}
                     </p>
                     <p className="text-sm font-medium">
-                      {item.respondedAt ? new Date(item.respondedAt).toLocaleDateString() : '—'}
+                      {formatDate(item.respondedAt, i18n.language, 'short')}
                     </p>
                   </div>
                   <div className="min-w-0">

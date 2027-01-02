@@ -5,6 +5,7 @@ import type { WeightHistory } from '@/api/generated/model'
 import { format, parseISO, differenceInMonths } from 'date-fns'
 import { getWeightAxis } from '@/lib/weight-axis'
 import { formatDate, getDateLocale } from '@/lib/format-date'
+import { formatWeight } from '@/lib/format-weight'
 import { computeGridTicks } from '@/lib/chart-ticks'
 import { useTranslation } from 'react-i18next'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -58,7 +59,7 @@ function WeightTooltip({
   return (
     <div className="rounded-lg border border-border/50 bg-background px-3 py-2 text-xs shadow-xl">
       <div className="font-medium">{formatDate(data.date, i18n.language)}</div>
-      <div className="mt-0.5 text-muted-foreground">{Number(data.weight.toFixed(2))} kg</div>
+      <div className="mt-0.5 text-muted-foreground">{formatWeight(data.weight, i18n.language)}</div>
     </div>
   )
 }
@@ -108,7 +109,7 @@ export function WeightChart({ weights, canEdit, onUpdate, onDelete }: WeightChar
         timestamp: parseISO(dateStr).getTime(),
         weight: weightNum,
         date: dateStr,
-        label: i === arr.length - 1 ? `${Number(weightNum.toFixed(2))} kg` : '',
+        label: i === arr.length - 1 ? formatWeight(weightNum, i18n.language) : '',
         original: w,
       }
     })
@@ -157,7 +158,7 @@ export function WeightChart({ weights, canEdit, onUpdate, onDelete }: WeightChar
       yDomain,
       showVerticalGrid: months >= 1 && ticks.length > 0,
     }
-  }, [weights])
+  }, [weights, i18n.language])
 
   // ── Edit handlers ──────────────────────────────────────────────────
 

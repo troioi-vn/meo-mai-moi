@@ -28,6 +28,7 @@ import {
 import { formatRequestType } from '@/types/placement'
 import { PetCardVaccinations } from './PetCardVaccinations'
 import { useTranslation } from 'react-i18next'
+import { formatWeight } from '@/lib/format-weight'
 import { MediaImage } from '@/components/ui/MediaImage'
 import { deriveImageUrl, deriveThumbUrl } from '@/utils/petImages'
 import { usePendingUploads } from '@/hooks/use-pending-uploads'
@@ -428,7 +429,7 @@ function PetWeightDisplay({ healthSummary }: { healthSummary?: PetHealthSummary 
 
   return (
     <div className="flex items-center gap-1 text-sm tabular-nums">
-      <span>{latestWeight.toLocaleString(i18n.language)} kg</span>
+      <span>{formatWeight(latestWeight, i18n.language)}</span>
       {trend === 'up' && <ArrowUpRight className="size-3.5 text-muted-foreground" />}
       {trend === 'down' && <ArrowDownRight className="size-3.5 text-muted-foreground" />}
     </div>

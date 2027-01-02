@@ -1,4 +1,5 @@
-import { format } from 'date-fns'
+import { useTranslation } from 'react-i18next'
+import { formatDate, getDateLocale } from '@/lib/format-date'
 import { Calendar as CalendarIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -14,6 +15,7 @@ interface DatePickerProps {
 }
 
 export function DatePicker({ date, setDate, placeholder, className }: DatePickerProps) {
+  const { i18n } = useTranslation()
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -26,11 +28,16 @@ export function DatePicker({ date, setDate, placeholder, className }: DatePicker
           )}
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
-          {date ? format(date, 'PPP') : <span>{placeholder ?? 'Pick a date'}</span>}
+          {date ? formatDate(date, i18n.language) : <span>{placeholder ?? 'Pick a date'}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0">
-        <Calendar mode="single" selected={date} onSelect={setDate} />
+        <Calendar
+          mode="single"
+          locale={getDateLocale(i18n.language)}
+          selected={date}
+          onSelect={setDate}
+        />
       </PopoverContent>
     </Popover>
   )

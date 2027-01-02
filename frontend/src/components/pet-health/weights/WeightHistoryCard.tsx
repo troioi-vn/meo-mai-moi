@@ -19,8 +19,10 @@ import {
 import { useWeights } from '@/hooks/useWeights'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
 import { useOfflineRecordMarker } from '@/hooks/use-offline-operation-markers'
-import { useWeightHistoryRange, type WeightHistoryRange } from '@/hooks/useWeightHistoryRange'
+import { useWeightHistoryRange } from '@/hooks/useWeightHistoryRange'
+import { CHART_RANGES } from '@/lib/chart-ranges'
 import { RangeToggle } from '@/components/ui/filter-controls'
+import { formatWeight } from '@/lib/format-weight'
 import { WeightForm } from './WeightForm'
 import { HealthLoadError } from '../HealthLoadError'
 import { toast } from '@/lib/i18n-toast'
@@ -29,14 +31,6 @@ import { parseISO, subMonths, subYears } from 'date-fns'
 import { LazyChunkBoundary } from '@/components/shared/LazyChunkBoundary'
 
 const WeightChart = lazy(() => import('./WeightChart').then((m) => ({ default: m.WeightChart })))
-
-const RANGE_OPTIONS: { value: WeightHistoryRange; label: string }[] = [
-  { value: '1m', label: '1M' },
-  { value: '3m', label: '3M' },
-  { value: '6m', label: '6M' },
-  { value: '1y', label: '1Y' },
-  { value: 'all', label: 'ALL' },
-]
 
 function WeightRowMarker({ petId, weightId }: { petId: number; weightId: number }) {
   const marker = useOfflineRecordMarker('weight', petId, weightId)
@@ -207,7 +201,7 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
           <>
             <div className="mb-4">
               <RangeToggle
-                options={RANGE_OPTIONS}
+                options={CHART_RANGES.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
                 value={range}
                 onChange={setRange}
                 label={t('weight.rangeLabel')}
@@ -261,7 +255,9 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                          <span className="font-medium">{w.weight_kg} kg</span>
+                          <span className="font-medium">
+                            {formatWeight(w.weight_kg, i18n.language)}
+                          </span>
                           <span className="text-sm text-muted-foreground">
                             {formatDate(w.record_date, i18n.language)}
                           </span>

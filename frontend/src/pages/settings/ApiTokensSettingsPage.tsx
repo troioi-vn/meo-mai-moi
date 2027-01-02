@@ -5,6 +5,7 @@ import { Download, Pencil, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { userErrorMessage } from '@/lib/user-error-message'
+import { formatDateTime } from '@/lib/format-date'
 import {
   createApiToken,
   listApiTokens,
@@ -33,21 +34,8 @@ interface ApiErrorPayload {
   errors?: Record<string, string[]>
 }
 
-function formatDateTime(value: string | null, fallback: string): string {
-  if (!value) {
-    return fallback
-  }
-
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) {
-    return fallback
-  }
-
-  return parsed.toLocaleString()
-}
-
 export default function ApiTokensSettingsPage() {
-  const { t } = useTranslation('settings')
+  const { t, i18n } = useTranslation('settings')
   const [tokens, setTokens] = useState<ApiTokenItem[]>([])
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([])
   const [defaultPermissions, setDefaultPermissions] = useState<string[]>([])
@@ -342,13 +330,25 @@ export default function ApiTokensSettingsPage() {
                         <div className="text-muted-foreground">
                           {t('developer.tokens.fields.created')}
                         </div>
-                        <div>{formatDateTime(token.created_at, t('developer.tokens.never'))}</div>
+                        <div>
+                          {formatDateTime(
+                            token.created_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
+                        </div>
                       </div>
                       <div className="rounded bg-muted px-2 py-1">
                         <div className="text-muted-foreground">
                           {t('developer.tokens.fields.lastUsed')}
                         </div>
-                        <div>{formatDateTime(token.last_used_at, t('developer.tokens.never'))}</div>
+                        <div>
+                          {formatDateTime(
+                            token.last_used_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -382,10 +382,18 @@ export default function ApiTokensSettingsPage() {
                           {token.abilities.join(', ') || t('developer.tokens.none')}
                         </td>
                         <td className="px-2 py-2">
-                          {formatDateTime(token.created_at, t('developer.tokens.never'))}
+                          {formatDateTime(
+                            token.created_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
                         </td>
                         <td className="px-2 py-2">
-                          {formatDateTime(token.last_used_at, t('developer.tokens.never'))}
+                          {formatDateTime(
+                            token.last_used_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
                         </td>
                         <td className="px-2 py-2">
                           <div className="flex items-center gap-2">

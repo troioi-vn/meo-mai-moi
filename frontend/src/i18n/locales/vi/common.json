@@ -435,5 +435,12 @@
   "carousel": {
     "previous": "Trang chiếu trước",
     "next": "Trang chiếu sau"
+  },
+  "ranges": {
+    "oneMonth": "1 th",
+    "threeMonths": "3 th",
+    "sixMonths": "6 th",
+    "oneYear": "1 năm",
+    "all": "Tất cả"
   }
 }

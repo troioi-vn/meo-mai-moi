@@ -1,11 +1,10 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
-import { gotoApp, login } from './utils/app'
+import { gotoApp, submitLoginForm } from './utils/app'
 import {
   createPetViaApiAndOpenProfile,
-  openCreatePetPage,
   selectPetType,
   setBirthdayPrecisionUnknown,
-  waitForPersistedPetTypes,
+  waitForPersistedPetData,
 } from './utils/pets'
 
 const TEST_USER = {
@@ -23,10 +22,30 @@ function habitDialog(page: Page): Locator {
   return page.getByRole('dialog').last()
 }
 
-async function emulateOffline(page: Page) {
+async function waitForController(page: Page) {
   await page.waitForFunction(() => navigator.serviceWorker.controller != null, undefined, {
     timeout: 10000,
   })
+}
+
+async function signIn(page: Page) {
+  await submitLoginForm(page, TEST_USER.email, TEST_USER.password)
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?(\?.*)?$/, { timeout: 10000 })
+  await expect(page.locator('[data-slot="dropdown-menu-trigger"]').first()).toBeVisible({
+    timeout: 10000,
+  })
+}
+
+async function prepareOfflinePetCreation(page: Page) {
+  await signIn(page)
+  // The shared openCreatePetPage helper clears the worker and persisted data.
+  await gotoApp(page, '/pets/create')
+  await expect(page.locator('input#name')).toBeVisible({ timeout: 10000 })
+  await waitForPersistedPetData(page, 'pet-types')
+}
+
+async function emulateOffline(page: Page) {
+  await waitForController(page)
   await page.context().setOffline(true)
   await page.evaluate(() => {
     Object.defineProperty(window.navigator, 'onLine', {
@@ -48,15 +67,78 @@ async function emulateOnline(page: Page) {
   })
 }
 
+// Keep this outside the controlled-session setup below. Hold installation until a
+// real navigation starts, then let clients.claim() run before the response commits.
+test('keeps an offline edit when first activation overlaps navigation', async ({
+  page,
+  context,
+}) => {
+  const session = await context.newCDPSession(page)
+  await session.send('ServiceWorker.enable')
+  const activated = new Promise<void>((resolve) => {
+    session.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+      if (versions.some((version) => version.status === 'activated')) resolve()
+    })
+  })
+  let releaseInstall!: () => void
+  const navigationStarted = new Promise<void>((resolve) => {
+    releaseInstall = resolve
+  })
+  await context.route('**/build/index.html', async (route) => {
+    if (route.request().serviceWorker()) await navigationStarted
+    await route.continue()
+  })
+  await page.route(
+    '**/pets/*?edit=general',
+    async (route) => {
+      releaseInstall()
+      await activated
+      await route.continue()
+    },
+    { times: 1 }
+  )
+
+  await gotoApp(page, '/login')
+  await signIn(page)
+  const { petId } = await createPetViaApiAndOpenProfile(page, `First visit ${String(Date.now())}`)
+  await gotoApp(page, `/pets/${String(petId)}?edit=general`)
+  await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute('data-state', 'active')
+  await waitForPersistedPetData(page, petId)
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+
+  // The current document missed the claim. The next navigation must still
+  // work offline and restore the pending edit.
+  await context.setOffline(true)
+  await expect(page.getByTitle('Offline', { exact: true })).toBeVisible()
+  const name = `Pending edit ${String(Date.now())}`
+  await page.getByLabel('Name').fill(name)
+  await page.getByRole('button', { name: 'Update pet', exact: true }).click()
+  const heading = page.getByRole('heading', { name, level: 1 })
+  await expect(heading).toBeVisible()
+  const response = await page.reload({ waitUntil: 'domcontentloaded' })
+  expect(response?.fromServiceWorker()).toBe(true)
+  await waitForController(page)
+  await expect(heading).toBeVisible()
+})
+
 test.describe('Offline Mode', () => {
   test.describe.configure({ mode: 'serial' })
+
+  test.beforeEach(async ({ page }) => {
+    // A navigation started during installation can commit after clients.claim()
+    // and stay uncontrolled. Wait for the worker to claim the initial document.
+    await gotoApp(page, '/login')
+    await waitForController(page)
+  })
 
   test('cold-starts offline into authenticated pet management from cached auth', async ({
     page,
   }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
 
-    await gotoApp(page, '/')
+    const home = await page.goto('/', { waitUntil: 'domcontentloaded' })
+    expect(home?.fromServiceWorker()).toBe(true)
+    await expect(page.locator('#root')).toBeVisible()
     await expect(page.locator('[data-slot="dropdown-menu-trigger"]').first()).toBeVisible({
       timeout: 10000,
     })
@@ -82,7 +164,6 @@ test.describe('Offline Mode', () => {
   })
 
   test('switches offline to a language that was never loaded', async ({ page }) => {
-    await gotoApp(page, '/login')
     await emulateOffline(page)
 
     await page.locator('button[aria-haspopup="menu"]').first().click()
@@ -98,11 +179,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('creates pet offline from home and shows optimistic pet', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
-    await openCreatePetPage(page)
-    // The form renders before /pet-types answers, and the cache is persisted
-    // on a throttle; reloading offline before both settle leaves no pet types.
-    await waitForPersistedPetTypes(page)
+    await prepareOfflinePetCreation(page)
 
     const petName = `Offline Home Create Pet ${String(Date.now())}`
 
@@ -135,9 +212,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('queues pet creation offline and syncs it after reconnect', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
-    await openCreatePetPage(page)
-
+    await prepareOfflinePetCreation(page)
     const petName = `Offline Create Pet ${String(Date.now())}`
 
     await emulateOffline(page)
@@ -159,7 +234,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('queues pet edits offline and persists them after reconnect', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
 
     const originalName = `Offline Edit Pet ${String(Date.now())}`
     const updatedName = `${originalName} Updated`
@@ -199,7 +274,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('uses the species saved offline before replaying a pet edit', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
     const { petId } = await createPetViaApiAndOpenProfile(
       page,
       `Species edit ${String(Date.now())}`
@@ -219,7 +294,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('queues pet deletion offline and keeps it deleted after reconnect', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
 
     const petName = `Offline Delete Pet ${String(Date.now())}`
     const { petId } = await createPetViaApiAndOpenProfile(page, petName)
@@ -253,7 +328,7 @@ test.describe('Offline Mode', () => {
 
   test('keeps a dog’s upcoming and recorded vaccinations in sync offline', async ({ page }) => {
     test.setTimeout(60000)
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
     const { petId } = await createPetViaApiAndOpenProfile(
       page,
       `Offline dog ${String(Date.now())}`,
@@ -337,7 +412,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('queues medical record creation offline and persists after reconnect', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
 
     const petName = `Offline Medical Pet ${String(Date.now())}`
     const description = `Offline checkup ${String(Date.now())}`
@@ -378,7 +453,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('queues habit day check-in offline and persists after reconnect', async ({ page }) => {
-    await login(page, TEST_USER.email, TEST_USER.password)
+    await signIn(page)
 
     const timestamp = Date.now()
     const petName = `Offline Habit Pet ${String(timestamp)}`

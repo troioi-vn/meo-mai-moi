@@ -34,7 +34,9 @@
     "habits": "Привычки",
     "requests": "Заявки",
     "helpers": "Помощники",
-    "finances": "Финансы"
+    "finances": "Финансы",
+    "accountMenu": "Меню аккаунта",
+    "darkTheme": "Тёмная тема"
   },
   "actions": {
     "cancel": "Отмена",
@@ -141,7 +143,17 @@
   },
   "errors": {
     "generic": "Что-то пошло не так. Попробуйте снова.",
-    "validation": "Проверьте введённые данные"
+    "tooManyRequests": "Слишком много запросов. Подождите минуту и попробуйте снова.",
+    "tooManyRequestsSeconds_one": "Слишком много запросов. Попробуйте снова через {{count}} секунду.",
+    "tooManyRequestsSeconds_few": "Слишком много запросов. Попробуйте снова через {{count}} секунды.",
+    "tooManyRequestsSeconds_many": "Слишком много запросов. Попробуйте снова через {{count}} секунд.",
+    "tooManyRequestsSeconds_other": "Слишком много запросов. Попробуйте снова через {{count}} секунды.",
+    "tooManyRequestsMinutes_one": "Слишком много запросов. Попробуйте снова через {{count}} минуту.",
+    "tooManyRequestsMinutes_few": "Слишком много запросов. Попробуйте снова через {{count}} минуты.",
+    "tooManyRequestsMinutes_many": "Слишком много запросов. Попробуйте снова через {{count}} минут.",
+    "tooManyRequestsMinutes_other": "Слишком много запросов. Попробуйте снова через {{count}} минуты.",
+    "validation": "Проверьте введённые данные",
+    "recordsNotLoaded": "Не удалось загрузить эти записи."
   },
   "time": {
     "secondsAgoShort": "{{count}} с",
@@ -173,6 +185,10 @@
     "selectConversationHint": "Выберите чат из списка, чтобы начать переписку",
     "noConversations": "Диалогов пока нет",
     "noConversationsHint": "Начните общение через заявку",
+    "listUnavailable": "Не удалось загрузить диалоги",
+    "conversationUnavailable": "Не удалось открыть этот диалог",
+    "conversationUnavailableHint": "Возможно, он удалён или у вас больше нет к нему доступа.",
+    "allConversations": "Все диалоги",
     "noMessages": "Сообщений пока нет",
     "loadOlder": "Загрузить старые сообщения",
     "sending": "Отправка...",
@@ -246,6 +262,7 @@
     "loading": "Загрузка заявок...",
     "loadError": "Не удалось загрузить данные. Пожалуйста, попробуйте позже.",
     "noResults": "Нет результатов, соответствующих фильтрам.",
+    "empty": "Сейчас здесь нет питомцев, которым нужна помощь.",
     "filters": {
       "toggle": "Фильтры",
       "reset": "Сбросить",
@@ -437,5 +454,12 @@
   "carousel": {
     "previous": "Предыдущий слайд",
     "next": "Следующий слайд"
+  },
+  "ranges": {
+    "oneMonth": "1 м",
+    "threeMonths": "3 м",
+    "sixMonths": "6 м",
+    "oneYear": "1 г",
+    "all": "Всё"
   }
 }

@@ -11,7 +11,7 @@ import { supportedLocales, localeNames, type SupportedLocale } from '@/i18n'
 import { useChangeLanguage } from '@/hooks/useChangeLanguage'
 
 export function LanguageSwitcherCompact() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation('common')
   const changeLanguage = useChangeLanguage()
 
   const normalizeLocale = (lng: string | undefined): SupportedLocale => {
@@ -26,7 +26,9 @@ export function LanguageSwitcherCompact() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="min-h-11 min-w-11">
           <Globe className="size-5" />
-          <span className="sr-only">{currentLocale.toUpperCase()}</span>
+          <span className="sr-only">
+            {t('language.change')}: {localeNames[currentLocale]}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

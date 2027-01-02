@@ -43,6 +43,16 @@ go test -C "$woodpecker" "$PWD/.woodpecker/routing_test.go"
 3. If enabled, [demo refresh](../utils/demo-refresh.sh) temporarily serves a maintenance notice and reseeds the public demo. The detached browser runner operates only on the separate fixture. The two flags are independent.
 4. The runner verifies the image tag **before** wiping the fixture. A release version from `/api/version` can span several commits. Reseed before the browser check because a fresh database has no tables. Run `@deployment` for TLS, routing, manifests and the app shell, then the remaining suite only if that passes.
 
+## Browser network on the deploy host
+
+The frozen Bun install uses Docker's ordinary bridge. Playwright runs on a separate internal bridge with no default route. The bridge gives Chromium an online interface without exposing it to unrelated host interface changes. With only loopback, Chromium reports itself offline.
+
+[The relay](../deploy/e2e/relay.mjs) forwards two connections through a private directory of Unix sockets. Only its host process shares the host network. It opens no TCP listeners. The browser container pins the dev hostname to its own loopback and reaches the host's fixture nginx and MailHog through the sockets. TLS terminates at nginx as usual. The host relay uses the running Compose MailHog service’s published port on `127.0.0.1`. A manual `MAILHOG_API_URL` must match that binding and the `/api/v2` path. The browser container always uses port 8025.
+
+Before **each** phase the runner requests the marker from the [fixture vhost](../deploy/nginx/dev-e2e.conf.template) over verified HTTPS. A redirect, a missing marker or a normal demo page aborts the phase. If this fails, check that the fixture vhost was installed and the relay started. Keep the browser off the host network and retain certificate checks.
+
+Run `deploy/e2e/test-relay.sh` with Docker and OpenSSL to check forwarding and rejection cases in disposable network namespaces. It needs no running app or deployment credentials.
+
 ## Safety
 
 `demo:reseed` drops the tables. [The command](../backend/app/Console/DevCommands/DemoReseedCommand.php) checks environment, allowed URL, explicit opt-in, expected database against the live connection and a `demo_environment` sentinel. The sentinel distinguishes initialized fixtures from other databases. Both demo and test databases can have it and the same app URL, so neither replaces database isolation. The test role must have no rights to the demo database. Production also prohibits destructive framework commands.

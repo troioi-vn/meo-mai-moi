@@ -4,6 +4,8 @@ import { AxiosError } from 'axios'
 import { Download, Pencil, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
+import { formatDateTime } from '@/lib/format-date'
 import {
   createApiToken,
   listApiTokens,
@@ -32,21 +34,8 @@ interface ApiErrorPayload {
   errors?: Record<string, string[]>
 }
 
-function formatDateTime(value: string | null, fallback: string): string {
-  if (!value) {
-    return fallback
-  }
-
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) {
-    return fallback
-  }
-
-  return parsed.toLocaleString()
-}
-
 export default function ApiTokensSettingsPage() {
-  const { t } = useTranslation('settings')
+  const { t, i18n } = useTranslation('settings')
   const [tokens, setTokens] = useState<ApiTokenItem[]>([])
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([])
   const [defaultPermissions, setDefaultPermissions] = useState<string[]>([])
@@ -62,19 +51,6 @@ export default function ApiTokensSettingsPage() {
   const [createdTokenName, setCreatedTokenName] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createNameError, setCreateNameError] = useState<string | null>(null)
-
-  const getApiErrorMessage = (error: unknown, fallback: string): string => {
-    if (!(error instanceof AxiosError)) {
-      return fallback
-    }
-
-    const payload = error.response?.data as ApiErrorPayload | undefined
-    if (!payload) {
-      return error.message || fallback
-    }
-
-    return payload.message ?? payload.error ?? error.message
-  }
 
   // Loading starts during render; the effect below only fetches.
   const loadInputsChanged = useInputsChanged([t])
@@ -92,10 +68,7 @@ export default function ApiTokensSettingsPage() {
           setSelectedPermissions(data.default_permissions)
         },
         (error: unknown) => {
-          const message =
-            error instanceof AxiosError
-              ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-              : t('developer.tokens.messages.loadErrorFallback')
+          const message = userErrorMessage(error, t('developer.tokens.messages.loadErrorFallback'))
 
           toast.error(t('developer.tokens.messages.loadErrorTitle'), {
             description: message,
@@ -173,7 +146,7 @@ export default function ApiTokensSettingsPage() {
         setCreateNameError(nameError)
       }
 
-      const message = getApiErrorMessage(error, t('developer.tokens.messages.createErrorFallback'))
+      const message = userErrorMessage(error, t('developer.tokens.messages.createErrorFallback'))
 
       toast.error(t('developer.tokens.messages.createErrorTitle'), {
         description: message,
@@ -202,10 +175,7 @@ export default function ApiTokensSettingsPage() {
       setEditingToken(null)
       toast(t('developer.tokens.messages.updateSuccess'))
     } catch (error: unknown) {
-      const message =
-        error instanceof AxiosError
-          ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-          : t('developer.tokens.messages.updateErrorFallback')
+      const message = userErrorMessage(error, t('developer.tokens.messages.updateErrorFallback'))
 
       toast.error(t('developer.tokens.messages.updateErrorTitle'), {
         description: message,
@@ -229,10 +199,7 @@ export default function ApiTokensSettingsPage() {
       setRevokingToken(null)
       toast(t('developer.tokens.messages.revokeSuccess'))
     } catch (error: unknown) {
-      const message =
-        error instanceof AxiosError
-          ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-          : t('developer.tokens.messages.revokeErrorFallback')
+      const message = userErrorMessage(error, t('developer.tokens.messages.revokeErrorFallback'))
 
       toast.error(t('developer.tokens.messages.revokeErrorTitle'), {
         description: message,
@@ -363,13 +330,25 @@ export default function ApiTokensSettingsPage() {
                         <div className="text-muted-foreground">
                           {t('developer.tokens.fields.created')}
                         </div>
-                        <div>{formatDateTime(token.created_at, t('developer.tokens.never'))}</div>
+                        <div>
+                          {formatDateTime(
+                            token.created_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
+                        </div>
                       </div>
                       <div className="rounded bg-muted px-2 py-1">
                         <div className="text-muted-foreground">
                           {t('developer.tokens.fields.lastUsed')}
                         </div>
-                        <div>{formatDateTime(token.last_used_at, t('developer.tokens.never'))}</div>
+                        <div>
+                          {formatDateTime(
+                            token.last_used_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -403,10 +382,18 @@ export default function ApiTokensSettingsPage() {
                           {token.abilities.join(', ') || t('developer.tokens.none')}
                         </td>
                         <td className="px-2 py-2">
-                          {formatDateTime(token.created_at, t('developer.tokens.never'))}
+                          {formatDateTime(
+                            token.created_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
                         </td>
                         <td className="px-2 py-2">
-                          {formatDateTime(token.last_used_at, t('developer.tokens.never'))}
+                          {formatDateTime(
+                            token.last_used_at,
+                            i18n.language,
+                            t('developer.tokens.never')
+                          )}
                         </td>
                         <td className="px-2 py-2">
                           <div className="flex items-center gap-2">

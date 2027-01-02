@@ -51,6 +51,7 @@ export function HelperProfileSummaryHeader({ profile }: { profile: HelperProfile
           sizes="96px"
           alt={t('helper:view.profilePhotoAlt', { name: helperName })}
           className="w-24 h-24 rounded-full object-cover border-4 border-border"
+          containerClassName="rounded-full"
           loading="eager"
         />
       </div>

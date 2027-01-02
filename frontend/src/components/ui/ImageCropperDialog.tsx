@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
-import ReactCrop, { centerCrop, type Crop, type PixelCrop } from 'react-image-crop'
+import { ReactCrop, centerCrop, type Crop, type PixelCrop } from 'react-image-crop'
 import 'react-easy-crop/react-easy-crop.css'
 import 'react-image-crop/dist/ReactCrop.css'
 import { RotateCw } from 'lucide-react'

@@ -116,7 +116,7 @@ function HelperProfilePhotoCarouselModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl overflow-hidden border-none bg-black p-0">
+      <DialogContent className="max-w-3xl overflow-x-hidden border-none bg-black p-0">
         <DialogHeader className="sr-only">
           <DialogTitle>
             {t('photos.counter', { current: selectedPhotoIndex + 1, total: photos.length })}

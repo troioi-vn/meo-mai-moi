@@ -528,10 +528,16 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
 
           <div className="flex items-center justify-between rounded-lg border p-4">
             <div>
-              <div className="font-medium">{t('form.share')}</div>
-              <div className="text-sm text-muted-foreground">{t('form.shareHint')}</div>
+              <Label htmlFor="habit-share" className="text-base">
+                {t('form.share')}
+              </Label>
+              <div id="habit-share-hint" className="text-sm text-muted-foreground">
+                {t('form.shareHint')}
+              </div>
             </div>
             <Switch
+              id="habit-share"
+              aria-describedby="habit-share-hint"
               checked={form.share_with_coowners}
               onCheckedChange={(checked) => {
                 setForm((prev) => ({ ...prev, share_with_coowners: checked }))
@@ -542,10 +548,16 @@ export function HabitFormDialog(props: HabitFormDialogProps) {
           <div className="space-y-3 rounded-lg border p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="font-medium">{t('form.reminders')}</div>
-                <div className="text-sm text-muted-foreground">{t('form.remindersHint')}</div>
+                <Label htmlFor="habit-reminders" className="text-base">
+                  {t('form.reminders')}
+                </Label>
+                <div id="habit-reminders-hint" className="text-sm text-muted-foreground">
+                  {t('form.remindersHint')}
+                </div>
               </div>
               <Switch
+                id="habit-reminders"
+                aria-describedby="habit-reminders-hint"
                 checked={form.reminder_enabled}
                 onCheckedChange={(checked) => {
                   setForm((prev) => ({ ...prev, reminder_enabled: checked }))

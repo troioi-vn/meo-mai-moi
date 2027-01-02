@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 import type { PlacementRequestDetail } from '@/types/placement'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -8,7 +9,7 @@ interface TimelineCardProps {
 }
 
 export function TimelineCard({ request }: TimelineCardProps) {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
 
   const steps = [
     {
@@ -66,11 +67,13 @@ export function TimelineCard({ request }: TimelineCardProps) {
         </div>
 
         <div className="mt-3 text-xs text-muted-foreground">
-          {t('requestDetail.created', { date: new Date(request.created_at).toLocaleDateString() })}
+          {t('requestDetail.created', {
+            date: formatDate(request.created_at, i18n.language, 'short'),
+          })}
           {request.start_date &&
-            ` • ${t('requestDetail.starts', { date: new Date(request.start_date).toLocaleDateString() })}`}
+            ` • ${t('requestDetail.starts', { date: formatDate(request.start_date.slice(0, 10), i18n.language, 'short') })}`}
           {request.end_date &&
-            ` • ${t('requestDetail.ends', { date: new Date(request.end_date).toLocaleDateString() })}`}
+            ` • ${t('requestDetail.ends', { date: formatDate(request.end_date.slice(0, 10), i18n.language, 'short') })}`}
         </div>
       </CardContent>
     </Card>

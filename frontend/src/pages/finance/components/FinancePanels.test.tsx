@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { HttpResponse, delay, http } from 'msw'
+import { format, startOfMonth, subMonths } from 'date-fns'
 import { onlineManager } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { act, renderWithRouter, screen, waitFor, within } from '@/testing'
@@ -13,6 +14,7 @@ import {
 } from '../finance-test-fixtures'
 import { AccountsPanel } from './AccountsPanel'
 import { CategoriesPanel } from './CategoriesPanel'
+import { OverviewPanel } from './OverviewPanel'
 import { TransactionDialog, TransactionsPanel } from './TransactionsPanel'
 import { PetFinanceSection } from '@/components/finance/PetFinanceSection'
 import FinancePage from '../FinancePage'
@@ -512,5 +514,75 @@ describe('CategoriesPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText('Food')).toBeInTheDocument()
     expect(submitted).toEqual({ name: 'Food', applies_to: 'expense' })
+  })
+})
+
+describe('Figures', () => {
+  it.each([
+    ['its share', 780_000, 260_000, '₫260,000', 'Share of ₫780,000'],
+    ['the whole of a split too small to divide', 1, 1, '₫1', 'Share of ₫1'],
+  ])('shows the pet %s, even from an archived ledger', async (_case, total, share, shown, note) => {
+    server.use(
+      // An archived ledger is missing from this list, so the row cannot rely on it.
+      http.get('http://localhost:3000/api/ledgers', () =>
+        HttpResponse.json({ success: true, data: [], message: '' })
+      ),
+      http.get('http://localhost:3000/api/pets/41/finance-transactions', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            items: [
+              {
+                ...veterinaryTransaction,
+                amount_minor: total,
+                pet_share_minor: share,
+                currency: financeLedger.currency,
+                pets: [41, 42, 43].map((id) => ({ id, name: 'Miso', name_snapshot: 'Miso' })),
+              },
+            ],
+            current_page: 1,
+            last_page: 1,
+            total: 1,
+          },
+          message: '',
+        })
+      )
+    )
+
+    renderWithRouter(<PetFinanceSection petId={41} />)
+
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+  })
+
+  it('says which period each overview figure covers', async () => {
+    const lastMonth = startOfMonth(subMonths(new Date(), 1))
+    server.use(
+      http.get(`${api}/dashboard`, () =>
+        HttpResponse.json({
+          success: true,
+          message: '',
+          data: {
+            current_month: { income: 0, expense: 0, net_activity: 0 },
+            previous_month: { income: 0, expense: 350_000 },
+            accounts: [cashAccount],
+            recent_transactions: [veterinaryTransaction],
+            spending_by_category: [],
+            spending_by_pet: [],
+            income_by_category: [],
+            monthly_trend: [{ month: format(lastMonth, 'yyyy-MM'), income: 0, expense: 350_000 }],
+          },
+        })
+      )
+    )
+
+    renderWithRouter(<OverviewPanel ledger={financeLedger} />)
+
+    expect(await screen.findAllByText('Nothing recorded this month.')).toHaveLength(3)
+    expect(screen.queryByText('No transactions yet.')).not.toBeInTheDocument()
+    expect(screen.getByText('All time')).toBeInTheDocument()
+    expect(
+      screen.getByRole('row', { name: `${format(lastMonth, 'MMM yyyy')} ₫0 ₫350,000` })
+    ).toBeInTheDocument()
   })
 })

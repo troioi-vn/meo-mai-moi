@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { PlacementRequestDetail } from '@/types/placement'
 import { formatStatus, isTemporaryType } from '@/types/placement'
+import { formatDate } from '@/lib/format-date'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,10 +34,6 @@ export function PetInformationCard({
   const { t, i18n } = useTranslation(['common', 'placement'])
   const isHero = variant === 'hero'
   const location = [petCity, request.pet.state, request.pet.country].filter(Boolean).join(', ')
-  const formatDate = (value: string) =>
-    new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, {
-      dateStyle: 'medium',
-    }).format(new Date(value))
 
   if (isHero) {
     return (
@@ -91,12 +88,12 @@ export function PetInformationCard({
                     <span>
                       {request.start_date &&
                         t('common:requestDetail.starts', {
-                          date: formatDate(request.start_date),
+                          date: formatDate(request.start_date, i18n.language, 'short'),
                         })}
                       {request.start_date && request.end_date && ' · '}
                       {request.end_date &&
                         t('common:requestDetail.ends', {
-                          date: formatDate(request.end_date),
+                          date: formatDate(request.end_date, i18n.language, 'short'),
                         })}
                     </span>
                   </p>

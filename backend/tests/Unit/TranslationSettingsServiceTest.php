@@ -25,7 +25,7 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_encrypts_and_decrypts_api_key(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-test-secret-key',
@@ -42,21 +42,21 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_keeps_existing_api_key_when_saving_without_new_key(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-existing-key',
         );
 
         $this->service->save(
-            model: 'openai/gpt-4o',
+            model: 'deepseek/deepseek-chat-v3-0324',
             promptTemplate: 'Updated: {text}',
             sourceLanguage: 'vi',
             apiKey: null,
         );
 
         $this->assertSame('sk-existing-key', $this->service->getApiKey());
-        $this->assertSame('openai/gpt-4o', $this->service->getModel());
+        $this->assertSame('deepseek/deepseek-chat-v3-0324', $this->service->getModel());
         $this->assertSame('Updated: {text}', $this->service->getPromptTemplate());
         $this->assertSame('vi', $this->service->getSourceLanguage());
     }
@@ -64,7 +64,7 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_build_prompt_substitutes_text_placeholder(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate to Vietnamese: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-test',
@@ -99,7 +99,7 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_get_masked_api_key_hides_middle_of_key(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-abcdefghijklmnop',
@@ -123,7 +123,7 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_apply_runtime_config_sets_laravel_openrouter_api_key(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-runtime-key',
@@ -144,14 +144,14 @@ class TranslationSettingsServiceTest extends TestCase
 
     public function test_is_allowed_model_rejects_unknown_models(): void
     {
-        $this->assertTrue($this->service->isAllowedModel('openai/gpt-4o-mini'));
+        $this->assertTrue($this->service->isAllowedModel('openai/gpt-6-luna'));
         $this->assertFalse($this->service->isAllowedModel('unknown/model'));
     }
 
     public function test_build_prompt_names_target_languages_after_a_stale_custom_template(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate into Vietnamese (vi) and Russian (ru): {text}',
             sourceLanguage: 'en',
         );
@@ -174,7 +174,7 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_build_prompt_substitutes_source_language_placeholder(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate from {source_language}: {text}',
             sourceLanguage: 'vi',
             apiKey: 'sk-test',
@@ -192,7 +192,7 @@ class TranslationSettingsServiceTest extends TestCase
     public function test_build_prompt_uses_source_language_override(): void
     {
         $this->service->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate from {source_language}: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-test',

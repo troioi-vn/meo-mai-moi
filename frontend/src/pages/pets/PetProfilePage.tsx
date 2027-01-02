@@ -71,6 +71,8 @@ const parseEditTab = (value: string | null): EditTab | null => {
 function getPetAccessFlags(pet: Pet | null | undefined) {
   const permissions = pet?.viewer_permissions
   const canEdit = Boolean(permissions?.can_edit)
+  // Falls back to canEdit for a payload cached before this field existed.
+  const canViewHealth = permissions?.can_view_health ?? canEdit
   const isViewer = Boolean(permissions?.is_viewer)
   const canManagePeople = Boolean(
     permissions && 'can_manage_people' in permissions && permissions.can_manage_people
@@ -97,6 +99,7 @@ function getPetAccessFlags(pet: Pet | null | undefined) {
 
   return {
     canEdit,
+    canViewHealth,
     isViewer,
     canManagePeople,
     canManagePlacements,
@@ -168,6 +171,7 @@ const PetProfilePage: React.FC = () => {
 
   const {
     canEdit,
+    canViewHealth,
     isViewer,
     canManagePeople,
     canManagePlacements,
@@ -197,6 +201,7 @@ const PetProfilePage: React.FC = () => {
     return (
       <ErrorState
         error={error}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -208,6 +213,7 @@ const PetProfilePage: React.FC = () => {
     return (
       <ErrorState
         error={t('pets:messages.notFound')}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -224,7 +230,7 @@ const PetProfilePage: React.FC = () => {
     return (
       <div className="min-h-[calc(100vh-4rem)]">
         <PetBreadcrumb petName={pet.name} />
-        <main className="px-4 pb-8">
+        <div className="px-4 pb-8">
           <div className="max-w-5xl mx-auto">
             <Card>
               <CardContent className="py-12 text-center space-y-4">
@@ -244,17 +250,17 @@ const PetProfilePage: React.FC = () => {
               </CardContent>
             </Card>
           </div>
-        </main>
+        </div>
       </div>
     )
   }
 
   // A local pet can show the guide before it has a server ID for health records.
   const recordType = pet.id > 0 ? pet.pet_type : undefined
-  const supportsWeight = petSupportsCapability(recordType, 'weight')
-  const supportsVaccinations = canEdit && petSupportsCapability(recordType, 'vaccinations')
-  const supportsMedical = petSupportsCapability(recordType, 'medical')
-  const supportsMicrochips = petSupportsCapability(recordType, 'microchips')
+  const supportsWeight = canViewHealth && petSupportsCapability(recordType, 'weight')
+  const supportsVaccinations = canViewHealth && petSupportsCapability(recordType, 'vaccinations')
+  const supportsMedical = canViewHealth && petSupportsCapability(recordType, 'medical')
+  const supportsMicrochips = canViewHealth && petSupportsCapability(recordType, 'microchips')
   const supportsPlacement = petSupportsCapability(recordType, 'placement')
 
   const guideOnly =
@@ -307,7 +313,7 @@ const PetProfilePage: React.FC = () => {
     <div className="min-h-[calc(100vh-4rem)]">
       <PetBreadcrumb petName={pet.name} />
 
-      <main className="px-4 pb-8">
+      <div className="px-4 pb-8">
         <div className="max-w-5xl mx-auto space-y-6">
           <PetInfoCard
             key={`${String(pet.id)}:${autoEditTab ?? 'none'}`}
@@ -325,7 +331,7 @@ const PetProfilePage: React.FC = () => {
               goToHealthSection('vaccinations')
             }}
             healthSummary={
-              canEdit && (
+              canViewHealth && (
                 <PetHealthTiles
                   key={pet.id}
                   petId={pet.id}
@@ -448,7 +454,7 @@ const PetProfilePage: React.FC = () => {
             )}
           </Tabs>
         </div>
-      </main>
+      </div>
 
       {pet.photos && pet.photos.length > 0 && (
         <PetPhotoCarouselModal

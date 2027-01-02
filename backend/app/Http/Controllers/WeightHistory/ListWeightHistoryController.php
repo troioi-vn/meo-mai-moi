@@ -50,7 +50,7 @@ class ListWeightHistoryController extends Controller
 
     public function __invoke(Request $request, Pet $pet): JsonResponse
     {
-        $this->validatePetResource($request, $pet, 'weight');
+        $this->validatePetHealthRead($request, $pet, 'weight');
 
         $items = $pet->weightHistories()->orderByDesc('record_date')->paginate(25);
         $payload = $this->paginatedResponse($items, [

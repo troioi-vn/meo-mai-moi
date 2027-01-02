@@ -28,6 +28,12 @@ server {
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
+    # The runner checks this before each phase, even when the demo has a valid cert.
+    location = /__e2e_fixture {
+        default_type text/plain;
+        return 200 "meo-e2e-fixture";
+    }
+
     location ^~ /admin {
         return 404;
     }

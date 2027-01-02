@@ -109,7 +109,7 @@ export default function HelperProfileViewPage() {
       <HelperProfileViewHeader helperName={profile.user?.name} onEdit={handleEdit} />
 
       {/* Main Content */}
-      <main className="px-4 pb-8">
+      <div className="px-4 pb-8">
         <div className="max-w-lg mx-auto space-y-6">
           <HelperProfileSummaryHeader profile={profile} />
 
@@ -138,7 +138,7 @@ export default function HelperProfileViewPage() {
 
           <HelperProfileContactInfoCard contactDetails={profile.contact_details} />
         </div>
-      </main>
+      </div>
     </div>
   )
 }

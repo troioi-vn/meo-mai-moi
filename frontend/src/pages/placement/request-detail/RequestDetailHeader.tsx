@@ -111,12 +111,13 @@ export function RequestDetailHeader({
             />
           )}
           <div>
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <span data-screen-title-text>
+            <h1 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-bold">
+              <span data-screen-title-text>{request.pet.name}</span>{' '}
+              <span className="text-base font-normal text-muted-foreground">
                 {t(`placement:requestTypes.${request.request_type}`, {
                   defaultValue: request.request_type,
                 })}
-              </span>
+              </span>{' '}
               <Badge variant={getStatusBadgeVariant(request.status)}>
                 {t(`placement:status.${request.status}`, {
                   defaultValue: formatStatus(request.status),
@@ -124,9 +125,7 @@ export function RequestDetailHeader({
               </Badge>
             </h1>
             <p className="text-sm text-muted-foreground">
-              {request.pet.name}
-              {petCity && ` • ${petCity}`}
-              {request.pet.country && `, ${request.pet.country}`}
+              {[petCity, request.pet.country].filter(Boolean).join(', ')}
             </p>
           </div>
         </div>

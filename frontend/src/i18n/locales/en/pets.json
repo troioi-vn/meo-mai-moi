@@ -649,7 +649,8 @@
       "noneScheduled": "None scheduled",
       "vetVisit": "Last vet visit",
       "lastKnownVetVisit": "Last known vet visit",
-      "noVisit": "No visits recorded"
+      "noVisit": "No visits recorded",
+      "overdue": "Overdue: {{names}}"
     },
     "navigation": "Profile sections",
     "health": "Health",

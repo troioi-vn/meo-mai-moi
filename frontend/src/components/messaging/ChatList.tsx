@@ -6,7 +6,15 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import {
   Item,
   ItemActions,
@@ -27,6 +35,8 @@ import { PremiumAvatarBadge } from '@/components/user/PremiumAvatarBadge'
 interface ChatListProps {
   chats: Chat[]
   loading: boolean
+  failed?: boolean
+  onRetry?: () => void
   selectedChatId: number | null
   onSelectChat: (chatId: number) => void
 }
@@ -34,6 +44,8 @@ interface ChatListProps {
 export const ChatList: React.FC<ChatListProps> = ({
   chats,
   loading,
+  failed = false,
+  onRetry,
   selectedChatId,
   onSelectChat,
 }) => {
@@ -81,9 +93,18 @@ export const ChatList: React.FC<ChatListProps> = ({
             <EmptyMedia variant="icon">
               <MessageCircle />
             </EmptyMedia>
-            <EmptyTitle>{t('messaging.noConversations')}</EmptyTitle>
-            <EmptyDescription>{t('messaging.noConversationsHint')}</EmptyDescription>
+            <EmptyTitle>
+              {t(failed ? 'messaging.listUnavailable' : 'messaging.noConversations')}
+            </EmptyTitle>
+            {!failed && <EmptyDescription>{t('messaging.noConversationsHint')}</EmptyDescription>}
           </EmptyHeader>
+          {failed && onRetry && (
+            <EmptyContent>
+              <Button variant="outline" onClick={onRetry}>
+                {t('actions.tryAgain')}
+              </Button>
+            </EmptyContent>
+          )}
         </Empty>
       ) : (
         <ScrollArea className="flex-1">
@@ -119,7 +140,7 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
   currentUserId,
   onClick,
 }) => {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const otherParticipant = chat.participants?.find((p) => p.id !== currentUserId)
   const displayName = otherParticipant?.name ?? t('messaging.unknownUser')
   const avatarUrl = otherParticipant?.avatar_url ?? undefined
@@ -152,7 +173,7 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
             <ItemTitle className={cn(hasUnread && 'font-semibold')}>{displayName}</ItemTitle>
             {lastMessage && (
               <span className="text-xs text-muted-foreground shrink-0">
-                {formatRelativeTime(lastMessage.created_at ?? '')}
+                {formatRelativeTime(lastMessage.created_at ?? '', i18n.language)}
               </span>
             )}
           </ItemHeader>

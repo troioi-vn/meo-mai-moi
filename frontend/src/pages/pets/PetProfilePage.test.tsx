@@ -347,6 +347,27 @@ describe('PetProfilePage section tabs', () => {
     ).toBeNull()
   })
 
+  it('gives a foster carer the health tab without edit access', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat', weight_tracking_allowed: true }
+    mockPetData.viewer_permissions = { can_edit: false, can_view_health: true, is_foster: true }
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
+
+    expect(await screen.findByRole('tab', { name: 'Health' })).toBeVisible()
+    expect(screen.getByTestId('vaccinations-section')).toBeVisible()
+    expect(screen.getByTestId('weight-history-card')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull()
+  })
+
+  it('leaves out the health tab when the viewer may not read health records', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat', weight_tracking_allowed: true }
+    mockPetData.viewer_permissions = { can_edit: false, can_view_health: false, is_sitter: true }
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
+
+    expect(await screen.findByRole('tab', { name: 'Finances' })).toBeVisible()
+    expect(screen.queryByRole('tab', { name: 'Health' })).toBeNull()
+    expect(screen.queryByTestId('weight-history-card')).toBeNull()
+  })
+
   it('withholds the vaccination card when the species ID has no matching cached type', async () => {
     mockPetData.pet_type_id = 999
     renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
@@ -380,6 +401,27 @@ describe('PetProfilePage section tabs', () => {
 
     const tile = await screen.findByRole('button', { name: /next vaccination/i })
     expect(tile).toHaveTextContent('Rabies')
+  })
+
+  it('names an overdue vaccine next to the upcoming one', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+    const day = (offset: number) => {
+      const date = new Date()
+      date.setUTCDate(date.getUTCDate() + offset)
+      return date.toISOString().slice(0, 10)
+    }
+    testQueryClient.setQueryData(getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }), {
+      data: [
+        { id: 1, vaccine_name: 'FVRCP', due_at: day(-20), is_overdue: true },
+        { id: 2, vaccine_name: 'Rabies', due_at: day(30), is_overdue: false },
+      ],
+    })
+    testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), { data: [] })
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+
+    const tile = await screen.findByRole('button', { name: /next vaccination/i })
+    expect(tile).toHaveTextContent('Rabies')
+    expect(tile).toHaveTextContent('Overdue: FVRCP')
   })
 
   it.each([

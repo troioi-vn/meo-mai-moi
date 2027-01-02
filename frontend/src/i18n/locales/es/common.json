@@ -34,7 +34,9 @@
     "habits": "Hábitos",
     "requests": "Solicitudes",
     "helpers": "Ayudantes",
-    "finances": "Finanzas"
+    "finances": "Finanzas",
+    "accountMenu": "Menú de la cuenta",
+    "darkTheme": "Tema oscuro"
   },
   "actions": {
     "cancel": "Cancelar",
@@ -135,7 +137,15 @@
   },
   "errors": {
     "generic": "Algo salió mal. Inténtalo de nuevo.",
-    "validation": "Revisa los datos ingresados"
+    "tooManyRequests": "Demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.",
+    "tooManyRequestsSeconds_one": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} segundo.",
+    "tooManyRequestsSeconds_many": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} segundos.",
+    "tooManyRequestsSeconds_other": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} segundos.",
+    "tooManyRequestsMinutes_one": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minuto.",
+    "tooManyRequestsMinutes_many": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minutos.",
+    "tooManyRequestsMinutes_other": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minutos.",
+    "validation": "Revisa los datos ingresados",
+    "recordsNotLoaded": "No se pudieron cargar estos registros."
   },
   "time": {
     "secondsAgoShort": "{{count}} s",
@@ -167,6 +177,10 @@
     "selectConversationHint": "Selecciona un chat de la lista para empezar a escribir",
     "noConversations": "Aún no hay conversaciones",
     "noConversationsHint": "Inicia una conversación desde una solicitud de hogar",
+    "listUnavailable": "No se pudieron cargar las conversaciones",
+    "conversationUnavailable": "No se pudo abrir esta conversación",
+    "conversationUnavailableHint": "Es posible que se haya eliminado o que ya no tengas acceso.",
+    "allConversations": "Todas las conversaciones",
     "noMessages": "Aún no hay mensajes",
     "loadOlder": "Cargar mensajes anteriores",
     "sending": "Enviando...",
@@ -238,6 +252,7 @@
     "loading": "Cargando solicitudes de hogar...",
     "loadError": "No se pudieron obtener los datos. Inténtalo más tarde.",
     "noResults": "Ningún resultado coincide con tus filtros.",
+    "empty": "Por ahora no hay mascotas que busquen ayuda aquí.",
     "filters": {
       "toggle": "Filtros",
       "reset": "Restablecer",
@@ -429,5 +444,12 @@
   "carousel": {
     "previous": "Diapositiva anterior",
     "next": "Diapositiva siguiente"
+  },
+  "ranges": {
+    "oneMonth": "1 m",
+    "threeMonths": "3 m",
+    "sixMonths": "6 m",
+    "oneYear": "1 a",
+    "all": "Todo"
   }
 }

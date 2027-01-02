@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isAxiosError } from 'axios'
+import { format } from 'date-fns'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { PetCard } from '@/components/pets/PetCard'
 import { PetCardCompact } from '@/components/pets/PetCardCompact'
 import {
@@ -50,6 +52,18 @@ import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 type PlacementRequestType = 'all' | 'foster_paid' | 'foster_free' | 'permanent' | 'pet_sitting'
 type SortDirection = 'newest' | 'oldest'
 type DateComparison = 'before' | 'on' | 'after'
+
+/**
+ * Compares calendar days. The API sends a date as midnight UTC, which is still the day
+ * before for anyone west of Greenwich, so it must not go through `new Date()`.
+ */
+function matchesDay(value: string | undefined, picked: Date, comparison: DateComparison): boolean {
+  if (!value) return false
+  const day = value.slice(0, 10)
+  const pickedDay = format(picked, 'yyyy-MM-dd')
+  if (comparison === 'on') return day === pickedDay
+  return comparison === 'before' ? day < pickedDay : day > pickedDay
+}
 
 const REQUEST_TYPE_OPTIONS: Exclude<PlacementRequestType, 'all'>[] = [
   'foster_paid',
@@ -195,39 +209,18 @@ const RequestsPage = () => {
       )
         return false
 
-      const compareDates = (
-        prDate: number | undefined,
-        filterDate: number,
-        comparison: DateComparison
-      ): boolean => {
-        if (prDate === undefined) return false
-        switch (comparison) {
-          case 'before':
-            return prDate < filterDate
-          case 'on':
-            return new Date(prDate).toDateString() === new Date(filterDate).toDateString()
-          case 'after':
-            return prDate > filterDate
-        }
-      }
+      if (
+        pickupDate &&
+        !prs.some((pr) => matchesDay(pr.start_date, pickupDate, pickupDateComparison))
+      )
+        return false
 
-      if (pickupDate) {
-        const filterTime = pickupDate.getTime()
-        const matchesPickup = prs.some((pr) => {
-          const prStart = pr.start_date ? new Date(pr.start_date).getTime() : undefined
-          return compareDates(prStart, filterTime, pickupDateComparison)
-        })
-        if (!matchesPickup) return false
-      }
-
-      if (dropoffDate && requestTypeFilter !== 'permanent') {
-        const filterTime = dropoffDate.getTime()
-        const matchesDropoff = prs.some((pr) => {
-          const prEnd = pr.end_date ? new Date(pr.end_date).getTime() : undefined
-          return compareDates(prEnd, filterTime, dropoffDateComparison)
-        })
-        if (!matchesDropoff) return false
-      }
+      if (
+        dropoffDate &&
+        requestTypeFilter !== 'permanent' &&
+        !prs.some((pr) => matchesDay(pr.end_date, dropoffDate, dropoffDateComparison))
+      )
+        return false
 
       return true
     })
@@ -264,13 +257,14 @@ const RequestsPage = () => {
   // dependency array above. Consider consolidating into a single filter object
   // (like MyPetsPage's usePetFilter) to avoid this fragility.
 
-  const hasActiveFilters =
+  // Only these can hide a pet. Sorting is reset along with them but never empties the list.
+  const hasExcludingFilters =
     requestTypeFilter !== 'all' ||
     petTypeFilter !== 'all' ||
     countryFilter !== 'all' ||
     pickupDate !== undefined ||
-    dropoffDate !== undefined ||
-    createdSortDirection !== 'newest'
+    dropoffDate !== undefined
+  const hasActiveFilters = hasExcludingFilters || createdSortDirection !== 'newest'
 
   const resetFilters = () => {
     setRequestTypeFilter('all')
@@ -312,12 +306,14 @@ const RequestsPage = () => {
   if (cityNotFound || (isCityPage && cityPage.isError && !cityPage.data)) {
     return (
       <PageContainer width="wide">
-        <h1 className="text-2xl font-bold">
-          {t(cityNotFound ? 'notFound.title' : 'requests.loadError')}
-        </h1>
-        <Link to="/requests" className="text-primary underline">
-          {t('requests.title')}
-        </Link>
+        <div className="flex flex-col items-center gap-6 py-16 text-center">
+          <h1 className="text-2xl font-bold">
+            {t(cityNotFound ? 'notFound.title' : 'requests.loadError')}
+          </h1>
+          <Button asChild>
+            <Link to="/requests">{t('requests.title')}</Link>
+          </Button>
+        </div>
       </PageContainer>
     )
   }
@@ -574,7 +570,7 @@ const RequestsPage = () => {
           )}
           {filteredPets.length === 0 && (
             <p className="col-span-full py-8 text-center text-muted-foreground">
-              {t('requests.noResults')}
+              {t(hasExcludingFilters ? 'requests.noResults' : 'requests.empty')}
             </p>
           )}
         </PetCardGrid>

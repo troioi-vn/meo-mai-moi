@@ -112,14 +112,15 @@ describe('NotificationPreferences', () => {
   })
 
   it('renders error state when loading fails', async () => {
-    const errorMessage = 'Failed to load preferences'
-    mockGetNotificationPreferences.mockRejectedValue(new Error(errorMessage))
+    const rawMessage = 'Request failed with status code 500'
+    mockGetNotificationPreferences.mockRejectedValue(new Error(rawMessage))
 
     renderWithRouter(<NotificationPreferences />)
 
-    await waitFor(() => {
-      expect(screen.getByText(errorMessage)).toBeInTheDocument()
-    })
+    expect(
+      await screen.findByText('Could not load your notification settings.')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(rawMessage)).not.toBeInTheDocument()
   })
 
   it('toggles email preference when switch is clicked', async () => {

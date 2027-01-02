@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
 import { PageContainer } from '@/components/layout/PageLayout'
 import { ProjectLinks } from '@/components/layout/Footer'
 import { useForm } from 'react-hook-form'
@@ -222,13 +223,10 @@ function AccountTabContent() {
         description: response.message ?? t('profile.emailVerificationResendSuccessDescription'),
       })
     } catch (error: unknown) {
-      let errorMessage = t('profile.emailVerificationResendErrorDescription')
-      if (error instanceof AxiosError) {
-        const axiosError = error as AxiosError<ApiError>
-        errorMessage = axiosError.response?.data.message ?? axiosError.message
-      } else if (error instanceof Error) {
-        errorMessage = error.message
-      }
+      const errorMessage = userErrorMessage(
+        error,
+        t('profile.emailVerificationResendErrorDescription')
+      )
 
       toast.error(t('profile.emailVerificationResendErrorTitle'), {
         description: errorMessage,
@@ -248,10 +246,9 @@ function AccountTabContent() {
         setIsEditingName(false)
         toast(t('profile.saved'))
       } catch (error: unknown) {
-        let errorMessage = t('profile.error')
+        const errorMessage = userErrorMessage(error, t('common:errors.generic'))
         if (error instanceof AxiosError) {
           const axiosError = error as AxiosError<ApiError>
-          errorMessage = axiosError.response?.data.message ?? axiosError.message
           if (axiosError.response?.data.errors) {
             const serverErrors = axiosError.response.data.errors
             for (const key in serverErrors) {
@@ -263,8 +260,6 @@ function AccountTabContent() {
               }
             }
           }
-        } else if (error instanceof Error) {
-          errorMessage = error.message
         }
         toast.error(t('profile.error'), {
           description: errorMessage,
@@ -302,10 +297,9 @@ function AccountTabContent() {
 
         toast(t('profile.saved'))
       } catch (error: unknown) {
-        let errorMessage = t('profile.error')
+        const errorMessage = userErrorMessage(error, t('common:errors.generic'))
         if (error instanceof AxiosError) {
           const axiosError = error as AxiosError<ApiError>
-          errorMessage = axiosError.response?.data.message ?? axiosError.message
           if (axiosError.response?.data.errors) {
             const serverErrors = axiosError.response.data.errors
             if (serverErrors.email?.[0]) {
@@ -315,8 +309,6 @@ function AccountTabContent() {
               })
             }
           }
-        } else if (error instanceof Error) {
-          errorMessage = error.message
         }
         toast.error(t('profile.error'), {
           description: errorMessage,
@@ -587,7 +579,11 @@ function AccountTabContent() {
                 limit: formatStorageSize(storageLimitBytes),
               })}
             </p>
-            <Progress value={storageProgress} className="h-2 max-w-md" />
+            <Progress
+              value={storageProgress}
+              aria-label={t('profile.storageUsedTitle')}
+              className="h-2 max-w-md"
+            />
             {showHiddenTareWeight && (
               <Button
                 type="button"

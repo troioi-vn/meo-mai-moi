@@ -647,7 +647,8 @@
       "noneScheduled": "Chưa lên lịch",
       "vetVisit": "Lần khám thú y gần nhất",
       "lastKnownVetVisit": "Lần khám thú y gần nhất đã ghi nhận",
-      "noVisit": "Chưa ghi lần khám"
+      "noVisit": "Chưa ghi lần khám",
+      "overdue": "Quá hạn: {{names}}"
     },
     "navigation": "Các mục hồ sơ",
     "health": "Sức khỏe",

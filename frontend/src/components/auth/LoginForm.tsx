@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -16,6 +17,21 @@ import { resolveTelegramBotUsername } from '@/lib/telegram-login'
 import { GoogleButton } from './GoogleButton'
 import { authDestination, withDestination } from '@/lib/auth-destination'
 import { TelegramLoginHandshake } from './TelegramLoginHandshake'
+
+function loginErrorKey(error: unknown) {
+  if (!isAxiosError(error)) return 'common:errors.generic'
+  if (!error.response) return 'auth:login.connectionError'
+
+  switch (error.response.status) {
+    case 401:
+    case 422:
+      return 'auth:login.error'
+    case 429:
+      return 'auth:forgotPassword.tooManyAttempts'
+    default:
+      return 'common:errors.generic'
+  }
+}
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<'div'> {
   onboarding?: string
@@ -81,7 +97,7 @@ export function LoginForm({
         setLoginResponse(response)
       }
     } catch (err: unknown) {
-      setError(t('auth:login.error'))
+      setError(t(loginErrorKey(err)))
       console.error(err)
     } finally {
       setIsLoading(false)

@@ -167,7 +167,7 @@ const CreatePetPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="w-full max-w-2xl mx-auto px-4 pb-8">
+      <div className="w-full max-w-2xl mx-auto px-4 pt-6 pb-8 md:pt-0">
         <h1 className="text-3xl font-bold text-center text-foreground mb-6">{t('pets:addPet')}</h1>
 
         {createdPetId ? (

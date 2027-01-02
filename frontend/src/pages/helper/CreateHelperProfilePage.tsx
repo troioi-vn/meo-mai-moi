@@ -104,7 +104,7 @@ const CreateHelperProfilePage: React.FC = () => {
         </div>
       </div>
 
-      <main className="px-4 pb-12">
+      <div className="px-4 pb-12">
         <div className="max-w-3xl mx-auto">
           <div className="mb-8 text-center">
             <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-full mb-4">
@@ -185,7 +185,7 @@ const CreateHelperProfilePage: React.FC = () => {
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
     </div>
   )
 }

@@ -34,7 +34,9 @@
     "habits": "Звички",
     "requests": "Запити",
     "helpers": "Помічники",
-    "finances": "Фінанси"
+    "finances": "Фінанси",
+    "accountMenu": "Меню акаунта",
+    "darkTheme": "Темна тема"
   },
   "actions": {
     "cancel": "Скасувати",
@@ -141,7 +143,17 @@
   },
   "errors": {
     "generic": "Щось пішло не так. Будь ласка, спробуйте ще раз.",
-    "validation": "Будь ласка, перевірте введені дані"
+    "tooManyRequests": "Забагато запитів. Зачекайте хвилину й спробуйте ще раз.",
+    "tooManyRequestsSeconds_one": "Забагато запитів. Спробуйте ще раз через {{count}} секунду.",
+    "tooManyRequestsSeconds_few": "Забагато запитів. Спробуйте ще раз через {{count}} секунди.",
+    "tooManyRequestsSeconds_many": "Забагато запитів. Спробуйте ще раз через {{count}} секунд.",
+    "tooManyRequestsSeconds_other": "Забагато запитів. Спробуйте ще раз через {{count}} секунди.",
+    "tooManyRequestsMinutes_one": "Забагато запитів. Спробуйте ще раз через {{count}} хвилину.",
+    "tooManyRequestsMinutes_few": "Забагато запитів. Спробуйте ще раз через {{count}} хвилини.",
+    "tooManyRequestsMinutes_many": "Забагато запитів. Спробуйте ще раз через {{count}} хвилин.",
+    "tooManyRequestsMinutes_other": "Забагато запитів. Спробуйте ще раз через {{count}} хвилини.",
+    "validation": "Будь ласка, перевірте введені дані",
+    "recordsNotLoaded": "Не вдалося завантажити ці записи."
   },
   "time": {
     "secondsAgoShort": "{{count}} с",
@@ -173,6 +185,10 @@
     "selectConversationHint": "Оберіть чат зі списку, щоб почати спілкування",
     "noConversations": "Бесід поки немає",
     "noConversationsHint": "Почніть бесіду із запиту на розміщення",
+    "listUnavailable": "Не вдалося завантажити бесіди",
+    "conversationUnavailable": "Не вдалося відкрити цю бесіду",
+    "conversationUnavailableHint": "Можливо, її видалено або ви більше не маєте до неї доступу.",
+    "allConversations": "Усі бесіди",
     "noMessages": "Повідомлень поки немає",
     "loadOlder": "Завантажити старіші повідомлення",
     "sending": "Надсилання...",
@@ -246,6 +262,7 @@
     "loading": "Завантаження запитів на розміщення...",
     "loadError": "Не вдалося отримати дані. Будь ласка, спробуйте пізніше.",
     "noResults": "Результатів, що відповідають вашим фільтрам, не знайдено.",
+    "empty": "Зараз тут немає тваринок, яким потрібна допомога.",
     "filters": {
       "toggle": "Фільтри",
       "reset": "Скинути",
@@ -437,5 +454,12 @@
   "carousel": {
     "previous": "Попередній слайд",
     "next": "Наступний слайд"
+  },
+  "ranges": {
+    "oneMonth": "1 м",
+    "threeMonths": "3 м",
+    "sixMonths": "6 м",
+    "oneYear": "1 р",
+    "all": "Усе"
   }
 }

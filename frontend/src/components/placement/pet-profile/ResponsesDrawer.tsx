@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { useInputsChanged } from '@/hooks/use-inputs-changed'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -63,7 +64,7 @@ export function ResponsesDrawer({
   showDecisionActions = true,
 }: ResponsesDrawerProps) {
   const navigate = useNavigate()
-  const { t } = useTranslation(['placement', 'common'])
+  const { t, i18n } = useTranslation(['placement', 'common'])
   const { create: createChat, creating: creatingChat } = useCreateChat()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [viewingProfile, setViewingProfile] = useState(false)
@@ -417,7 +418,7 @@ export function ResponsesDrawer({
                 {/* Response timestamp */}
                 <p className="text-xs text-muted-foreground">
                   {t('placement:responsesDrawer.respondedAt', {
-                    date: new Date(currentResponse.responded_at).toLocaleDateString(),
+                    date: formatDate(currentResponse.responded_at, i18n.language, 'short'),
                   })}
                 </p>
 

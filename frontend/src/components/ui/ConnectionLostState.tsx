@@ -27,7 +27,7 @@ export const ConnectionLostState: React.FC<ConnectionLostStateProps> = ({ onRetr
       <Card className="w-full max-w-md">
         <CardContent className="py-12 text-center space-y-4">
           <WifiOff className="mx-auto h-12 w-12 text-muted-foreground" />
-          <h2 className="text-xl font-semibold text-foreground">{t('status.connectionLost')}</h2>
+          <h1 className="text-xl font-semibold text-foreground">{t('status.connectionLost')}</h1>
           <p className="text-muted-foreground">{t('status.pageUnavailableOffline')}</p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <Button variant="outline" onClick={handleRetry}>

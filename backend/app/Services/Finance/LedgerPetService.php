@@ -60,23 +60,24 @@ class LedgerPetService
             ->all();
     }
 
+    /**
+     * One pet's part of each transaction, keyed by transaction ID.
+     *
+     * @param  list<int>  $transactionIds
+     * @return array<int, int>
+     */
+    public function sharesByTransaction(Pet $pet, array $transactionIds): array
+    {
+        return $this->allocate($this->transactionPets()->whereIn('ledger_transactions.id', $transactionIds))
+            ->where('pet_id', $pet->id)
+            ->pluck('allocated_minor', 'transaction_id')
+            ->map(static fn ($share): int => (int) $share)
+            ->all();
+    }
+
     private function allocatedTransactions(Ledger $ledger, ?CarbonImmutable $month = null): Builder
     {
-        // Ending an assignment leaves its transaction links intact. Count and rank
-        // all linked pets before filtering so the remaining pets keep their shares.
-        // Links deleted before IDs were recorded fall back to their name snapshot.
-        $transactionPets = DB::table('ledger_transaction_pets')
-            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
-            ->where('ledger_transactions.ledger_id', $ledger->id)
-            ->whereNull('ledger_transactions.deleted_at')
-            ->select([
-                'ledger_transaction_pets.pet_id',
-                'ledger_transaction_pets.pet_name_snapshot',
-                'ledger_transactions.type',
-                'ledger_transactions.amount_minor',
-            ])
-            ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY COALESCE(ledger_transaction_pets.pet_id_snapshot, ledger_transaction_pets.pet_id) NULLS LAST, ledger_transaction_pets.pet_name_snapshot) AS pet_position');
+        $transactionPets = $this->transactionPets()->where('ledger_transactions.ledger_id', $ledger->id);
 
         if ($month !== null) {
             $transactionPets
@@ -87,9 +88,34 @@ class LedgerPetService
                 ]);
         }
 
+        return $this->allocate($transactionPets);
+    }
+
+    /** Narrow this by transaction only: dropping a pet here would change the other pets' shares. */
+    private function transactionPets(): Builder
+    {
+        // Ending an assignment leaves its transaction links intact. Count and rank
+        // all linked pets before filtering so the remaining pets keep their shares.
+        // Links deleted before IDs were recorded fall back to their name snapshot.
+        return DB::table('ledger_transaction_pets')
+            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_transaction_pets.ledger_transaction_id')
+            ->whereNull('ledger_transactions.deleted_at')
+            ->select([
+                'ledger_transactions.id AS transaction_id',
+                'ledger_transaction_pets.pet_id',
+                'ledger_transaction_pets.pet_name_snapshot',
+                'ledger_transactions.type',
+                'ledger_transactions.amount_minor',
+            ])
+            ->selectRaw('COUNT(*) OVER (PARTITION BY ledger_transactions.id) AS pet_count')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY ledger_transactions.id ORDER BY COALESCE(ledger_transaction_pets.pet_id_snapshot, ledger_transaction_pets.pet_id) NULLS LAST, ledger_transaction_pets.pet_name_snapshot) AS pet_position');
+    }
+
+    private function allocate(Builder $transactionPets): Builder
+    {
         // Split in minor units and distribute the remainder in ascending pet ID order.
         $allocations = DB::query()->fromSub($transactionPets, 'transaction_pets')
-            ->select(['pet_id', 'pet_name_snapshot', 'type'])
+            ->select(['transaction_id', 'pet_id', 'pet_name_snapshot', 'type'])
             ->selectRaw('amount_minor / pet_count + CASE WHEN pet_position <= amount_minor % pet_count THEN 1 ELSE 0 END AS allocated_minor');
 
         return DB::query()->fromSub($allocations, 'pet_allocations');

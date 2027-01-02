@@ -66,7 +66,7 @@ const createInitialPetFormData = (): CreatePetFormData => {
     birthday_year: String(today.getFullYear()),
     birthday_month: String(today.getMonth() + 1),
     birthday_day: '',
-    birthday_precision: 'day',
+    birthday_precision: 'unknown',
     country: prefs?.country ?? 'VN',
     state: '',
     city: prefs?.city ?? '',

@@ -40,7 +40,7 @@ class ShowMedicalRecordController extends Controller
 
     public function __invoke(Request $request, Pet $pet, MedicalRecord $record): JsonResponse
     {
-        $this->validatePetResource($request, $pet, 'medical', $record);
+        $this->validatePetHealthRead($request, $pet, 'medical', $record);
 
         return $this->sendSuccess($record);
     }

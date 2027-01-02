@@ -649,7 +649,8 @@
       "noneScheduled": "Sin programar",
       "vetVisit": "Última visita al veterinario",
       "lastKnownVetVisit": "Última visita conocida al veterinario",
-      "noVisit": "Sin visitas registradas"
+      "noVisit": "Sin visitas registradas",
+      "overdue": "Con atraso: {{names}}"
     },
     "navigation": "Secciones del perfil",
     "health": "Salud",

@@ -41,7 +41,7 @@ class ShowVaccinationRecordController extends Controller
     public function __invoke(Request $request, Pet $pet, VaccinationRecord $record): JsonResponse
     {
         $this->authorizeUser($request, 'view', $pet);
-        $this->validatePetResource($request, $pet, 'vaccinations', $record, allowAdmin: true);
+        $this->validatePetHealthRead($request, $pet, 'vaccinations', $record);
 
         return $this->sendSuccess($record);
     }

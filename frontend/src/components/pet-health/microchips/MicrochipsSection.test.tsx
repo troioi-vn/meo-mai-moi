@@ -102,6 +102,19 @@ describe('MicrochipsSection', () => {
     installMemHandlers()
   })
 
+  it('keeps the section and offers a retry when the request fails', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/pets/:petId/microchips', () =>
+        HttpResponse.json({ message: 'Server error' }, { status: 500 })
+      )
+    )
+    render(<MicrochipsSection petId={1} canEdit={false} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('These records could not be loaded.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByText('Microchips')).toBeInTheDocument()
+  })
+
   it('renders empty state and add flow', async () => {
     render(<MicrochipsSection petId={1} canEdit={true} />)
 

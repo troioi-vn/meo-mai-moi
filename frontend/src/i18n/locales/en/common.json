@@ -34,7 +34,9 @@
     "habits": "Habits",
     "requests": "Requests",
     "helpers": "Helpers",
-    "finances": "Finances"
+    "finances": "Finances",
+    "accountMenu": "Account menu",
+    "darkTheme": "Dark theme"
   },
   "actions": {
     "cancel": "Cancel",
@@ -135,7 +137,13 @@
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
-    "validation": "Please check your input"
+    "tooManyRequests": "Too many requests. Wait a minute and try again.",
+    "tooManyRequestsSeconds_one": "Too many requests. Try again in {{count}} second.",
+    "tooManyRequestsSeconds_other": "Too many requests. Try again in {{count}} seconds.",
+    "tooManyRequestsMinutes_one": "Too many requests. Try again in {{count}} minute.",
+    "tooManyRequestsMinutes_other": "Too many requests. Try again in {{count}} minutes.",
+    "validation": "Please check your input",
+    "recordsNotLoaded": "These records could not be loaded."
   },
   "time": {
     "secondsAgoShort": "{{count}}s",
@@ -167,6 +175,10 @@
     "selectConversationHint": "Select a chat from the list to start messaging",
     "noConversations": "No conversations yet",
     "noConversationsHint": "Start a conversation from a placement request",
+    "listUnavailable": "Conversations could not be loaded",
+    "conversationUnavailable": "This conversation could not be opened",
+    "conversationUnavailableHint": "It may have been deleted, or you may no longer have access to it.",
+    "allConversations": "All conversations",
     "noMessages": "No messages yet",
     "loadOlder": "Load older messages",
     "sending": "Sending...",
@@ -238,6 +250,7 @@
     "loading": "Loading placement requests...",
     "loadError": "Failed to fetch data. Please try again later.",
     "noResults": "No results match your filters.",
+    "empty": "No pets are looking for help here right now.",
     "filters": {
       "toggle": "Filters",
       "reset": "Reset",
@@ -429,5 +442,12 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "ranges": {
+    "oneMonth": "1M",
+    "threeMonths": "3M",
+    "sixMonths": "6M",
+    "oneYear": "1Y",
+    "all": "ALL"
   }
 }

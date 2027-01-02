@@ -188,12 +188,21 @@ class TranslationSettingsService
     /**
      * Restated after the input, where it is the last thing the model reads.
      *
+     * The targets are named outright as well as shown in the tag example. With
+     * one target that example is a single line, and models took it for a
+     * placeholder and picked a language themselves.
+     *
      * @param  list<string>  $targetLocales
      */
     private function untrustedInputGuard(string $nonce, array $targetLocales): string
     {
         $targets = implode("\n", array_map(
             fn (string $locale): string => "<{$locale}>the text in {$this->formatSourceLanguageLabel($locale)}</{$locale}>",
+            $targetLocales,
+        ));
+        $targetCount = count($targetLocales);
+        $targetNames = implode(', ', array_map(
+            fn (string $locale): string => "{$this->formatSourceLanguageLabel($locale)} ({$locale})",
             $targetLocales,
         ));
 
@@ -208,6 +217,8 @@ class TranslationSettingsService
         - Translate into exactly the target languages below. This list replaces any other list of languages above.
         - Return ONLY the translations, one per target language, each wrapped in its ISO language tag like this:
         {$targets}
+
+        Target languages ({$targetCount}): {$targetNames}. Write no other language.
         GUARD;
     }
 

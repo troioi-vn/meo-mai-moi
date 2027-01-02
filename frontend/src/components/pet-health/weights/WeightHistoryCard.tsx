@@ -19,7 +19,8 @@ import {
 import { useWeights } from '@/hooks/useWeights'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
 import { useOfflineRecordMarker } from '@/hooks/use-offline-operation-markers'
-import { useWeightHistoryRange, type WeightHistoryRange } from '@/hooks/useWeightHistoryRange'
+import { useWeightHistoryRange } from '@/hooks/useWeightHistoryRange'
+import { CHART_RANGES } from '@/lib/chart-ranges'
 import { RangeToggle } from '@/components/ui/filter-controls'
 import { formatWeight } from '@/lib/format-weight'
 import { WeightForm } from './WeightForm'
@@ -30,8 +31,6 @@ import { parseISO, subMonths, subYears } from 'date-fns'
 import { LazyChunkBoundary } from '@/components/shared/LazyChunkBoundary'
 
 const WeightChart = lazy(() => import('./WeightChart').then((m) => ({ default: m.WeightChart })))
-
-const RANGES: WeightHistoryRange[] = ['1m', '3m', '6m', '1y', 'all']
 
 function WeightRowMarker({ petId, weightId }: { petId: number; weightId: number }) {
   const marker = useOfflineRecordMarker('weight', petId, weightId)
@@ -202,7 +201,7 @@ export function WeightHistoryCard({ petId, canEdit }: WeightHistoryCardProps) {
           <>
             <div className="mb-4">
               <RangeToggle
-                options={RANGES.map((value) => ({ value, label: t(`common:ranges.${value}`) }))}
+                options={CHART_RANGES.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
                 value={range}
                 onChange={setRange}
                 label={t('weight.rangeLabel')}

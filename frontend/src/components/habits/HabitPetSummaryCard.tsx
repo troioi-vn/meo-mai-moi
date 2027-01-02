@@ -6,6 +6,7 @@ import type { Habit, HabitPetSummaryRow } from '@/api/generated/model'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PetAvatar } from './PetAvatar'
 import { RangeToggle, ToggleButton } from '@/components/ui/filter-controls'
+import { CHART_RANGES, isChartRange, type ChartRange } from '@/lib/chart-ranges'
 import { usePersistedChoice } from '@/hooks/use-persisted-choice'
 import { LazyChunkBoundary } from '@/components/shared/LazyChunkBoundary'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -15,13 +16,10 @@ const HabitPetChart = lazy(() =>
   import('./HabitPetChart').then((m) => ({ default: m.HabitPetChart }))
 )
 
-type SummaryRange = '1m' | '3m' | '6m' | '1y' | 'all'
 type SummarySort = 'worst' | 'best'
 
-const RANGES: SummaryRange[] = ['1m', '3m', '6m', '1y', 'all']
-
 /** The backend caps the window at 104 weeks, so "ALL" asks for exactly that. */
-const RANGE_WEEKS: Record<SummaryRange, number> = {
+const RANGE_WEEKS: Record<ChartRange, number> = {
   '1m': 5,
   '3m': 13,
   '6m': 26,
@@ -32,10 +30,6 @@ const RANGE_WEEKS: Record<SummaryRange, number> = {
 const RANGE_STORAGE_KEY = 'habit-pet-summary-range'
 const SORT_STORAGE_KEY = 'habit-pet-summary-sort'
 
-function isSummaryRange(value: unknown): value is SummaryRange {
-  return value === '1m' || value === '3m' || value === '6m' || value === '1y' || value === 'all'
-}
-
 function isSummarySort(value: unknown): value is SummarySort {
   return value === 'worst' || value === 'best'
 }
@@ -45,7 +39,7 @@ export function HabitPetSummaryCard({ habit }: { habit: Habit }) {
   const habitId = habit.id ?? 0
   const isYesNo = habit.value_type !== 'integer_scale'
 
-  const [range, setRange] = usePersistedChoice(RANGE_STORAGE_KEY, 'all', isSummaryRange)
+  const [range, setRange] = usePersistedChoice(RANGE_STORAGE_KEY, 'all', isChartRange)
   const [sort, setSort] = usePersistedChoice(SORT_STORAGE_KEY, 'worst', isSummarySort)
 
   // Yes/no ranking uses an unbounded lookback, so the range never applies to it.
@@ -129,7 +123,7 @@ export function HabitPetSummaryCard({ habit }: { habit: Habit }) {
     return (
       <>
         <RangeToggle
-          options={RANGES.map((value) => ({ value, label: t(`common:ranges.${value}`) }))}
+          options={CHART_RANGES.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
           value={range}
           onChange={setRange}
           label={t('byPet.rangeLabel')}

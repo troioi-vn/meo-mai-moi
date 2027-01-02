@@ -432,10 +432,10 @@
     "next": "Diapositiva siguiente"
   },
   "ranges": {
-    "1m": "1 m",
-    "3m": "3 m",
-    "6m": "6 m",
-    "1y": "1 a",
+    "oneMonth": "1 m",
+    "threeMonths": "3 m",
+    "sixMonths": "6 m",
+    "oneYear": "1 a",
     "all": "Todo"
   }
 }

@@ -429,10 +429,10 @@
     "next": "Trang chiếu sau"
   },
   "ranges": {
-    "1m": "1 th",
-    "3m": "3 th",
-    "6m": "6 th",
-    "1y": "1 năm",
+    "oneMonth": "1 th",
+    "threeMonths": "3 th",
+    "sixMonths": "6 th",
+    "oneYear": "1 năm",
     "all": "Tất cả"
   }
 }

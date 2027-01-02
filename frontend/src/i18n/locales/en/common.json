@@ -432,10 +432,10 @@
     "next": "Next slide"
   },
   "ranges": {
-    "1m": "1M",
-    "3m": "3M",
-    "6m": "6M",
-    "1y": "1Y",
+    "oneMonth": "1M",
+    "threeMonths": "3M",
+    "sixMonths": "6M",
+    "oneYear": "1Y",
     "all": "ALL"
   }
 }

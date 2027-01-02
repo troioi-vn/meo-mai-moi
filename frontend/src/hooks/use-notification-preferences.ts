@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { toast } from '@/lib/i18n-toast'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
 import {
   getNotificationPreferences,
   putNotificationPreferences,
@@ -40,7 +41,7 @@ export function useNotificationPreferences() {
       setState((prev) => ({
         ...prev,
         loading: false,
-        error: error instanceof Error ? error.message : t('notifications.error'),
+        error: userErrorMessage(error, t('notifications.error')),
       }))
     }
   }, [t])
@@ -101,7 +102,7 @@ export function useNotificationPreferences() {
         setState((prev) => ({
           ...prev,
           updating: false,
-          error: error instanceof Error ? error.message : t('notifications.error'),
+          error: userErrorMessage(error, t('notifications.error')),
           preferences: previousPreferences,
         }))
       }

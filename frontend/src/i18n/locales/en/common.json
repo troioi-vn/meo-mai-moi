@@ -135,6 +135,7 @@
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
+    "tooManyRequests": "Too many requests. Wait a minute and try again.",
     "validation": "Please check your input"
   },
   "time": {
@@ -167,6 +168,10 @@
     "selectConversationHint": "Select a chat from the list to start messaging",
     "noConversations": "No conversations yet",
     "noConversationsHint": "Start a conversation from a placement request",
+    "listUnavailable": "Conversations could not be loaded",
+    "conversationUnavailable": "This conversation could not be opened",
+    "conversationUnavailableHint": "It may have been deleted, or you may no longer have access to it.",
+    "allConversations": "All conversations",
     "noMessages": "No messages yet",
     "loadOlder": "Load older messages",
     "sending": "Sending...",
@@ -238,6 +243,7 @@
     "loading": "Loading placement requests...",
     "loadError": "Failed to fetch data. Please try again later.",
     "noResults": "No results match your filters.",
+    "empty": "No pets are looking for help here right now.",
     "filters": {
       "toggle": "Filters",
       "reset": "Reset",

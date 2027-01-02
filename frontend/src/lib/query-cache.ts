@@ -7,6 +7,7 @@ import {
 } from '@tanstack/query-persist-client-core'
 import type { PersistQueryClientProviderProps } from '@tanstack/react-query-persist-client'
 import type { Mutation, Query } from '@tanstack/query-core'
+import { isRetryableHttpError } from '@/offline/queue-core/retryable'
 import { getGetCategoriesQueryKey } from '@/api/generated/categories/categories'
 import { getGetPetTypesQueryKey } from '@/api/generated/pet-types/pet-types'
 import {
@@ -68,6 +69,9 @@ export const queryClient = new QueryClient({
       networkMode: 'offlineFirst',
       gcTime: 1000 * 60 * 60 * 24, // 24 hours
       staleTime: 1000 * 60 * 5, // 5 minutes
+      // A 404 or 403 will not change on a retry, and waiting for three of them
+      // leaves the page on its loading state for seven seconds.
+      retry: (failureCount, error) => failureCount < 3 && isRetryableHttpError(error),
     },
     mutations: {
       // Pause any remaining network-only writes while offline; durable offline

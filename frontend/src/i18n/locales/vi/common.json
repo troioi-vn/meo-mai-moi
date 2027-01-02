@@ -133,6 +133,7 @@
   },
   "errors": {
     "generic": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "tooManyRequests": "Quá nhiều yêu cầu. Vui lòng đợi một phút rồi thử lại.",
     "validation": "Vui lòng kiểm tra lại thông tin nhập vào"
   },
   "time": {
@@ -165,6 +166,10 @@
     "selectConversationHint": "Chọn một cuộc trò chuyện từ danh sách để bắt đầu nhắn tin",
     "noConversations": "Chưa có cuộc trò chuyện nào",
     "noConversationsHint": "Bắt đầu cuộc trò chuyện từ một yêu cầu gửi gắm",
+    "listUnavailable": "Không thể tải các cuộc trò chuyện",
+    "conversationUnavailable": "Không thể mở cuộc trò chuyện này",
+    "conversationUnavailableHint": "Cuộc trò chuyện có thể đã bị xóa hoặc bạn không còn quyền truy cập.",
+    "allConversations": "Tất cả cuộc trò chuyện",
     "noMessages": "Chưa có tin nhắn nào",
     "loadOlder": "Tải tin nhắn cũ hơn",
     "sending": "Đang gửi...",
@@ -235,6 +240,7 @@
     "loading": "Đang tải các yêu cầu gửi gắm...",
     "loadError": "Lấy dữ liệu thất bại. Vui lòng thử lại sau.",
     "noResults": "Không có kết quả nào khớp với bộ lọc của bạn.",
+    "empty": "Hiện không có thú cưng nào cần giúp đỡ ở đây.",
     "filters": {
       "toggle": "Bộ lọc",
       "reset": "Đặt lại",

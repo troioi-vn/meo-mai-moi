@@ -4,6 +4,7 @@ import { AxiosError } from 'axios'
 import { Download, Pencil, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
 import {
   createApiToken,
   listApiTokens,
@@ -63,19 +64,6 @@ export default function ApiTokensSettingsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createNameError, setCreateNameError] = useState<string | null>(null)
 
-  const getApiErrorMessage = (error: unknown, fallback: string): string => {
-    if (!(error instanceof AxiosError)) {
-      return fallback
-    }
-
-    const payload = error.response?.data as ApiErrorPayload | undefined
-    if (!payload) {
-      return error.message || fallback
-    }
-
-    return payload.message ?? payload.error ?? error.message
-  }
-
   // Loading starts during render; the effect below only fetches.
   const loadInputsChanged = useInputsChanged([t])
   if (loadInputsChanged) {
@@ -92,10 +80,7 @@ export default function ApiTokensSettingsPage() {
           setSelectedPermissions(data.default_permissions)
         },
         (error: unknown) => {
-          const message =
-            error instanceof AxiosError
-              ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-              : t('developer.tokens.messages.loadErrorFallback')
+          const message = userErrorMessage(error, t('developer.tokens.messages.loadErrorFallback'))
 
           toast.error(t('developer.tokens.messages.loadErrorTitle'), {
             description: message,
@@ -173,7 +158,7 @@ export default function ApiTokensSettingsPage() {
         setCreateNameError(nameError)
       }
 
-      const message = getApiErrorMessage(error, t('developer.tokens.messages.createErrorFallback'))
+      const message = userErrorMessage(error, t('developer.tokens.messages.createErrorFallback'))
 
       toast.error(t('developer.tokens.messages.createErrorTitle'), {
         description: message,
@@ -202,10 +187,7 @@ export default function ApiTokensSettingsPage() {
       setEditingToken(null)
       toast(t('developer.tokens.messages.updateSuccess'))
     } catch (error: unknown) {
-      const message =
-        error instanceof AxiosError
-          ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-          : t('developer.tokens.messages.updateErrorFallback')
+      const message = userErrorMessage(error, t('developer.tokens.messages.updateErrorFallback'))
 
       toast.error(t('developer.tokens.messages.updateErrorTitle'), {
         description: message,
@@ -229,10 +211,7 @@ export default function ApiTokensSettingsPage() {
       setRevokingToken(null)
       toast(t('developer.tokens.messages.revokeSuccess'))
     } catch (error: unknown) {
-      const message =
-        error instanceof AxiosError
-          ? ((error.response?.data as ApiErrorPayload | undefined)?.message ?? error.message)
-          : t('developer.tokens.messages.revokeErrorFallback')
+      const message = userErrorMessage(error, t('developer.tokens.messages.revokeErrorFallback'))
 
       toast.error(t('developer.tokens.messages.revokeErrorTitle'), {
         description: message,

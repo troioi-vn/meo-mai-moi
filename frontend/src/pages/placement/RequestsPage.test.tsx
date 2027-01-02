@@ -52,7 +52,9 @@ describe('RequestsPage', () => {
 
     expect(document.title).toBe(title)
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No pets are looking for help here right now.')
+    ).toBeInTheDocument()
     expect(document.title).toBe(title)
   })
 
@@ -81,12 +83,16 @@ describe('RequestsPage', () => {
     })
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No pets are looking for help here right now.')
+    ).toBeInTheDocument()
     failedStatus = status
     await act(() => testQueryClient.invalidateQueries({ queryKey }))
     if (shutsListing) {
       expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
-      expect(screen.queryByText('No results match your filters.')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('No pets are looking for help here right now.')
+      ).not.toBeInTheDocument()
 
       failedStatus = 500
       await act(() => testQueryClient.invalidateQueries({ queryKey }))
@@ -98,7 +104,7 @@ describe('RequestsPage', () => {
       expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     } else {
       expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
-      expect(screen.getByText('No results match your filters.')).toBeInTheDocument()
+      expect(screen.getByText('No pets are looking for help here right now.')).toBeInTheDocument()
       expect(document.title).toBe(title)
     }
   })

@@ -112,4 +112,56 @@ describe('MessagesPage', () => {
       expect(screen.getByText('I can help with that.')).toBeInTheDocument()
     })
   })
+
+  const renderMessages = (route: string) =>
+    render(
+      <MemoryRouter initialEntries={[route]}>
+        <AllTheProviders>
+          <Routes>
+            <Route path="/messages" element={<MessagesPage />} />
+            <Route path="/messages/:chatId" element={<MessagesPage />} />
+          </Routes>
+        </AllTheProviders>
+      </MemoryRouter>
+    )
+
+  it('says a conversation cannot be opened and offers no composer', async () => {
+    let found = false
+    server.use(
+      http.get('http://localhost:3000/api/msg/chats', () => HttpResponse.json({ data: [] })),
+      http.get('http://localhost:3000/api/msg/chats/999', () =>
+        found
+          ? HttpResponse.json({ data: { ...mockChat, id: 999 } })
+          : HttpResponse.json({ success: false, message: 'Not found' }, { status: 404 })
+      ),
+      http.get('http://localhost:3000/api/msg/chats/999/messages', () =>
+        found
+          ? HttpResponse.json({ data: { data: [], meta: { has_more: false, next_cursor: null } } })
+          : HttpResponse.json({ success: false, message: 'Not found' }, { status: 404 })
+      ),
+      http.post('http://localhost:3000/api/msg/chats/999/read', () =>
+        HttpResponse.json({ success: true })
+      )
+    )
+
+    renderMessages('/messages/999')
+
+    expect(await screen.findByText('This conversation could not be opened')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    found = true
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+  })
+
+  it('does not call a failed conversation list empty', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/msg/chats', () => new HttpResponse(null, { status: 500 }))
+    )
+
+    renderMessages('/messages')
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText('No conversations yet')).not.toBeInTheDocument()
+  })
 })

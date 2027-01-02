@@ -1,5 +1,5 @@
 import React from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChatList } from '@/components/messaging/ChatList'
 import { ChatWindow } from '@/components/messaging/ChatWindow'
@@ -7,20 +7,30 @@ import { useChatList, useChat } from '@/hooks/useMessaging'
 import { cn } from '@/lib/utils'
 import { useGoBack } from '@/hooks/use-go-back'
 import { MessageCircle } from 'lucide-react'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 
 const MessagesPage: React.FC = () => {
   const { t } = useTranslation('common')
   const { chatId } = useParams<{ chatId?: string }>()
   const navigate = useNavigate()
   const goBack = useGoBack()
-  const { chats, loading: chatsLoading, refresh: refreshChats } = useChatList()
+  const { chats, loading: chatsLoading, error: chatsError, refresh: refreshChats } = useChatList()
   const selectedChatId = chatId ? parseInt(chatId, 10) : null
 
   const {
     chat,
     messages,
     loading: chatLoading,
+    error: chatError,
+    refresh: refreshChat,
     sending,
     imageUploadProgress,
     hasMore,
@@ -68,6 +78,8 @@ const MessagesPage: React.FC = () => {
           <ChatList
             chats={chats}
             loading={chatsLoading}
+            failed={chatsError !== null}
+            onRetry={() => void refreshChats()}
             selectedChatId={selectedChatId}
             onSelectChat={handleSelectChat}
           />
@@ -75,7 +87,25 @@ const MessagesPage: React.FC = () => {
 
         {/* Chat window - full width on mobile when selected */}
         <div className={cn('flex-1 flex flex-col', selectedChatId ? 'block' : 'hidden md:flex')}>
-          {selectedChatId ? (
+          {selectedChatId && chatError && !chat && !chatLoading ? (
+            <Empty role="alert" className="h-full flex-1 border-0">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MessageCircle />
+                </EmptyMedia>
+                <EmptyTitle>{t('messaging.conversationUnavailable')}</EmptyTitle>
+                <EmptyDescription>{t('messaging.conversationUnavailableHint')}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent className="flex-row justify-center">
+                <Button variant="outline" onClick={() => void refreshChat()}>
+                  {t('actions.tryAgain')}
+                </Button>
+                <Button variant="ghost" className="md:hidden" asChild>
+                  <Link to="/messages">{t('messaging.allConversations')}</Link>
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : selectedChatId ? (
             <ChatWindow
               chat={chat}
               messages={messages}

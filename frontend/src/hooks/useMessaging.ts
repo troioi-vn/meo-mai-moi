@@ -183,6 +183,11 @@ export function useChat(chatId: number | null) {
       } catch (err) {
         console.error('Failed to load chat:', err)
         setError('Failed to load conversation')
+        // Nothing of this chat is on screen yet, so drop whatever the last one left.
+        if (!hasLoadedRef.current) {
+          setChat(null)
+          setMessages([])
+        }
       } finally {
         if (!silent) {
           setLoading(false)

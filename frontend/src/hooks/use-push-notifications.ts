@@ -1,5 +1,7 @@
+import { isAxiosError } from 'axios'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
 import {
   deletePushSubscriptions as deletePushSubscription,
   postPushSubscriptions as upsertPushSubscription,
@@ -15,6 +17,10 @@ import { useInputsChanged } from '@/hooks/use-inputs-changed'
 export type DevicePushStatus = 'checking' | 'enabled' | 'disabled' | 'error'
 
 type PermissionState = 'unsupported' | NotificationPermission
+
+/** Push setup throws translated errors of its own; only raw HTTP failures need replacing. */
+const pushErrorMessage = (error: unknown, fallback: string): string =>
+  error instanceof Error && !isAxiosError(error) ? error.message : userErrorMessage(error, fallback)
 
 const detectDeviceNotificationSupport = (): boolean =>
   typeof window !== 'undefined' &&
@@ -52,9 +58,7 @@ export function usePushNotifications() {
     }
     await readPushStatus().then(setPushStatus, (error: unknown) => {
       setPushError(
-        error instanceof Error
-          ? error.message
-          : t('settings:notifications.device.errors.statusCheckFailed')
+        pushErrorMessage(error, t('settings:notifications.device.errors.statusCheckFailed'))
       )
       setPushStatus('error')
     })
@@ -177,10 +181,10 @@ export function usePushNotifications() {
       setPushStatus('enabled')
       setPushError(null)
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : t('settings:notifications.device.errors.enableFailed')
+      const message = pushErrorMessage(
+        error,
+        t('settings:notifications.device.errors.enableFailed')
+      )
       setPushError(message)
       setPushStatus('error')
     } finally {
@@ -206,9 +210,7 @@ export function usePushNotifications() {
     } catch (error) {
       setPermission('denied')
       setPushError(
-        error instanceof Error
-          ? error.message
-          : t('settings:notifications.device.errors.permissionRequestFailed')
+        pushErrorMessage(error, t('settings:notifications.device.errors.permissionRequestFailed'))
       )
     } finally {
       setRequestingPermission(false)
@@ -244,11 +246,7 @@ export function usePushNotifications() {
       setPushStatus('disabled')
       setPushError(null)
     } catch (error) {
-      setPushError(
-        error instanceof Error
-          ? error.message
-          : t('settings:notifications.device.errors.disableFailed')
-      )
+      setPushError(pushErrorMessage(error, t('settings:notifications.device.errors.disableFailed')))
       setPushStatus('error')
     } finally {
       setPushSyncing(false)

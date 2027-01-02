@@ -135,6 +135,7 @@
   },
   "errors": {
     "generic": "Algo salió mal. Inténtalo de nuevo.",
+    "tooManyRequests": "Demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.",
     "validation": "Revisa los datos ingresados"
   },
   "time": {
@@ -167,6 +168,10 @@
     "selectConversationHint": "Selecciona un chat de la lista para empezar a escribir",
     "noConversations": "Aún no hay conversaciones",
     "noConversationsHint": "Inicia una conversación desde una solicitud de hogar",
+    "listUnavailable": "No se pudieron cargar las conversaciones",
+    "conversationUnavailable": "No se pudo abrir esta conversación",
+    "conversationUnavailableHint": "Es posible que se haya eliminado o que ya no tengas acceso.",
+    "allConversations": "Todas las conversaciones",
     "noMessages": "Aún no hay mensajes",
     "loadOlder": "Cargar mensajes anteriores",
     "sending": "Enviando...",
@@ -238,6 +243,7 @@
     "loading": "Cargando solicitudes de hogar...",
     "loadError": "No se pudieron obtener los datos. Inténtalo más tarde.",
     "noResults": "Ningún resultado coincide con tus filtros.",
+    "empty": "Por ahora no hay mascotas que busquen ayuda aquí.",
     "filters": {
       "toggle": "Filtros",
       "reset": "Restablecer",

@@ -8,6 +8,9 @@ use App\Models\Settings;
 use Database\Seeders\E2ETestingSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 use Throwable;
 
 /**
@@ -49,7 +52,10 @@ class DemoReseedCommand extends Command
             config(['demo.mailer_profile' => 'mailhog']);
         }
 
+        $mediaDirectories = $this->localMediaDirectories();
+
         $this->call('migrate:fresh', ['--force' => true]);
+        $this->deleteMediaDirectories($mediaDirectories);
         $this->call('db:seed', ['--class' => E2ETestingSeeder::class, '--force' => true]);
 
         $this->writeSentinel();
@@ -138,6 +144,45 @@ class DemoReseedCommand extends Command
         }
 
         return null;
+    }
+
+    /**
+     * migrate:fresh drops the media rows without firing model events, so the
+     * files have to be looked up first or nothing ever points at them again.
+     *
+     * Only rows of this database on a local disk. An S3 bucket is left alone.
+     *
+     * @return array<string, array{disk: string, path: string}>
+     */
+    private function localMediaDirectories(): array
+    {
+        if (! Schema::hasTable('media')) {
+            return [];
+        }
+
+        $directories = [];
+
+        foreach (Media::query()->lazyById() as $media) {
+            $path = trim(PathGeneratorFactory::create($media)->getPath($media), '/');
+
+            foreach ([$media->disk, $media->conversions_disk] as $disk) {
+                if ($path !== '' && config("filesystems.disks.{$disk}.driver") === 'local') {
+                    $directories["{$disk}:{$path}"] = ['disk' => $disk, 'path' => $path];
+                }
+            }
+        }
+
+        return $directories;
+    }
+
+    /**
+     * @param  array<string, array{disk: string, path: string}>  $directories
+     */
+    private function deleteMediaDirectories(array $directories): void
+    {
+        foreach ($directories as ['disk' => $disk, 'path' => $path]) {
+            Storage::disk($disk)->deleteDirectory($path);
+        }
     }
 
     /**

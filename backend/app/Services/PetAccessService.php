@@ -70,6 +70,16 @@ class PetAccessService
     }
 
     /**
+     * Whether the user may read the pet's health records. Foster carers need them to
+     * look after the animal, but changing them still takes edit access.
+     */
+    public function canViewHealth(User $user, Pet $pet): bool
+    {
+        return $this->canEdit($user, $pet)
+            || $this->hasActiveRelationshipType($user, $pet, [PetRelationshipType::FOSTER]);
+    }
+
+    /**
      * Whether the user has an active direct owner relationship.
      */
     public function isDirectOwner(User $user, Pet $pet): bool
@@ -125,6 +135,7 @@ class PetAccessService
      *
      * @return array{
      *     can_edit: bool,
+     *     can_view_health: bool,
      *     can_delete: bool,
      *     can_manage_people: bool,
      *     can_manage_placements: bool,
@@ -222,6 +233,7 @@ class PetAccessService
      * @param  list<array{type: string, role: string, id?: int, name?: string}>  $groupSources
      * @return array{
      *     can_edit: bool,
+     *     can_view_health: bool,
      *     can_delete: bool,
      *     can_manage_people: bool,
      *     can_manage_placements: bool,
@@ -244,6 +256,7 @@ class PetAccessService
 
         return [
             'can_edit' => $canEdit,
+            'can_view_health' => $canEdit || in_array(PetRelationshipType::FOSTER->value, $typeValues, true),
             'can_delete' => $isOwner,
             'can_manage_people' => $isOwner,
             'can_manage_placements' => $isOwner || $groupSources !== [],
@@ -264,6 +277,7 @@ class PetAccessService
     /**
      * @return array{
      *     can_edit: bool,
+     *     can_view_health: bool,
      *     can_delete: bool,
      *     can_manage_people: bool,
      *     can_manage_placements: bool,
@@ -281,6 +295,7 @@ class PetAccessService
     {
         return [
             'can_edit' => false,
+            'can_view_health' => false,
             'can_delete' => false,
             'can_manage_people' => false,
             'can_manage_placements' => false,

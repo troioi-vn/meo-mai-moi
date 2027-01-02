@@ -5,6 +5,7 @@ import { useRevealForm } from '@/hooks/use-reveal-form'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRows } from '@/components/ui/skeleton-layout'
+import { HealthLoadError } from '../HealthLoadError'
 import { useMicrochips } from '@/hooks/useMicrochips'
 import { Button } from '@/components/ui/button'
 import { YearMonthDatePicker } from '@/components/ui/YearMonthDatePicker'
@@ -156,7 +157,7 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
   petId,
   canEdit,
 }) => {
-  const { items, loading, error, create, update, remove } = useMicrochips(petId)
+  const { items, loading, error, refresh, create, update, remove } = useMicrochips(petId)
   const [adding, setAdding] = useState(false)
   const formRef = useRevealForm(adding)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -253,7 +254,6 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
       </Card>
     )
   }
-  if (error) return <div className="text-destructive">{error}</div>
 
   return (
     <Card>
@@ -266,6 +266,8 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
       </CardHeader>
 
       <CardContent className="space-y-3">
+        {error && <HealthLoadError onRetry={refresh} />}
+
         {adding && canEdit ? (
           <div ref={formRef} className="scroll-mt-24 rounded-md border p-3">
             <MicrochipForm
@@ -279,9 +281,11 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
         ) : (
           <>
             {sorted.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-2">
-                {t('pets:microchip.sections.empty')}
-              </p>
+              !error && (
+                <p className="text-sm text-muted-foreground py-2">
+                  {t('pets:microchip.sections.empty')}
+                </p>
+              )
             ) : (
               <ul className="divide-y rounded-md border">
                 {sorted.map((m) => (
@@ -352,7 +356,7 @@ export const MicrochipsSection: React.FC<{ petId: number; canEdit: boolean }> = 
                                     }}
                                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                   >
-                                    Delete
+                                    {t('common:actions.delete')}
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>

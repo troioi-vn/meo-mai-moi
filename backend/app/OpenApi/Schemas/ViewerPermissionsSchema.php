@@ -22,6 +22,7 @@ use OpenApi\Attributes as OA;
     description: 'Authenticated private pet viewer permissions. Public pet responses use a subset without access_sources.',
     properties: [
         new OA\Property(property: 'can_edit', type: 'boolean'),
+        new OA\Property(property: 'can_view_health', type: 'boolean'),
         new OA\Property(property: 'can_delete', type: 'boolean'),
         new OA\Property(property: 'can_manage_people', type: 'boolean'),
         new OA\Property(property: 'can_transfer_ownership', type: 'boolean'),

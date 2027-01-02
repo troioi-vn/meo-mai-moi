@@ -66,6 +66,27 @@ describe('WeightHistoryCard', () => {
     )
   })
 
+  it('says the records failed to load instead of claiming there are none', async () => {
+    let fail = true
+    server.use(
+      http.get('http://localhost:3000/api/pets/:petId/weights', () =>
+        fail
+          ? HttpResponse.json({ message: 'Server error' }, { status: 500 })
+          : HttpResponse.json({ data: { data: mockWeights, links: {}, meta: {} } })
+      )
+    )
+    const user = userEvent.setup()
+    render(<WeightHistoryCard petId={1} canEdit={true} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('These records could not be loaded.')
+    expect(screen.queryByText('No weight records yet.')).not.toBeInTheDocument()
+
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('weight-chart')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('renders loading state initially', () => {
     render(<WeightHistoryCard petId={1} canEdit={true} />)
     expect(screen.getByText('Loading...')).toBeInTheDocument()

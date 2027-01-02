@@ -55,7 +55,7 @@ Run `deploy/e2e/test-relay.sh` with Docker and OpenSSL to check forwarding and r
 
 ## Safety
 
-`demo:reseed` drops the tables. [The command](../backend/app/Console/DevCommands/DemoReseedCommand.php) checks environment, allowed URL, explicit opt-in, expected database against the live connection and a `demo_environment` sentinel. The sentinel distinguishes initialized fixtures from other databases. Both demo and test databases can have it and the same app URL, so neither replaces database isolation. The test role must have no rights to the demo database. Production also prohibits destructive framework commands.
+`demo:reseed` drops the tables. [The command](../backend/app/Console/DevCommands/DemoReseedCommand.php) checks environment, allowed URL, explicit opt-in, expected database against the live connection and a `demo_environment` sentinel. The sentinel distinguishes initialized fixtures from other databases. Both demo and test databases can have it and the same app URL, so neither replaces database isolation. It also deletes the local media files of the rows it drops; files in an S3 bucket stay. The test role must have no rights to the demo database. Production also prohibits destructive framework commands.
 
 Cached configuration wins over an edited environment file. Recreate services and rebuild configuration before checking guards. Use `--initialize` only for a confirmed disposable database without a sentinel. It bypasses that specific guard. Never use it as a routine retry.
 

@@ -1,10 +1,10 @@
 import { isAxiosError } from 'axios'
 import i18n from '@/i18n'
+import { retryAfterSeconds } from './retry-after'
 
-/** Names the wait the server asked for in `Retry-After`, which Laravel sends in seconds. */
-function tooManyRequestsMessage(retryAfter: unknown): string {
-  const seconds = Math.ceil(Number(retryAfter))
-  if (!Number.isFinite(seconds) || seconds <= 0) return i18n.t('common:errors.tooManyRequests')
+function tooManyRequestsMessage(error: unknown): string {
+  const seconds = retryAfterSeconds(error)
+  if (seconds === undefined) return i18n.t('common:errors.tooManyRequests')
   return seconds < 60
     ? i18n.t('common:errors.tooManyRequestsSeconds', { count: seconds })
     : i18n.t('common:errors.tooManyRequestsMinutes', { count: Math.ceil(seconds / 60) })
@@ -18,7 +18,7 @@ function tooManyRequestsMessage(retryAfter: unknown): string {
 export function userErrorMessage(error: unknown, fallback: string): string {
   if (!isAxiosError<{ message?: unknown; error?: unknown } | undefined>(error)) return fallback
   const status = error.response?.status
-  if (status === 429) return tooManyRequestsMessage(error.response?.headers['retry-after'])
+  if (status === 429) return tooManyRequestsMessage(error)
   if (status === undefined || status >= 500) return fallback
 
   const data = error.response?.data

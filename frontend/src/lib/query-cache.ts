@@ -9,6 +9,7 @@ import {
 import type { PersistQueryClientProviderProps } from '@tanstack/react-query-persist-client'
 import type { Mutation, Query } from '@tanstack/query-core'
 import { isRetryableHttpError } from '@/offline/queue-core/retryable'
+import { retryAfterSeconds } from '@/lib/retry-after'
 import { getGetCategoriesQueryKey } from '@/api/generated/categories/categories'
 import { getGetPetTypesQueryKey } from '@/api/generated/pet-types/pet-types'
 import {
@@ -64,6 +65,8 @@ export const persister: Persister = {
 
 // --- QueryClient with offline-first defaults ---
 
+const MAX_SILENT_WAIT_SECONDS = 10
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -73,8 +76,15 @@ export const queryClient = new QueryClient({
       // A 404 or 403 will not change on a retry, and waiting for three of them
       // leaves the page on its loading state for seven seconds. Neither will a bug in
       // our own code, which is why only HTTP and network failures count.
+      // A server that asks for a long wait gets no retries: an error that says how long
+      // beats a loading state.
       retry: (failureCount, error) =>
-        failureCount < 3 && isAxiosError(error) && isRetryableHttpError(error),
+        failureCount < 3 &&
+        isAxiosError(error) &&
+        isRetryableHttpError(error) &&
+        (retryAfterSeconds(error) ?? 0) <= MAX_SILENT_WAIT_SECONDS,
+      retryDelay: (failureCount, error) =>
+        Math.max(1000 * 2 ** failureCount, (retryAfterSeconds(error) ?? 0) * 1000),
     },
     mutations: {
       // Pause any remaining network-only writes while offline; durable offline

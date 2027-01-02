@@ -2,7 +2,7 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import { describe, expect, it } from 'vite-plus/test'
 import { queryClient } from './query-cache'
 
-function httpError(status: number): AxiosError {
+function httpError(status: number, headers: Record<string, string> = {}): AxiosError {
   const config = { headers: new AxiosHeaders() }
   return new AxiosError(
     'failed',
@@ -13,7 +13,7 @@ function httpError(status: number): AxiosError {
       status,
       data: {},
       statusText: '',
-      headers: {},
+      headers,
       config,
     }
   )
@@ -33,6 +33,19 @@ describe('query retries', () => {
     expect(retry(0, httpError(503))).toBe(true)
     expect(retry(2, httpError(503))).toBe(true)
     expect(retry(3, httpError(503))).toBe(false)
+  })
+
+  it('leaves a rate-limited server alone for as long as it asks', () => {
+    const delay = queryClient.getDefaultOptions().queries?.retryDelay as (
+      failureCount: number,
+      error: Error
+    ) => number
+    const short = httpError(429, { 'retry-after': '5' })
+    expect(retry(0, short)).toBe(true)
+    expect(delay(0, short)).toBe(5000)
+    expect(delay(3, short)).toBe(8000)
+    // Thirty seconds of loading is worse than an error that names the wait.
+    expect(retry(0, httpError(429, { 'retry-after': '30' }))).toBe(false)
   })
 
   it('does not repeat a bug in our own code', () => {

@@ -355,6 +355,29 @@ class LedgerApiTest extends TestCase
         }
     }
 
+    public function test_pet_transactions_keep_share_and_currency_after_the_ledger_is_archived(): void
+    {
+        $catTypeId = PetType::query()->where('slug', 'cat')->value('id');
+        $firstPet = $this->createPetWithOwner($this->user, ['name' => 'Miso', 'pet_type_id' => $catTypeId]);
+        $secondPet = $this->createPetWithOwner($this->user, ['name' => 'Nori', 'pet_type_id' => $catTypeId]);
+        $ledgerId = $this->actingAs($this->user)->postJson('/api/ledgers', ['title' => 'Closed care', 'currency_code' => 'USD'])->json('data.id');
+        $accountId = $this->getJson("/api/ledgers/{$ledgerId}/accounts")->json('data.0.id');
+        foreach ([$firstPet, $secondPet] as $pet) {
+            $this->postJson("/api/ledgers/{$ledgerId}/pets/{$pet->id}")->assertCreated();
+        }
+        $this->postJson("/api/ledgers/{$ledgerId}/transactions", [
+            'type' => 'expense', 'amount' => '6.00', 'occurred_on' => now()->toDateString(),
+            'account_id' => $accountId, 'pet_ids' => [$firstPet->id, $secondPet->id],
+        ])->assertCreated();
+        $this->postJson("/api/ledgers/{$ledgerId}/archive")->assertOk();
+
+        $this->getJson("/api/pets/{$firstPet->id}/finance-transactions")
+            ->assertOk()
+            ->assertJsonPath('data.items.0.pet_share_minor', 300)
+            ->assertJsonPath('data.items.0.currency.code', 'USD')
+            ->assertJsonPath('data.items.0.currency.minor_units', 2);
+    }
+
     public function test_removing_a_pet_does_not_redistribute_transaction_totals(): void
     {
         $catTypeId = PetType::query()->where('slug', 'cat')->value('id');

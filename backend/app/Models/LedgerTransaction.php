@@ -41,7 +41,6 @@ class LedgerTransaction extends Model implements HasMedia
         return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
-    /** @return HasMany<LedgerTransactionPet, $this> */
     public function petLinks(): HasMany
     {
         return $this->hasMany(LedgerTransactionPet::class);

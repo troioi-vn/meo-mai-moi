@@ -32,6 +32,18 @@ class PetFinanceController extends Controller
             ->with(['ledger.currency', 'account', 'category', 'creator', 'petLinks.pet'])
             ->orderByDesc('occurred_on')->orderByDesc('id')->paginate(20);
 
-        return $this->sendSuccess(['items' => collect($page->items())->map(fn (LedgerTransaction $transaction) => [...$service->serialize($transaction), 'pet_share_minor' => $pets->shareMinor($transaction, $pet)])->values(), 'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]);
+        $shares = $pets->sharesByTransaction($pet, $page->getCollection()->modelKeys());
+
+        return $this->sendSuccess([
+            'items' => $page->getCollection()->map(fn (LedgerTransaction $transaction): array => [
+                ...$service->serialize($transaction),
+                'pet_share_minor' => $shares[$transaction->id] ?? 0,
+                // The viewer's own list of finance spaces leaves out archived ones.
+                'currency' => $transaction->ledger->currency->only(['code', 'name', 'symbol', 'minor_units']),
+            ])->values(),
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'total' => $page->total(),
+        ]);
     }
 }

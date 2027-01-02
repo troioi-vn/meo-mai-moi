@@ -8,7 +8,7 @@
         "@base-ui/react": "^1.10.0",
         "@danielgtmn/umami-react": "^1.3.1",
         "@fontsource-variable/inter": "^5.3.2",
-        "@fontsource-variable/raleway": "^5.3.1",
+        "@fontsource-variable/raleway": "^6.0.2",
         "@hookform/resolvers": "^7.1.2",
         "@radix-ui/react-alert-dialog": "^1.2.8",
         "@radix-ui/react-avatar": "^1.3.7",
@@ -439,7 +439,7 @@
 
     "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.2", "", {}, "sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A=="],
 
-    "@fontsource-variable/raleway": ["@fontsource-variable/raleway@5.3.1", "", {}, "sha512-TGHi5mqPBSOYs4SwDNbrcwxbDRiLAx2EJSLKtSQKYCcClB+MLKIDWm7SIpurYlxOCB1cJnfTxlDx5JQblqIh8A=="],
+    "@fontsource-variable/raleway": ["@fontsource-variable/raleway@6.0.2", "", {}, "sha512-GDZKLO+0kv/Dibjw1awwI5vVq6yrEKjceP3BGciWXaTQlMSF4Mm0wMk77cAuB/xlj3tPEiy8OzirZgRIAZUFAA=="],
 
     "@formatjs/cli-lib": ["@formatjs/cli-lib@8.7.13", "", { "dependencies": { "@babel/types": "7", "@formatjs/icu-messageformat-parser": "3.5.14", "@formatjs/ts-transformer": "4.4.16", "@types/fs-extra": "11", "@types/node": "22 || 24", "commander": "14", "fast-glob": "3", "fs-extra": "11", "json-stable-stringify": "1", "loud-rejection": "2", "typescript": "^5.6 || 6" }, "optionalDependencies": { "@formatjs/cli-native-darwin-arm64": "1.1.7", "@formatjs/cli-native-linux-arm64": "1.2.7", "@formatjs/cli-native-linux-arm64-musl": "1.0.5", "@formatjs/cli-native-linux-x64": "1.1.7", "@formatjs/cli-native-linux-x64-musl": "1.0.5", "@formatjs/cli-native-win32-x64": "1.1.8" }, "peerDependencies": { "@glimmer/syntax": "^0.84.3 || ^0.95.0", "@vue/compiler-core": "3", "content-tag": "4", "svelte": "5", "vue": "3" }, "optionalPeers": ["@glimmer/syntax", "@vue/compiler-core", "content-tag", "svelte", "vue"] }, "sha512-x2YS8zcuW0ojOXLD1d7HINVMng6amlcSDhqOyRgNB98LFYuP6q9UxWRYBnuB4CW3Qrzsr7LXDeZDbPwuBTtVqA=="],
 

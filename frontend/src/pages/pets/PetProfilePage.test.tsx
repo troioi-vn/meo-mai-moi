@@ -347,6 +347,27 @@ describe('PetProfilePage section tabs', () => {
     ).toBeNull()
   })
 
+  it('gives a foster carer the health tab without edit access', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat', weight_tracking_allowed: true }
+    mockPetData.viewer_permissions = { can_edit: false, can_view_health: true, is_foster: true }
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
+
+    expect(await screen.findByRole('tab', { name: 'Health' })).toBeVisible()
+    expect(screen.getByTestId('vaccinations-section')).toBeVisible()
+    expect(screen.getByTestId('weight-history-card')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull()
+  })
+
+  it('leaves out the health tab when the viewer may not read health records', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat', weight_tracking_allowed: true }
+    mockPetData.viewer_permissions = { can_edit: false, can_view_health: false, is_sitter: true }
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })
+
+    expect(await screen.findByRole('tab', { name: 'Finances' })).toBeVisible()
+    expect(screen.queryByRole('tab', { name: 'Health' })).toBeNull()
+    expect(screen.queryByTestId('weight-history-card')).toBeNull()
+  })
+
   it('withholds the vaccination card when the species ID has no matching cached type', async () => {
     mockPetData.pet_type_id = 999
     renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1'] })

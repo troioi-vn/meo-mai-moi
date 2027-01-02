@@ -38,7 +38,7 @@ class ShowWeightController extends Controller
 
     public function __invoke(Request $request, Pet $pet, WeightHistory $weight): JsonResponse
     {
-        $this->validatePetResource($request, $pet, 'weight', $weight);
+        $this->validatePetHealthRead($request, $pet, 'weight', $weight);
 
         return $this->sendSuccess($weight);
     }

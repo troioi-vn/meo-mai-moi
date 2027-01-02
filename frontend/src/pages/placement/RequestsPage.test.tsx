@@ -1,12 +1,17 @@
 import { act, renderWithRouter, screen, testQueryClient, userEvent, waitFor } from '@/testing'
 import { getGetPlacementCitiesCountryCityQueryKey } from '@/api/generated/placement-cities/placement-cities'
-import { describe, it, expect } from 'vite-plus/test'
+import { afterEach, describe, it, expect, vi } from 'vite-plus/test'
+import { format } from 'date-fns'
 import RequestsPage from '@/pages/placement/RequestsPage'
 import { delay, http, HttpResponse } from 'msw'
 import { server } from '@/testing/mocks/server'
 import { mockPet } from '@/testing/mocks/data/pets'
 
 describe('RequestsPage', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('renders the page title', async () => {
     server.use(
       http.get('http://localhost:3000/api/pets/placement-requests', () => {
@@ -427,6 +432,54 @@ describe('RequestsPage', () => {
     const initialOrder = await screen.findAllByText(/^(Oldest|Newest)$/)
     expect(initialOrder.map((el) => el.textContent)).toEqual(['Oldest', 'Newest'])
   })
+
+  it.each(['America/New_York', 'Asia/Ho_Chi_Minh'])(
+    'filters by the pickup day people see in %s',
+    async (timeZone) => {
+      vi.stubEnv('TZ', timeZone)
+      const month = format(new Date(), 'yyyy-MM')
+      const pets = [14, 15, 16].map((day) => ({
+        ...mockPet,
+        id: day,
+        name: `Pickup on ${String(day)}`,
+        placement_requests: [
+          {
+            id: day,
+            pet_id: day,
+            request_type: 'pet_sitting',
+            status: 'open',
+            start_date: `${month}-${String(day)}T00:00:00.000000Z`,
+          },
+        ],
+      }))
+      server.use(
+        http.get('http://localhost:3000/api/pets/placement-requests', () =>
+          HttpResponse.json({ success: true, data: pets, message: '' })
+        )
+      )
+      const user = userEvent.setup()
+      renderWithRouter(<RequestsPage />)
+      const shown = () => screen.queryAllByText(/^Pickup on/).map((pet) => pet.textContent)
+
+      await user.click(await screen.findByLabelText('Filters'))
+      const [pickup] = screen.getAllByRole('button', { name: /pick a date|select date/i })
+      if (!pickup) throw new Error('No pickup date button')
+      await user.click(pickup)
+      await user.click(screen.getByRole('button', { name: new RegExp(` 15(th)?,`) }))
+
+      const compare = async (option: string) => {
+        await user.keyboard('{Escape}')
+        await user.click(screen.getByRole('combobox', { name: 'Pickup Date Comparison' }))
+        await user.click(await screen.findByRole('option', { name: option }))
+      }
+      await compare('On')
+      expect(shown()).toEqual(['Pickup on 15'])
+      await compare('Before')
+      expect(shown()).toEqual(['Pickup on 14'])
+      await compare('After')
+      expect(shown()).toEqual(['Pickup on 16'])
+    }
+  )
 
   it('sorts pets by placement request created_at', async () => {
     const user = userEvent.setup()

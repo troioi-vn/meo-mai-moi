@@ -20,6 +20,13 @@ export function getDateLocale(language: string) {
   }
 }
 
+/** Date and time in the app's language, for moments such as "last used". */
+export function formatDateTime(value: string | null, locale: string, fallback: string): string {
+  const date = value ? new Date(value) : null
+  if (!date || Number.isNaN(date.getTime())) return fallback
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+
 /** Date-only values stay on their calendar day, including west of UTC. */
 export function formatDate(
   value: string | Date | null | undefined,

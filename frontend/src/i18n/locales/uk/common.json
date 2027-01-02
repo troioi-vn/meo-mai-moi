@@ -438,5 +438,12 @@
   "carousel": {
     "previous": "Попередній слайд",
     "next": "Наступний слайд"
+  },
+  "ranges": {
+    "oneMonth": "1 м",
+    "threeMonths": "3 м",
+    "sixMonths": "6 м",
+    "oneYear": "1 р",
+    "all": "Усе"
   }
 }

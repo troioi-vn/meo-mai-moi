@@ -430,5 +430,12 @@
   "carousel": {
     "previous": "Diapositiva anterior",
     "next": "Diapositiva siguiente"
+  },
+  "ranges": {
+    "oneMonth": "1 m",
+    "threeMonths": "3 m",
+    "sixMonths": "6 m",
+    "oneYear": "1 a",
+    "all": "Todo"
   }
 }

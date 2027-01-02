@@ -42,6 +42,7 @@ import { deleteTransferRequestsId as rejectTransfer } from '@/api/generated/tran
 import { postPlacementRequestsIdFinalize as finalizePlacementRequest } from '@/api/generated/placement-requests/placement-requests'
 import { useCreateChat } from '@/hooks/useMessaging'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 
 type PlacementRequest = NonNullable<Pet['placement_requests']>[number]
 
@@ -83,7 +84,7 @@ export const PlacementRequestsSection: React.FC<Props> = ({
   onDeletePlacementRequest,
   onRefresh,
 }) => {
-  const { t } = useTranslation(['placement', 'common', 'pets'])
+  const { t, i18n } = useTranslation(['placement', 'common', 'pets'])
   const navigate = useNavigate()
   const { create: createChat, creating: creatingChat } = useCreateChat()
   const [finalizingId, setFinalizingId] = useState<number | null>(null)
@@ -417,7 +418,7 @@ export const PlacementRequestsSection: React.FC<Props> = ({
                     <Clock className="h-4 w-4" />
                     <span>
                       {t('placement:status.expires', {
-                        date: new Date(request.expires_at).toLocaleDateString(),
+                        date: formatDate(request.expires_at, i18n.language, 'short'),
                       })}
                     </span>
                   </div>

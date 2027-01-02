@@ -3,6 +3,8 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
 import { type ChartConfig, ChartContainer, ChartTooltip } from '@/components/ui/chart'
 import type { HabitPetSummarySeriesPoint } from '@/api/generated/model'
 import { differenceInMonths, format, parseISO, startOfWeek } from 'date-fns'
+import { useTranslation } from 'react-i18next'
+import { formatDate, getDateLocale } from '@/lib/format-date'
 import { computeGridTicks } from '@/lib/chart-ticks'
 
 interface ChartDataPoint {
@@ -68,6 +70,7 @@ function HabitTooltip({
   payload?: { payload: ChartDataPoint }[]
   weekLabel: (date: string) => string
 }) {
+  const { i18n } = useTranslation()
   if (!active || !payload?.length) return null
   const data = payload[0]?.payload
   if (!data) return null
@@ -75,8 +78,8 @@ function HabitTooltip({
     <div className="rounded-lg border border-border/50 bg-background px-3 py-2 text-xs shadow-xl">
       <div className="font-medium">
         {data.weekCount
-          ? weekLabel(format(parseISO(data.date), 'PP'))
-          : format(parseISO(data.date), 'PPP')}
+          ? weekLabel(formatDate(data.date, i18n.language, 'short'))
+          : formatDate(data.date, i18n.language)}
       </div>
       <div className="mt-0.5 text-muted-foreground">{data.value}</div>
     </div>
@@ -90,6 +93,7 @@ export function HabitPetChart({
   emptyLabel,
   weekLabel,
 }: HabitPetChartProps) {
+  const { i18n } = useTranslation()
   const { chartData, ticks, tickFormat, xDomain, showVerticalGrid } = useMemo(() => {
     const empty = {
       chartData: [] as ChartDataPoint[],
@@ -164,7 +168,9 @@ export function HabitPetChart({
           scale="time"
           domain={xDomain}
           ticks={ticks}
-          tickFormatter={(ts: number) => format(new Date(ts), tickFormat)}
+          tickFormatter={(ts: number) =>
+            format(new Date(ts), tickFormat, { locale: getDateLocale(i18n.language) })
+          }
           tickLine={false}
           axisLine={false}
           tickMargin={8}

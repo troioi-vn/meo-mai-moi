@@ -84,7 +84,7 @@ interface HabitDayDialogProps {
 
 export function HabitDayDialog(props: HabitDayDialogProps) {
   const { habit, date, open, onOpenChange, onSaved } = props
-  const { t } = useTranslation(['habits', 'common'])
+  const { t, i18n } = useTranslation(['habits', 'common'])
   const isOnline = useNetworkStatus()
   const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState<HabitDayDraft>()
@@ -268,7 +268,12 @@ export function HabitDayDialog(props: HabitDayDialogProps) {
     onOpenChange(false)
   }
 
-  const formattedTitleDate = `${format(parseISO(date), 'EEE')}, ${format(parseISO(date), 'dd/MM/yyyy')}`
+  const formattedTitleDate = new Intl.DateTimeFormat(i18n.language, {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).format(parseISO(date))
   const isYesNo = habit.value_type === 'yes_no'
   const currentEntries = entries.filter((entry) => entry.is_current_pet)
   const hasCurrentEntries = currentEntries.length > 0

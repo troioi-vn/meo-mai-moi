@@ -430,5 +430,12 @@
   "carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "ranges": {
+    "oneMonth": "1M",
+    "threeMonths": "3M",
+    "sixMonths": "6M",
+    "oneYear": "1Y",
+    "all": "ALL"
   }
 }

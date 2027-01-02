@@ -13,6 +13,7 @@ import { useWeights } from '@/hooks/useWeights'
 import { useVaccinations } from '@/hooks/useVaccinations'
 import { useMedicalRecords } from '@/hooks/useMedicalRecords'
 import { formatDate } from '@/lib/format-date'
+import { formatWeight } from '@/lib/format-weight'
 import { cn } from '@/lib/utils'
 import { getActiveVaccinations, hasUpcomingVaccinationDate } from '@/utils/vaccinationStatus'
 import type { MedicalRecord } from '@/api/generated/model'
@@ -121,11 +122,7 @@ function WeightTile({ petId, onSelect, showEmpty }: TileProps & { showEmpty: boo
           : { icon: ArrowRight, label: t('profile.healthTiles.weightSteady') }
       : undefined
   const value = latest
-    ? new Intl.NumberFormat(i18n.language, {
-        style: 'unit',
-        unit: 'kilogram',
-        maximumFractionDigits: 3,
-      }).format(latest.weight)
+    ? formatWeight(latest.weight, i18n.language)
     : t('profile.healthTiles.noWeight')
 
   return (

@@ -26,6 +26,9 @@ final readonly class CityListings
         public City $city,
         public int $petCount,
         public array $petTypes,
+        public int $adoptions = 0,
+        public int $fosters = 0,
+        public int $sitting = 0,
     ) {}
 
     public function indexable(): bool

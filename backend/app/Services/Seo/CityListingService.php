@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Seo;
 
+use App\Enums\PlacementRequestType;
 use App\Models\City;
 use App\Models\Pet;
+use App\Models\PlacementRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -90,7 +92,11 @@ final class CityListingService
             ->when($cityId !== null, fn (Builder $query) => $query->where('city_id', $cityId))
             ->whereHas('placementRequests', fn (Builder $query) => $query->publiclyListed())
             ->whereHas('city', fn (Builder $query) => $query->whereNotNull('approved_at'))
-            ->with(['city', 'petType:id,slug,name'])
+            ->with([
+                'city',
+                'petType:id,slug,name',
+                'placementRequests' => fn ($requests) => $requests->publiclyListed()->select('pet_id', 'request_type'),
+            ])
             ->get(['id', 'city_id', 'pet_type_id']);
     }
 
@@ -114,7 +120,20 @@ final class CityListingService
                     ->mapWithKeys(fn ($type): array => [$type->slug => $type->name])
                     ->all();
 
-                return new CityListings($city, $group->count(), $types);
+                // Count requests by purpose, but keep the indexing threshold per pet.
+                $counts = $group
+                    ->flatMap(fn (Pet $pet) => $pet->placementRequests)
+                    ->countBy(fn (PlacementRequest $request): string => $request->request_type->value);
+
+                return new CityListings(
+                    $city,
+                    $group->count(),
+                    $types,
+                    adoptions: $counts->get(PlacementRequestType::PERMANENT->value, 0),
+                    fosters: $counts->get(PlacementRequestType::FOSTER_FREE->value, 0)
+                        + $counts->get(PlacementRequestType::FOSTER_PAID->value, 0),
+                    sitting: $counts->get(PlacementRequestType::PET_SITTING->value, 0),
+                );
             })
             ->filter(fn (CityListings $listings): bool => $listings->city->hasRoutableIdentifier())
             ->sortBy([

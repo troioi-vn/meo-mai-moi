@@ -163,6 +163,7 @@ const PetPublicProfilePage: React.FC = () => {
     return (
       <ErrorState
         error={error}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -174,6 +175,7 @@ const PetPublicProfilePage: React.FC = () => {
     return (
       <ErrorState
         error="Pet not found"
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -230,7 +232,7 @@ const PetPublicProfilePage: React.FC = () => {
       </div>
 
       {/* Main Content */}
-      <main className="px-4 pb-8">
+      <div className="px-4 pb-8">
         <div className="max-w-lg mx-auto space-y-6">
           {/* Owner viewing public profile banner */}
           {isOwner && (
@@ -382,7 +384,7 @@ const PetPublicProfilePage: React.FC = () => {
             </Card>
           )}
         </div>
-      </main>
+      </div>
 
       {photos.length > 0 && (
         <PetPhotoCarouselModal

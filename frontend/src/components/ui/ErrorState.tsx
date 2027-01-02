@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AlertCircle } from 'lucide-react'
@@ -14,20 +15,24 @@ interface ErrorStateProps {
 export const ErrorState: React.FC<ErrorStateProps> = ({
   error,
   onRetry,
-  retryText = 'Go Back',
-  title = 'Error',
+  retryText,
+  title,
   variant = 'default',
 }) => {
+  const { t } = useTranslation('common')
+  const heading = title ?? t('messages.error')
+  const retryLabel = retryText ?? t('actions.tryAgain')
+
   if (variant === 'minimal') {
     return (
       <Alert variant="destructive">
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>{title}</AlertTitle>
+        <AlertTitle>{heading}</AlertTitle>
         <AlertDescription className="flex items-center justify-between">
           <span>{error}</span>
           {onRetry && (
             <Button onClick={onRetry} variant="outline" size="sm" className="ml-4">
-              {retryText}
+              {retryLabel}
             </Button>
           )}
         </AlertDescription>
@@ -40,13 +45,15 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       <div className="max-w-md w-full space-y-4 p-6">
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle className="text-lg">{title}</AlertTitle>
+          <AlertTitle className="text-lg">
+            <h1>{heading}</h1>
+          </AlertTitle>
           <AlertDescription className="mt-2">{error}</AlertDescription>
         </Alert>
         {onRetry && (
           <div className="flex justify-center">
             <Button onClick={onRetry} variant="outline">
-              {retryText}
+              {retryLabel}
             </Button>
           </div>
         )}

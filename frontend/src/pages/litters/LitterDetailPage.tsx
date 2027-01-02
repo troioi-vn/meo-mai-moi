@@ -106,6 +106,7 @@ export default function LitterDetailPage() {
     return (
       <ErrorState
         error={t('pets:litter.detail.notFound')}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -121,6 +122,7 @@ export default function LitterDetailPage() {
     return (
       <ErrorState
         error={getLitterErrorMessage(error, t)}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -132,6 +134,7 @@ export default function LitterDetailPage() {
     return (
       <ErrorState
         error={t('pets:litter.detail.notFound')}
+        retryText={t('common:actions.goHome')}
         onRetry={() => {
           void navigate('/')
         }}
@@ -309,7 +312,7 @@ export default function LitterDetailPage() {
         </div>
       </div>
 
-      <main className="px-4 pb-8">
+      <div className="px-4 pb-8">
         <div className="max-w-lg mx-auto space-y-6">
           <Card>
             <CardHeader>
@@ -563,7 +566,7 @@ export default function LitterDetailPage() {
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
 
       <AlertDialog
         open={separateDialogPetId !== null}

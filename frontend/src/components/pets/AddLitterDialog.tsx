@@ -349,8 +349,9 @@ export function AddLitterDialog({ open, onOpenChange, groupId }: AddLitterDialog
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>{t('pets:form.country')}</Label>
+                <Label htmlFor="litter-country">{t('pets:form.country')}</Label>
                 <CountrySelect
+                  id="litter-country"
                   value={country}
                   onValueChange={setCountry}
                   showPhonePrefix={false}

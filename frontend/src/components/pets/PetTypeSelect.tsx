@@ -12,6 +12,7 @@ import {
   ComboboxList,
   ComboboxSeparator,
 } from '@/components/ui/combobox'
+import { Label } from '@/components/ui/label'
 import { useTranslation } from 'react-i18next'
 
 interface Props {
@@ -42,9 +43,7 @@ export const PetTypeSelect: React.FC<Props> = ({ petTypes, loading, value, onCha
 
   return (
     <div className="space-y-2">
-      <label htmlFor="pet_type_id" className="text-sm font-medium">
-        {t('petType.label')}
-      </label>
+      <Label htmlFor="pet_type_id">{t('petType.label')}</Label>
       {loading ? (
         <div className="text-sm text-muted-foreground">{t('petType.loading')}</div>
       ) : (

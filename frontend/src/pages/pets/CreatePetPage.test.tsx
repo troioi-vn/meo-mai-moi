@@ -235,7 +235,7 @@ describe('CreatePetPage', () => {
     expect(postPetsPetPhotos).not.toHaveBeenCalled()
   })
 
-  it('renders form with base fields and default day precision (birthday shown)', async () => {
+  it('renders form with base fields and no birthday until a precision is chosen', async () => {
     renderWithRouter(<CreatePetPage />)
 
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
@@ -246,8 +246,7 @@ describe('CreatePetPage', () => {
 
     expect(getNameInput()).toBeInTheDocument()
     expect(screen.getByLabelText('Birthday precision')).toBeInTheDocument()
-    // Default precision is now 'day', so birthday input should be shown
-    expect(screen.getByLabelText('Birthday')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Birthday')).not.toBeInTheDocument()
     // Location fields: Country is always shown (required)
     expect(screen.getByText(/Country/)).toBeInTheDocument()
     // City is now shown in create mode as it is part of location
@@ -347,10 +346,7 @@ describe('CreatePetPage', () => {
 
     // Fill out the form
     fireEvent.change(getNameInput(), { target: { value: 'Fluffy' } })
-    // Default precision is 'day', so birthday input is already shown
-    await waitFor(() => {
-      expect(screen.getByLabelText('Birthday')).toBeInTheDocument()
-    })
+    await selectOption(userEvent.setup(), 'Birthday precision', 'Full date')
     fireEvent.change(screen.getByLabelText('Birthday'), { target: { value: '2020-01-01' } })
     // Country defaults to VN
     // Select city (using our mock)
@@ -445,13 +441,11 @@ describe('CreatePetPage', () => {
       expect(getNameInput()).toBeInTheDocument()
     })
 
-    // Fill required fields (default precision is 'day')
+    // Fill required fields
     fireEvent.change(getNameInput(), { target: { value: 'Error Pet' } })
     fireEvent.click(screen.getByText('Select Hanoi'))
     // Provide birthday for day precision
-    await waitFor(() => {
-      expect(screen.getByLabelText('Birthday')).toBeInTheDocument()
-    })
+    await selectOption(userEvent.setup(), 'Birthday precision', 'Full date')
     fireEvent.change(screen.getByLabelText('Birthday'), { target: { value: '2020-06-15' } })
     // Country defaults to VN, Description not available in create mode
 
@@ -472,7 +466,7 @@ describe('CreatePetPage', () => {
     })
     fireEvent.change(getNameInput(), { target: { value: 'Patchy' } })
     // Country defaults to VN, Description not available in create mode
-    // Default precision is already 'day', so just submit without providing a date
+    await selectOption(userEvent.setup(), 'Birthday precision', 'Full date')
     fireEvent.click(getSubmitButton())
     await waitFor(() => {
       expect(screen.getByText('Complete date required for day precision')).toBeInTheDocument()

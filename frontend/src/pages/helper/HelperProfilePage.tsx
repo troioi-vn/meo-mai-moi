@@ -56,7 +56,7 @@ export default function HelperProfilePage() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)]">
-      <main className="px-4 py-8">
+      <div className="px-4 py-8">
         <div className="max-w-lg mx-auto space-y-6">
           <HelperProfilesHeader onCreate={openCreate} />
           <div className="space-y-6">
@@ -91,7 +91,7 @@ export default function HelperProfilePage() {
             )}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   )
 }

@@ -34,7 +34,9 @@
     "habits": "Звички",
     "requests": "Запити",
     "helpers": "Помічники",
-    "finances": "Фінанси"
+    "finances": "Фінанси",
+    "accountMenu": "Меню акаунта",
+    "darkTheme": "Темна тема"
   },
   "actions": {
     "cancel": "Скасувати",

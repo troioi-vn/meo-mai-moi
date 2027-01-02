@@ -129,7 +129,7 @@ export default function PublicHelperProfilesPage() {
   }
 
   return (
-    <main className="px-4 py-8">
+    <div className="px-4 py-8">
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
@@ -309,6 +309,6 @@ export default function PublicHelperProfilesPage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }

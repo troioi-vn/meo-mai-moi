@@ -420,6 +420,7 @@ describe('LitterDetailPage', () => {
     await waitFor(
       () => {
         expect(screen.getByText(/Litter not found/i)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Go to home' })).toBeInTheDocument()
       },
       {
         timeout: 2000,

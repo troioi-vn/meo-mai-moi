@@ -173,6 +173,7 @@ export const PetFormFields: React.FC<Props> = ({
           {t('form.country')}
         </Label>
         <CountrySelect
+          id="country"
           value={formData.country}
           onValueChange={(value) => {
             updateField('country')(value)

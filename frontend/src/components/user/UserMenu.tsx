@@ -1,5 +1,6 @@
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -16,7 +17,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Switch } from '@/components/ui/switch'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
@@ -95,15 +95,28 @@ export function UserMenu() {
   return (
     <DropdownMenu data-testid="user-menu">
       <DropdownMenuTrigger asChild>
-        <Avatar className="h-9 w-9 cursor-pointer">
-          <AvatarImage key={avatarSrc} src={avatarSrc} alt={user.name} />
-          <AvatarFallback className="bg-primary text-primary-foreground font-medium text-sm">
-            {user.name ? getInitials(user.name) : '?'}
-          </AvatarFallback>
-          {isPremiumUser(user) && <PremiumAvatarBadge />}
-        </Avatar>
+        <button
+          type="button"
+          aria-label={t('nav.accountMenu')}
+          className="cursor-pointer rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Avatar className="h-9 w-9">
+            <AvatarImage key={avatarSrc} src={avatarSrc} alt={user.name} />
+            <AvatarFallback className="bg-primary text-primary-foreground font-medium text-sm">
+              {user.name ? getInitials(user.name) : '?'}
+            </AvatarFallback>
+            {isPremiumUser(user) && <PremiumAvatarBadge />}
+          </Avatar>
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          // The dialog this menu opened owns the focus. The non-modal install dialog
+          // would close if the avatar took it back.
+          if (showInstallInstructions || showLogoutConfirm) event.preventDefault()
+        }}
+      >
         {isVerified && (
           <>
             <DropdownMenuItem className="cursor-pointer" asChild>
@@ -139,16 +152,20 @@ export function UserMenu() {
             <DropdownMenuSeparator />
           </>
         )}
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <Switch
-            checked={resolvedTheme === 'dark'}
-            onCheckedChange={(checked) => {
-              setTheme(checked ? 'dark' : 'light')
-            }}
-            aria-label="Toggle dark mode"
-          />
-          <Moon className="h-4 w-4" />
-        </div>
+        <DropdownMenuCheckboxItem
+          className="cursor-pointer"
+          checked={resolvedTheme === 'dark'}
+          onCheckedChange={(checked) => {
+            setTheme(checked ? 'dark' : 'light')
+          }}
+          // Stay open, so people can see the theme and switch back.
+          onSelect={(event) => {
+            event.preventDefault()
+          }}
+        >
+          <Moon />
+          {t('nav.darkTheme')}
+        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {

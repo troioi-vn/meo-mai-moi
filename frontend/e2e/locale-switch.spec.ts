@@ -43,7 +43,7 @@ test.describe('Locale switching', () => {
         { timeout: 15000 }
       )
 
-      await visitor.getByRole('button', { name: 'EN', exact: true }).click()
+      await visitor.getByRole('button', { name: 'Change language: English', exact: true }).click()
       await visitor.getByRole('menuitem', { name: 'Русский', exact: true }).click()
 
       expect((await refetchedInRussian).ok()).toBeTruthy()

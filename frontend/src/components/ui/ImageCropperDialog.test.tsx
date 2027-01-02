@@ -31,7 +31,7 @@ vi.mock('react-easy-crop', () => ({
 
 vi.mock('react-image-crop', () => ({
   centerCrop: (crop: unknown) => crop,
-  default: ({
+  ReactCrop: ({
     children,
     onComplete,
   }: {

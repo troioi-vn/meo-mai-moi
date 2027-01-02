@@ -44,10 +44,9 @@ LOCK_FILE="${E2E_LOCK_FILE:-$REPORT_ROOT/.e2e.lock}"
 # The compose service holding the suite's own database. Not backend_admin, and
 # not a slot: those stand in the demo database.
 E2E_SERVICE="${E2E_BACKEND_SERVICE:-backend_e2e}"
-# The loopback address the e2e vhost listens on. Same hostname and port as the
-# public site, different address, so the application needs no idea that a
-# second copy of itself exists. See deploy/nginx/dev-e2e.conf.template.
-E2E_LOOPBACK="${E2E_LOOPBACK_ADDRESS:-127.0.0.2}"
+RELAY_DIR=""
+RELAY_CONTAINER=""
+BROWSER_NETWORK=""
 PIPELINE="${CI_PIPELINE_NUMBER:-local}"
 COMMIT_SHA="${CI_COMMIT_SHA:-}"
 PLAYWRIGHT_ARGS=()
@@ -221,6 +220,17 @@ do_reseed() {
 cleanup() {
     local status=$?
 
+    if [ -n "$RELAY_CONTAINER" ]; then
+        docker rm -f "$RELAY_CONTAINER" >/dev/null || true
+    fi
+    if [ -n "$RELAY_DIR" ]; then
+        rm -f "$RELAY_DIR/443.sock" "$RELAY_DIR/8025.sock"
+        rmdir "$RELAY_DIR" || true
+    fi
+    if [ -n "$BROWSER_NETWORK" ]; then
+        docker network rm "$BROWSER_NETWORK" >/dev/null || true
+    fi
+
     if [ -n "$RESEED_STARTED_MARKER" ] && [ -e "$RESEED_STARTED_MARKER" ]; then
         printf '\n\033[33mReseed did not complete; retrying once so the demo is not left empty.\033[0m\n'
         rm -f "$RESEED_STARTED_MARKER"
@@ -297,6 +307,46 @@ ensure_runner_image() {
         "$PROJECT_ROOT/deploy/e2e"
 }
 
+prepare_browser_network() {
+    # The client deletes messages. Verify the running service's actual binding
+    # before forwarding anything, even if a manual URL override was supplied.
+    local mailhog
+    mailhog="$(compose --profile e2e-stack port mailhog 8025)" || die "Cannot locate fixture MailHog."
+    if [ -n "${MAILHOG_API_URL:-}" ] && [ "$MAILHOG_API_URL" != "http://$mailhog/api/v2" ]; then
+        die "MAILHOG_API_URL does not match the fixture MailHog binding."
+    fi
+
+    ensure_runner_image
+    ensure_node_modules_volume
+
+    # Only installation needs registry access. Never join the browser to this network.
+    docker run --rm --network bridge --user "$(id -u):$(id -g)" \
+        -v "$FRONTEND_DIR:/work" -v "$NODE_MODULES_VOLUME:/work/node_modules" \
+        -e HOME=/tmp -e CI=true "$RUNNER_IMAGE" bun install --frozen-lockfile
+
+    # With only loopback Chromium reports navigator.onLine=false. Give it a
+    # stable interface but no default route, even if hostname resolution fails.
+    RELAY_DIR="$(mktemp -d)"
+    BROWSER_NETWORK="$(docker network create --internal \
+        --opt com.docker.network.bridge.gateway_mode_ipv4=isolated "meo-e2e-${RELAY_DIR##*/}")"
+
+    # Only the relay can reach host loopback. Bound its lifetime even if the
+    # systemd runtime limit kills the parent before the EXIT trap runs.
+    RELAY_CONTAINER="$(docker run --rm -d --init --cap-drop ALL --network host \
+        --user "$(id -u):$(id -g)" -v "$RELAY_DIR:/relay" \
+        -v "$PROJECT_ROOT/deploy/e2e/relay.mjs:/relay.mjs:ro" \
+        "$RUNNER_IMAGE" timeout 1800 node /relay.mjs host "$mailhog")"
+    local attempt
+    for ((attempt=0; attempt<100; attempt++)); do
+        if [ -S "$RELAY_DIR/443.sock" ] && [ -S "$RELAY_DIR/8025.sock" ]; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    docker logs "$RELAY_CONTAINER" >&2 || true
+    die "Fixture relay did not start."
+}
+
 run_playwright() {
     local label="$1"; shift
 
@@ -316,17 +366,12 @@ run_playwright() {
         return
     fi
 
-    ensure_runner_image
-    ensure_node_modules_volume
-
-    # --network host plus the pinned hostname sends the suite to the e2e vhost
-    # on 127.0.0.2 while every real visitor resolves the same name publicly and
-    # reaches the demo. Same URL, same cert, same cookie domain, different
-    # database - so nothing in the application has to know it is under test.
-    docker run --rm \
-        --network host \
-        --add-host "dev.meo-mai-moi.com:$E2E_LOOPBACK" \
+    docker run --rm --init --cap-drop ALL \
+        --network "$BROWSER_NETWORK" \
+        --add-host "dev.meo-mai-moi.com:127.0.0.2" \
         --user "$(id -u):$(id -g)" \
+        -v "$RELAY_DIR:/relay:ro" \
+        -v "$PROJECT_ROOT/deploy/e2e/relay.mjs:/relay.mjs:ro" \
         -v "$FRONTEND_DIR:/work" \
         -v "$NODE_MODULES_VOLUME:/work/node_modules" \
         -v "$RUN_DIR:/reports" \
@@ -336,9 +381,8 @@ run_playwright() {
         -e PLAYWRIGHT_BASE_URL="$BASE_URL" \
         -e PLAYWRIGHT_HTML_OUTPUT_DIR="/reports/$label" \
         -e PLAYWRIGHT_JSON_OUTPUT_NAME="/reports/$label.json" \
-        -e MAILHOG_API_URL="${MAILHOG_API_URL:-http://127.0.0.1:8025/api/v2}" \
-        "$RUNNER_IMAGE" \
-        bash -c "bun install --frozen-lockfile >/dev/null && bun x playwright test $(printf '%q ' "$@" "${PLAYWRIGHT_ARGS[@]}") --reporter=list,html,json"
+        -e MAILHOG_API_URL=http://127.0.0.1:8025/api/v2 \
+        "$RUNNER_IMAGE" node /relay.mjs runner "$@" "${PLAYWRIGHT_ARGS[@]}" --reporter=list,html,json
 }
 
 # ---------------------------------------------------------------------------
@@ -382,6 +426,7 @@ main() {
     fi
 
     if [ "$TARGET" = "e2e" ]; then
+        prepare_browser_network
         log "Verifying the deployment through a browser"
 
         # What only an external client can see: TLS, routing, the app shell,

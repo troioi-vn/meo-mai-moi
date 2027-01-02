@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use AltchaOrg\Altcha\V1\Altcha as AltchaV1;
+use AltchaOrg\Altcha\V1\ChallengeOptions;
 use App\Enums\PetRelationshipType;
 use App\Enums\PlacementQuestionStatus;
 use App\Enums\PlacementRequestStatus;
@@ -102,6 +104,35 @@ class PlacementQuestionTest extends TestCase
         $this->postJson("/api/placement-requests/{$this->listing->id}/questions", $this->askPayload([
             'altcha' => 'not-a-solution',
         ]))->assertStatus(422)->assertJsonValidationErrors('altcha');
+
+        $this->assertDatabaseCount('placement_questions', 0);
+    }
+
+    #[Test]
+    public function a_guest_cannot_omit_altcha(): void
+    {
+        $payload = $this->askPayload();
+        unset($payload['altcha']);
+
+        $this->postJson("/api/placement-requests/{$this->listing->id}/questions", $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('altcha');
+
+        $this->assertDatabaseCount('placement_questions', 0);
+    }
+
+    #[Test]
+    public function a_guest_cannot_use_an_expired_solution(): void
+    {
+        // Sign an already expired challenge. Editing the salt after signing
+        // would test signature validation instead of expiry.
+        $altcha = app(AltchaV1::class);
+        $challenge = $altcha->createChallenge(new ChallengeOptions(maxNumber: 500, expires: now()->subMinute()));
+        $solution = $this->solve(get_object_vars($challenge));
+        $this->assertTrue($altcha->verifySolution($solution, checkExpires: false));
+
+        $this->postJson("/api/placement-requests/{$this->listing->id}/questions", $this->askPayload([
+            'altcha' => $solution,
+        ]))->assertUnprocessable()->assertJsonValidationErrors('altcha');
 
         $this->assertDatabaseCount('placement_questions', 0);
     }

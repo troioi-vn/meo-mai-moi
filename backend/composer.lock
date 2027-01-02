@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "96888be3614849edce51198550cfab3a",
+    "content-hash": "8cc1f17e4a18710980d8c3eb304f2dd8",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -2967,31 +2967,31 @@
         },
         {
             "name": "grantholle/laravel-altcha",
-            "version": "2.3.0",
+            "version": "3.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/grantholle/laravel-altcha.git",
-                "reference": "7e6239428856703bc9209bdc03faa541233d6c07"
+                "reference": "f94c97dfd7e13a48e4c24a921722d37753a297dc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/grantholle/laravel-altcha/zipball/7e6239428856703bc9209bdc03faa541233d6c07",
-                "reference": "7e6239428856703bc9209bdc03faa541233d6c07",
+                "url": "https://api.github.com/repos/grantholle/laravel-altcha/zipball/f94c97dfd7e13a48e4c24a921722d37753a297dc",
+                "reference": "f94c97dfd7e13a48e4c24a921722d37753a297dc",
                 "shasum": ""
             },
             "require": {
                 "altcha-org/altcha": "^2.0.2",
-                "illuminate/contracts": "^10.0|^11.0|^12.0|^13.0",
+                "illuminate/contracts": "^12.0|^13.0",
                 "php": "^8.2",
                 "spatie/laravel-package-tools": "^1.14.0"
             },
             "require-dev": {
                 "laravel/pint": "^1.0",
-                "nunomaduro/collision": "^8.1.1||^7.10.0",
-                "orchestra/testbench": "^11.0.0||^10.0.0||^9.0.0||^8.22.0",
-                "pestphp/pest": "^4.0||^3.0||^2.0",
-                "pestphp/pest-plugin-arch": "^4.0||^3.0||^2.0",
-                "pestphp/pest-plugin-laravel": "^4.0||^3.0||^2.0",
+                "nunomaduro/collision": "^8.1.1",
+                "orchestra/testbench": "^11.0.0||^10.0.0",
+                "pestphp/pest": "^5.0||^4.0||^3.0",
+                "pestphp/pest-plugin-arch": "^5.0||^4.0||^3.0",
+                "pestphp/pest-plugin-laravel": "^5.0||^4.0||^3.0",
                 "spatie/laravel-ray": "^1.26"
             },
             "type": "library",
@@ -3031,7 +3031,7 @@
             ],
             "support": {
                 "issues": "https://github.com/grantholle/laravel-altcha/issues",
-                "source": "https://github.com/grantholle/laravel-altcha/tree/2.3.0"
+                "source": "https://github.com/grantholle/laravel-altcha/tree/3.0.0"
             },
             "funding": [
                 {
@@ -3039,7 +3039,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-05T01:06:06+00:00"
+            "time": "2026-12-24T16:58:46+00:00"
         },
         {
             "name": "guzzlehttp/guzzle",

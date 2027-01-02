@@ -74,7 +74,7 @@ trait HandlesPetResources
     ): void {
         $user = $this->requireAuth($request);
 
-        if (! $this->petAccess()->canViewHealth($user, $pet)) {
+        if (! $user->can('viewHealth', $pet)) {
             abort(403, 'Forbidden.');
         }
 

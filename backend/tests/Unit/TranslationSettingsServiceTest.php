@@ -171,6 +171,23 @@ class TranslationSettingsServiceTest extends TestCase
         $this->assertStringNotContainsString('<vi>', $onlySpanish);
     }
 
+    public function test_build_prompt_ends_by_naming_a_single_target_language(): void
+    {
+        $prompt = $this->service->buildPrompt('Hello world', sourceLanguage: 'en', targetLocales: ['es']);
+
+        $this->assertStringEndsWith('Target languages (1): Español (es). Write no other language.', $prompt);
+    }
+
+    public function test_build_prompt_ends_by_naming_every_target_language(): void
+    {
+        $prompt = $this->service->buildPrompt('Hello world', sourceLanguage: 'ru', targetLocales: ['en', 'es', 'vi', 'uk']);
+
+        $this->assertStringEndsWith(
+            'Target languages (4): English (en), Español (es), Tiếng Việt (vi), Українська (uk). Write no other language.',
+            $prompt,
+        );
+    }
+
     public function test_build_prompt_substitutes_source_language_placeholder(): void
     {
         $this->service->save(

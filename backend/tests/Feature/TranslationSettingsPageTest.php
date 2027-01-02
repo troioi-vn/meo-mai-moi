@@ -57,7 +57,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'api_key' => 'sk-admin-test-key',
-                'model' => 'openai/gpt-4o',
+                'model' => 'deepseek/deepseek-chat-v3-0324',
                 'source_language' => 'uk',
                 'prompt_template' => 'Translate to Ukrainian: {text}',
             ])
@@ -67,7 +67,7 @@ class TranslationSettingsPageTest extends TestCase
         $settingsService = app(TranslationSettingsService::class);
 
         $this->assertSame('sk-admin-test-key', $settingsService->getApiKey());
-        $this->assertSame('openai/gpt-4o', $settingsService->getModel());
+        $this->assertSame('deepseek/deepseek-chat-v3-0324', $settingsService->getModel());
         $this->assertSame('uk', $settingsService->getSourceLanguage());
         $this->assertSame('Translate to Ukrainian: {text}', $settingsService->getPromptTemplate());
 
@@ -83,7 +83,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'api_key' => 'sk-admin-test-key',
-                'model' => 'openai/gpt-4o-mini',
+                'model' => 'openai/gpt-6-luna',
                 'source_language' => 'en',
                 'prompt_template' => 'Translate without placeholder',
             ])
@@ -126,7 +126,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'test_text' => 'Hello',
-                'model' => 'openai/gpt-4o-mini',
+                'model' => 'openai/gpt-6-luna',
                 'source_language' => 'en',
                 'prompt_template' => 'Translate to Vietnamese: {text}',
                 'api_key' => 'sk-test',
@@ -155,7 +155,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'test_text' => 'Hello',
-                'model' => 'openai/gpt-4o-mini',
+                'model' => 'openai/gpt-6-luna',
                 'source_language' => 'en',
                 'prompt_template' => 'Translate to Vietnamese: {text}',
             ])
@@ -171,7 +171,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'api_key' => 'sk-admin-test-key',
-                'model' => 'openai/gpt-4o-mini',
+                'model' => 'openai/gpt-6-luna',
                 'source_language' => 'fr',
                 'prompt_template' => 'Translate: {text}',
             ])

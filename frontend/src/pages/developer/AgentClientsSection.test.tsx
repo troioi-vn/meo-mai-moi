@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vite-plus/test'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { toast } from 'sonner'
 import { renderWithRouter } from '@/testing'
 import { server } from '@/testing/mocks/server'
 import { EVERYDAY_CARE_SCOPES } from '@/api/mcp-agent-clients'
@@ -96,5 +97,39 @@ describe('AgentClientsSection', () => {
     expect(screen.queryByText(/beyond everyday care/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Everything' }))
     expect(screen.getByText(/beyond everyday care/)).toBeInTheDocument()
+  })
+
+  it('passes on why the server refused to revoke a client', async () => {
+    serveList(true, [
+      {
+        id: 1,
+        name: 'Hub',
+        client_id: 'meo_ac_probe',
+        scopes: EVERYDAY_CARE_SCOPES,
+        expires_at: null,
+        last_used_at: null,
+        created_at: null,
+      },
+    ])
+    server.use(
+      http.delete(`${API}/1`, () =>
+        HttpResponse.json(
+          { success: false, data: null, message: 'This client was already revoked.' },
+          { status: 409 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+
+    renderWithRouter(<AgentClientsSection />)
+
+    await user.click(await screen.findByRole('button', { name: 'Revoke' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }))
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Could not revoke the agent client', {
+        description: 'This client was already revoked.',
+      })
+    })
   })
 })

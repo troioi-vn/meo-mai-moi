@@ -169,7 +169,8 @@
         "statusCheckFailed": "No se pudo determinar el estado de las notificaciones del dispositivo."
       },
       "telegramMiniAppHint": "Estás usando la miniaplicación de Telegram. Es posible que las notificaciones push no funcionen aquí; usa las notificaciones de Telegram que aparecen abajo."
-    }
+    },
+    "loadError": "No se pudo cargar tu configuración de notificaciones."
   },
   "contactUs": {
     "title": "Contactar a soporte",

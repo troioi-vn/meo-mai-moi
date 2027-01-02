@@ -57,7 +57,9 @@ describe('RequestsPage', () => {
 
     expect(document.title).toBe(title)
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No pets are looking for help here right now.')
+    ).toBeInTheDocument()
     expect(document.title).toBe(title)
   })
 
@@ -86,12 +88,16 @@ describe('RequestsPage', () => {
     })
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
-    expect(await screen.findByText('No results match your filters.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No pets are looking for help here right now.')
+    ).toBeInTheDocument()
     failedStatus = status
     await act(() => testQueryClient.invalidateQueries({ queryKey }))
     if (shutsListing) {
       expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
-      expect(screen.queryByText('No results match your filters.')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('No pets are looking for help here right now.')
+      ).not.toBeInTheDocument()
 
       failedStatus = 500
       await act(() => testQueryClient.invalidateQueries({ queryKey }))
@@ -103,7 +109,7 @@ describe('RequestsPage', () => {
       expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     } else {
       expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
-      expect(screen.getByText('No results match your filters.')).toBeInTheDocument()
+      expect(screen.getByText('No pets are looking for help here right now.')).toBeInTheDocument()
       expect(document.title).toBe(title)
     }
   })
@@ -431,6 +437,20 @@ describe('RequestsPage', () => {
 
     const initialOrder = await screen.findAllByText(/^(Oldest|Newest)$/)
     expect(initialOrder.map((el) => el.textContent)).toEqual(['Oldest', 'Newest'])
+  })
+
+  it('does not blame filters for an empty list when only the order changed', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({ success: true, data: [], message: '' })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, { initialEntries: ['/requests?sort=oldest'] })
+
+    expect(
+      await screen.findByText('No pets are looking for help here right now.')
+    ).toBeInTheDocument()
   })
 
   it.each(['America/New_York', 'Asia/Ho_Chi_Minh'])(

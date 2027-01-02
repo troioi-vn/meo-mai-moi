@@ -111,7 +111,8 @@ export function useChatList() {
 }
 
 /**
- * Hook for managing a single chat conversation
+ * Hook for managing a single chat conversation. Its state is not reset when `chatId`
+ * changes, so mount the owner with the chat ID as its `key`.
  */
 const IMAGE_REFRESH_THROTTLE_MS = 30_000
 const IMAGE_REFRESH_MAX_PAGES = 20

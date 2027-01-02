@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AxiosError } from 'axios'
 import { Bot, Copy, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
 import { formatDateTime } from '@/lib/format-date'
 import { toast } from 'sonner'
 import {
@@ -70,10 +70,7 @@ export default function AgentClientsSection() {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY })
     },
     onError: (error: unknown) => {
-      const message =
-        error instanceof AxiosError
-          ? ((error.response?.data as { message?: string } | undefined)?.message ?? error.message)
-          : undefined
+      const message = userErrorMessage(error, t('common:errors.generic'))
       toast.error(t('developer.agentClients.messages.createError'), { description: message })
     },
   })
@@ -85,8 +82,10 @@ export default function AgentClientsSection() {
       toast(t('developer.agentClients.messages.revokeSuccess'))
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY })
     },
-    onError: () => {
-      toast.error(t('developer.agentClients.messages.revokeError'))
+    onError: (error: unknown) => {
+      toast.error(t('developer.agentClients.messages.revokeError'), {
+        description: userErrorMessage(error, t('common:errors.generic')),
+      })
     },
   })
 

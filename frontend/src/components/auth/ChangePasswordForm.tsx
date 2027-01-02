@@ -6,6 +6,7 @@ import * as z from 'zod'
 import { Button } from '@/components/ui/button'
 import { type Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { userErrorMessage } from '@/lib/user-error-message'
 import {
   Form,
   FormControl,
@@ -83,10 +84,9 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({ onSuccess }) =>
       }
       void navigate('/login')
     } catch (error: unknown) {
-      let errorMessage = t('common:errors.generic')
+      const errorMessage = userErrorMessage(error, t('common:errors.generic'))
       if (error instanceof AxiosError) {
         const axiosError = error as AxiosError<ApiError>
-        errorMessage = axiosError.response?.data.message ?? axiosError.message
         if (axiosError.response?.data.errors) {
           const serverErrors = axiosError.response.data.errors
           for (const key in serverErrors) {
@@ -98,8 +98,6 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({ onSuccess }) =>
             }
           }
         }
-      } else if (error instanceof Error) {
-        errorMessage = error.message
       }
 
       toast.error(t('auth:changePassword.failedTitle'), {

@@ -282,6 +282,27 @@ describe('LoginForm', () => {
     vi.restoreAllMocks()
   })
 
+  it.each([
+    [
+      'rejected credentials',
+      () => new HttpResponse(null, { status: 422 }),
+      /invalid email or password/i,
+    ],
+    ['a lost connection', () => HttpResponse.error(), /check your internet connection/i],
+    ['too many attempts', () => new HttpResponse(null, { status: 429 }), /too many attempts/i],
+    ['a server error', () => new HttpResponse(null, { status: 500 }), /something went wrong/i],
+  ])('explains %s', async (_case, respond, message) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    server.use(http.post('http://localhost:3000/login', respond))
+
+    renderWithRouter(<LoginForm />)
+    await fillAndSubmit()
+
+    expect(await screen.findByTestId('login-error-message')).toHaveTextContent(message)
+    expect(screen.getByLabelText(/password/i)).toHaveValue('password123')
+    consoleError.mockRestore()
+  })
+
   it('redirects to / on successful login by default', async () => {
     renderWithRouter(<LoginForm />, {
       initialEntries: ['/login'],

@@ -8,8 +8,15 @@ import { connect, createServer } from 'node:net'
 const [mode, ...args] = process.argv.slice(2)
 if (mode !== 'host' && mode !== 'runner') throw new Error('Expected host or runner')
 
+let mailPort = 8025
+if (mode === 'host') {
+  const binding = /^127\.0\.0\.1:([1-9]\d{0,4})$/.exec(args[0])
+  if (!binding || Number(binding[1]) > 65535) throw new Error('Invalid MailHog loopback binding')
+  mailPort = Number(binding[1])
+}
+
 for (const [host, port] of [['127.0.0.2', 443], ['127.0.0.1', 8025]]) {
-  const tcp = { host, port }
+  const tcp = { host, port: port === 8025 ? mailPort : port }
   const socket = { path: `/relay/${port}.sock` }
   const server = createServer((client) => {
     const upstream = connect(mode === 'host' ? tcp : socket)

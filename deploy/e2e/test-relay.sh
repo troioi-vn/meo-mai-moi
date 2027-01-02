@@ -10,8 +10,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=dev.meo-mai-moi.com \
-    -addext subjectAltName=DNS:dev.meo-mai-moi.com -keyout "$tmp/key" -out "$tmp/cert" 2>/dev/null
+hostname=fixture.test
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$hostname" \
+    -addext "subjectAltName=DNS:$hostname" -keyout "$tmp/key" -out "$tmp/cert" 2>/dev/null
 
 # Stand in for nginx and MailHog in a disposable "host" namespace.
 cat >"$tmp/host.mjs" <<'JS'
@@ -30,7 +31,7 @@ https.createServer({ key: read('key'), cert: read('cert') }, (req, res) => {
   }
   res.end('meo-e2e-fixture')
 }).listen(443, '127.0.0.2')
-http.createServer((req, res) => res.end('mail')).listen(8025, '127.0.0.1')
+http.createServer((req, res) => res.end('mail')).listen(18025, '127.0.0.1')
 await import('/relay.mjs')
 JS
 
@@ -49,7 +50,14 @@ chmod +x "$tmp/playwright"
 
 image="${1:-node:24-bookworm}"
 common=(--rm --network none --user "$(id -u):$(id -g)" --cap-drop ALL -v "$PWD/relay.mjs:/relay.mjs:ro")
-host="$(docker run -d "${common[@]}" -v "$tmp:/relay" "$image" node /relay/host.mjs host)"
+for invalid in 0.0.0.0:8025 127.0.0.1:65536; do
+    if docker run "${common[@]}" "$image" node /relay.mjs host "$invalid" >"$tmp/log" 2>&1; then
+        exit 1
+    fi
+    grep -q 'Invalid MailHog loopback binding' "$tmp/log"
+done
+
+host="$(docker run -d "${common[@]}" -v "$tmp:/relay" "$image" node /relay/host.mjs host 127.0.0.1:18025)"
 for ((i=0; i<100; i++)); do
     [ -S "$tmp/8025.sock" ] && break
     sleep 0.1
@@ -63,8 +71,8 @@ for mode in fixture demo missing redirect untrusted; do
     status=0
     docker run "${common[@]}" -v "$tmp:/relay:ro" -w /work \
         -v "$tmp/playwright:/work/node_modules/.bin/playwright:ro" \
-        --add-host dev.meo-mai-moi.com:127.0.0.2 \
-        -e PLAYWRIGHT_BASE_URL=https://dev.meo-mai-moi.com "${trust[@]}" \
+        --add-host "$hostname:127.0.0.2" \
+        -e PLAYWRIGHT_BASE_URL="https://$hostname" "${trust[@]}" \
         "$image" node /relay.mjs runner "two words" >"$tmp/log" 2>&1 || status=$?
     case "$mode" in
         fixture) [ "$status" = 42 ] && grep -qx started "$tmp/log" ;;

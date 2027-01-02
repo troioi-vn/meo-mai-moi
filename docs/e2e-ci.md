@@ -47,7 +47,7 @@ go test -C "$woodpecker" "$PWD/.woodpecker/routing_test.go"
 
 The frozen Bun install uses Docker's ordinary bridge. Playwright runs on a separate internal bridge with no default route. The bridge gives Chromium an online interface without exposing it to unrelated host interface changes. With only loopback, Chromium reports itself offline.
 
-[The relay](../deploy/e2e/relay.mjs) forwards two connections through a private directory of Unix sockets. Only its host process shares the host network. It opens no TCP listeners. The browser container pins the dev hostname to its own loopback and reaches the host's fixture nginx and MailHog through the sockets. TLS terminates at nginx as usual.
+[The relay](../deploy/e2e/relay.mjs) forwards two connections through a private directory of Unix sockets. Only its host process shares the host network. It opens no TCP listeners. The browser container pins the dev hostname to its own loopback and reaches the host's fixture nginx and MailHog through the sockets. TLS terminates at nginx as usual. The host relay uses the running Compose MailHog service’s published port on `127.0.0.1`. A manual `MAILHOG_API_URL` must match that binding and the `/api/v2` path. The browser container always uses port 8025.
 
 Before **each** phase the runner requests the marker from the [fixture vhost](../deploy/nginx/dev-e2e.conf.template) over verified HTTPS. A redirect, a missing marker or a normal demo page aborts the phase. If this fails, check that the fixture vhost was installed and the relay started. Keep the browser off the host network and retain certificate checks.
 

@@ -308,6 +308,14 @@ ensure_runner_image() {
 }
 
 prepare_browser_network() {
+    # The client deletes messages. Verify the running service's actual binding
+    # before forwarding anything, even if a manual URL override was supplied.
+    local mailhog
+    mailhog="$(compose --profile e2e-stack port mailhog 8025)" || die "Cannot locate fixture MailHog."
+    if [ -n "${MAILHOG_API_URL:-}" ] && [ "$MAILHOG_API_URL" != "http://$mailhog/api/v2" ]; then
+        die "MAILHOG_API_URL does not match the fixture MailHog binding."
+    fi
+
     ensure_runner_image
     ensure_node_modules_volume
 
@@ -327,7 +335,7 @@ prepare_browser_network() {
     RELAY_CONTAINER="$(docker run --rm -d --init --cap-drop ALL --network host \
         --user "$(id -u):$(id -g)" -v "$RELAY_DIR:/relay" \
         -v "$PROJECT_ROOT/deploy/e2e/relay.mjs:/relay.mjs:ro" \
-        "$RUNNER_IMAGE" timeout 1800 node /relay.mjs host)"
+        "$RUNNER_IMAGE" timeout 1800 node /relay.mjs host "$mailhog")"
     local attempt
     for ((attempt=0; attempt<100; attempt++)); do
         if [ -S "$RELAY_DIR/443.sock" ] && [ -S "$RELAY_DIR/8025.sock" ]; then

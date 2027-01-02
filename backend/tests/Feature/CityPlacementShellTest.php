@@ -236,6 +236,70 @@ class CityPlacementShellTest extends TestCase
     }
 
     #[Test]
+    public function city_descriptions_only_count_open_local_requests_in_each_language(): void
+    {
+        $this->threeCatsInNhaTrang();
+        $this->listing('Elsewhere', City::factory()->create(), type: PlacementRequestType::PET_SITTING);
+        $this->listing('Closed', $this->nhaTrang, type: PlacementRequestType::FOSTER_FREE)
+            ->update(['status' => PlacementRequestStatus::CANCELLED]);
+
+        foreach ([
+            '' => 'Open requests in Nha Trang — Adoption: 3.',
+            '/vi' => 'Tin đang mở ở Nha Trang — Nhận nuôi: 3.',
+            '/es' => 'Solicitudes abiertas en Nha Trang — Adopción: 3.',
+            '/ru' => 'Актуальные объявления (Нячанг) — Поиск постоянного дома: 3.',
+            '/uk' => 'Актуальні оголошення (Нячанг) — Пошук постійного дому: 3.',
+        ] as $prefix => $summary) {
+            $this->get($prefix.'/requests/in/vn/nha-trang')
+                ->assertOk()
+                ->assertSee('<meta name="description" content="'.$summary, false)
+                ->assertSee('<meta property="og:description" content="'.$summary, false)
+                ->assertSeeText($summary)
+                ->assertDontSeeText('Closed');
+        }
+    }
+
+    #[Test]
+    public function multiple_requests_count_separately_but_do_not_make_two_pets_indexable(): void
+    {
+        $this->app->instance('env', 'production');
+        $first = $this->listing('Len', $this->nhaTrang, type: PlacementRequestType::FOSTER_FREE);
+        $this->listing('Rin', $this->nhaTrang, type: PlacementRequestType::FOSTER_PAID);
+
+        $this->get('/vi/requests/in/vn/nha-trang')
+            ->assertSee('<title>Thú cưng cần nhà tạm ở Nha Trang</title>', false)
+            ->assertSeeText('Chăm sóc tạm thời: 2.');
+
+        PlacementRequest::factory()->create([
+            'pet_id' => $first->pet_id,
+            'user_id' => $first->user_id,
+            'status' => PlacementRequestStatus::OPEN,
+            'request_type' => PlacementRequestType::PET_SITTING,
+        ]);
+
+        $this->get('/requests/in/vn/nha-trang')
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertSee('<title>Pets needing help in Nha Trang</title>', false)
+            ->assertSeeText('Foster care: 2 · Pet sitting: 1.');
+        $this->getJson('/api/placement-cities/vn/nha-trang')
+            ->assertJsonPath('data.title', 'Pets needing help in Nha Trang');
+    }
+
+    #[Test]
+    public function a_sitting_page_stops_advertising_care_when_the_last_request_closes(): void
+    {
+        $request = $this->listing('Len', $this->nhaTrang, type: PlacementRequestType::PET_SITTING);
+        $this->get('/requests/in/vn/nha-trang')
+            ->assertSee('<title>Pets needing a sitter in Nha Trang</title>', false)
+            ->assertSeeText('Pet sitting: 1.');
+
+        $request->update(['status' => PlacementRequestStatus::FULFILLED]);
+        $this->get('/requests/in/vn/nha-trang')
+            ->assertSeeText('There are no open requests in Nha Trang right now.')
+            ->assertDontSeeText('Pet sitting: 1.');
+    }
+
+    #[Test]
     public function a_thin_city_page_asks_not_to_be_indexed(): void
     {
         $this->listing('Mây', $this->nhaTrang);

@@ -213,11 +213,19 @@ final class ShellMetaService
      */
     public function forCityListings(CityListings $listings, string $url): array
     {
-        $title = $this->cityListingsTitle($listings);
+        $counts = [];
+        foreach (['adoptions', 'fosters', 'sitting'] as $purpose) {
+            if ($listings->{$purpose} > 0) {
+                $counts[] = __("messages.seo.city.{$purpose}", ['count' => $listings->{$purpose}]);
+            }
+        }
 
         return $this->meta(
-            title: $title,
-            description: __('messages.seo.city.description', ['city' => $this->cityName($listings->city)]),
+            title: $this->cityListingsTitle($listings),
+            description: __('messages.seo.city.'.($counts === [] ? 'empty' : 'description'), [
+                'city' => $this->cityName($listings->city),
+                'counts' => implode(' · ', $counts),
+            ]),
             url: $url,
         );
     }
@@ -225,6 +233,16 @@ final class ShellMetaService
     public function cityListingsTitle(CityListings $listings): string
     {
         $city = $this->cityName($listings->city);
+        if ($listings->fosters > 0 || $listings->sitting > 0) {
+            $key = match (true) {
+                $listings->adoptions > 0 || ($listings->fosters > 0 && $listings->sitting > 0) => 'mixed',
+                $listings->fosters > 0 => 'foster',
+                default => 'pet_sitting',
+            };
+
+            return __("messages.seo.city.{$key}", ['city' => $city]);
+        }
+
         $type = $listings->onlyPetType();
         $byType = "messages.seo.city.title_by_type.{$type}";
 

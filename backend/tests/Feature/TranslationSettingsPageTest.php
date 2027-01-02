@@ -83,7 +83,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'api_key' => 'sk-admin-test-key',
-                'model' => 'openai/gpt-6-luna',
+                'model' => 'tencent/hy4-flash',
                 'source_language' => 'en',
                 'prompt_template' => 'Translate without placeholder',
             ])
@@ -126,7 +126,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'test_text' => 'Hello',
-                'model' => 'openai/gpt-6-luna',
+                'model' => 'tencent/hy4-flash',
                 'source_language' => 'en',
                 'prompt_template' => 'Translate to Vietnamese: {text}',
                 'api_key' => 'sk-test',
@@ -155,7 +155,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'test_text' => 'Hello',
-                'model' => 'openai/gpt-6-luna',
+                'model' => 'tencent/hy4-flash',
                 'source_language' => 'en',
                 'prompt_template' => 'Translate to Vietnamese: {text}',
             ])
@@ -171,7 +171,7 @@ class TranslationSettingsPageTest extends TestCase
         Livewire::test(TranslationSettings::class)
             ->fillForm([
                 'api_key' => 'sk-admin-test-key',
-                'model' => 'openai/gpt-6-luna',
+                'model' => 'tencent/hy4-flash',
                 'source_language' => 'fr',
                 'prompt_template' => 'Translate: {text}',
             ])

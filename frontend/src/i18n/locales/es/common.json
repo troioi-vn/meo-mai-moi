@@ -136,6 +136,7 @@
   },
   "errors": {
     "generic": "Algo salió mal. Inténtalo de nuevo.",
+    "recordsNotLoaded": "No se pudieron cargar estos registros.",
     "validation": "Revisa los datos ingresados"
   },
   "time": {

@@ -136,6 +136,7 @@
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
+    "recordsNotLoaded": "These records could not be loaded.",
     "validation": "Please check your input"
   },
   "time": {

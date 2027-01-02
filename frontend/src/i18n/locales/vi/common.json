@@ -134,6 +134,7 @@
   },
   "errors": {
     "generic": "Đã có lỗi xảy ra. Vui lòng thử lại.",
+    "recordsNotLoaded": "Không thể tải các bản ghi này.",
     "validation": "Vui lòng kiểm tra lại thông tin nhập vào"
   },
   "time": {

@@ -45,7 +45,7 @@ class ShowPetMicrochipController extends Controller
     public function __invoke(Request $request, Pet $pet, PetMicrochip $microchip): JsonResponse
     {
         $this->authorizeUser($request, 'view', $pet);
-        $this->validatePetResource($request, $pet, 'microchips', $microchip, allowAdmin: true);
+        $this->validatePetHealthRead($request, $pet, 'microchips', $microchip);
         $microchip->loadExists('healthFinanceLink');
 
         return $this->sendSuccess($microchip);

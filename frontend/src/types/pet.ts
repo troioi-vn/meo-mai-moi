@@ -115,6 +115,8 @@ export interface Pet {
   }
   viewer_permissions?: {
     can_edit?: boolean
+    /** Editors, plus foster carers, who read health records without changing them. */
+    can_view_health?: boolean
     can_view_contact?: boolean
     can_delete?: boolean
     can_manage_people?: boolean

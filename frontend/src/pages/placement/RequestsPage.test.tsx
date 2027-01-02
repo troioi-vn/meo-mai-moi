@@ -434,6 +434,20 @@ describe('RequestsPage', () => {
     expect(initialOrder.map((el) => el.textContent)).toEqual(['Oldest', 'Newest'])
   })
 
+  it('does not blame filters for an empty list when only the order changed', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/pets/placement-requests', () =>
+        HttpResponse.json({ success: true, data: [], message: '' })
+      )
+    )
+
+    renderWithRouter(<RequestsPage />, { initialEntries: ['/requests?sort=oldest'] })
+
+    expect(
+      await screen.findByText('No pets are looking for help here right now.')
+    ).toBeInTheDocument()
+  })
+
   it('sorts pets by placement request created_at', async () => {
     const user = userEvent.setup()
     server.use(

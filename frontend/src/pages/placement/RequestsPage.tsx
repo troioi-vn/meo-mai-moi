@@ -265,13 +265,14 @@ const RequestsPage = () => {
   // dependency array above. Consider consolidating into a single filter object
   // (like MyPetsPage's usePetFilter) to avoid this fragility.
 
-  const hasActiveFilters =
+  // Only these can hide a pet. Sorting is reset along with them but never empties the list.
+  const hasExcludingFilters =
     requestTypeFilter !== 'all' ||
     petTypeFilter !== 'all' ||
     countryFilter !== 'all' ||
     pickupDate !== undefined ||
-    dropoffDate !== undefined ||
-    createdSortDirection !== 'newest'
+    dropoffDate !== undefined
+  const hasActiveFilters = hasExcludingFilters || createdSortDirection !== 'newest'
 
   const resetFilters = () => {
     setRequestTypeFilter('all')
@@ -577,7 +578,7 @@ const RequestsPage = () => {
           )}
           {filteredPets.length === 0 && (
             <p className="col-span-full py-8 text-center text-muted-foreground">
-              {t(hasActiveFilters ? 'requests.noResults' : 'requests.empty')}
+              {t(hasExcludingFilters ? 'requests.noResults' : 'requests.empty')}
             </p>
           )}
         </PetCardGrid>

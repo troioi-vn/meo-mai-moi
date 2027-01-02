@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { QueryClient } from '@tanstack/react-query'
 import { get, set, del } from 'idb-keyval'
 import {
@@ -70,8 +71,10 @@ export const queryClient = new QueryClient({
       gcTime: 1000 * 60 * 60 * 24, // 24 hours
       staleTime: 1000 * 60 * 5, // 5 minutes
       // A 404 or 403 will not change on a retry, and waiting for three of them
-      // leaves the page on its loading state for seven seconds.
-      retry: (failureCount, error) => failureCount < 3 && isRetryableHttpError(error),
+      // leaves the page on its loading state for seven seconds. Neither will a bug in
+      // our own code, which is why only HTTP and network failures count.
+      retry: (failureCount, error) =>
+        failureCount < 3 && isAxiosError(error) && isRetryableHttpError(error),
     },
     mutations: {
       // Pause any remaining network-only writes while offline; durable offline

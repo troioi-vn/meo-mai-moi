@@ -17,14 +17,18 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 
-const MessagesPage: React.FC = () => {
-  const { t } = useTranslation('common')
-  const { chatId } = useParams<{ chatId?: string }>()
-  const navigate = useNavigate()
-  const goBack = useGoBack()
-  const { chats, loading: chatsLoading, error: chatsError, refresh: refreshChats } = useChatList()
-  const selectedChatId = chatId ? parseInt(chatId, 10) : null
+interface ConversationProps {
+  chatId: number
+  onBack: () => void
+  onSent: () => void
+}
 
+/**
+ * One open conversation. Render it with the chat ID as its `key`: each chat then owns
+ * its state, so a slow answer for the previous chat cannot land above this composer.
+ */
+function Conversation({ chatId, onBack, onSent }: ConversationProps) {
+  const { t } = useTranslation('common')
   const {
     chat,
     messages,
@@ -40,7 +44,66 @@ const MessagesPage: React.FC = () => {
     deleteMessage,
     counterpartyReadAt,
     refreshImageLinks,
-  } = useChat(selectedChatId)
+  } = useChat(chatId)
+
+  const handleSend = async (content: string) => {
+    await send(content)
+    onSent()
+  }
+
+  const handleSendImage = async (file: File) => {
+    await sendImage(file)
+    onSent()
+  }
+
+  if (chatError && !chat && !chatLoading) {
+    return (
+      <Empty role="alert" className="h-full flex-1 border-0">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <MessageCircle />
+          </EmptyMedia>
+          <EmptyTitle>{t('messaging.conversationUnavailable')}</EmptyTitle>
+          <EmptyDescription>{t('messaging.conversationUnavailableHint')}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
+          <Button variant="outline" onClick={() => void refreshChat()}>
+            {t('actions.tryAgain')}
+          </Button>
+          <Button variant="ghost" className="md:hidden" asChild>
+            <Link to="/messages">{t('messaging.allConversations')}</Link>
+          </Button>
+        </EmptyContent>
+      </Empty>
+    )
+  }
+
+  return (
+    <ChatWindow
+      chat={chat}
+      messages={messages}
+      loading={chatLoading}
+      sending={sending}
+      imageUploadProgress={imageUploadProgress}
+      hasMore={hasMore}
+      counterpartyReadAt={counterpartyReadAt}
+      onLoadMore={() => void loadMore()}
+      onSend={handleSend}
+      onSendImage={handleSendImage}
+      onDeleteMessage={(id) => void deleteMessage(id)}
+      onImageError={() => void refreshImageLinks()}
+      onBack={onBack}
+    />
+  )
+}
+
+const MessagesPage: React.FC = () => {
+  const { t } = useTranslation('common')
+  const { chatId } = useParams<{ chatId?: string }>()
+  const navigate = useNavigate()
+  const goBack = useGoBack()
+  const { chats, loading: chatsLoading, error: chatsError, refresh: refreshChats } = useChatList()
+  const selectedChatId = chatId ? parseInt(chatId, 10) : null
 
   const handleSelectChat = (id: number) => {
     void navigate(`/messages/${String(id)}`)
@@ -50,16 +113,6 @@ const MessagesPage: React.FC = () => {
 
   const handleBack = () => {
     goBack('/messages')
-    void refreshChats()
-  }
-
-  const handleSend = async (content: string) => {
-    await send(content)
-    void refreshChats()
-  }
-
-  const handleSendImage = async (file: File) => {
-    await sendImage(file)
     void refreshChats()
   }
 
@@ -87,39 +140,12 @@ const MessagesPage: React.FC = () => {
 
         {/* Chat window - full width on mobile when selected */}
         <div className={cn('flex-1 flex flex-col', selectedChatId ? 'block' : 'hidden md:flex')}>
-          {selectedChatId && chatError && !chat && !chatLoading ? (
-            <Empty role="alert" className="h-full flex-1 border-0">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <MessageCircle />
-                </EmptyMedia>
-                <EmptyTitle>{t('messaging.conversationUnavailable')}</EmptyTitle>
-                <EmptyDescription>{t('messaging.conversationUnavailableHint')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent className="flex-row justify-center">
-                <Button variant="outline" onClick={() => void refreshChat()}>
-                  {t('actions.tryAgain')}
-                </Button>
-                <Button variant="ghost" className="md:hidden" asChild>
-                  <Link to="/messages">{t('messaging.allConversations')}</Link>
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : selectedChatId ? (
-            <ChatWindow
-              chat={chat}
-              messages={messages}
-              loading={chatLoading}
-              sending={sending}
-              imageUploadProgress={imageUploadProgress}
-              hasMore={hasMore}
-              counterpartyReadAt={counterpartyReadAt}
-              onLoadMore={() => void loadMore()}
-              onSend={handleSend}
-              onSendImage={handleSendImage}
-              onDeleteMessage={(id) => void deleteMessage(id)}
-              onImageError={() => void refreshImageLinks()}
+          {selectedChatId ? (
+            <Conversation
+              key={selectedChatId}
+              chatId={selectedChatId}
               onBack={handleBack}
+              onSent={() => void refreshChats()}
             />
           ) : (
             <Empty className="flex-1 border-0">

@@ -136,6 +136,12 @@
   "errors": {
     "generic": "Algo salió mal. Inténtalo de nuevo.",
     "tooManyRequests": "Demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.",
+    "tooManyRequestsSeconds_one": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} segundo.",
+    "tooManyRequestsSeconds_many": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} segundos.",
+    "tooManyRequestsSeconds_other": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} segundos.",
+    "tooManyRequestsMinutes_one": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minuto.",
+    "tooManyRequestsMinutes_many": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minutos.",
+    "tooManyRequestsMinutes_other": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minutos.",
     "validation": "Revisa los datos ingresados"
   },
   "time": {

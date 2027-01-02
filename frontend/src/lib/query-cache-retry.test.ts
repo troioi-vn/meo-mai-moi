@@ -35,6 +35,10 @@ describe('query retries', () => {
     expect(retry(3, httpError(503))).toBe(false)
   })
 
+  it('does not repeat a bug in our own code', () => {
+    expect(retry(0, new TypeError('x is undefined'))).toBe(false)
+  })
+
   it('retries a lost connection', () => {
     expect(retry(0, new AxiosError('Network Error', 'ERR_NETWORK'))).toBe(true)
   })

@@ -136,6 +136,10 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "tooManyRequests": "Too many requests. Wait a minute and try again.",
+    "tooManyRequestsSeconds_one": "Too many requests. Try again in {{count}} second.",
+    "tooManyRequestsSeconds_other": "Too many requests. Try again in {{count}} seconds.",
+    "tooManyRequestsMinutes_one": "Too many requests. Try again in {{count}} minute.",
+    "tooManyRequestsMinutes_other": "Too many requests. Try again in {{count}} minutes.",
     "validation": "Please check your input"
   },
   "time": {

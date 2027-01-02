@@ -142,6 +142,14 @@
   "errors": {
     "generic": "Что-то пошло не так. Попробуйте снова.",
     "tooManyRequests": "Слишком много запросов. Подождите минуту и попробуйте снова.",
+    "tooManyRequestsSeconds_one": "Слишком много запросов. Попробуйте снова через {{count}} секунду.",
+    "tooManyRequestsSeconds_few": "Слишком много запросов. Попробуйте снова через {{count}} секунды.",
+    "tooManyRequestsSeconds_many": "Слишком много запросов. Попробуйте снова через {{count}} секунд.",
+    "tooManyRequestsSeconds_other": "Слишком много запросов. Попробуйте снова через {{count}} секунды.",
+    "tooManyRequestsMinutes_one": "Слишком много запросов. Попробуйте снова через {{count}} минуту.",
+    "tooManyRequestsMinutes_few": "Слишком много запросов. Попробуйте снова через {{count}} минуты.",
+    "tooManyRequestsMinutes_many": "Слишком много запросов. Попробуйте снова через {{count}} минут.",
+    "tooManyRequestsMinutes_other": "Слишком много запросов. Попробуйте снова через {{count}} минуты.",
     "validation": "Проверьте введённые данные"
   },
   "time": {

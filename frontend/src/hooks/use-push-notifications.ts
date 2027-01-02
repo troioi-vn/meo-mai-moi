@@ -1,4 +1,3 @@
-import { isAxiosError } from 'axios'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { userErrorMessage } from '@/lib/user-error-message'
@@ -18,9 +17,11 @@ export type DevicePushStatus = 'checking' | 'enabled' | 'disabled' | 'error'
 
 type PermissionState = 'unsupported' | NotificationPermission
 
-/** Push setup throws translated errors of its own; only raw HTTP failures need replacing. */
+/** A setup failure whose message is already translated. Browser exceptions never are. */
+class PushSetupError extends Error {}
+
 const pushErrorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error && !isAxiosError(error) ? error.message : userErrorMessage(error, fallback)
+  error instanceof PushSetupError ? error.message : userErrorMessage(error, fallback)
 
 const detectDeviceNotificationSupport = (): boolean =>
   typeof window !== 'undefined' &&
@@ -114,14 +115,14 @@ export function usePushNotifications() {
   const registerPushSubscription = useCallback(async () => {
     const registration = await getServiceWorkerRegistration()
     if (!registration) {
-      throw new Error(t('settings:notifications.device.errors.swNotReady'))
+      throw new PushSetupError(t('settings:notifications.device.errors.swNotReady'))
     }
 
     let subscription = await registration.pushManager.getSubscription()
     if (!subscription) {
       const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY
       if (!vapidPublicKey) {
-        throw new Error(t('settings:notifications.device.errors.notConfigured'))
+        throw new PushSetupError(t('settings:notifications.device.errors.notConfigured'))
       }
 
       try {
@@ -132,11 +133,11 @@ export function usePushNotifications() {
       } catch (subscribeError) {
         if (subscribeError instanceof Error) {
           if (subscribeError.name === 'NotAllowedError') {
-            throw new Error(t('settings:notifications.device.errors.permissionDenied'))
+            throw new PushSetupError(t('settings:notifications.device.errors.permissionDenied'))
           } else if (subscribeError.name === 'AbortError') {
-            throw new Error(t('settings:notifications.device.errors.aborted'))
+            throw new PushSetupError(t('settings:notifications.device.errors.aborted'))
           } else if (subscribeError.name === 'NotSupportedError') {
-            throw new Error(
+            throw new PushSetupError(
               isLikelyInAppBrowser
                 ? t('settings:notifications.device.errors.inAppBrowser')
                 : isTelegramMiniApp
@@ -151,11 +152,11 @@ export function usePushNotifications() {
 
     const payload = normaliseSubscriptionJSON(subscription)
     if (!payload) {
-      throw new Error(t('settings:notifications.device.errors.serializationFailed'))
+      throw new PushSetupError(t('settings:notifications.device.errors.serializationFailed'))
     }
 
     if (!payload.keys.p256dh || !payload.keys.auth) {
-      throw new Error(t('settings:notifications.device.errors.keysIncomplete'))
+      throw new PushSetupError(t('settings:notifications.device.errors.keysIncomplete'))
     }
 
     try {
@@ -167,7 +168,9 @@ export function usePushNotifications() {
       })
     } catch (apiError) {
       console.error('[notifications] Failed to save subscription to backend:', apiError)
-      throw new Error(t('settings:notifications.device.errors.registrationFailed'))
+      throw new PushSetupError(
+        userErrorMessage(apiError, t('settings:notifications.device.errors.registrationFailed'))
+      )
     }
   }, [t, isLikelyInAppBrowser, isTelegramMiniApp])
 
@@ -181,6 +184,7 @@ export function usePushNotifications() {
       setPushStatus('enabled')
       setPushError(null)
     } catch (error) {
+      console.error('[notifications] Failed to enable push notifications:', error)
       const message = pushErrorMessage(
         error,
         t('settings:notifications.device.errors.enableFailed')
@@ -223,7 +227,8 @@ export function usePushNotifications() {
     setPushError(null)
     try {
       const registration = await getServiceWorkerRegistration()
-      if (!registration) throw new Error(t('settings:notifications.device.errors.swNotReadySimple'))
+      if (!registration)
+        throw new PushSetupError(t('settings:notifications.device.errors.swNotReadySimple'))
 
       const subscription = await registration.pushManager.getSubscription()
       if (subscription) {
@@ -240,7 +245,7 @@ export function usePushNotifications() {
           }
         } catch (unsubError) {
           console.error('[notifications] Failed to unsubscribe:', unsubError)
-          throw new Error(t('settings:notifications.device.errors.unsubscriptionFailed'))
+          throw new PushSetupError(t('settings:notifications.device.errors.unsubscriptionFailed'))
         }
       }
       setPushStatus('disabled')

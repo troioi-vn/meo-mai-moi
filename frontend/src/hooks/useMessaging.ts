@@ -111,7 +111,8 @@ export function useChatList() {
 }
 
 /**
- * Hook for managing a single chat conversation
+ * Hook for managing a single chat conversation. Its state is not reset when `chatId`
+ * changes, so mount the owner with the chat ID as its `key`.
  */
 const IMAGE_REFRESH_THROTTLE_MS = 30_000
 const IMAGE_REFRESH_MAX_PAGES = 20
@@ -183,11 +184,6 @@ export function useChat(chatId: number | null) {
       } catch (err) {
         console.error('Failed to load chat:', err)
         setError('Failed to load conversation')
-        // Nothing of this chat is on screen yet, so drop whatever the last one left.
-        if (!hasLoadedRef.current) {
-          setChat(null)
-          setMessages([])
-        }
       } finally {
         if (!silent) {
           setLoading(false)

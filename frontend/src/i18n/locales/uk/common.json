@@ -142,6 +142,14 @@
   "errors": {
     "generic": "Щось пішло не так. Будь ласка, спробуйте ще раз.",
     "tooManyRequests": "Забагато запитів. Зачекайте хвилину й спробуйте ще раз.",
+    "tooManyRequestsSeconds_one": "Забагато запитів. Спробуйте ще раз через {{count}} секунду.",
+    "tooManyRequestsSeconds_few": "Забагато запитів. Спробуйте ще раз через {{count}} секунди.",
+    "tooManyRequestsSeconds_many": "Забагато запитів. Спробуйте ще раз через {{count}} секунд.",
+    "tooManyRequestsSeconds_other": "Забагато запитів. Спробуйте ще раз через {{count}} секунди.",
+    "tooManyRequestsMinutes_one": "Забагато запитів. Спробуйте ще раз через {{count}} хвилину.",
+    "tooManyRequestsMinutes_few": "Забагато запитів. Спробуйте ще раз через {{count}} хвилини.",
+    "tooManyRequestsMinutes_many": "Забагато запитів. Спробуйте ще раз через {{count}} хвилин.",
+    "tooManyRequestsMinutes_other": "Забагато запитів. Спробуйте ще раз через {{count}} хвилини.",
     "validation": "Будь ласка, перевірте введені дані"
   },
   "time": {

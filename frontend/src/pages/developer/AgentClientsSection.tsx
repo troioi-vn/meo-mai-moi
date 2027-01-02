@@ -87,8 +87,10 @@ export default function AgentClientsSection() {
       toast(t('developer.agentClients.messages.revokeSuccess'))
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY })
     },
-    onError: () => {
-      toast.error(t('developer.agentClients.messages.revokeError'))
+    onError: (error: unknown) => {
+      toast.error(t('developer.agentClients.messages.revokeError'), {
+        description: userErrorMessage(error, t('common:errors.generic')),
+      })
     },
   })
 

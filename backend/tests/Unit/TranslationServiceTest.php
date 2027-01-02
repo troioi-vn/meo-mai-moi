@@ -35,7 +35,7 @@ class TranslationServiceTest extends TestCase
         $this->service = app(TranslationService::class);
 
         $this->settingsService->save(
-            model: 'openai/gpt-4o-mini',
+            model: 'openai/gpt-6-luna',
             promptTemplate: 'Translate to Vietnamese: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-test-key',
@@ -81,7 +81,7 @@ class TranslationServiceTest extends TestCase
             ->once()
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-4o-mini',
+                model: 'openai/gpt-6-luna',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [
@@ -111,7 +111,7 @@ class TranslationServiceTest extends TestCase
             ->once()
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-4o-mini',
+                model: 'openai/gpt-6-luna',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [
@@ -143,7 +143,7 @@ class TranslationServiceTest extends TestCase
             ->once()
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-4o-mini',
+                model: 'openai/gpt-6-luna',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 provider: 'OpenAI',
@@ -203,11 +203,11 @@ class TranslationServiceTest extends TestCase
         $client->shouldReceive('chatRequest')
             ->once()
             ->withArgs(function ($chatData): bool {
-                return $chatData->model === 'openai/gpt-4o';
+                return $chatData->model === 'deepseek/deepseek-chat-v3-0324';
             })
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-4o',
+                model: 'deepseek/deepseek-chat-v3-0324',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [
@@ -221,14 +221,14 @@ class TranslationServiceTest extends TestCase
 
         $result = $this->service->test(
             text: 'Hello',
-            model: 'openai/gpt-4o',
+            model: 'deepseek/deepseek-chat-v3-0324',
             promptTemplate: 'Translate to Russian: {text}',
             sourceLanguage: 'en',
         );
 
         $this->assertTrue($result['success']);
         $this->assertSame('Привет', $result['translation']);
-        $this->assertSame('openai/gpt-4o-mini', $this->settingsService->getModel());
+        $this->assertSame('openai/gpt-6-luna', $this->settingsService->getModel());
     }
 
     public function test_requests_turn_reasoning_off_and_use_the_default_model(): void
@@ -281,7 +281,7 @@ class TranslationServiceTest extends TestCase
             })
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-4o-mini',
+                model: 'openai/gpt-6-luna',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [

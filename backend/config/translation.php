@@ -26,7 +26,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'default_model' => 'tencent/hy4-flash',
+    'default_model' => 'openai/gpt-6-luna',
 
     'default_source_language' => 'en',
 

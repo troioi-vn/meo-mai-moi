@@ -35,7 +35,7 @@ class TranslationServiceTest extends TestCase
         $this->service = app(TranslationService::class);
 
         $this->settingsService->save(
-            model: 'openai/gpt-6-luna',
+            model: 'tencent/hy4-flash',
             promptTemplate: 'Translate to Vietnamese: {text}',
             sourceLanguage: 'en',
             apiKey: 'sk-test-key',
@@ -81,7 +81,7 @@ class TranslationServiceTest extends TestCase
             ->once()
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-6-luna',
+                model: 'tencent/hy4-flash',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [
@@ -111,7 +111,7 @@ class TranslationServiceTest extends TestCase
             ->once()
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-6-luna',
+                model: 'tencent/hy4-flash',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [
@@ -143,7 +143,7 @@ class TranslationServiceTest extends TestCase
             ->once()
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-6-luna',
+                model: 'tencent/hy4-flash',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 provider: 'OpenAI',
@@ -228,7 +228,7 @@ class TranslationServiceTest extends TestCase
 
         $this->assertTrue($result['success']);
         $this->assertSame('Привет', $result['translation']);
-        $this->assertSame('openai/gpt-6-luna', $this->settingsService->getModel());
+        $this->assertSame('tencent/hy4-flash', $this->settingsService->getModel());
     }
 
     public function test_requests_turn_reasoning_off_and_use_the_default_model(): void
@@ -242,13 +242,13 @@ class TranslationServiceTest extends TestCase
             ->withArgs(function ($chatData): bool {
                 $payload = $chatData->convertToArray();
 
-                return $payload['model'] === 'tencent/hy4-flash'
+                return $payload['model'] === 'openai/gpt-6-luna'
                     && $payload['reasoning']['enabled'] === false
                     && $payload['temperature'] === 0.3;
             })
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'tencent/hy4-flash',
+                model: 'openai/gpt-6-luna',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [
@@ -281,7 +281,7 @@ class TranslationServiceTest extends TestCase
             })
             ->andReturn(new ResponseData(
                 id: 'gen-test',
-                model: 'openai/gpt-6-luna',
+                model: 'tencent/hy4-flash',
                 object: 'chat.completion',
                 created: 1_700_000_000,
                 choices: [

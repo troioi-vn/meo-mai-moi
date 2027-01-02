@@ -30,7 +30,11 @@
     "previousMonth": "Tháng trước",
     "incomeShort": "Thu nhập",
     "expenseShort": "Chi phí",
-    "byAccount": "Hoạt động theo tài khoản"
+    "byAccount": "Hoạt động theo tài khoản",
+    "netThisMonth": "Chênh lệch thu chi tháng này",
+    "thisMonth": "Tháng này",
+    "allTime": "Toàn thời gian",
+    "nothingThisMonth": "Chưa ghi nhận gì trong tháng này."
   },
   "transactions": {
     "add": "Thêm giao dịch",
@@ -135,7 +139,8 @@
   },
   "petProfile": {
     "title": "Tài chính",
-    "addExpense": "Thêm chi phí"
+    "addExpense": "Thêm chi phí",
+    "shareOf": "Một phần của {{amount}}"
   },
   "errors": {
     "save": "Không thể lưu. Hãy kiểm tra thông tin và thử lại.",

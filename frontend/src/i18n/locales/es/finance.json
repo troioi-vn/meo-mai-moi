@@ -30,7 +30,11 @@
     "previousMonth": "Mes anterior",
     "incomeShort": "Ingresos",
     "expenseShort": "Gastos",
-    "byAccount": "Movimientos por cuenta"
+    "byAccount": "Movimientos por cuenta",
+    "netThisMonth": "Movimiento neto de este mes",
+    "thisMonth": "Este mes",
+    "allTime": "Todo el período",
+    "nothingThisMonth": "No hay nada registrado este mes."
   },
   "transactions": {
     "add": "Agregar transacción",
@@ -135,7 +139,8 @@
   },
   "petProfile": {
     "title": "Finanzas",
-    "addExpense": "Agregar gasto"
+    "addExpense": "Agregar gasto",
+    "shareOf": "Parte de {{amount}}"
   },
   "errors": {
     "save": "No se pudo guardar. Revisa los datos e inténtalo de nuevo.",

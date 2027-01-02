@@ -30,7 +30,11 @@
     "previousMonth": "Previous month",
     "incomeShort": "Income",
     "expenseShort": "Expenses",
-    "byAccount": "Activity by account"
+    "byAccount": "Activity by account",
+    "netThisMonth": "Net activity this month",
+    "thisMonth": "This month",
+    "allTime": "All time",
+    "nothingThisMonth": "Nothing recorded this month."
   },
   "transactions": {
     "add": "Add transaction",
@@ -135,7 +139,8 @@
   },
   "petProfile": {
     "title": "Finances",
-    "addExpense": "Add expense"
+    "addExpense": "Add expense",
+    "shareOf": "Share of {{amount}}"
   },
   "errors": {
     "save": "Could not save. Check the details and try again.",

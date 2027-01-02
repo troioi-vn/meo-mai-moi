@@ -30,7 +30,11 @@
     "previousMonth": "Попередній місяць",
     "incomeShort": "Дохід",
     "expenseShort": "Витрати",
-    "byAccount": "Рух коштів за рахунками"
+    "byAccount": "Рух коштів за рахунками",
+    "netThisMonth": "Різниця доходів і витрат за місяць",
+    "thisMonth": "Цього місяця",
+    "allTime": "За весь час",
+    "nothingThisMonth": "Цього місяця записів немає."
   },
   "transactions": {
     "add": "Додати операцію",
@@ -135,7 +139,8 @@
   },
   "petProfile": {
     "title": "Фінанси",
-    "addExpense": "Додати витрату"
+    "addExpense": "Додати витрату",
+    "shareOf": "Частка від {{amount}}"
   },
   "errors": {
     "save": "Не вдалося зберегти. Перевірте дані та спробуйте ще раз.",

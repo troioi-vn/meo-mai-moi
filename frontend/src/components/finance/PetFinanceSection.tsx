@@ -177,18 +177,30 @@ export function PetFinanceSection({ petId }: { petId: number }) {
           <p className="text-sm text-muted-foreground">{t('transactions.empty')}</p>
         )}
         {page?.items.map((transaction) => {
-          const ledger = ledgers?.find((item) => item.id === transaction.ledger_id)
+          const { currency } = transaction
+          const share = transaction.pet_share_minor ?? transaction.amount_minor
+          // Not by comparing amounts: one pet can get the whole of a one-cent split.
+          const isShared = transaction.pets.length > 1
           return (
             <div key={transaction.id} className="flex justify-between gap-3 border-t pt-3 text-sm">
               <span>
                 {formatDate(transaction.occurred_on, i18n.language)} ·{' '}
-                {transaction.description ?? transaction.category_name ?? t('types.expense')}
+                {transaction.description ??
+                  transaction.category_name ??
+                  t(`types.${transaction.type}`)}
               </span>
-              <strong>
-                {ledger
-                  ? formatMoneyMinor(transaction.amount_minor, ledger.currency, i18n.language)
-                  : transaction.amount}
-              </strong>
+              <span className="text-right">
+                <strong>
+                  {currency ? formatMoneyMinor(share, currency, i18n.language) : transaction.amount}
+                </strong>
+                {currency && isShared && (
+                  <span className="block text-xs text-muted-foreground">
+                    {t('petProfile.shareOf', {
+                      amount: formatMoneyMinor(transaction.amount_minor, currency, i18n.language),
+                    })}
+                  </span>
+                )}
+              </span>
             </div>
           )
         })}

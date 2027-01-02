@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatDate } from '@/lib/format-date'
 import { Plus, QrCode } from 'lucide-react'
 import {
   listLedgerMemberSuggestions,
@@ -35,7 +36,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 export function MembersPanel({ ledger }: { ledger: Ledger }) {
-  const { t } = useTranslation(['finance', 'common'])
+  const { t, i18n } = useTranslation(['finance', 'common'])
   const { user } = useAuth()
   const {
     data,
@@ -88,7 +89,7 @@ export function MembersPanel({ ledger }: { ledger: Ledger }) {
                   <ItemContent className="min-w-0">
                     <ItemTitle className="line-clamp-none font-normal">
                       {t('members.pendingUntil', {
-                        date: new Date(item.expires_at).toLocaleDateString(),
+                        date: formatDate(item.expires_at, i18n.language, 'short'),
                       })}
                     </ItemTitle>
                   </ItemContent>

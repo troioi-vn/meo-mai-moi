@@ -18,13 +18,7 @@ const HabitPetChart = lazy(() =>
 type SummaryRange = '1m' | '3m' | '6m' | '1y' | 'all'
 type SummarySort = 'worst' | 'best'
 
-const RANGE_OPTIONS: { value: SummaryRange; label: string }[] = [
-  { value: '1m', label: '1M' },
-  { value: '3m', label: '3M' },
-  { value: '6m', label: '6M' },
-  { value: '1y', label: '1Y' },
-  { value: 'all', label: 'ALL' },
-]
+const RANGES: SummaryRange[] = ['1m', '3m', '6m', '1y', 'all']
 
 /** The backend caps the window at 104 weeks, so "ALL" asks for exactly that. */
 const RANGE_WEEKS: Record<SummaryRange, number> = {
@@ -135,7 +129,7 @@ export function HabitPetSummaryCard({ habit }: { habit: Habit }) {
     return (
       <>
         <RangeToggle
-          options={RANGE_OPTIONS}
+          options={RANGES.map((value) => ({ value, label: t(`common:ranges.${value}`) }))}
           value={range}
           onChange={setRange}
           label={t('byPet.rangeLabel')}

@@ -27,6 +27,7 @@ import { CalendarIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PlacementTermsLink } from './PlacementTermsDialog'
 import { Trans, useTranslation } from 'react-i18next'
+import { formatDate, getDateLocale } from '@/lib/format-date'
 import { useNavigate } from 'react-router-dom'
 
 interface PlacementRequestModalProps {
@@ -49,7 +50,7 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
   onSuccess,
   initialValues,
 }) => {
-  const { t } = useTranslation(['placement', 'common'])
+  const { t, i18n } = useTranslation(['placement', 'common'])
   const navigate = useNavigate()
   const [requestType, setRequestType] = useState<PostPlacementRequestsBodyRequestType | ''>(
     (initialValues?.request_type as PostPlacementRequestsBodyRequestType | '' | undefined) ?? ''
@@ -176,7 +177,7 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
                       {startDate ? (
-                        format(startDate, 'PPP')
+                        formatDate(startDate, i18n.language)
                       ) : (
                         <span>{t('placement:createModal.labels.datePlaceholder')}</span>
                       )}
@@ -185,6 +186,7 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
                   <PopoverContent className="w-auto p-0">
                     <Calendar
                       mode="single"
+                      locale={getDateLocale(i18n.language)}
                       selected={startDate}
                       onSelect={(date) => {
                         setStartDate(date)
@@ -221,7 +223,7 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
                       >
                         <CalendarIcon className="mr-2 h-4 w-4" />
                         {endDate ? (
-                          format(endDate, 'PPP')
+                          formatDate(endDate, i18n.language)
                         ) : (
                           <span>{t('placement:createModal.labels.datePlaceholder')}</span>
                         )}
@@ -230,6 +232,7 @@ export const PlacementRequestModal: React.FC<PlacementRequestModalProps> = ({
                     <PopoverContent className="w-auto p-0">
                       <Calendar
                         mode="single"
+                        locale={getDateLocale(i18n.language)}
                         selected={endDate}
                         onSelect={(date) => {
                           setEndDate(date)

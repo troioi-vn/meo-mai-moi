@@ -426,5 +426,12 @@
   "carousel": {
     "previous": "Trang chiếu trước",
     "next": "Trang chiếu sau"
+  },
+  "ranges": {
+    "1m": "1 th",
+    "3m": "3 th",
+    "6m": "6 th",
+    "1y": "1 n",
+    "all": "Tất cả"
   }
 }

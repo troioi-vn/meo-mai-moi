@@ -429,5 +429,12 @@
   "carousel": {
     "previous": "Diapositiva anterior",
     "next": "Diapositiva siguiente"
+  },
+  "ranges": {
+    "1m": "1 m",
+    "3m": "3 m",
+    "6m": "6 m",
+    "1y": "1 a",
+    "all": "Todo"
   }
 }

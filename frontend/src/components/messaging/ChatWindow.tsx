@@ -67,7 +67,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   onImageError,
   onBack,
 }) => {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const { user } = useAuth()
   const otherParticipant = chat?.participants?.find((p) => p.id !== user?.id)
   // A rescue's thread is named after the organisation, not after whichever
@@ -105,7 +105,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         items.push({
           kind: 'time',
           id: `time-${String(message.id)}`,
-          label: message.created_at ? formatRelativeTime(message.created_at) : '',
+          label: message.created_at ? formatRelativeTime(message.created_at, i18n.language) : '',
         })
       }
 
@@ -113,7 +113,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     }
 
     return items
-  }, [messages, counterpartyReadAt])
+  }, [messages, counterpartyReadAt, i18n.language])
 
   return (
     <div className="h-full flex flex-col">

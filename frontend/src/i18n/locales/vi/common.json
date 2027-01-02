@@ -34,7 +34,8 @@
     "habits": "Thói quen",
     "requests": "Yêu cầu",
     "helpers": "Người hỗ trợ",
-    "finances": "Tài chính"
+    "finances": "Tài chính",
+    "accountMenu": "Menu tài khoản"
   },
   "actions": {
     "cancel": "Hủy",

@@ -313,6 +313,7 @@ function PetInfoCardEditor({
                   }}
                   showUploadControls={true}
                   className="h-32 w-32 object-cover rounded-full border mx-auto cursor-pointer"
+                  containerClassName="mx-auto h-32 w-32 rounded-full"
                   onClick={
                     pet.photos?.length && onOpenGallery
                       ? () => {
@@ -473,6 +474,7 @@ function PetInfoCardEditor({
                     {t('pets:form.country')}
                   </Label>
                   <CountrySelect
+                    id="country"
                     value={formData.country}
                     onValueChange={(value) => {
                       updateField('country')(value)

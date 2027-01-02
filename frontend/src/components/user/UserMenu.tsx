@@ -95,15 +95,28 @@ export function UserMenu() {
   return (
     <DropdownMenu data-testid="user-menu">
       <DropdownMenuTrigger asChild>
-        <Avatar className="h-9 w-9 cursor-pointer">
-          <AvatarImage key={avatarSrc} src={avatarSrc} alt={user.name} />
-          <AvatarFallback className="bg-primary text-primary-foreground font-medium text-sm">
-            {user.name ? getInitials(user.name) : '?'}
-          </AvatarFallback>
-          {isPremiumUser(user) && <PremiumAvatarBadge />}
-        </Avatar>
+        <button
+          type="button"
+          aria-label={t('nav.accountMenu')}
+          className="cursor-pointer rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Avatar className="h-9 w-9">
+            <AvatarImage key={avatarSrc} src={avatarSrc} alt={user.name} />
+            <AvatarFallback className="bg-primary text-primary-foreground font-medium text-sm">
+              {user.name ? getInitials(user.name) : '?'}
+            </AvatarFallback>
+            {isPremiumUser(user) && <PremiumAvatarBadge />}
+          </Avatar>
+        </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          // The dialog this menu opened owns the focus. The non-modal install dialog
+          // would close if the avatar took it back.
+          if (showInstallInstructions || showLogoutConfirm) event.preventDefault()
+        }}
+      >
         {isVerified && (
           <>
             <DropdownMenuItem className="cursor-pointer" asChild>

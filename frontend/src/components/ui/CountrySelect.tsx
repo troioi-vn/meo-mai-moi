@@ -31,6 +31,8 @@ countries.registerLocale(ukLocale)
 countries.registerLocale(viLocale)
 
 interface CountrySelectProps {
+  /** Pair it with a label's htmlFor: a combobox takes no name from its contents. */
+  id?: string
   value?: string
   onValueChange?: (value: string) => void
   placeholder?: string
@@ -45,6 +47,7 @@ interface CountrySelectProps {
  * Uses i18n-iso-countries for the country list and cmdk for search functionality.
  */
 export function CountrySelect({
+  id,
   value,
   onValueChange,
   placeholder,
@@ -125,6 +128,7 @@ export function CountrySelect({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           role="combobox"
           aria-expanded={open}

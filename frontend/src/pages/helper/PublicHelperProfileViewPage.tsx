@@ -101,7 +101,7 @@ export default function PublicHelperProfileViewPage() {
         </div>
       </div>
 
-      <main className="px-4 pb-8">
+      <div className="px-4 pb-8">
         <div className="mx-auto max-w-lg space-y-6">
           <HelperProfileSummaryHeader profile={profile} />
           <HelperProfilePhotoGalleryCard photos={photos} />
@@ -115,7 +115,7 @@ export default function PublicHelperProfileViewPage() {
           />
           <HelperProfileContactInfoCard contactDetails={profile.contact_details} />
         </div>
-      </main>
+      </div>
     </div>
   )
 }

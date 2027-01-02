@@ -587,7 +587,11 @@ function AccountTabContent() {
                 limit: formatStorageSize(storageLimitBytes),
               })}
             </p>
-            <Progress value={storageProgress} className="h-2 max-w-md" />
+            <Progress
+              value={storageProgress}
+              aria-label={t('profile.storageUsedTitle')}
+              className="h-2 max-w-md"
+            />
             {showHiddenTareWeight && (
               <Button
                 type="button"

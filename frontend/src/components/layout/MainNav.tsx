@@ -77,6 +77,9 @@ const MainNav = ({
     : getParentPath(location.pathname, showAuthenticatedChrome)
   const isOnMessages = location.pathname.startsWith('/messages')
   const isAuthEntryPage = location.pathname === '/login' || location.pathname === '/register'
+  // These pages carry their own language switcher.
+  const hasOwnLanguageSwitcher =
+    isAuthEntryPage || /^\/(forgot-password|password\/reset)(\/|$)/.test(location.pathname)
   const destination =
     isAuthEntryPage || /^\/(requests|pets|invite)\//.test(location.pathname)
       ? currentDestination(location)
@@ -172,7 +175,7 @@ const MainNav = ({
                 </>
               ) : (
                 <>
-                  {!isAuthEntryPage && <LanguageSwitcherCompact />}
+                  {!hasOwnLanguageSwitcher && <LanguageSwitcherCompact />}
                   <Button variant="outline" asChild>
                     <Link to={withDestination('/login', destination)}>{t('nav.login')}</Link>
                   </Button>

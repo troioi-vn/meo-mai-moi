@@ -8,7 +8,7 @@ export function HelperProfileStatusBadge({ status }: { status?: string }) {
     case 'private':
       return <Badge variant="secondary">{t('view.status.private')}</Badge>
     case 'public':
-      return <Badge className="bg-green-500">{t('view.status.public')}</Badge>
+      return <Badge variant="success">{t('view.status.public')}</Badge>
     case 'archived':
       return <Badge variant="secondary">{t('view.status.archived')}</Badge>
     case 'deleted':

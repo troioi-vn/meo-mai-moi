@@ -219,6 +219,7 @@ const HelperProfileEditPage: React.FC = () => {
     return (
       <ErrorState
         error={t('helper:edit.notFound')}
+        retryText={t('common:actions.goBack')}
         onRetry={() => {
           void navigate('/helper')
         }}
@@ -245,7 +246,7 @@ const HelperProfileEditPage: React.FC = () => {
     <div className="min-h-[calc(100vh-4rem)]">
       <HelperProfileEditBreadcrumb helperName={helperName} />
 
-      <main className="px-4 pb-12">
+      <div className="px-4 pb-12">
         <div className="max-w-3xl mx-auto">
           <HelperProfileEditHero />
 
@@ -334,7 +335,7 @@ const HelperProfileEditPage: React.FC = () => {
             </Card>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   )
 }

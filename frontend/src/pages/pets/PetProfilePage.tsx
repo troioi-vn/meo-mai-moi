@@ -224,7 +224,7 @@ const PetProfilePage: React.FC = () => {
     return (
       <div className="min-h-[calc(100vh-4rem)]">
         <PetBreadcrumb petName={pet.name} />
-        <main className="px-4 pb-8">
+        <div className="px-4 pb-8">
           <div className="max-w-5xl mx-auto">
             <Card>
               <CardContent className="py-12 text-center space-y-4">
@@ -244,7 +244,7 @@ const PetProfilePage: React.FC = () => {
               </CardContent>
             </Card>
           </div>
-        </main>
+        </div>
       </div>
     )
   }
@@ -307,7 +307,7 @@ const PetProfilePage: React.FC = () => {
     <div className="min-h-[calc(100vh-4rem)]">
       <PetBreadcrumb petName={pet.name} />
 
-      <main className="px-4 pb-8">
+      <div className="px-4 pb-8">
         <div className="max-w-5xl mx-auto space-y-6">
           <PetInfoCard
             key={`${String(pet.id)}:${autoEditTab ?? 'none'}`}
@@ -448,7 +448,7 @@ const PetProfilePage: React.FC = () => {
             )}
           </Tabs>
         </div>
-      </main>
+      </div>
 
       {pet.photos && pet.photos.length > 0 && (
         <PetPhotoCarouselModal

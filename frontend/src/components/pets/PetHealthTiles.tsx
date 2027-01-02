@@ -51,6 +51,7 @@ function HealthTile({
   title,
   value,
   detail,
+  alert,
   trend,
   onClick,
 }: {
@@ -58,6 +59,7 @@ function HealthTile({
   title: string
   value: string
   detail?: string | null
+  alert?: string | null
   trend?: { icon: LucideIcon; label: string }
   onClick: () => void
 }) {
@@ -75,7 +77,8 @@ function HealthTile({
       <span
         className={cn(
           'col-start-2 row-start-1 flex items-center gap-1 text-right text-sm leading-snug font-semibold tabular-nums [overflow-wrap:anywhere] min-[480px]:text-left sm:text-base',
-          detail && 'row-span-2'
+          detail && 'row-span-2',
+          detail && alert && 'row-span-3'
         )}
       >
         {value}
@@ -89,6 +92,11 @@ function HealthTile({
       {detail && (
         <span className="col-start-1 row-start-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {detail}
+        </span>
+      )}
+      {alert && (
+        <span className="col-start-1 text-xs font-medium text-destructive [overflow-wrap:anywhere]">
+          {alert}
         </span>
       )}
     </button>
@@ -158,6 +166,9 @@ function VaccinationTile({ petId, onSelect }: TileProps) {
     .filter(({ record, changeStatus }) => !changeStatus && hasUpcomingVaccinationDate(record))
     .map(({ record }) => record)
     .sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
+  const overdue = active
+    .filter(({ record, changeStatus }) => !changeStatus && record.due_at && record.is_overdue)
+    .map(({ record }) => record.vaccine_name)
   const hasSyncIssues =
     !next &&
     active.some(({ changeStatus }) => changeStatus === 'failed' || changeStatus === 'conflicted')
@@ -175,6 +186,11 @@ function VaccinationTile({ petId, onSelect }: TileProps) {
       title={t('profile.healthTiles.vaccination')}
       value={value}
       detail={next?.vaccine_name}
+      alert={
+        overdue.length > 0
+          ? t('profile.healthTiles.overdue', { names: overdue.join(', ') })
+          : undefined
+      }
       onClick={() => {
         if (hasSyncIssues) {
           void navigate('/settings/sync')

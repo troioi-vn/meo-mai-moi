@@ -382,6 +382,27 @@ describe('PetProfilePage section tabs', () => {
     expect(tile).toHaveTextContent('Rabies')
   })
 
+  it('names an overdue vaccine next to the upcoming one', async () => {
+    mockPetData.pet_type = { ...createDogPetType(), slug: 'cat' }
+    const day = (offset: number) => {
+      const date = new Date()
+      date.setUTCDate(date.getUTCDate() + offset)
+      return date.toISOString().slice(0, 10)
+    }
+    testQueryClient.setQueryData(getGetPetsPetVaccinationsQueryKey(1, { page: 1, status: 'all' }), {
+      data: [
+        { id: 1, vaccine_name: 'FVRCP', due_at: day(-20), is_overdue: true },
+        { id: 2, vaccine_name: 'Rabies', due_at: day(30), is_overdue: false },
+      ],
+    })
+    testQueryClient.setQueryData(getGetPetsPetMedicalRecordsQueryKey(1, { page: 1 }), { data: [] })
+    renderWithRouter(<PetProfilePage />, { initialEntries: ['/pets/1?tab=placement'] })
+
+    const tile = await screen.findByRole('button', { name: /next vaccination/i })
+    expect(tile).toHaveTextContent('Rabies')
+    expect(tile).toHaveTextContent('Overdue: FVRCP')
+  })
+
   it.each([
     { operation: 'create', expected: 'Rabies' },
     { operation: 'update', expected: 'Pending' },

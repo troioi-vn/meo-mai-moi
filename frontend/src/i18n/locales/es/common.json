@@ -34,7 +34,8 @@
     "habits": "Hábitos",
     "requests": "Solicitudes",
     "helpers": "Ayudantes",
-    "finances": "Finanzas"
+    "finances": "Finanzas",
+    "accountMenu": "Menú de la cuenta"
   },
   "actions": {
     "cancel": "Cancelar",

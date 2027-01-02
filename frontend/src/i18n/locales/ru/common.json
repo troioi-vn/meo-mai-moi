@@ -34,7 +34,8 @@
     "habits": "Привычки",
     "requests": "Заявки",
     "helpers": "Помощники",
-    "finances": "Финансы"
+    "finances": "Финансы",
+    "accountMenu": "Меню аккаунта"
   },
   "actions": {
     "cancel": "Отмена",

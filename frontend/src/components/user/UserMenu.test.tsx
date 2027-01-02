@@ -310,6 +310,17 @@ describe('UserMenu', () => {
     vi.unstubAllGlobals()
   })
 
+  it('can be opened from the keyboard', async () => {
+    const user = userEvent.setup()
+    renderWithRouter(<UserMenu />)
+
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Account menu' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
   it('handles user without name gracefully', () => {
     vi.mocked(useAuth).mockReturnValue({
       user: { ...mockUser, name: '' },

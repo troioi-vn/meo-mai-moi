@@ -34,7 +34,8 @@
     "habits": "Звички",
     "requests": "Запити",
     "helpers": "Помічники",
-    "finances": "Фінанси"
+    "finances": "Фінанси",
+    "accountMenu": "Меню акаунта"
   },
   "actions": {
     "cancel": "Скасувати",

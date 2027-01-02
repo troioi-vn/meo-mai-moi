@@ -227,6 +227,7 @@ export const HelperProfileFormFields: React.FC<Props> = ({
                 <TooltipTrigger asChild>
                   <div className="w-full">
                     <CountrySelect
+                      id="country"
                       value={formData.country}
                       onValueChange={(value) => {
                         updateField('country')(value)
@@ -317,7 +318,11 @@ export const HelperProfileFormFields: React.FC<Props> = ({
                   syncPhoneNumber(nextPrefix, phoneDigits)
                 }}
               >
-                <SelectTrigger id="phone_prefix" className="w-36 rounded-r-none border-r-0">
+                <SelectTrigger
+                  id="phone_prefix"
+                  aria-label={t('helper:form.selectPhoneCountryCode')}
+                  className="w-36 rounded-r-none border-r-0"
+                >
                   <SelectValue placeholder={t('helper:form.selectPhoneCountryCode')} />
                 </SelectTrigger>
                 <SelectContent>

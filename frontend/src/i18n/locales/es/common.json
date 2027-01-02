@@ -142,7 +142,8 @@
     "tooManyRequestsMinutes_one": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minuto.",
     "tooManyRequestsMinutes_many": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minutos.",
     "tooManyRequestsMinutes_other": "Demasiadas solicitudes. Inténtalo de nuevo en {{count}} minutos.",
-    "validation": "Revisa los datos ingresados"
+    "validation": "Revisa los datos ingresados",
+    "recordsNotLoaded": "No se pudieron cargar estos registros."
   },
   "time": {
     "secondsAgoShort": "{{count}} s",

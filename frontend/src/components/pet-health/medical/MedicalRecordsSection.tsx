@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SkeletonRows } from '@/components/ui/skeleton-layout'
 import { MedicalRecordForm, type MedicalRecordFormValues } from './MedicalRecordForm'
+import { HealthLoadError } from '../HealthLoadError'
 import { HealthRecordPhotoModal } from '../HealthRecordPhotoModal'
 import { OfflineSyncMarker } from '@/components/offline/OfflineSyncMarker'
 import { useOfflineRecordMarker } from '@/hooks/use-offline-operation-markers'
@@ -45,7 +46,7 @@ export const MedicalRecordsSection: React.FC<{
   canEdit: boolean
 }> = ({ petId, canEdit }) => {
   const { t, i18n } = useTranslation(['pets', 'common'])
-  const { items, loading, error, create, update, remove, uploadPhoto, deletePhoto } =
+  const { items, loading, error, refresh, create, update, remove, uploadPhoto, deletePhoto } =
     useMedicalRecords(petId)
   const [adding, setAdding] = useState(false)
   const formRef = useRevealForm(adding)
@@ -186,7 +187,7 @@ export const MedicalRecordsSection: React.FC<{
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <HealthLoadError onRetry={refresh} />}
 
         {adding ? (
           <div ref={formRef} className="scroll-mt-24 rounded-md border p-4">
@@ -204,7 +205,9 @@ export const MedicalRecordsSection: React.FC<{
         ) : (
           <>
             {sorted.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-2">{t('medical.noRecords')}</p>
+              !error && (
+                <p className="text-sm text-muted-foreground py-2">{t('medical.noRecords')}</p>
+              )
             ) : (
               <div>
                 <ul className="space-y-2">

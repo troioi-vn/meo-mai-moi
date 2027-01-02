@@ -150,7 +150,8 @@
     "tooManyRequestsMinutes_few": "Забагато запитів. Спробуйте ще раз через {{count}} хвилини.",
     "tooManyRequestsMinutes_many": "Забагато запитів. Спробуйте ще раз через {{count}} хвилин.",
     "tooManyRequestsMinutes_other": "Забагато запитів. Спробуйте ще раз через {{count}} хвилини.",
-    "validation": "Будь ласка, перевірте введені дані"
+    "validation": "Будь ласка, перевірте введені дані",
+    "recordsNotLoaded": "Не вдалося завантажити ці записи."
   },
   "time": {
     "secondsAgoShort": "{{count}} с",

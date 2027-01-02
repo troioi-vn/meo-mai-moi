@@ -71,6 +71,15 @@ class PetPolicy
     }
 
     /**
+     * Determine whether the user can read the pet's health records.
+     * Foster carers can, although they cannot update the pet.
+     */
+    public function viewHealth(User $user, Pet $pet): bool
+    {
+        return $this->petAccess->canViewHealth($user, $pet);
+    }
+
+    /**
      * Determine whether the user can delete the model.
      * Admin operational delete stays on Filament abilities below.
      */

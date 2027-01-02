@@ -150,7 +150,8 @@
     "tooManyRequestsMinutes_few": "Слишком много запросов. Попробуйте снова через {{count}} минуты.",
     "tooManyRequestsMinutes_many": "Слишком много запросов. Попробуйте снова через {{count}} минут.",
     "tooManyRequestsMinutes_other": "Слишком много запросов. Попробуйте снова через {{count}} минуты.",
-    "validation": "Проверьте введённые данные"
+    "validation": "Проверьте введённые данные",
+    "recordsNotLoaded": "Не удалось загрузить эти записи."
   },
   "time": {
     "secondsAgoShort": "{{count}} с",

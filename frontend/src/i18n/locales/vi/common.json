@@ -136,7 +136,8 @@
     "tooManyRequests": "Quá nhiều yêu cầu. Vui lòng đợi một phút rồi thử lại.",
     "tooManyRequestsSeconds_other": "Quá nhiều yêu cầu. Vui lòng thử lại sau {{count}} giây.",
     "tooManyRequestsMinutes_other": "Quá nhiều yêu cầu. Vui lòng thử lại sau {{count}} phút.",
-    "validation": "Vui lòng kiểm tra lại thông tin nhập vào"
+    "validation": "Vui lòng kiểm tra lại thông tin nhập vào",
+    "recordsNotLoaded": "Không thể tải các bản ghi này."
   },
   "time": {
     "secondsAgoShort": "{{count}}s",

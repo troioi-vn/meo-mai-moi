@@ -523,7 +523,7 @@ class PlacementQuestionTest extends TestCase
         $salt = (string) $challenge['salt'];
         $target = (string) $challenge['challenge'];
 
-        $max = (int) config('altcha.range_max', 1000000);
+        $max = (int) $challenge['maxNumber'];
 
         for ($number = 0; $number <= $max; $number++) {
             if (hash('sha256', $salt.$number) === $target) {

@@ -142,14 +142,14 @@ export async function ensureCitySelected(page: Page) {
 /**
  * The query cache reaches IndexedDB on a throttled write, so a test that goes
  * offline and reloads right after a fetch can come back without it. Wait
- * until the persisted copy holds loaded pet types.
+ * until the persisted copy holds the requested data.
  */
-export async function waitForPersistedPetTypes(page: Page) {
+export async function waitForPersistedPetData(page: Page, target: 'pet-types' | number) {
   await expect
     .poll(
       async () =>
         await page.evaluate(
-          async () =>
+          async (expected) =>
             await new Promise<boolean>((resolve) => {
               const open = indexedDB.open('keyval-store')
               open.onerror = () => {
@@ -182,16 +182,28 @@ export async function waitForPersistedPetTypes(page: Page) {
                       | undefined
                   )?.clientState?.queries
                   resolve(
-                    (queries ?? []).some(
-                      (query) =>
-                        query.queryKey[0] === '/pet-types' &&
-                        Array.isArray(query.state.data) &&
-                        query.state.data.length > 0
-                    )
+                    (queries ?? []).some((query) => {
+                      const data = query.state.data
+                      if (expected === 'pet-types') {
+                        return (
+                          query.queryKey[0] === '/pet-types' &&
+                          Array.isArray(data) &&
+                          data.length > 0
+                        )
+                      }
+                      return (
+                        query.queryKey[0] === `/pets/${String(expected)}` &&
+                        typeof data === 'object' &&
+                        data !== null &&
+                        'id' in data &&
+                        data.id === expected
+                      )
+                    })
                   )
                 }
               }
-            })
+            }),
+          target
         ),
       { timeout: 10000 }
     )

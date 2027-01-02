@@ -4,7 +4,7 @@ import {
   createPetViaApiAndOpenProfile,
   selectPetType,
   setBirthdayPrecisionUnknown,
-  waitForPersistedPetTypes,
+  waitForPersistedPetData,
 } from './utils/pets'
 
 const TEST_USER = {
@@ -34,6 +34,14 @@ async function signIn(page: Page) {
   await expect(page.locator('[data-slot="dropdown-menu-trigger"]').first()).toBeVisible({
     timeout: 10000,
   })
+}
+
+async function prepareOfflinePetCreation(page: Page) {
+  await signIn(page)
+  // The shared openCreatePetPage helper clears the worker and persisted data.
+  await gotoApp(page, '/pets/create')
+  await expect(page.locator('input#name')).toBeVisible({ timeout: 10000 })
+  await waitForPersistedPetData(page, 'pet-types')
 }
 
 async function emulateOffline(page: Page) {
@@ -95,6 +103,7 @@ test('keeps an offline edit when first activation overlaps navigation', async ({
   const { petId } = await createPetViaApiAndOpenProfile(page, `First visit ${String(Date.now())}`)
   await gotoApp(page, `/pets/${String(petId)}?edit=general`)
   await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute('data-state', 'active')
+  await waitForPersistedPetData(page, petId)
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
 
   // The current document missed the claim. The next navigation must still
@@ -170,12 +179,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('creates pet offline from home and shows optimistic pet', async ({ page }) => {
-    await signIn(page)
-    await gotoApp(page, '/pets/create')
-    await expect(page.locator('input#name')).toBeVisible({ timeout: 10000 })
-    // The form renders before /pet-types answers, and the cache is persisted
-    // on a throttle; reloading offline before both settle leaves no pet types.
-    await waitForPersistedPetTypes(page)
+    await prepareOfflinePetCreation(page)
 
     const petName = `Offline Home Create Pet ${String(Date.now())}`
 
@@ -208,11 +212,7 @@ test.describe('Offline Mode', () => {
   })
 
   test('queues pet creation offline and syncs it after reconnect', async ({ page }) => {
-    await signIn(page)
-    await gotoApp(page, '/pets/create')
-    await expect(page.locator('input#name')).toBeVisible({ timeout: 10000 })
-
-    await waitForPersistedPetTypes(page)
+    await prepareOfflinePetCreation(page)
     const petName = `Offline Create Pet ${String(Date.now())}`
 
     await emulateOffline(page)

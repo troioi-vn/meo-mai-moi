@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BRAND_TITLE, usePageTitle } from '@/hooks/use-page-title'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { PetCard } from '@/components/pets/PetCard'
 import { PetCardCompact } from '@/components/pets/PetCardCompact'
 import {
@@ -256,13 +257,14 @@ const RequestsPage = () => {
   // dependency array above. Consider consolidating into a single filter object
   // (like MyPetsPage's usePetFilter) to avoid this fragility.
 
-  const hasActiveFilters =
+  // Only these can hide a pet. Sorting is reset along with them but never empties the list.
+  const hasExcludingFilters =
     requestTypeFilter !== 'all' ||
     petTypeFilter !== 'all' ||
     countryFilter !== 'all' ||
     pickupDate !== undefined ||
-    dropoffDate !== undefined ||
-    createdSortDirection !== 'newest'
+    dropoffDate !== undefined
+  const hasActiveFilters = hasExcludingFilters || createdSortDirection !== 'newest'
 
   const resetFilters = () => {
     setRequestTypeFilter('all')
@@ -304,12 +306,14 @@ const RequestsPage = () => {
   if (cityNotFound || (isCityPage && cityPage.isError && !cityPage.data)) {
     return (
       <PageContainer width="wide">
-        <h1 className="text-2xl font-bold">
-          {t(cityNotFound ? 'notFound.title' : 'requests.loadError')}
-        </h1>
-        <Link to="/requests" className="text-primary underline">
-          {t('requests.title')}
-        </Link>
+        <div className="flex flex-col items-center gap-6 py-16 text-center">
+          <h1 className="text-2xl font-bold">
+            {t(cityNotFound ? 'notFound.title' : 'requests.loadError')}
+          </h1>
+          <Button asChild>
+            <Link to="/requests">{t('requests.title')}</Link>
+          </Button>
+        </div>
       </PageContainer>
     )
   }
@@ -566,7 +570,7 @@ const RequestsPage = () => {
           )}
           {filteredPets.length === 0 && (
             <p className="col-span-full py-8 text-center text-muted-foreground">
-              {t('requests.noResults')}
+              {t(hasExcludingFilters ? 'requests.noResults' : 'requests.empty')}
             </p>
           )}
         </PetCardGrid>

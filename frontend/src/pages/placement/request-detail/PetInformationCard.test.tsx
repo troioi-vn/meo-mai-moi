@@ -52,12 +52,13 @@ describe('PetInformationCard', () => {
 
   it('keeps the placement dates on their calendar day west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
+    const year = String(new Date().getFullYear())
     const request = {
       id: 1,
       pet_id: 123,
       request_type: 'pet_sitting',
-      start_date: '2026-01-02',
-      end_date: '2026-01-10',
+      start_date: `${year}-01-02`,
+      end_date: `${year}-01-10`,
       status: 'open',
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
@@ -87,7 +88,7 @@ describe('PetInformationCard', () => {
 
     renderWithRouter(<PetInformationCard request={request} variant="hero" />)
 
-    expect(screen.getByText(/Jan 2, 2026 · .*Jan 10, 2026/)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`Jan 2, ${year} · .*Jan 10, ${year}`))).toBeInTheDocument()
   })
 
   it('preserves line breaks in notes', () => {

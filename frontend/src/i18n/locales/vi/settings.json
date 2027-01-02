@@ -169,7 +169,8 @@
         "statusCheckFailed": "Không thể xác định trạng thái thông báo thiết bị."
       },
       "telegramMiniAppHint": "Bạn đang dùng Telegram Mini App. Thông báo đẩy trên thiết bị có thể không hoạt động ở đây; hãy dùng thông báo Telegram bên dưới."
-    }
+    },
+    "loadError": "Không thể tải cài đặt thông báo của bạn."
   },
   "contactUs": {
     "title": "Liên hệ hỗ trợ",

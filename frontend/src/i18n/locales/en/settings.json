@@ -169,7 +169,8 @@
         "statusCheckFailed": "Unable to determine device notification status."
       },
       "telegramMiniAppHint": "You are using Telegram Mini App. Device push notifications may not work here; use Telegram notifications below instead."
-    }
+    },
+    "loadError": "Could not load your notification settings."
   },
   "contactUs": {
     "title": "Contact support",
